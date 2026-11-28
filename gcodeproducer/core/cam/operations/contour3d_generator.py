@@ -15,7 +15,7 @@ class Contour3dGenerator(OperationGenerator):
         op = run.op
         if op.strategy == "wall_parallel":
             return surface_contours(region, surface, run.radius, run.diameter*op.stepover/100, z, op.stock,
-                                    planning.ctx.log, floors, ceiling, shadow=planning.shadow.at(z),
+                                    planning.ctx.log, floors, ceiling,
                                     simplifier=simplifier, direction=run.direction, stay_down=op.stay_down_lines)
         if op.strategy == "spiral":
             return surface_spiral(region, surface, run.radius, run.diameter*op.stepover/100, z, op.stock,

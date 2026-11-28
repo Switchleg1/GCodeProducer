@@ -9,7 +9,7 @@ overcut kept inside the material boundary, for example) are not.
 from __future__ import annotations
 import math
 
-from .cam_constants import FEED_FIELDS, PLUNGE_FEED_FIELD
+from .cam_constants import CONTOUR_CORNER_STEPOVER, FEED_FIELDS, PLUNGE_FEED_FIELD
 from .cutting import resolve_cutting
 from .strategy import cutting_strategy
 
@@ -52,6 +52,10 @@ def operation_overrides(machine, tool, stock, op):
     if op.kind in ("pocket", "pocket3d") and cutting_strategy(op.kind, op.strategy) == "contour" and op.stepover > 50:
         messages["stepover"] = (f"Capped: wall-parallel contours are at most 50 % of the cutter apart (so the "
                                 f"offset fronts still cover where they meet); {op.stepover:g} % is used as 50 %.")
+    if op.kind == "contour3d" and op.strategy == "wall_parallel" and op.stepover > CONTOUR_CORNER_STEPOVER:
+        messages["stepover"] = (f"Used as entered, but above {CONTOUR_CORNER_STEPOVER:g} % a round cutter leaves a pip "
+                                "between one contour's corner and the next (the contours are further apart across a "
+                                "corner than along a side).")
     return messages
 
 

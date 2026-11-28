@@ -329,37 +329,38 @@ start or end of a band that ride entirely on the top of the material are left
 out. Only 3D Pocket paths may be reordered, cut short over cleared ground or
 sent to other places (Remove air cutting applies to them, not to 3D Contour).
 
-**3D Contour: Wall-parallel contours** (0.2.88; first in the list and the
-strategy of a new 3D Contour). Each depth is cut along the contours 3D Pocket
-shows at that depth: the model's outline there (everything standing above the
-depth), set off by the cutter's radius and the stock to leave, then by the
-stepover again and again out to the edge of the area. 3D Contour carries them
-on inwards over the model as well, a stepover apart, to its middle (with one
-more at half a step where it fits, so no pip is left). Every contour follows
-the model under the cutter and never goes below the depth of the pass, as the
-raster lines and the spiral do. Where the model does not stand above a depth
-inside the area, the contours are parallel to the area's own edges.
+**3D Contour: Wall-parallel contours** (0.2.89; first in the list and the
+strategy of a new 3D Contour). Each depth is cut along contours in the shape
+of the area's walls, growing from its centre outwards: the edge of the area
+(where the cutter's centre may go) set in by the stepover again and again
+until nothing is left, cut innermost first. A square area gives squares, an
+L-shaped one L shapes; corners stay corners all the way in. One more contour
+is added half a step inside the innermost where it fits, so no pip is left in
+the middle, and the last contour is the edge of the area itself. Every
+contour follows the model under the cutter and never goes below the depth of
+the pass, as the raster lines and the spiral do; the model's own shape does
+not change the contours.
 
-The contours are cut in order from the innermost out, each starting at the
-point nearest the end of the one before. Climb goes counter-clockwise round
-the model (the uncut contours outside are on the cutter's right with M3) and
-clockwise round a hollow in it; Conventional the other way; contours cannot
-alternate, so Meander cuts as Climb. A contour the edge of the area cuts off
-is cut in its stretches inside the area.
+Each contour starts at the point nearest the end of the one before. Climb
+goes counter-clockwise (the uncut contours outside are on the cutter's right
+with M3) and clockwise round a hole in the area; Conventional the other way;
+contours cannot alternate, so Meander cuts as Climb. Contours that ride on the
+top of the material all the way round cut nothing and are left out.
 
-- **Stay down between contours** unchecked (the default): every contour and
-  stretch is a path of its own; the cutter lifts and goes to the next.
-- checked: the cutter steps straight across to the next contour (at most 2.5
-  stepovers, inside the area, following the model), or walks along the edge
-  of the area to the next stretch. It lifts only where neither is possible.
+- **Stay down between contours** unchecked (the default): every contour is a
+  path of its own; the cutter lifts and goes to the next.
+- checked: the cutter steps straight across to the next contour, following
+  the model, without lifting: one path from the centre to the edge. It lifts
+  only where that step would leave the area or is over 2.5 stepovers.
 
-Each depth ends with one pass round every edge of the area, as the spiral
-does. Mini Yoda replay (4 mm cutter, 40 %, 0.6 mm depths, climb, 9 depths):
-3,028 s lifting (44-52 entries a depth), 3,522 s staying down (3-12). The
-contours are those of each depth's own outline, so they differ from depth to
-depth. A saved 3D Contour whose strategy reads `contour` is an old joined
-raster and still opens as Raster lines X; the new strategy is stored as
-`wall_parallel`.
+Across a square corner the contours are 1.41 stepovers apart, so above a
+70 % stepover a round cutter leaves a pip between corners; the Stepover field
+turns orange there. Mini Yoda replay (4 mm cutter, 40 %, 0.6 mm depths, climb,
+9 depths): 2,336 s lifting (20-21 entries a depth), 2,114 s staying down
+(1-2). A saved 3D Contour whose strategy reads `contour` is an old joined
+raster and still opens as Raster lines X; this strategy is stored as
+`wall_parallel`. (0.2.88 set the contours off from the model's outline at
+each depth instead; that was not what was asked for and is gone.)
 
 **3D Contour: Spiral from the centre** (0.2.70). One spiral per depth, starting
 at the centre of the area's bounds and growing by the stepover each turn,

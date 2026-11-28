@@ -286,7 +286,8 @@ class CAMEditor(QWidget):
                                   "3D Contour cut one way (Climb/Conventional): come back along the line just cut instead of "
                                   "lifting back to the start of the next (off by default). 3D Contour spiral: where it "
                                   "runs into the edge of the area, walk along the edge to where it comes back in. 3D Contour "
-                                  "wall-parallel contours: step straight across to the next contour.")
+                                  "wall-parallel contours (the shape of the area's walls, from its centre out): step straight "
+                                  "across to the next contour.")
         self.stay_down.toggled.connect(self._edit)
         form.addRow(self.stay_down)
         self.follow_surface = QCheckBox("Follow the surface within each depth")
