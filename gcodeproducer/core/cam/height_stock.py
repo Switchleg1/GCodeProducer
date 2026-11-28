@@ -130,9 +130,9 @@ class HeightStock:
                 h=np.where(keep,np.maximum(h,hi[2]),h)
         self.heights[region]=h
 
-    def surface(self):
-        """Display mesh bounded to about 100x100 cells; include step/outer walls."""
-        sy=max(1,int(math.ceil(self.ny/100)));sx=max(1,int(math.ceil(self.nx/100)))
+    def surface(self,limit=100):
+        """Display mesh bounded to about limit x limit cells; include step/outer walls."""
+        sy=max(1,int(math.ceil(self.ny/limit)));sx=max(1,int(math.ceil(self.nx/limit)))
         ix=np.r_[np.arange(0,self.nx,sx),self.nx]
         iy=np.r_[np.arange(0,self.ny,sy),self.ny]
         # Display samples are not the underlying collision grid.

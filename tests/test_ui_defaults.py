@@ -466,3 +466,31 @@ def test_reference_drawing_previews_the_shape_and_its_size_at_the_mouse(app, met
     editor.cancel()
     assert len(seen[-1][0]) == 0
     editor.close()
+
+
+def test_preview_tool_settings_are_colours_switches_and_transparency(tmp_path):
+    import gcodeproducer.core.settings.preferences as preferences
+    from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY, SCHEMA
+    from gcodeproducer.gui.controls import ColorButton
+    from gcodeproducer.gui.editors.param_editor import ParamEditor
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    names = [p.name for p in SCHEMA if p.group == "Preview: tool and spindle"]
+    assert names == ["preview_show_tool", "preview_show_chuck", "preview_flute_color", "preview_stickout_color",
+                     "preview_chuck_color", "preview_tool_transparency", "preview_chuck_transparency"]
+    assert set(names) <= set(DISPLAY_ONLY)                     # changing them does not make the G-code stale
+    values = preferences.validated({"preview_flute_color": "#12AB34", "preview_chuck_color": "blue",
+                                    "preview_tool_transparency": 400})
+    assert values["preview_flute_color"] == "#12ab34"
+    assert values["preview_chuck_color"] == preferences.DEFAULTS["preview_chuck_color"]     # unreadable: the default
+    assert values["preview_tool_transparency"] == 95
+    preferences.save(values, tmp_path)
+    assert preferences.load(tmp_path)["preview_flute_color"] == "#12ab34"
+    editor = ParamEditor(SCHEMA, dict(values))
+    button = editor._widgets["preview_flute_color"]
+    assert isinstance(button, ColorButton) and button.color() == "#12ab34"
+    seen = []
+    editor.changed.connect(seen.append)
+    button.setColor("#00ff00")
+    assert editor.values["preview_flute_color"] == "#00ff00" and seen
+    button.setColor("nonsense")
+    assert button.color() == "#808080"

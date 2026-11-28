@@ -32,19 +32,31 @@ selectable in the same Show group.
 
 After generation, **Calculated operation output** offers:
 
+- **At the playback position** (0.2.90; selected after slicing) — the material
+  as it stands where the [playback](../gui.md#inspecting-generated-paths)
+  cursor is: every cut of the program up to that line, and the move in
+  progress as far as the tool has come along it. It follows the cursor while
+  playing, stepping and scrubbing, forwards and back.
 - **Initial material** — the allocated blank before machining.
 - An entry for each operation, in execution order — material after that
   operation has completed all its depth passes.
 
-The latest output is selected initially. Selecting an earlier result shows
+Selecting an operation's result shows
 that material surface and limits visible path layers to its operation boundary.
 Initial material hides generated paths/tool marker and disables the layer
 slider and [playback bar](../gui.md#inspecting-generated-paths) until a machined
-result is selected. For other results the layer slider and playback can
-subsequently inspect different paths; they do **not** recompute material for
-every cursor movement.
-The displayed material is the selected operation snapshot, not a live per-line
-removal animation. Snapshot labels include group/operation indices so repeated
+result is selected. With an operation's result selected the layer slider and
+playback can inspect different paths, but the material stays that operation's
+snapshot; only **At the playback position** follows the cursor.
+
+The material at the playback position is a height field: one flat column of
+material per grid cell, at the [material grid resolution](../settings.md#material-grid-resolution)
+or coarser (at most 400,000 cells, and drawn at about 220 cells a side). It
+shows no undercuts and no detail finer than a cell. Ball and V cutters are
+replayed as stacks of cylinders and arcs as chords, as in the operation
+results. The operation results are drawn from exact sweeps and are finer.
+Going back restarts from one of up to 48 saved states (32 MB together) and
+replays from there, so a long jump back can take a moment. Snapshot labels include group/operation indices so repeated
 operation names are distinguishable.
 
 Prepare shows the original blank with the placed model. Preview shows the

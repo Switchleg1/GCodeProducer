@@ -36,7 +36,11 @@ def run_slice(job, pipeline, log=None, progress=None) -> dict:
     res = slice_job(job, pipeline, log=log, progress=progress)
     prog = res.program
     out = {"program": prog, "steps": res.steps, "toolpath": None, "filament_mm": 0.0, "warnings": list(job.warnings),
-           "material_results": job.material_results}
+           "material_results": job.material_results, "material_live": job.material_live,
+           "preview_tools": None}
+    if job.cam_setup is not None:
+        from gcodeproducer.core.cam.preview_tool import preview_tools
+        out["preview_tools"] = preview_tools(job)
     from gcodeproducer.core.cam.tabs import resolve_tabs
     out["tab_bounds"] = resolve_tabs(job.mesh, job.cam_setup) if job.cam_setup is not None else []
     if prog is not None:

@@ -146,3 +146,11 @@ SURFACE_FOLLOW_SPREAD = 4.
 LEAD_MODES = (("every", "Every entry"), ("layer", "Layer entry"), ("none", "None"))
 LEAD_MODE_KEYS = frozenset(key for key, _ in LEAD_MODES)
 PLANAR_SWEEP_CHUNK = 200  # points per stretch when a path's swept area is built from buffers
+
+# Material at the playback position (LiveMaterial) and the tool drawn there (preview_tool).
+LIVE_CHECKPOINTS = 48                    # most saved material states to restart a backward seek from
+LIVE_CHECKPOINT_BYTES = 32*1024*1024     # and the most memory they may take together (they cross to the window)
+LIVE_MAX_CELLS = 400_000                 # most cells of its height grid: for display, coarser than the planner's if need be
+LIVE_DISPLAY_CELLS = 220                 # cells along each side of the material drawn at the playback position
+PREVIEW_TOOL_SEGMENTS = 40               # facets round the tool and the chuck
+PREVIEW_BALL_RINGS = 8                   # rings up the ball of a ball-nose cutter

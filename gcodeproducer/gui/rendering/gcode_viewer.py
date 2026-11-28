@@ -62,6 +62,9 @@ class GCodeViewer(QOpenGLWidget):
         self.tp: Toolpath | None = None
         self.cursor = 1 << 30
         self.playback_head = None
+        self.tool_solids = {}           # part name -> triangles, tip at the origin (see core.cam.preview_tool)
+        self.tool_style = {}            # part name -> (r, g, b, a); parts switched off are absent
+        self._tool_dirty = False
         self.selected = -1
         self._geom_dirty = False
         self._color_dirty = False
@@ -129,6 +132,24 @@ class GCodeViewer(QOpenGLWidget):
         self.playback_head = xyz
         self.update()
 
+    def set_tool_solids(self, solids) -> None:
+        """The tool to draw at the playback position ({part: triangles}), or None for the plain marker."""
+        self.tool_solids = dict(solids or {})
+        self._tool_dirty = True
+        self.update()
+
+    def set_tool_style(self, preferences) -> None:
+        """Colours and transparency of the tool's parts from the global preferences."""
+        from PyQt6.QtGui import QColor
+        style = {}
+        for part, color, transparency, shown in shaders.TOOL_PARTS:
+            if preferences.get(shown, True):
+                c = QColor(str(preferences.get(color, '#808080')))
+                alpha = 1. - min(95., max(0., float(preferences.get(transparency, 0.))))/100.
+                style[part] = (c.redF(), c.greenF(), c.blueF(), alpha)
+        self.tool_style = style
+        self.update()
+
     def set_selected(self, line: int) -> None:
         self.selected = line
         self.update()
@@ -146,6 +167,7 @@ class GCodeViewer(QOpenGLWidget):
             self.p_line = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_FRAGMENT_SHADER: shaders.LINE_FS})
             self.p_point = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_FRAGMENT_SHADER: shaders.POINT_FS})
             self.p_flat = _compile({GL.GL_VERTEX_SHADER: shaders.FLAT_VS, GL.GL_FRAGMENT_SHADER: shaders.FLAT_FS})
+            self.p_lit = _compile({GL.GL_VERTEX_SHADER: shaders.LIT_VS, GL.GL_FRAGMENT_SHADER: shaders.LIT_FS})
         except Exception as exc:  # pragma: no cover
             self.glError.emit(f"OpenGL shader error: {exc}")
             return
@@ -153,6 +175,8 @@ class GCodeViewer(QOpenGLWidget):
         self.m_thin = _Mesh()
         self.m_events = _Mesh()
         self.m_tool = _Mesh()
+        self.m_tool_parts = {part: _Mesh(False) for part, *_ in shaders.TOOL_PARTS}
+        self._tool_dirty = True
         self.m_grid = _Mesh(False)
         self.bed = BedRenderer(_Mesh)
         self._bed_dirty = True
@@ -302,9 +326,13 @@ class GCodeViewer(QOpenGLWidget):
                 GL.glUniform1f(self._u(self.p_point, "uPointSize"), 6.0 * self.devicePixelRatioF())
                 GL.glUniform1i(self._u(self.p_point, "uNoClip"), 0)
                 self.m_events.draw(GL.GL_POINTS)
-            # tool head
+            # tool head: the tool itself where its shape is known, else a marker
+            head = None
             if st.show_tool and 0 <= self.cursor < len(self.tp.line_pos):
                 head = self.playback_head if self.playback_head is not None else self.tp.line_pos[self.cursor]
+                if self._draw_tool(mvp, head):
+                    head = None
+            if head is not None and st.show_tool and 0 <= self.cursor < len(self.tp.line_pos):
                 pos = np.asarray(head, dtype=np.float32)[None, :]
                 self.m_tool.upload(pos, np.zeros((1, 2), np.float32), np.array([[0.1, 1.0, 1.0, 1.0]], np.float32))
                 self._set_common(self.p_point, mvp)
@@ -325,6 +353,36 @@ class GCodeViewer(QOpenGLWidget):
         self._draw_axes(w, h)
         GL.glBindVertexArray(0)
         GL.glUseProgram(0)
+
+    def _draw_tool(self, mvp, head) -> bool:
+        """Draw the tool's parts with their tip at ``head``; False if there is nothing to draw."""
+        if self._tool_dirty:
+            self._tool_dirty = False
+            for part, mesh in self.m_tool_parts.items():
+                solid = self.tool_solids.get(part)
+                mesh.upload(np.zeros((0, 3), np.float32) if solid is None else np.asarray(solid, np.float32).reshape(-1, 3))
+        parts = [(self.m_tool_parts[part], self.tool_style[part]) for part, *_ in shaders.TOOL_PARTS
+                 if part in self.tool_style and self.m_tool_parts[part].count]
+        if not parts:
+            return False
+        cam, p = self.camera, self.p_lit
+        GL.glUseProgram(p)
+        GL.glUniformMatrix4fv(self._u(p, 'uMVP'), 1, GL.GL_TRUE, mvp)
+        GL.glUniform3fv(self._u(p, 'uEye'), 1, cam.eye().astype(np.float32))
+        GL.glUniform3fv(self._u(p, 'uViewDir'), 1, cam.view_dir().astype(np.float32))
+        GL.glUniform1i(self._u(p, 'uOrtho'), int(cam.ortho))
+        GL.glUniform3fv(self._u(p, 'uOffset'), 1, np.asarray(head, np.float32))
+        GL.glEnable(GL.GL_BLEND)
+        GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA)
+        # Outward faces only: seen through a see-through part, its far side would streak the near one.
+        GL.glEnable(GL.GL_CULL_FACE)
+        GL.glCullFace(GL.GL_BACK)
+        for mesh, color in parts:
+            GL.glUniform4f(self._u(p, 'uColor'), *color)
+            mesh.draw(GL.GL_TRIANGLES)
+        GL.glDisable(GL.GL_CULL_FACE)
+        GL.glDisable(GL.GL_BLEND)
+        return True
 
     def _draw_plane(self, mvp):
         lo, hi = self._bounds

@@ -1,6 +1,9 @@
 """Shared settings constants and declarative tables."""
 from __future__ import annotations
+import re
 from gcodeproducer.core.parameters.param import Param
+
+COLOR_PATTERN = re.compile(r'#[0-9a-f]{6}')
 
 SCHEMA = [
     Param("fdm_min_segment_length", "float", 0.2, min=0, max=5, unit="mm", decimals=3, group="FDM paths",
@@ -76,7 +79,32 @@ SCHEMA = [
     Param("default_overcut", "float", 0.0, min=0, max=1000, unit="mm", group="Default operation settings",
           label="Overcut",
           help="Initial overcut for new Pocket and 3D Pocket operations."),
+    Param("preview_show_tool", "bool", True, group="Preview: tool and spindle", label="Show the tool",
+          help="CAM Preview: draw the cutter at the playback position, from the tool's diameter, type, Flute "
+               "length and Stickout length. Without a Stickout length only the flute length is drawn. Needs "
+               "Show > Tool head."),
+    Param("preview_show_chuck", "bool", True, group="Preview: tool and spindle", label="Show the spindle chuck",
+          help="CAM Preview: draw the chuck as a cylinder of the machine's Chuck diameter, its face a tool "
+               "stickout above the tip and Chuck stickout tall. Not drawn while the machine has no Chuck "
+               "diameter or the tool no Stickout length: its position would be a guess."),
+    Param("preview_flute_color", "color", "#e8c547", group="Preview: tool and spindle", label="Flute length colour",
+          help="Colour of the cutting length of the tool."),
+    Param("preview_stickout_color", "color", "#9aa3ad", group="Preview: tool and spindle", label="Stickout colour",
+          help="Colour of the tool between its flute length and the chuck's face."),
+    Param("preview_chuck_color", "color", "#4f6fa8", group="Preview: tool and spindle", label="Spindle colour",
+          help="Colour of the spindle chuck."),
+    Param("preview_tool_transparency", "float", 25., min=0, max=95, unit="%", decimals=0, step=5,
+          group="Preview: tool and spindle", label="Tool transparency",
+          help="0 % draws the tool solid; higher values let the toolpath and material show through it."),
+    Param("preview_chuck_transparency", "float", 55., min=0, max=95, unit="%", decimals=0, step=5,
+          group="Preview: tool and spindle", label="Spindle transparency",
+          help="0 % draws the chuck solid; higher values let the toolpath and material show through it."),
 ]
+
+# Preferences that only change how the Preview is drawn: changing them does not make the G-code out of date.
+DISPLAY_ONLY = ("preview_show_tool", "preview_show_chuck", "preview_flute_color", "preview_stickout_color",
+                "preview_chuck_color", "preview_tool_transparency", "preview_chuck_transparency",
+                "highlight_conflicts")
 
 MESSAGES = {
     "cam_warnings": "CAM material / engagement warnings after generation",

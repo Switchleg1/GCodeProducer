@@ -6,7 +6,7 @@ output, so they travel inside ``Job.preferences``.
 """
 from __future__ import annotations
 
-from gcodeproducer.core.settings.settings_constants import SCHEMA, MESSAGES, DEFAULTS
+from gcodeproducer.core.settings.settings_constants import SCHEMA, MESSAGES, DEFAULTS, COLOR_PATTERN
 import json
 from pathlib import Path
 from gcodeproducer.core.libraries.schemas import default_root
@@ -68,6 +68,9 @@ def validated(data: dict) -> dict:
                 out[p.name] = p.coerce(v)
             except (TypeError, ValueError):
                 out[p.name] = p.default
+        elif p.type == "color":
+            text = str(v).strip().lower()
+            out[p.name] = text if COLOR_PATTERN.fullmatch(text) else p.default
         else:
             out[p.name] = v
     return out

@@ -49,6 +49,7 @@ def simulate_material(job,program,log=None,*,sim=None):
     profiles = {}
     plane, incremental_centres = 'G17', True
     floors, tip_levels = set(), set()
+    rows = []     # every cutting sweep in order, for the material at the playback position (LiveMaterial)
     def snapshot(label):
         if detail is None:
             positions = state.surface()
@@ -110,6 +111,16 @@ def simulate_material(job,program,log=None,*,sim=None):
             # rounded to 0.001 mm and its collinear sub-moves merged. Removing a hair wider keeps a
             # grid cell at the very edge of a cut from standing here when the planner cut it.
             state.cut(a,b,radius+CLEARANCE_MARGIN)
+        if ((arc or sim.motion_cmd[i]=='G1') and spindle and line.feature in intended and line.op
+                and min(a[2],b[2]) < stock.top):
+            key = tool.get('type','endmill'),radius,tool.get('vangle',0)
+            if key not in profiles: profiles[key] = profile(tool,radius)
+            chords = [(a,b,0.)] if not arc else (arc_segments(a,b,line.params,sim.motion_cmd[i]=='G2',sim.scale[i])
+                                                  if plane=='G17' and incremental_centres else None)
+            for start,end,error in chords or ():
+                for h,r in profiles[key] or [(0.,radius)]:
+                    if r > error:
+                        rows.append((i,*start[:2],start[2]+h,*end[:2],end[2]+h,r-error+CLEARANCE_MARGIN))
         if (detail is not None and (arc or sim.motion_cmd[i]=='G1') and spindle and line.feature in intended
                 and line.op and min(a[2],b[2]) < stock.top):
             key = tool.get('type','endmill'),radius,tool.get('vangle',0)
@@ -128,5 +139,10 @@ def simulate_material(job,program,log=None,*,sim=None):
                     detail.cut((*start[:2],start[2]+h),(*end[:2],end[2]+h),r-error)
                     (floors if start[2]==end[2] else tip_levels).add(float(zmin))
     if last_op is not None:snapshot(last_op)
+    from .live_material import LiveMaterial
+    from .cam_constants import LIVE_MAX_CELLS
+    from gcodeproducer.core.settings.preferences import pref
+    job.material_live = LiveMaterial(stock,pref(job,'stock_resolution'),min(pref(job,'stock_max_cells'),LIVE_MAX_CELLS),state.tabs,
+                                     np.asarray(rows,np.float64).reshape(-1,8)).prepare()
     if log:log(f"  current material: {state.nx} x {state.ny} cells, {state.resolution:g} mm, {len(snapshots)-1} operation outputs")
     return warnings,snapshots

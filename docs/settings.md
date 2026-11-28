@@ -118,6 +118,25 @@ cell) trigger a warning because sub-cell contacts can be missed. Finer grids
 are slower and use more memory: a 300 × 300 mm blank at 0.1 mm is 9 million
 cells and is coarsened by the default cell limit. Raise the limit knowingly.
 
+## Preview: tool and spindle
+
+How the tool is drawn at the playback position in CAM Preview (see
+[the GUI guide](gui.md)). These only change the picture: changing them does
+not make the generated G-code out of date.
+
+| Setting | Default | Effect |
+|---|---|---|
+| Show the tool | on | Draw the cutter (flute length and stickout). Off: the plain marker. |
+| Show the spindle chuck | on | Draw the chuck. Needs the machine's Chuck diameter and the tool's Stickout length. |
+| Flute length colour | `#e8c547` | The cutting length. |
+| Stickout colour | `#9aa3ad` | The tool between its flute length and the chuck's face. |
+| Spindle colour | `#4f6fa8` | The chuck. |
+| Tool transparency | 25 % | 0 % solid, up to 95 %. Applies to the flute length and the stickout. |
+| Spindle transparency | 55 % | 0 % solid, up to 95 %. |
+
+A colour is chosen with the button showing it. **Show → Tool head** in the
+View panel still switches the whole tool (or the marker) on and off.
+
 ## Conflict and collision colouring
 
 - **Conflict** (yellow): cut segments inside a path that the planner could not

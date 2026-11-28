@@ -206,6 +206,42 @@ out vec4 frag;
 void main() { frag = uColor; }
 """
 
+# A solid lit from the camera, its facets shaded from the surface itself (no normals stored): the
+# tool and chuck drawn at the playback position.
+LIT_VS = """
+#version 330 core
+layout(location = 0) in vec3 aPos;
+uniform mat4 uMVP;
+uniform vec3 uOffset;
+out vec3 vWorld;
+void main() {
+    vWorld = aPos + uOffset;
+    gl_Position = uMVP * vec4(vWorld, 1.0);
+}
+"""
+
+LIT_FS = """
+#version 330 core
+in vec3 vWorld;
+uniform vec4 uColor;
+uniform vec3 uEye;
+uniform vec3 uViewDir;
+uniform int uOrtho;
+out vec4 frag;
+void main() {
+    vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    vec3 V = (uOrtho == 1) ? -uViewDir : normalize(uEye - vWorld);
+    float facing = abs(dot(n, V));
+    frag = vec4(uColor.rgb * (0.35 + 0.65 * facing), uColor.a);
+}
+"""
+
+# Parts of the tool drawn at the playback position: (solid, colour preference, transparency preference,
+# preference that switches it on), drawn in this order (furthest from the tip first).
+TOOL_PARTS = (("chuck", "preview_chuck_color", "preview_chuck_transparency", "preview_show_chuck"),
+              ("stickout", "preview_stickout_color", "preview_tool_transparency", "preview_show_tool"),
+              ("flute", "preview_flute_color", "preview_tool_transparency", "preview_show_tool"))
+
 MESH_VS = """
 #version 330 core
 layout(location = 0) in vec3 aPos;

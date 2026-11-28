@@ -13,7 +13,9 @@ Window layout:
 """
 from __future__ import annotations
 
-from .application_constants import SHOW_OPTIONS, ROTATION_BUTTONS, ACTION_BUTTON_HEIGHT, ACTION_BUTTON_STRETCH
+from .application_constants import (SHOW_OPTIONS, ROTATION_BUTTONS, ACTION_BUTTON_HEIGHT, ACTION_BUTTON_STRETCH,
+                                    LIVE_MATERIAL_INTERVAL_MS)
+from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY
 from gcodeproducer.gui.application.application_constants import MODEL_FILTER, WORK_SESSION_FILTER, WORK_SESSION_KEY
 from gcodeproducer.gui.application.application_constants import (WORKFLOW_CHOICES, TWO_SIDED_CHOICE, SIDE_CHOICES,
                                                                  FLIP_CHOICES)
@@ -126,6 +128,14 @@ class MainWindow(QMainWindow):
         self._filament_mm = 0.0
         self.cam_warnings = []
         self.material_results = []
+        self.material_live = None        # LiveMaterial of the last slice: the material at any program line
+        self.preview_tools = None        # tools by layer for the tool drawn at the playback position
+        self._tool_shown = None
+        self._live_head = None
+        self._live_timer = QTimer(self)
+        self._live_timer.setSingleShot(True)
+        self._live_timer.setInterval(LIVE_MATERIAL_INTERVAL_MS)
+        self._live_timer.timeout.connect(self._update_live_material)
         self.compute = ComputeService(self)  # slicing etc. run in a separate process
         self.compute.log.connect(self._on_compute_log)
         self.compute.progressed.connect(self._on_compute_progress)
@@ -223,6 +233,7 @@ class MainWindow(QMainWindow):
 
         # ---- preview page: sliced tool path
         self.viewer = GCodeViewer(self.camera, self.state, "")
+        self.viewer.set_tool_style(self.preferences)
         self.viewer.glError.connect(lambda m: self.notify("opengl", "error", "OpenGL", m))
         self.viewer.lineSelected.connect(self._on_viewer_pick)
 
@@ -241,7 +252,7 @@ class MainWindow(QMainWindow):
         from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
         self.playback = PlaybackBar()
         self.playback.cursorChanged.connect(self._on_cursor)
-        self.playback.headChanged.connect(self.viewer.set_playback_head)
+        self.playback.headChanged.connect(self._on_head)
         self.playback.layersChanged.connect(self._on_layers)
         self.line_slider = self.playback.layer_line_slider       # position within the top layer
         self.single_layer = self.playback.single_layer
@@ -791,11 +802,13 @@ class MainWindow(QMainWindow):
         dlg = SettingsDialog(self.preferences, self)
         if dlg.exec():
             new = dlg.result_values()
-            changed = new != self.preferences
+            changed = any(new.get(key) != self.preferences.get(key) for key in new
+                          if key not in DISPLAY_ONLY and key != "messages")
             fdm_changed = any(new.get(key) != self.preferences.get(key) for key in
                               ('fdm_travel_simplification', 'fdm_min_segment_length', 'fdm_max_deviation'))
             self.preferences = new
             self.cam_editor.defaults = new
+            self.viewer.set_tool_style(new)
             try:
                 app_settings.save(new, self.libset.root)
             except OSError as exc:
@@ -2123,6 +2136,10 @@ class MainWindow(QMainWindow):
 
     def _reset_material_outputs(self):
         self.material_results=[]
+        self.material_live=None
+        self.preview_tools=None
+        self._tool_shown=None
+        self.viewer.set_tool_solids(None)
         self.material_output.blockSignals(True)
         self.material_output.clear()
         self.material_output.addItem("No calculated material output")
@@ -2141,6 +2158,12 @@ class MainWindow(QMainWindow):
             self.viewer.set_material_surface(None)
             return
         result=self.material_results[index]
+        if result.get("live"):
+            # The material as it stands where the playback is: follows the cursor from here on.
+            self.layer_slider.setEnabled(True);self.playback.setEnabled(True)
+            self._update_live_material()
+            self.viewer.set_info(f"{result['label']} \u2022 material grid {result['resolution']:.3f} mm")
+            return
         self.viewer.set_material_surface(result["positions"])
         last=result["last_layer"]
         if self.program is not None:
@@ -2374,14 +2397,21 @@ class MainWindow(QMainWindow):
         self.stale = False
         self.set_mode("preview")
         self._setup_layers()
-        self.material_results=out.get("material_results",[])
+        self.material_results=list(out.get("material_results") or [])
+        self.material_live=out.get("material_live")
+        self.preview_tools=out.get("preview_tools")
+        self._tool_shown=None
+        if self.material_live is not None and self.material_results:
+            self.material_results.insert(0,{"label":"At the playback position","live":True,"last_layer":-1,
+                                            "resolution":self.material_results[0]["resolution"]})
         self.material_output.blockSignals(True)
         self.material_output.clear()
         for result in self.material_results:self.material_output.addItem(result["label"])
         if not self.material_results:self.material_output.addItem("No calculated material output")
-        self.material_output.setCurrentIndex(max(0,len(self.material_results)-1))
+        self.material_output.setCurrentIndex(0 if self.material_live is not None else max(0,len(self.material_results)-1))
         self.material_output.setEnabled(bool(self.material_results))
         self.material_output.blockSignals(False)
+        self._show_tool_at(self.playback.cursor if self.program is not None else -1)
         self._on_material_output(self.material_output.currentIndex())
         self._refresh_feature_list()
         self._update_stats()
@@ -2472,8 +2502,41 @@ class MainWindow(QMainWindow):
             self.layer_lbl.setText(f"{high + 1} / {self.program.num_layers}" + (f"\nZ {z:.2f}" if z is not None else ""))
         st.changed.emit("view")
 
+    def _live_material_shown(self):
+        index = self.material_output.currentIndex()
+        return (self.material_live is not None and 0 <= index < len(self.material_results)
+                and bool(self.material_results[index].get("live")))
+
+    def _update_live_material(self):
+        """Show the material as it stands at the playback cursor (and as far along the next move as the tool is)."""
+        if not self._live_material_shown() or self.program is None:
+            return
+        if self.material_live.seek(self.playback.cursor, self._live_head) or self.viewer.material_positions is None:
+            self.viewer.set_material_surface(self.material_live.surface())
+
+    def _on_head(self, xyz):
+        self.viewer.set_playback_head(xyz)
+        self._live_head = xyz
+        if self._live_material_shown() and not self._live_timer.isActive():
+            self._live_timer.start()
+
+    def _show_tool_at(self, line):
+        """Give the viewer the tool that cuts ``line`` (CAM), or none."""
+        tool = None
+        if self.preview_tools and self.program is not None and 0 <= line < len(self.program.lines):
+            tool = self.preview_tools["layers"].get(self.program.lines[line].layer) or self.preview_tools["fallback"]
+        key = None if tool is None else tuple(sorted((k, str(v)) for k, v in tool.items()))
+        if key == self._tool_shown:
+            return
+        self._tool_shown = key
+        from gcodeproducer.core.cam.preview_tool import tool_solids
+        self.viewer.set_tool_solids(None if tool is None else tool_solids(tool, self.preview_tools["chuck"]))
+
     def _on_cursor(self, line):
         self.viewer.set_cursor(line)
+        self._show_tool_at(line)
+        if self._live_material_shown() and not self._live_timer.isActive():
+            self._live_timer.start()
         self.text_panel.show_line(line)
         self._update_status(line)
 

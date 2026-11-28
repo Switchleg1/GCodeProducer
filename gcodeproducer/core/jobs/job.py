@@ -22,6 +22,7 @@ class Job:
     preferences: dict = field(default_factory=dict) # global application preferences (core.app_settings)
     layers: list = field(default_factory=list)      # list[Layer]
     material_results: list = field(default_factory=list)  # operation output surfaces from progressive stock simulation
+    material_live: object = None                     # core.cam.live_material.LiveMaterial: material at any program line
     warnings: list = field(default_factory=list)   # advisory CAM stock safety findings
     program: object = None                          # GCodeProgram once emitted
     plate_models: list = field(default_factory=list)   # independently placed source instances

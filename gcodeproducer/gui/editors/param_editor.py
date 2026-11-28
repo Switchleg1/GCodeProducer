@@ -22,7 +22,7 @@ from gcodeproducer.core.parameters.param import Param
 from .section import Section
 from .editors_constants import SECTION_BODY_MARGINS
 from gcodeproducer.core.parameters.resolution import resolve_params
-from gcodeproducer.gui.controls import IntegerBox, NumberBox
+from gcodeproducer.gui.controls import ColorButton, IntegerBox, NumberBox
 
 class ParamEditor(QWidget):
     """Builds a form from a list of :class:`Param` and edits a value dict."""
@@ -181,6 +181,12 @@ class ParamEditor(QWidget):
             return co
         if p.type == "multi":
             return self._make_multi(p, v)
+        if p.type == "color":
+            button = ColorButton(v or p.default, tooltip=p.help)
+            button.colorChanged.connect(lambda val, n=p.name: self._set(n, val))
+            self._widgets[p.name] = button
+            self._setters[p.name] = button.setColor
+            return button
         if p.type == "gcode":
             from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
             # an empty stored value means 'the default': show the default text to edit

@@ -1005,13 +1005,37 @@ def test_cam_material_output_and_unlock_controls(win,cube_stl,app,monkeypatch):
         app.processEvents();time.sleep(.01)
     assert win._worker is None and win.program is not None
     assert win.material_results and win.material_output.isEnabled()
-    assert win.material_output.count()==2
-    win.material_output.setCurrentIndex(0)
+    # The material at the playback position comes first and is what is shown after slicing.
+    assert win.material_output.count()==3 and win.material_output.currentIndex()==0
+    assert win.material_output.itemText(0)=="At the playback position" and win.material_live is not None
+    live=win.material_live
+    end=np.asarray(win.viewer.material_positions).copy()
+    assert len(end)
+    first=int(live.lines[0])
+    win.playback.set_cursor(first-1)
+    win._update_live_material()
+    whole=np.asarray(win.viewer.material_positions)
+    assert np.all(live.heights==win.cam_editor.setup.stock.top)        # nothing cut yet at that line
+    assert whole.shape!=end.shape or not np.array_equal(whole,end)
+    win.playback.set_cursor(len(win.program.lines)-1)
+    win._update_live_material()
+    assert np.array_equal(np.asarray(win.viewer.material_positions),end)
+    # The tool of the line under the cursor is given to the viewer; the library tool has a stickout.
+    assert set(win.viewer.tool_solids)=={"flute","stickout"}           # no chuck diameter on the machine: no chuck
+    assert set(win.viewer.tool_style)=={"flute","stickout","chuck"}
+    win.viewer.set_tool_style({**win.preferences,"preview_show_chuck":False,"preview_tool_transparency":40,
+                               "preview_flute_color":"#ff0000"})
+    assert set(win.viewer.tool_style)=={"flute","stickout"}
+    assert win.viewer.tool_style["flute"]==pytest.approx((1.,0.,0.,.6))
+    win.viewer.set_tool_style(win.preferences)
+    win.material_output.setCurrentIndex(1)
     assert win.state.layer_min>win.state.layer_max>=0  # empty, not GL's -1/unlimited sentinel
     assert win.viewer.cursor==-1 and not win.layer_slider.isEnabled()
-    win.material_output.setCurrentIndex(1)
+    win.material_output.setCurrentIndex(2)
     assert win.layer_slider.isEnabled()
-    assert win.viewer.material_positions is win.material_results[1]["positions"]
+    assert win.viewer.material_positions is win.material_results[2]["positions"]
+    win.material_output.setCurrentIndex(0)
+    assert win.layer_slider.isEnabled() and win.playback.isEnabled()
     win.show_material_cb.setChecked(False)
     assert not win.state.show_material and not win.model_viewer.show_material
     value.setValue(1300)

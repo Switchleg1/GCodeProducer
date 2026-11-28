@@ -176,8 +176,22 @@ no opaque surface hiding the negative-Z part; the stock outline is amber.
 Preview displays generated moves and, in CAM, the selected calculated material
 output. The outline remains the original blank; translucent surfaces show the
 height-field result after the chosen operation. **Show → Material** defaults
-on and **Calculated operation output** selects Initial material or each
+on and **Calculated operation output** selects the material at the playback
+position (the default: it follows the cursor), Initial material or each
 completed process. These are approximate 2.5D results, not physical simulation.
+
+With **Show → Tool head** on, CAM Preview draws the tool at the playback
+position instead of a marker: its cutting end (flat, ball or V) to the tool's
+Flute length, the rest of the tool up to its Stickout length, and the spindle
+chuck as a cylinder of the machine's Chuck diameter standing on the chuck's
+face, Chuck stickout tall (as tall as it is wide where that is 0). Only
+entered dimensions are drawn: a tool without a Stickout length shows its flute
+length alone, and the chuck is not drawn without a Chuck diameter and a
+Stickout length, because its position would be a guess. The tool is the one
+of the operation the cursor's line belongs to. Switches, colours and
+transparency are in [global settings](settings.md#preview-tool-and-spindle).
+The drawing is for looking at; reach and chuck checks are made when slicing
+([tool reach](cam/operations.md)).
 See [material state and leads](cam/material-state-and-leads.md).
 
 ![Toolpath preview](pictures/preview.jpg)
