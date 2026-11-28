@@ -6,8 +6,8 @@ These are tree operations (`core.cam.Operation`), not independent pipeline
 stage presets. They share a tool group, selection system, start/end depth
 sources and execution order. Geometry is generated from the placed STL;
 cutting faces must be horizontal and selected edge chains constant-Z, except
-for model-limited Pocket and Contour, which accept sloped boundaries and are
-then limited by the model surface; see [3-axis surface operations](3d-operations.md).
+for Pocket with *Limit by the model surface* checked and Contour, which accept sloped boundaries and are
+then limited by the model surface; see [Operations limited by the model surface](surface-operations.md).
 [Drawn reference outlines](reference-geometry.md) are also selectable constant-Z
 boundaries, or can be retained as per-selection height-only references.
 
@@ -298,7 +298,7 @@ for any Pocket. Material above a lower selected Start is cleared first.
 **Follow the surface within each depth** is shown only with the box checked.
 Unchecked, the Pocket needs a flat selection and cuts it to End Z whatever the
 model is. Full description:
-[Pocket limited by the model surface](3d-operations.md#pocket-limited-by-the-model-surface).
+[Pocket limited by the model surface](surface-operations.md#pocket-limited-by-the-model-surface).
 
 ## Cutting strategy
 
@@ -312,7 +312,7 @@ The operation's **Cutting strategy** field has operation-specific choices:
 
 X/Y means the cutting-line axis in CAM work coordinates. The **cutting
 direction** (the machine's, or the operation's with *Unlock cutting
-direction*) decides how raster lines are cut, for Pocket and 3D
+direction*) decides how raster lines are cut, for Pocket and
 Contour alike:
 
 - **Meander**: the lines are cut alternately one way and the other, each
@@ -373,10 +373,9 @@ Across a square corner the contours are 1.41 stepovers apart, so above a
 70 % stepover a round cutter leaves a pip between corners; the Stepover field
 turns orange there. Mini Yoda replay (4 mm cutter, 40 %, 0.6 mm depths, climb,
 9 depths): 2,336 s lifting (20-21 entries a depth), 2,114 s staying down
-(1-2). A saved Contour whose strategy reads `contour` is an old joined
-raster and still opens as Raster lines X; this strategy is stored as
-`wall_parallel`. (0.2.88 set the contours off from the model's outline at
-each depth instead; that was not what was asked for and is gone.)
+(1-2). The strategy is stored as `wall_parallel`. (0.2.88 set the contours
+off from the model's outline at each depth instead; that was not what was
+asked for and is gone.)
 
 **Contour: Spiral from the centre** (0.2.70). One spiral per depth, starting
 at the centre of the area's bounds and growing by the stepover each turn,
@@ -413,12 +412,10 @@ Historical captures (the clearing menu predates Adaptive clearing):
 
 ![Contour strategy choices](../pictures/cam-cutting-strategy-contour.png)
 
-Old saved clearing `raster` strategies reopen as **Raster lines Y**, preserving
-the old scan-line axis. Old Contour `meander`/`contour`/`raster` strategies
-reopen as **Raster lines X** with the cutting direction unlocked and set to
-**Meander** (when it was inheriting the machine's), so they are still cut both
-ways. (The old Meander strategy ran along the area's longer side; choose Raster
-lines Y if that was Y.)
+Saved operations whose strategy this version does not have (the old `raster`,
+`trochoidal` or `meander` names, or a Contour saved as `contour`) are not
+converted: since 0.2.93 such an operation is left out when the setup opens and
+the log names it. Recreate it with one of the choices above.
 
 ## Profile
 
@@ -446,7 +443,7 @@ A V-bit label and V angle do not calculate carving depth or width; this is
 line-following, not variable-depth V-carving. Not implemented: text/font
 import, projected curves over 3D surfaces, variable-Z engraving.
 
-![Profile side offers Outside and Inside](../pictures/cam-profile-side-choices.png)
+![Profile side choices (earlier capture: Outside and Inside, before Middle was added)](../pictures/cam-profile-side-choices.png)
 
 The outside/inside meaning is based on loop nesting/material, not merely
 clockwise versus counterclockwise input. Multiple selected cube edges can
@@ -501,16 +498,18 @@ controller-specific peck cycles or exact analytic hole selection from STEP.
 
 ## Contour
 
-**Purpose:** surface-following clearing in depth-limited bands. Parallel zigzag
-lines follow the highest model point under the cutter plus stock to leave,
-clamped upward to each successive depth floor before reaching the final surface.
+**Purpose:** surface-following clearing in depth-limited bands (formerly *3D
+Contour*). Its paths (wall-parallel contours, raster lines along X or Y, or a
+spiral from the centre; see [Cutting strategy](#cutting-strategy)) follow the
+highest model point under the cutter plus stock to leave, clamped upward to
+each successive depth floor before reaching the final surface.
 
-Stepover sets raster spacing; depth of cut sets the vertical increment and is
+Stepover sets the spacing of the contours, lines or spiral turns; depth of cut sets the vertical increment and is
 capped by the tool. Material above a lower selected Start is cleared first.
 Lead-in/out switches are honoured, and current height-field material supplies
 Slot/High/Cut/HSM/Air classification and feed factors on XYZ moves. Clear
 entries do not ramp; a contacting entry ramps when selected. Full description:
-[Contour](3d-operations.md#contour).
+[Contour](surface-operations.md#contour).
 
 ## Output and safety checklist
 

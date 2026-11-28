@@ -103,7 +103,7 @@ The supplied cube is suitable for learning the interface, not a ready-to-run
 machining project. An outside profile through the part needs workholding;
 [holding tabs](cam/holding-tabs.md) and [lead-ins](cam/material-state-and-leads.md)
 are available but are not a qualified fixturing plan. For sloped or contoured
-floors, see [3-axis surface operations](cam/3d-operations.md).
+floors, see [Operations limited by the model surface](cam/surface-operations.md).
 
 ## Updating or troubleshooting
 

@@ -16,9 +16,10 @@ with a desktop interface and command-line tools.
   Ctrl+L aligns a chosen face to the bed or CAM cutting surface.
 - **FDM:** walls, top/bottom shells, sparse infill, skirt/brim, automatic support,
   editable support blocks, and reusable process presets.
-- **CAM:** ordered tool-change trees with Pocket, Profile (outside, inside or along the edge), Drill and Contour
-  operations, plus model-surface-limited model-limited Pocket full-area clearing
-  and depth-limited Contour (surface-following) passes; part/material picking, drawn reference circles/rectangles,
+- **CAM:** ordered tool-change trees with Pocket, Profile (outside, inside or along the edge),
+  Drill and Contour operations: Pocket either cuts the selection straight down or, with
+  *Limit by the model surface*, clears the full reachable area depth by depth; Contour makes
+  depth-limited surface-following passes; part/material picking, drawn reference circles/rectangles/lines,
   geometry-linked depths and wall-parallel, raster, or adaptive clearing,
   machine-default climb/conventional/meander direction, and Slot/High/Cut/HSM feeds.
 - **CAM stock:** editable material/blank properties, margin-based Auto allocation,

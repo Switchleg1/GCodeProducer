@@ -44,12 +44,12 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    subgraph OPS["core/cam/operations/ — one module per kind"]
+    subgraph OPS["core/cam/operations/ — one generator per kind of geometry"]
         direction TB
-        PK["PocketGenerator"]
-        PF["ProfileGenerator"]
+        PK["PocketGenerator<br/>(Pocket, straight down)"]
+        PF["ProfileGenerator<br/>(outside, inside, middle)"]
         DR["DrillGenerator"]
-        WF["model-limited Pocket generator"]
+        WF["SurfacePocketGenerator<br/>(Pocket, limited by the model surface)"]
         CT["ContourGenerator"]
     end
     subgraph PLANNER["core/cam/planner/"]
@@ -67,7 +67,7 @@ flowchart LR
         POL["FeedPolicy"]
         PLAN["MotionPlan<br/>MotionSegment(phase, xyz, condition, rate)"]
     end
-    SEQ -->|"generator_for(kind)"| OPS
+    SEQ -->|"generator_for(op)"| OPS
     OPS -->|"services: material, shadow, tabs, warnings, reach"| CTX
     OPS -->|"planar kinds: paths(), region"| SCH
     SCH --> MAT
@@ -158,7 +158,7 @@ base(phase) = lead/plunge base for approach, plunge, lead_in, lead_out; cut base
 | Entries/exits, links, feeds | `planner/entry_exit_planner.py`, `link_planner.py`, `feed_policy.py` |
 | Records | `planner/motion_segment.py`, `motion_plan.py`, `planner_constants.py` |
 | Kind registry | `operations/__init__.py` (`generator_for`), `operations/operations_constants.py` |
-| Per-kind geometry | `operations/pocket_generator.py`, `profile_generator.py`, `open_path_generator.py`, `drill_generator.py`, `contour_generator.py`, `surface_common.py` |
+| Per-kind geometry | `operations/pocket_generator.py`, `surface_pocket_generator.py` (Pocket with *Limit by the model surface*; `generator_for(op)` picks it from `Operation.limit_by_model`), `profile_generator.py` (outside, inside and middle; formerly also `open_path_generator.py` for Slot and Engrave), `drill_generator.py`, `contour_generator.py`, `surface_common.py` |
 | Serialization, templates, output checks | `stages/cam/cam_emit.py` |
 
 Compatibility: `planning.generate`, `_pocket_paths`, `_drop_air_paths`,

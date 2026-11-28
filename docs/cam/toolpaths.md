@@ -209,17 +209,21 @@ operation-driven setup, the same remaining-material analysis can reverse open
 scan lines when the next uncut side requires it. A scan's label or initial
 ordering alone is not a proof of climb engagement.
 
-Drill has no XY contour handedness. Profile Middle follows selected curves without
-retained-side knowledge; the Pocket/Profile direction control is disabled for
-these operations. Profile Middle still receives estimated engagement/feed factors.
+Drill has no XY contour handedness. Profile side **Middle** follows the selected
+edge itself and cuts the cutter's full width, so there is no retained side: the
+cutting direction only decides which way round a closed edge is followed, and an
+open edge is cut from its first end to its last. Profile Middle still receives
+estimated engagement/feed factors.
 Legacy single-tool CLI profiles inherit a wall-based machine direction without
 the operation removal/engagement plan; they do not claim slot-aware clearing.
 
 ## Existing projects and migration
 
-Older saved setups without a strategy field use the new **Wall-parallel
-contours** default after updating. Legacy `raster` reopens as **Raster lines Y**,
-preserving its previous axis; Raster lines X is also available. Missing cutting-direction fields inherit the machine;
+A saved operation without a strategy field takes its kind's first choice
+(**Wall-parallel contours**). One whose strategy or kind this version does not
+have — old strategy names such as `raster` or `trochoidal`, and the retired
+3D Pocket, 3D Contour, Slot and Engrave kinds — is left out when the setup
+opens, and the log names it (0.2.93, 0.2.94). Missing cutting-direction fields inherit the machine;
 old machine profiles without the new field resolve to Climb. Existing depth
 definitions are retained independently of the new path strategy.
 

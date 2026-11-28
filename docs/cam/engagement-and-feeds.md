@@ -34,7 +34,7 @@ motion strategy is not reversed to force a climb/conventional hand.
 
 Feature colours show the XYZ cutting band; lead moves keep Lead-in/Lead-out
 colours and carry the engagement value/type in metadata. The engagement colour
-mode uses that value. See [surface operations](3d-operations.md#contour).
+mode uses that value. See [surface operations](surface-operations.md#contour).
 
 ## Machine thresholds and modifiers
 

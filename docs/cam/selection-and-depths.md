@@ -292,7 +292,7 @@ is still semantically correct after remeshing or replacing a model.
 - **Horizontal face / constant-Z edges required:** selected cutting geometry
   does not satisfy the restrictions of Pocket, Profile or Drill. Sloped
   edges are valid boundaries for model-limited Pocket and Contour
-  ([3D operations](3d-operations.md)).
+  ([Operations limited by the model surface](surface-operations.md)).
 - **Reference no longer exists:** geometry topology/indices no longer match;
   reselect rather than guessing another index.
 - **Depth has no geometry reference:** use a real pick or choose another source.

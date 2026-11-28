@@ -74,12 +74,13 @@ works. CPU tests passing does not validate your graphics driver.
 - **Horizontal/constant-Z error:** Profile and Drill require
   horizontal faces or constant-Z edge chains, as does Pocket. Model-limited Pocket and
   Contour accept sloped edges and stop at the model surface instead; see
-  [3D operations](cam/3d-operations.md). A height reference may be nonhorizontal.
+  [Operations limited by the model surface](cam/surface-operations.md). A height reference may be nonhorizontal.
 - **Pocket cut a flat floor through a contoured bottom:** the selected rim is
-  level, so the Pocket used End Z everywhere. Use **model-limited Pocket** to clear
-  the full reachable region in depth-limited bands down to the model surface.
-- **Staircase left on a slope:** expected after level roughing. Finish with 3D
-  model-limited Pocket (steep) or Contour (shallow), or reduce the depth of cut.
+  level and **Limit by the model surface** was unchecked, so the Pocket used End Z
+  everywhere. Check **Limit by the model surface** to clear the full reachable region in depth-limited bands down to the model surface.
+- **Staircase left on a slope:** expected after level roughing. Tick **Follow the
+  surface within each depth** on the model-limited Pocket, finish with Contour, or
+  reduce the depth of cut.
 - **"No machinable paths between the selection and the model surface":** End Z
   is not below the surface (a flat selection gives Start = End) or the cutter
   does not fit. Link End Z to a lower edge/face.
@@ -138,8 +139,8 @@ generic template, not a verified machine post. See [templates](gcode-templates.m
 
 One STL model at a time; minimal contour/offset/raster geometry; no guarantee
 for nonmanifold/self-intersecting/thin geometry; no general CAD/STEP support;
-3D CAM limited to flat-cutter full-area level roughing and
-depth-limited surface-following passes (no rest machining, ball-nose compensation or 4/5-axis);
+3-axis CAM limited to flat-cutter full-area level roughing (Pocket limited by the model surface) and
+depth-limited surface-following Contour passes (no rest machining, ball-nose compensation or 4/5-axis);
 no general collision certification. Advanced
 pipeline editing and custom G-code can invalidate otherwise sensible defaults.
 Report reproducible issues with a small model and sanitized settings.

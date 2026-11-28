@@ -2,9 +2,9 @@
 
 # Operations limited by the model surface: Pocket and Contour
 
-Since 0.2.93 there is one **Pocket** and one **Contour**. The former *3D
-Pocket* is Pocket with **Limit by the model surface** checked; the former *3D
-Contour* is simply Contour. Saved operations of the two old kinds are not
+Since 0.2.93 there is one **Pocket** and one **Contour**. What was called
+*3D Pocket* is Pocket with **Limit by the model surface** checked; what was
+called *3D Contour* is simply Contour. Saved operations of the two old kinds are not
 converted: they are left out when a setup is opened, and the log names them.
 Recreate them (the stock, tabs, reference geometry and the other operations
 are kept).
@@ -60,7 +60,7 @@ reachable area changes with depth, so surface operations do not use
 
 **Full-area surface-limited clearing.**
 
-![model-limited Pocket clearing in depth bands](../pictures/cam-3d-pocket-clearing.png)
+![model-limited Pocket clearing in depth bands](../pictures/cam-model-pocket-clearing.png)
 
 At each depth, model-limited Pocket subtracts the XY shadow of all model material above
 that depth from the selected area. It then clears the **whole remaining
@@ -172,7 +172,7 @@ uncleared stock.
   selection reaches the edge of the blank, the cutter's edge goes to that edge
   plus **Material boundary**: 0 touches it, −1 leaves 1 mm of material, +1
   passes 1 mm beyond.
-- **Stepover:** raster spacing as a percentage of cutter diameter.
+- **Stepover:** the spacing of the contours, lines or spiral turns, as a percentage of cutter diameter.
 - **Cutting strategy:** **Wall-parallel contours** (in the shape of the area's walls, growing from its centre
   outwards), **Raster lines X**, **Raster lines Y** or **Spiral from
   the centre** (see [Cutting strategy](operations.md#cutting-strategy)). Raster: Every line
@@ -180,11 +180,15 @@ uncleared stock.
   to the depth of the current pass, without lifting or stopping along it. The
   lines are cut in order across the area, never reordered or skipped. See [Cutting strategy](operations.md#cutting-strategy).
 - **Cutting direction** (the machine's, or *Unlock cutting direction*):
-  **Meander** cuts the lines both ways, stepping over at the end of each.
-  **Climb** / **Conventional** cut every line one way, lifting at its end and
-  going back to the start of the next line. With **Stay down between
-  contours** checked (off by default here) the cutter instead comes back
-  along the line just cut and steps over without lifting.
+  for raster lines, **Meander** cuts the lines both ways, stepping over at the
+  end of each; **Climb** / **Conventional** cut every line one way, lifting at
+  its end and going back to the start of the next line. With **Stay down
+  between contours** checked (off by default here) the cutter instead comes
+  back along the line just cut and steps over without lifting. Wall-parallel
+  contours and the spiral cannot alternate: Climb goes counter-clockwise,
+  Conventional clockwise, and Meander cuts as Climb; staying down, they step
+  across to the next contour (or walk the edge of the area, for the spiral)
+  instead of lifting. See [Cutting strategy](operations.md#cutting-strategy).
 - **Surface heights:** the safe-height grid holds one height per cell, which a
   path crossing a slope would follow as a staircase of tiny plunges. Contour
   and model-limited Pocket's *Follow the surface* share one rule (`follow_heights`):
@@ -246,7 +250,9 @@ for the speed/size trade-offs.
 
 ## Limits and safety
 
-These are not adaptive or rest-machining algorithms. Model-limited Pocket uses planar
+Contour is not an adaptive or rest-machining algorithm; a model-limited
+Pocket can use **Adaptive clearing** (see
+[Adaptive clearing](toolpaths.md#adaptive-clearing)). Model-limited Pocket uses planar
 removal history across operations for air removal and engagement; Contour XYZ
 removal updates emitted height-field material but not planar history. Later
 operations therefore cannot assume a Contour pass cleared their planar region.
@@ -257,7 +263,8 @@ do not provide cutter-shape compensation. Preview, grid checks and warnings
 remain approximate; independently verify reach, shanks, holders, fixtures and
 workholding. A warning-free program is not collision certification.
 
-Older captures `cam-3d-pocket-terraces.png`, `cam-3d-pocket-historical.png`,
-`cam-3d-contour.png` and `cam-3d-rough-and-finish.png` predate this change:
-they show the old Pocket toggle, wall-only model-limited Pocket or single-pass Contour,
-and are retained as historical pictures, not current workflow instructions.
+Older captures `cam-model-pocket-terraces.png`, `cam-model-pocket-historical.png`,
+`cam-contour-single-pass.png` and `cam-pocket-then-contour.png` predate this change:
+they show an earlier Pocket toggle, the old wall-only *3D Pocket* or a single-pass
+*3D Contour*, and are retained as historical pictures, not current workflow
+instructions.

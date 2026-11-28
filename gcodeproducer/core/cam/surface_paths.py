@@ -200,7 +200,7 @@ def surface_contours(region, surface, radius, spacing, floor, allowance, log=Non
         raise ValueError(f"Unknown cutting direction '{direction}'")
     step = surface.resolution
     if region.area/spacing/step > SURFACE_MAX_POINTS:
-        raise ValueError("3D contour would need too many surface samples; increase stepover or reduce the area")
+        raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     sign = 1. if direction != "conventional" else -1.
     inward, k = [], 1
     while True:
@@ -284,7 +284,7 @@ def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None,
     reach = math.hypot(maxx-minx, maxy-miny)/2 + spacing
     step = surface.resolution
     if math.pi*reach*reach/spacing/step > SURFACE_MAX_POINTS:
-        raise ValueError("3D contour would need too many surface samples; increase stepover or reduce the area")
+        raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     # Equal steps of arc along r = spacing*angle/2pi: angle = sqrt(4pi*length/spacing).
     count = int(math.ceil(math.pi*reach*reach/spacing/step)) + 1
     angle = np.sqrt(4*math.pi*step*np.arange(count+1)/spacing)
@@ -377,7 +377,7 @@ def surface_raster(region, surface, radius, spacing, floor, allowance, log=None,
     count = max(1, int(math.ceil((hi-lo)/spacing-1e-9)))
     step = surface.resolution
     if 2*(count+1)*(max(maxx-minx, maxy-miny)/step+2) > SURFACE_MAX_POINTS:
-        raise ValueError("3D contour would need too many surface samples; increase stepover or reduce the area")
+        raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     top = ceiling if math.isfinite(ceiling) else None
 
     def sample(a, b):

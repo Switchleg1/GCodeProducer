@@ -85,7 +85,7 @@ entry links), capped by a positive machine max feed. The first full-width
 slot is neutral; later pass direction follows remaining material. Enabled
 contour-constrained leads ramp into the path and exit through calculated
 cleared material; no controller helix is implied. Contour paths are written
-as XYZ feed moves; see [3-axis surface operations](3d-operations.md).
+as XYZ feed moves; see [Operations limited by the model surface](surface-operations.md).
 
 Between tool groups, output retracts to safe Z, stops the spindle (`M5`),
 issues `T… M6`, and restarts the spindle (`M3 S…`). A real controller may need
@@ -138,13 +138,14 @@ if the current blank is no longer suitable.
 
 ## Scope and next topics
 
-Implemented machining is 2.5D from STL-derived topology, plus three 3-axis
-operations limited by the model surface:
+Implemented machining is 2.5D from STL-derived topology, plus 3-axis
+machining limited by the model surface (Pocket with *Limit by the model
+surface* checked, and Contour):
 
-- [model-limited Pocket clearing and depth-limited Contour](3d-operations.md)
+- [Pocket limited by the model surface and depth-limited Contour](surface-operations.md)
 
 - [Geometry selection and linked depths](selection-and-depths.md)
-- [Draw circles and rectangles as reference geometry](reference-geometry.md)
+- [Draw circles, rectangles and lines as reference geometry](reference-geometry.md)
 - [Two-sided machining: Side A, turn the stock over, Side B](two-sided.md)
 - [SFM, chip load, machining materials and axial defaults](cutting-data.md)
 - [Current material, process outputs and lead-in/out](material-state-and-leads.md)
@@ -159,9 +160,10 @@ operations limited by the model surface:
 - [Pipeline architecture: the planner section and operation generators](architecture.md)
 
 Model-owned rectangular holding tabs are implemented, including radius-aware
-path splits and protected-tab travel checks. 3D work is limited to flat-cutter
-full-area level roughing and depth-limited parallel surface-following passes: no
-rest machining, ball/bull-nose compensation, scallop/spiral/adaptive strategies,
+path splits and protected-tab travel checks. 3-axis work is limited to flat-cutter
+full-area level roughing (Pocket limited by the model surface, including Adaptive clearing)
+and depth-limited surface-following Contour passes (wall-parallel, raster or spiral): no
+rest machining, ball/bull-nose compensation, scallop strategies, true 3D adaptive,
 CAD/STEP topology, cutter-holder or fixture simulation is provided. Segmented contour lead ramps and progressive 2.5D
 material outputs/checks are implemented, not a general solid-removal solver. Tool type labels do not implement V-carving
 or ballnose surface compensation. The legacy CLI silhouette profile is a

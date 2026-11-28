@@ -116,8 +116,8 @@ lead-out and the tool retracts straight up. (Pulling sideways away from the
 wall would be the ideal exit; it is not attempted yet.) Zero length requests an automatic lead.
 Drill/one-point paths keep their vertical drilling entry.
 
-Every operation — Pocket, Profile, model-limited Pocket and 3D
-Contour — uses the same entry/exit rules from the shared CAM motion planner
+Every operation — Pocket (flat or limited by the model surface), Profile, Drill
+and Contour — uses the same entry/exit rules from the shared CAM motion planner
 ([architecture](architecture.md)):
 
 - **A lead-in replaces a plunge only when the descent would enter material.**
@@ -130,7 +130,7 @@ Contour — uses the same entry/exit rules from the shared CAM motion planner
   `EntryExitPlanner.entry`): the ramp walks back along the path itself —
   around a closed path (a helix) or back and forth along an open one (a
   zigzag) — descending at the lead-in angle and never below the path, so a
-  flat Pocket contour, a model-limited Pocket path following the surface and a 3D
+  flat Pocket contour, a model-limited Pocket path following the surface and a
   Contour line all enter the same way. Exits (`EntryExitPlanner.exit`) follow
   the already-cut path back by the same rule.
 - **Lead-in** and **Lead-out** are each *Every entry*, *Layer entry* (lead-in
@@ -138,7 +138,7 @@ Contour — uses the same entry/exit rules from the shared CAM motion planner
   or *None* (entries plunge at the plunge feed; exits retract). Files saved
   with the former checkboxes open as *Every entry* (checked) or *None*.
 - Exits follow already-cut geometry only, and are skipped after a path that
-  removed no material. See [Contour leads and engagement](3d-operations.md#contour).
+  removed no material. See [Contour leads and engagement](surface-operations.md#contour).
 
 For each entry (start of a pass, or a path that cannot stay down), the emitter:
 
