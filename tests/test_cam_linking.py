@@ -3,11 +3,11 @@ import pytest
 import numpy as np
 from shapely.geometry import LineString
 
-from gcodeproducer.core.cam_paths import contour_pocket, link_contours, pocket_region
+from gcodeproducer.core.cam.paths import contour_pocket, link_contours, pocket_region
 from gcodeproducer.core.cam import generate
 from gcodeproducer.core.geometry import area
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_cam_paths import circle
 from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
 
@@ -100,7 +100,7 @@ def test_stale_link_endpoint_metadata_forces_retract(libset):
 @pytest.mark.parametrize('short_retracts', [True, False])
 def test_unlinked_paths_travel_at_cut_depth_only_if_enabled(libset, short_retracts):
     from gcodeproducer.core.jobs.path import Path
-    from gcodeproducer.core.sim import simulate
+    from gcodeproducer.core.gcode.simulation import simulate
 
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
@@ -129,7 +129,7 @@ def test_unlinked_paths_travel_at_cut_depth_only_if_enabled(libset, short_retrac
 
 
 def test_later_depth_entries_start_just_above_the_previous_floor(libset):
-    from gcodeproducer.core.sim import simulate
+    from gcodeproducer.core.gcode.simulation import simulate
     mesh=stepped_part()
     job,_=job_for(mesh,[floor_ref(mesh)],libset)
     generate(job,StageContext())
@@ -162,7 +162,7 @@ def test_next_depth_stays_only_when_hybrid_stock_certifies_the_link(libset, monk
             denied.append(z)
         return clear
     monkeypatch.setattr(HybridStock, 'clear_at_depth', check)
-    from gcodeproducer.core.sim import simulate
+    from gcodeproducer.core.gcode.simulation import simulate
     mesh=stepped_part()
     job,op=job_for(mesh,[floor_ref(mesh)],libset)
     op.lead_out_angle=0     # a level lead-out: this checks the links (a climbing exit rises by design)

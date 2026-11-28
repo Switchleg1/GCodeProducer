@@ -131,7 +131,7 @@ def test_material_envelope_can_retain_a_drawn_inner_boundary(libset):
 
 
 def test_reference_pocket_emits_a_complete_program(libset):
-    from gcodeproducer.stages.cam_emit import CAMEmit
+    from gcodeproducer.stages.cam.cam_emit import CAMEmit
     shape=ReferenceShape("circle","center",(0,0),(6,0),z=-2)
     job,op=job_for(stepped_part(),[Reference("drawing",[shape.id])],libset)
     job.cam_setup.reference_shapes=[shape]

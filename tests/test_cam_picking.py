@@ -99,7 +99,7 @@ def test_mouse_selects_material_boundaries_instead_of_part(win, cube_stl, app, m
 def test_mixed_picker_selects_part_and_material_without_switching(win, cube_stl, app, mode):
     import copy
     from gcodeproducer.core.cam import Depth, generate
-    from gcodeproducer.core.session import build_job
+    from gcodeproducer.core.jobs.session import build_job
     from gcodeproducer.stages.base import StageContext
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.open_model(cube_stl)

@@ -3,15 +3,18 @@ import numpy as np
 import pytest
 from shapely.geometry import box
 
-from gcodeproducer.core.cam_material import HeightStock,PlanarStock,simulate_material
-from gcodeproducer.core.cam_leads import ramp,walk
+from gcodeproducer.core.cam.height_stock import HeightStock
+from gcodeproducer.core.cam.planar_stock import PlanarStock
+from gcodeproducer.core.cam.material import simulate_material
+from gcodeproducer.core.cam.leads import ramp, walk
 from gcodeproducer.core.cam import generate,Operation,Depth
-from gcodeproducer.core.stock import Stock
-from gcodeproducer.core.job import Path,Job
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.builder import GCodeBuilder
+from gcodeproducer.core.cam.stock import Stock
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.jobs.job import Job
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import stepped_part,floor_ref,job_for
 
 
@@ -87,7 +90,7 @@ def _on_segments(xy,path,closed):
 
 
 def test_short_closed_contour_helixes_along_itself():
-    from gcodeproducer.core.cam_leads import ramp_entry
+    from gcodeproducer.core.cam.leads import ramp_entry
     circle=np.column_stack((2*np.cos(np.linspace(0,2*np.pi,24,endpoint=False)),2*np.sin(np.linspace(0,2*np.pi,24,endpoint=False))))
     lead,kind=ramp_entry(circle,True,-6,1,0)                     # 7 mm drop needs ~39.7 mm; perimeter ~12.5 mm
     assert kind=="helix" and np.allclose(lead[-1],[circle[0][0],circle[0][1],-6]) and lead[0,2]==1
@@ -99,7 +102,7 @@ def test_short_closed_contour_helixes_along_itself():
 
 
 def test_short_open_path_zigzags_along_itself():
-    from gcodeproducer.core.cam_leads import ramp_entry
+    from gcodeproducer.core.cam.leads import ramp_entry
     slot=np.array([[0.,0.],[3.,0.],[5.,1.]])
     lead,kind=ramp_entry(slot,False,-4,1,0)
     assert kind=="zigzag" and np.allclose(lead[-1],[0,0,-4])
@@ -143,7 +146,7 @@ def test_later_operation_uses_prior_removal_in_engagement(libset):
 
 
 def test_short_section_exit_is_shortened_not_skipped():
-    from gcodeproducer.core.cam_leads import exit_path
+    from gcodeproducer.core.cam.leads import exit_path
     short = np.array([[0.,0.], [1.,0.]])
     out = exit_path(short, False, 3)
     assert out is not None and np.allclose(out, [[1,0], [0,0]])
@@ -151,13 +154,13 @@ def test_short_section_exit_is_shortened_not_skipped():
 
 
 def test_excessive_ramp_never_silently_falls_back_to_plunge():
-    from gcodeproducer.core.cam_leads import ramp_entry
+    from gcodeproducer.core.cam.leads import ramp_entry
     with pytest.raises(ValueError, match="Lead-in would exceed"):
         ramp_entry(np.array([[0.,0.], [.0001,0.]]), False, -10, 1, 0)
 
 
 def test_ramp_length_is_exactly_what_the_slope_needs():
-    from gcodeproducer.core.cam_leads import ramp_entry
+    from gcodeproducer.core.cam.leads import ramp_entry
     square=np.array([[0.,0.],[2.,0.],[2.,2.],[0.,2.]])
     lead,_=ramp_entry(square,True,-3,0,0)
     needed=3/np.tan(np.deg2rad(10))
@@ -167,7 +170,7 @@ def test_ramp_length_is_exactly_what_the_slope_needs():
 def test_entry_depth_check_distinguishes_helix_ramp_from_plunge():
     """A <=10 degree helix beside an uncut wall is side contact, not an uncleared plunge."""
     from gcodeproducer.core.cam import CAMSetup
-    from gcodeproducer.core.cam_leads import ramp_entry
+    from gcodeproducer.core.cam.leads import ramp_entry
     stock=Stock(x=-10,y=-10,width=20,depth=20,height=10)
     tool=Profile("tool","3mm",values={"diameter":3,"max_doc":1})
     job=Job("cam",Profile("machine","mill",workflow="cam"),tools=[tool],cam_setup=CAMSetup(stock=stock))

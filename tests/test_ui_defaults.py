@@ -87,8 +87,8 @@ def test_legacy_gui_module_entry_point_is_preserved(monkeypatch, arguments, expe
 def test_pick_purpose_is_per_reference_and_survives_save(app):
     from PyQt6.QtCore import Qt
     from gcodeproducer.core.cam import CAMSetup, Reference
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     editor = CAMEditor()
     editor.set_tools([Profile("tool", "Test cutter")])
     editor.add_tool(); editor.add_operation()
@@ -112,8 +112,8 @@ def test_pick_purpose_is_per_reference_and_survives_save(app):
 def test_legacy_height_reference_appears_as_unchecked_selection(app):
     from PyQt6.QtCore import Qt
     from gcodeproducer.core.cam import CAMSetup, Depth, Reference
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     editor = CAMEditor()
     editor.set_tools([Profile("tool", "Test cutter")])
     editor.add_tool(); editor.add_operation()
@@ -130,8 +130,8 @@ def test_legacy_height_reference_appears_as_unchecked_selection(app):
 
 
 def test_direction_unlock_is_below_the_feeds_and_preserves_legacy_override(app):
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     editor = CAMEditor()
     editor.set_tools([Profile("tool", "Test cutter")])
     editor.add_tool(); editor.add_operation()
@@ -283,8 +283,8 @@ def test_reference_used_in_operations_cannot_be_deleted(app, monkeypatch):
 def test_3d_operation_kinds_labels_defaults_and_model_surface_option(app):
     from gcodeproducer.core.cam import CAMSetup
     from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     editor = CAMEditor()
     assert [editor.kind.itemText(i) for i in range(editor.kind.count())] == [KIND_LABELS[k] for k in KINDS]
     editor.set_tools([Profile("tool", "Test cutter")])
@@ -350,7 +350,7 @@ def test_section_is_the_shared_collapsible_pane_and_remembers_state(app, monkeyp
 def test_every_pane_in_the_window_uses_the_shared_section(app, tmp_path, monkeypatch):
     monkeypatch.setenv("GCODEPRODUCER_LIBRARY", str(tmp_path / "lib"))
     monkeypatch.setenv("GCODEPRODUCER_SETTINGS", f"pytest_{tmp_path.name}")
-    from gcodeproducer.gui.main_window import MainWindow
+    from gcodeproducer.gui.application.main_window import MainWindow
     from gcodeproducer.gui.editors.section import Section
     win = MainWindow()
     try:
@@ -374,8 +374,8 @@ def test_values_not_used_as_entered_turn_orange_and_say_why(app):
     """Depth of cut capped by the tool, spindle speed and feeds capped by the machine, a lead-in
     percentage that an unlocked lead-in feed makes unused, and a contour stepover over 50 %."""
     from gcodeproducer.core.cam.value_overrides import operation_overrides
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     from gcodeproducer.gui.controls.controls_constants import WARNING_COLOUR
     machine = {"spindle_max": 12000, "max_feed": 1500}             # a CAM machine (any mapping)
     tool = Profile("tool", "Test cutter", values={"diameter": 4., "max_doc": 2., "spindle_rpm": 18000,

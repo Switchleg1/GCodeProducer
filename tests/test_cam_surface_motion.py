@@ -10,7 +10,7 @@ from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.jobs.layer import Layer
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_cam_surface import surface_job, assert_program_clear
 
 

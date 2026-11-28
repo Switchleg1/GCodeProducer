@@ -15,7 +15,7 @@ A stage is a class deriving from :class:`SliceStage`::
             ...                       # read job.mesh / job.layers, append paths
             return "summary text"
 
-Stages run in order and mutate the shared :class:`~gcodeproducer.core.job.Job`.
+Stages run in order and mutate the shared :class:`~gcodeproducer.core.jobs.job.Job`.
 A pipeline for a given workflow only ever runs stages that declare it, so FDM
 stages (perimeters, infill, temperature) never run in a CAM job and vice versa.
 """

@@ -39,7 +39,7 @@ def fresh_window(tmp_path, monkeypatch):
     name = f"pytest_playback_{tmp_path.name}"
     monkeypatch.setenv("GCODEPRODUCER_SETTINGS", name)
     QSettings("GCodeProducer", name).clear()
-    from gcodeproducer.gui.main_window import MainWindow
+    from gcodeproducer.gui.application.main_window import MainWindow
     return MainWindow()
 
 
@@ -246,8 +246,8 @@ def test_action_buttons_share_height_and_split_70_30(app, tmp_path, monkeypatch)
 
 def test_short_cam_clearance_labels_use_available_width(app):
     from PyQt6.QtWidgets import QFormLayout, QWidget, QLabel, QDoubleSpinBox
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     editor = CAMEditor()
     editor.set_tools([Profile('tool', 'Test cutter')])
     editor.add_tool(); editor.add_operation()
@@ -288,8 +288,8 @@ def test_short_cam_clearance_labels_use_available_width(app):
 def test_operation_reference_list_is_full_width_with_actions_under_it(app):
     from PyQt6.QtCore import Qt
     from gcodeproducer.core.cam import Depth, Reference
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.cam_editor import CAMEditor
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
     editor = CAMEditor()
     editor.set_tools([Profile("tool", "Test cutter")])
     editor.add_tool(); editor.add_operation()

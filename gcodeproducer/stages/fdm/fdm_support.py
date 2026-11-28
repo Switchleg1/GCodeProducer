@@ -20,7 +20,8 @@ from __future__ import annotations
 from gcodeproducer.stages.fdm.fdm_constants import FDMSUPPORT_PARAMS
 import numpy as np, gcodeproducer.core.geometry.kernel as geometry, gcodeproducer.core.geometry.infill as infill_gen, gcodeproducer.core.fdm.support as support
 from gcodeproducer.core.jobs.path import Path
-from gcodeproducer.stages.base.api import AUTO, FDM
+from gcodeproducer.core.parameters.parameters_constants import AUTO
+from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

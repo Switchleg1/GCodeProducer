@@ -10,7 +10,7 @@ from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
 
 SLOT = CutCondition(1., "slot", "neutral", .5)

@@ -2,13 +2,13 @@
 import numpy as np
 import pytest
 
-from gcodeproducer.core import app_settings
+import gcodeproducer.core.settings.preferences as app_settings
 from gcodeproducer.core.cam import CAMSetup, Depth, generate
 from gcodeproducer.core.geometry import Mesh
-from gcodeproducer.core.cam_paths import machining_areas
-from gcodeproducer.core.job import Path
+from gcodeproducer.core.cam.paths import machining_areas
+from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
 
 

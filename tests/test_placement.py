@@ -5,8 +5,7 @@ import pytest
 
 from conftest import write_boxes
 from gcodeproducer.core import geometry
-from gcodeproducer.core.placement import (Placement, bed_rect, euler_matrix, fits, matrix_to_euler,
-                                          overhang_faces)
+from gcodeproducer.core.jobs.placement import Placement, bed_rect, euler_matrix, fits, matrix_to_euler, overhang_faces
 
 
 @pytest.fixture
@@ -75,7 +74,7 @@ def test_fits(cube):
 
 
 def test_bed_rect_origin_center(libset):
-    from gcodeproducer.core.profiles import Profile
+    from gcodeproducer.core.libraries.profile import Profile
     m = Profile("machine", "delta", workflow="fdm", values={"bed_x": 200, "bed_y": 200, "origin_center": True})
     assert bed_rect(m, "fdm")[:4] == (-100, -100, 100, 100)
 

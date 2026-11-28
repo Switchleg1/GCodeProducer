@@ -1,10 +1,12 @@
 import numpy as np
 
-from gcodeproducer.core import defaults, geometry
-from gcodeproducer.core import workflow as wf
-from gcodeproducer.core.process import ProcessLibrary, ProcessPreset
-from gcodeproducer.core.profiles import LibrarySet
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
+from gcodeproducer.core import geometry
+import gcodeproducer.core.libraries.defaults as defaults
+import gcodeproducer.core.workflows.validation as wf
+from gcodeproducer.core.libraries.process_library import ProcessLibrary
+from gcodeproducer.core.libraries.process_preset import ProcessPreset
+from gcodeproducer.core.libraries.library_set import LibrarySet
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 
 
 def test_region_mask_fills_square():
@@ -56,7 +58,7 @@ def test_top_bottom_solid_present(libset, cube_stl):
 
 
 def test_infill_patterns_all_work(libset, cube_stl):
-    from gcodeproducer.core import infill_gen
+    import gcodeproducer.core.geometry.infill as infill_gen
     machine = libset.machines.get("generic-220-fdm")
     for pattern, _ in infill_gen.PATTERNS:
         job = build_job(wf.FDM, machine, material=libset["material"].get("pla"),

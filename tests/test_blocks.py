@@ -5,11 +5,12 @@ import numpy as np
 import pytest
 
 from conftest import model_support, write_boxes
-from gcodeproducer.core import workflow as wf
+import gcodeproducer.core.workflows.validation as wf
 from gcodeproducer.core.pipeline import SlicePipeline
-from gcodeproducer.core.placement import Placement, bed_xy, overhang_faces
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
-from gcodeproducer.core.support import SupportBlock, generate_blocks
+from gcodeproducer.core.jobs.placement import Placement, bed_xy, overhang_faces
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
+from gcodeproducer.core.fdm.support_block import SupportBlock
+from gcodeproducer.core.fdm.support import generate_blocks
 
 T_SHAPE = [(10, 10, 0, 20, 20, 15), (0, 0, 15, 30, 30, 18)]
 
@@ -133,7 +134,7 @@ def test_cli_z_and_blocks(tmp_path, monkeypatch):
 
 def test_block_at(tmp_path):
     from gcodeproducer.core.geometry import load_stl
-    from gcodeproducer.core.support import block_at
+    from gcodeproducer.core.fdm.support import block_at
     t = load_stl(write_boxes(tmp_path / "t.stl", T_SHAPE))
     shelf = load_stl(write_boxes(tmp_path / "s.stl", [(0, 0, 0, 30, 30, 4), (0, 0, 4, 10, 10, 20),
                                                       (0, 0, 20, 30, 30, 22)]))

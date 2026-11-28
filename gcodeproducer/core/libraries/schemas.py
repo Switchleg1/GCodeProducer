@@ -21,7 +21,7 @@ A **machine** picks which tools / materials / nozzles are available (via its
 the selected machine allows.  Speeds and feeds live on the machine profile, so
 a given machine runs every material / tool at its own rates.
 
-Each kind has a declarative :class:`~gcodeproducer.core.params.Param` schema,
+Each kind has a declarative :class:`~gcodeproducer.core.parameters.param.Param` schema,
 which is shared by the GUI forms and CLI options.
 """
 from __future__ import annotations

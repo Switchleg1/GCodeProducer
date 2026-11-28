@@ -3,10 +3,10 @@ import numpy as np
 import pytest
 from shapely.geometry import LineString
 
-from gcodeproducer.core.cam_paths import contour_pocket, pocket_region, direction_for, orient_contour
+from gcodeproducer.core.cam.paths import contour_pocket, pocket_region, direction_for, orient_contour
 from gcodeproducer.core.geometry import area
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.job import Job
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.cam import Operation, CAMSetup, ToolGroup
 
 

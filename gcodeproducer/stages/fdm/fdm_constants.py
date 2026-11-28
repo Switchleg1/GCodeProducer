@@ -14,7 +14,8 @@ _FEATURE_SPEED = {
     "gap_fill": "gap_fill_speed",
 }
 
-from gcodeproducer.stages.base.api import Param, AUTO
+from gcodeproducer.core.parameters.param import Param
+from gcodeproducer.core.parameters.parameters_constants import AUTO
 import gcodeproducer.core.geometry.infill as infill_gen
 
 def _speed(name, default, label, help=""):

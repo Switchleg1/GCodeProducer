@@ -5,10 +5,10 @@ from shapely.geometry import LineString, Point
 
 from gcodeproducer.core.cam import (CAMSetup, Depth, Operation, Reference, ToolGroup, Topology,
                                      generate, highlight_geometry, pick_geometry)
-from gcodeproducer.core.stock import Stock
-from gcodeproducer.core.stock_geometry import vertices, polylines
+from gcodeproducer.core.cam.stock import Stock
+from gcodeproducer.core.cam.stock_geometry import vertices, polylines
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
 
 

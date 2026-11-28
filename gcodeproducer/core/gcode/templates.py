@@ -1,7 +1,7 @@
 """G-code templates: the 'script' behind every custom G-code box.
 
 A template is plain G-code with tags in braces, filled from a dictionary of
-variables (see :mod:`gcodeproducer.core.gcode_vars`):
+variables (see :mod:`gcodeproducer.core.gcode.variables`):
 
 =================================  ===================================================
 ``{nozzle_temp}``                  value of a variable

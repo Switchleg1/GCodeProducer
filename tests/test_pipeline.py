@@ -1,8 +1,8 @@
 import pytest
 
-from gcodeproducer.core import workflow as wf
+import gcodeproducer.core.workflows.validation as wf
 from gcodeproducer.core.pipeline import SlicePipeline
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 from gcodeproducer.stages.base import IncompatibleWorkflowError
 
 
@@ -26,7 +26,7 @@ def test_fdm_slice_produces_gcode(libset, cube_stl):
 
 
 def test_fdm_simulates(libset, cube_stl):
-    from gcodeproducer.core import sim
+    import gcodeproducer.core.gcode.simulation as sim
     prog = slice_job(_fdm_job(libset, cube_stl)).program
     s = sim.simulate(prog)
     assert int(s.extruding.sum()) > 100
@@ -50,7 +50,7 @@ def test_wrong_workflow_machine_rejected(libset, cube_stl):
 
 
 def test_stage_workflow_isolation(libset, cube_stl):
-    from gcodeproducer.stages.fdm_infill import FDMInfill
+    from gcodeproducer.stages.fdm.fdm_infill import FDMInfill
     from gcodeproducer.stages.base import StageContext
     job = build_job(wf.CAM, libset.machines.get("generic-300-router"),
                     tools=[libset["tool"].get("6-mm-flat-endmill")], mesh=load_mesh(cube_stl))

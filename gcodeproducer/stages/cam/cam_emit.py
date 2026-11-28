@@ -13,7 +13,7 @@ from gcodeproducer.stages.cam.cam_constants import CAMEMIT_PARAMS, _LINE
 import numpy as np
 from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.core.gcode.parsing import format_number
-from gcodeproducer.stages.base.api import CAM
+from gcodeproducer.core.workflows.workflows_constants import CAM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

@@ -3,7 +3,7 @@
 The slicer is mostly Python, and Python threads share one interpreter lock
 (the GIL): a slicing *thread* keeps taking the interpreter from the GUI thread and
 the window stutters.  So the GUI runs this work in a separate **process**
-(:mod:`gcodeproducer.gui.compute_service`).  This module is Qt-free: it holds the
+(:mod:`gcodeproducer.gui.runtime.compute_service`).  This module is Qt-free: it holds the
 task functions and the loop of that process.
 
 Tasks

@@ -24,7 +24,7 @@ from gcodeproducer.core.gcode.gcode_constants import MOTION_DEFAULTS
 from gcodeproducer.core.gcode.time_estimate import motion_comment
 from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.gcode.builder import GCodeBuilder, extrusion_per_mm, extrusion_per_mm_array
-from gcodeproducer.stages.base.api import FDM
+from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 #: feature -> process speed parameter

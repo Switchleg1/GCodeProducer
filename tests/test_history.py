@@ -570,7 +570,7 @@ def test_process_speeds_the_machine_caps_turn_orange(win):
 
 
 def test_library_material_temperatures_above_the_machine_limit_turn_orange(win):
-    from gcodeproducer.gui.library_dialog import LibraryDialog
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
     machine = win._machine()
     limit = float(machine.get('max_nozzle_temp'))
     material = win.libset['material'].all()[0]

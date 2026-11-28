@@ -16,7 +16,8 @@ from gcodeproducer.core.jobs.path import Path
 from shapely import union_all
 from gcodeproducer.core.fdm.layer_tasks import top_bottom_task
 from gcodeproducer.core.fdm.layer_threads import layer_map
-from gcodeproducer.stages.base.api import AUTO, FDM
+from gcodeproducer.core.parameters.parameters_constants import AUTO
+from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

@@ -3,11 +3,12 @@ from gcodeproducer.core.cam.cutting_data import CuttingData
 import math
 import pytest
 
-from gcodeproducer.core.cam_cutting import MATERIALS,resolve_cutting
+from gcodeproducer.core.cam.cam_constants import MATERIALS
+from gcodeproducer.core.cam.cutting import resolve_cutting
 from gcodeproducer.core.cam import Operation,CAMSetup,ToolGroup
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.stock import Stock
-from gcodeproducer.core.cam_engagement import engagement_band,feed_factor
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.cam.stock import Stock
+from gcodeproducer.core.cam.engagement import engagement_band, feed_factor
 
 
 def fixture():
@@ -19,7 +20,7 @@ def fixture():
 
 
 def test_saved_axial_values_follow_active_material_and_operation_kind(tmp_path):
-    from gcodeproducer.core.profiles import LibrarySet
+    from gcodeproducer.core.libraries.library_set import LibrarySet
     machine,tool,stock=fixture()
     tool.values.update(diameter=4, max_doc=2, soft_wood_pocket_axial=10,
                        soft_wood_profile_axial=30, non_iron_metal_pocket_axial=17,
@@ -121,8 +122,10 @@ def test_unattainably_low_sfm_is_not_silently_oversped():
 
 
 def test_emitter_uses_selected_material_rpm_and_requires_cli_category():
-    from gcodeproducer.core.job import Job,Layer,Path
-    from gcodeproducer.stages.cam_emit import CAMEmit
+    from gcodeproducer.core.jobs.job import Job
+    from gcodeproducer.core.jobs.layer import Layer
+    from gcodeproducer.core.jobs.path import Path
+    from gcodeproducer.stages.cam.cam_emit import CAMEmit
     from gcodeproducer.stages.base import StageContext
     import numpy as np
     machine,tool,stock=fixture()

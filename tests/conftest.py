@@ -148,8 +148,8 @@ def cube_stl(tmp_path):
 
 @pytest.fixture
 def libset(tmp_path):
-    from gcodeproducer.core import defaults
-    from gcodeproducer.core.profiles import LibrarySet
+    import gcodeproducer.core.libraries.defaults as defaults
+    from gcodeproducer.core.libraries.library_set import LibrarySet
     ls = LibrarySet(tmp_path / "lib")
     defaults.seed(ls, save=False)
     return ls
@@ -179,7 +179,7 @@ MODEL_SUPPORT_KEYS = {"placement": "mode", "overhang_angle": "overhang_angle", "
 
 def model_support(params: dict, enabled: bool = True):
     """Split ``params`` into (ModelSupport, remaining process settings for the support step)."""
-    from gcodeproducer.core.support import ModelSupport
+    from gcodeproducer.core.fdm.model_support import ModelSupport
     ms = ModelSupport(mode="buildplate")
     proc = {}
     for k, v in params.items():

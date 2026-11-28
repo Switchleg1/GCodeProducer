@@ -175,7 +175,7 @@ def test_contour_lines_cross_cleared_ground_and_gaps_without_stopping():
 @pytest.mark.parametrize('strategy', ['raster_x', 'raster_y'])
 def test_contour_axis_strategies_keep_depth_cap_and_model_clearance(libset, strategy):
     from gcodeproducer.core.cam import generate
-    from gcodeproducer.stages.cam_emit import CAMEmit
+    from gcodeproducer.stages.cam.cam_emit import CAMEmit
     job, _ = surface_job(libset, kind='contour', strategy=strategy)
     generate(job, StageContext())
     assert len(job.layers) == 10
@@ -190,7 +190,7 @@ def test_adaptive_incomplete_pass_exports_only_debug_prefix(libset, kind, monkey
     from copy import deepcopy
     from gcodeproducer.core.cam import generate
     from gcodeproducer.core.cam.wavefront import app_paths
-    from gcodeproducer.stages.cam_emit import CAMEmit
+    from gcodeproducer.stages.cam.cam_emit import CAMEmit
     monkeypatch.setattr(app_paths, 'WAVEFRONT_LEFT_MM2', -1.)  # Treat any result as incomplete.
     shape = ReferenceShape('rectangle', 'edge', (10, 8), (30, 22), 0)
     job, op = surface_job(libset, kind=kind, refs=[Reference('drawing', [shape.id])],

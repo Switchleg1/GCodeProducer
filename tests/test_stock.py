@@ -2,12 +2,12 @@
 import numpy as np
 import pytest
 
-from gcodeproducer.core.stock import Stock, check_stock
+from gcodeproducer.core.cam.stock import Stock, check_stock
 from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation, Reference, Depth
-from gcodeproducer.core.placement import Placement, bed_rect, fits
-from gcodeproducer.core.session import build_job, load_mesh, place_mesh, slice_job
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.builder import GCodeBuilder
+from gcodeproducer.core.jobs.placement import Placement, bed_rect, fits
+from gcodeproducer.core.jobs.session import build_job, load_mesh, place_mesh, slice_job
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.gcode.builder import GCodeBuilder
 
 
 @pytest.fixture

@@ -22,7 +22,7 @@ def win(app, tmp_path, monkeypatch):
     monkeypatch.setenv("GCODEPRODUCER_SETTINGS", f"pytest_{tmp_path.name}")
     from PyQt6.QtCore import QSettings
     QSettings("GCodeProducer", f"pytest_{tmp_path.name}").clear()
-    from gcodeproducer.gui.main_window import MainWindow
+    from gcodeproducer.gui.application.main_window import MainWindow
     w = MainWindow()
     yield w
     w.dirty = {k: False for k in w.dirty}
@@ -123,7 +123,7 @@ def test_save_writes_one_file_per_tool_for_manual_changes(win, tmp_path, monkeyp
 
 @pytest.mark.parametrize('workflow', ['cam', 'fdm'])
 def test_save_stale_preview_can_cancel_or_keep_and_remember(win, tmp_path, monkeypatch, workflow):
-    from gcodeproducer.core import app_settings
+    import gcodeproducer.core.settings.preferences as app_settings
     from gcodeproducer.core.gcode.program import GCodeProgram
 
     if workflow == 'cam':
@@ -372,13 +372,13 @@ def test_edit_save_revert_process(win):
     win.select_process("dense")
     assert win.pipelines["fdm"].step("fdm_infill").params["density"] == 55.0
     # persisted to disk
-    from gcodeproducer.core.profiles import LibrarySet
+    from gcodeproducer.core.libraries.library_set import LibrarySet
     ls = LibrarySet(win.libset.root).load()
     assert ls.processes.get("dense").slice_pipeline().step("fdm_infill").params["density"] == 55.0
 
 
 def test_section_summary_updates(win):
-    from gcodeproducer.gui.process_editor import summary
+    from gcodeproducer.gui.editors.process_forms import summary
     step = win.pipelines["fdm"].step("fdm_skirt_brim")
     step.params.update({"type": "brim", "brim_width": 7.0})
     assert summary(step) == "brim 7 mm"
@@ -603,7 +603,7 @@ def test_block_tools_are_exclusive(win, tmp_path):
 def test_remove_blocks_by_clicking(win, app, tmp_path):
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
-    from gcodeproducer.core.support import SupportBlock
+    from gcodeproducer.core.fdm.support_block import SupportBlock
     win.resize(1400, 900)
     win.show()
     win.open_model(_bracket(tmp_path))
@@ -627,7 +627,7 @@ def test_remove_blocks_by_clicking(win, app, tmp_path):
 
 def test_switching_process_keeps_model_support_and_position(win, tmp_path):
     """Changing process never clears or changes the model (support, blocks, position)."""
-    from gcodeproducer.core.support import SupportBlock
+    from gcodeproducer.core.fdm.support_block import SupportBlock
     win.open_model(_bracket(tmp_path))
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     win.sp_extend.setValue(1.7)
@@ -662,8 +662,8 @@ def test_model_support_saved_per_model(win, tmp_path):
 
 def test_support_section_shows_only_process_settings():
     """Placement, overhang angle, extend and fill holes live in Model > Support, not in the process."""
-    from gcodeproducer.gui.widgets import ParamEditor
-    from gcodeproducer.stages.fdm_support import FDMSupport
+    from gcodeproducer.gui.editors.param_editor import ParamEditor
+    from gcodeproducer.stages.fdm.fdm_support import FDMSupport
     names = {p.name for p in FDMSupport.parameters()}
     for moved in ("placement", "overhang_angle", "edge_margin", "fill_holes"):
         assert moved not in names
@@ -674,8 +674,8 @@ def test_support_section_shows_only_process_settings():
     assert not FDMSupport.optional                          # no 'Enabled' switch in the process
 
 def test_ampersand_group_titles_render_literally():
-    from gcodeproducer.gui.widgets import ParamEditor
-    from gcodeproducer.core.params import Param
+    from gcodeproducer.gui.editors.param_editor import ParamEditor
+    from gcodeproducer.core.parameters.param import Param
     ed = ParamEditor([Param("feed","float",800,group="Feeds & speeds")], {})
     from gcodeproducer.gui.editors.section import Section
     section = ed.findChildren(Section)[0]
@@ -710,8 +710,8 @@ def test_auto_generate_runs_in_background(win, app, tmp_path):
 def test_preview_uses_machine_plate_and_same_view(win, app):
     """The sliced Preview shows the machine's plate (not a grid around the part), the views have the
     same size, and slicing does not move the shared camera."""
-    from gcodeproducer.core.placement import bed_rect
-    from gcodeproducer.core.profiles import Profile
+    from gcodeproducer.core.jobs.placement import bed_rect
+    from gcodeproducer.core.libraries.profile import Profile
     m = Profile("machine", "Wide", workflow="fdm", values={"bed_x": 300, "bed_y": 200, "height": 180})
     win.libset.machines.add(m)
     win._reload_machines(m.id)
@@ -734,10 +734,10 @@ def test_preview_uses_machine_plate_and_same_view(win, app):
 
 
 def test_gcode_template_box(app):
-    from gcodeproducer.core import gcode_vars as gv
-    from gcodeproducer.core.profiles import schema
-    from gcodeproducer.gui.gcode_edit import GCodeTemplateEdit
-    from gcodeproducer.gui.widgets import ParamEditor
+    import gcodeproducer.core.gcode.variables as gv
+    from gcodeproducer.core.libraries.schemas import schema
+    from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
+    from gcodeproducer.gui.editors.param_editor import ParamEditor
     ed = ParamEditor(schema("machine", "fdm"), {"start_gcode": ""}, context={"workflow": "fdm"})
     box = ed._widgets["start_gcode"]
     assert isinstance(box, GCodeTemplateEdit)
@@ -943,7 +943,7 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
 
 
 def test_cam_stock_shared_slot_top_zero_and_workflow_placement(win, cube_stl):
-    from gcodeproducer.core.placement import fits, bed_rect
+    from gcodeproducer.core.jobs.placement import fits, bed_rect
     win.open_model(cube_stl)
     win.sp_z.setValue(7)
     fdm_xy = (win.placement.x, win.placement.y)
@@ -1047,7 +1047,7 @@ def test_cam_material_output_and_unlock_controls(win,cube_stl,app,monkeypatch):
 
 def test_depth_of_cut_override_is_next_to_feed_and_persists_independently(win):
     from gcodeproducer.core.cam import CAMSetup
-    from gcodeproducer.core.cam_cutting import resolve_cutting
+    from gcodeproducer.core.cam.cutting import resolve_cutting
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     ed=win.cam_editor;ed.add_tool();ed.add_operation()
     op=ed.operation()
@@ -1073,7 +1073,7 @@ def test_depth_of_cut_override_is_next_to_feed_and_persists_independently(win):
 
 
 def test_new_cam_tool_enables_material_calculation(win,monkeypatch):
-    from gcodeproducer.gui.library_dialog import LibraryDialog
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
     from PyQt6.QtWidgets import QInputDialog
     monkeypatch.setattr(QInputDialog,"getText",lambda *a,**kw:("Material calculator",True))
     dialog=LibraryDialog(win.libset,win,"tool")
@@ -1085,8 +1085,8 @@ def test_new_cam_tool_enables_material_calculation(win,monkeypatch):
 
 
 def test_material_tables_keep_order_mark_active_and_auto_depth_refreshes_after_save(win):
-    from gcodeproducer.core.profiles import Profile
-    from gcodeproducer.gui.library_dialog import LibraryDialog
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.cam_editor.setup.stock.category="non_iron_metal"
     tool=Profile("tool","Different material depths",values={"diameter":4,"max_doc":2,
@@ -1098,7 +1098,7 @@ def test_material_tables_keep_order_mark_active_and_auto_depth_refreshes_after_s
     assert "Non-iron metal" in ed.cutting_summary.text() and "Pocket 17.5% D" in ed.cutting_summary.text()
     dlg=LibraryDialog(win.libset,win,"tool",tool.id)
     editor=dlg.editor_area.widget()
-    from gcodeproducer.core.cam_cutting import MATERIALS
+    from gcodeproducer.core.cam.cam_constants import MATERIALS
     groups=list(dict.fromkeys(p.group for p in editor.params if p.group.startswith("Cut data:")))
     assert [g.split(" — ")[0] for g in groups]==[f"Cut data: {m[1]}" for m in MATERIALS]
     assert "Non-iron metal" in groups[-2] and "active CAM material" in groups[-2]
@@ -1115,7 +1115,7 @@ def test_material_tables_keep_order_mark_active_and_auto_depth_refreshes_after_s
 
 
 def test_highest_tool_number_shown_only_with_tool_changer(win):
-    from gcodeproducer.gui.library_dialog import LibraryDialog
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
     machine = win.libset.machines.all('cam')[0]
     dlg = LibraryDialog(win.libset, win, 'machine', machine.id)
     editor = dlg.editor_area.widget()
@@ -1129,11 +1129,11 @@ def test_highest_tool_number_shown_only_with_tool_changer(win):
 
 
 def test_tool_pocket_axial_pending_text_saves_before_dialog_closes(win):
-    from gcodeproducer.gui.library_dialog import LibraryDialog
-    from gcodeproducer.core.profiles import LibrarySet
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
+    from gcodeproducer.core.libraries.library_set import LibrarySet
     tool = win.libset["tool"].all()[0]
     dlg = LibraryDialog(win.libset, win, "tool", tool.id)
-    from gcodeproducer.core.cam_cutting import MATERIALS
+    from gcodeproducer.core.cam.cam_constants import MATERIALS
     expected = {f"{key}_pocket_axial": 37.5+i for i,(key,*_) in enumerate(MATERIALS)}
     for name,value in expected.items():
         spin = dlg.editor_area.widget()._widgets[name]
@@ -1149,8 +1149,9 @@ def test_tool_pocket_axial_pending_text_saves_before_dialog_closes(win):
 
 
 def test_switching_library_profile_or_tab_commits_pending_numeric_text(win):
-    from gcodeproducer.gui.library_dialog import LibraryDialog
-    from gcodeproducer.core.profiles import KINDS, LibrarySet
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
+    from gcodeproducer.core.libraries.libraries_constants import KINDS
+    from gcodeproducer.core.libraries.library_set import LibrarySet
     tool = win.libset["tool"].all()[0]
     dlg = LibraryDialog(win.libset, win, "tool", tool.id)
     dlg.editor_area.widget()._widgets["soft_wood_pocket_axial"].lineEdit().setText("42.5")
@@ -1168,8 +1169,8 @@ def test_switching_library_profile_or_tab_commits_pending_numeric_text(win):
 
 
 def test_settings_dialog_persists_preferences_and_marks_cam_stale(win, monkeypatch, tmp_path):
-    from gcodeproducer.core import app_settings
-    from gcodeproducer.gui.settings_dialog import SettingsDialog
+    import gcodeproducer.core.settings.preferences as app_settings
+    from gcodeproducer.gui.dialogs.settings_dialog import SettingsDialog
     assert win.preferences == app_settings.DEFAULTS
     captured = {}
 
@@ -1193,7 +1194,7 @@ def test_settings_dialog_persists_preferences_and_marks_cam_stale(win, monkeypat
 
 
 def test_feature_list_has_hsm_and_conflict_tooltips(win):
-    from gcodeproducer.core.features import FEATURE_LABELS, FEATURE_TOOLTIPS
+    from gcodeproducer.core.gcode.gcode_constants import FEATURE_LABELS, FEATURE_TOOLTIPS
     assert FEATURE_LABELS["hsm"] == "HSM" and "low horizontal" in FEATURE_TOOLTIPS["hsm"]
     assert "conflict" in FEATURE_TOOLTIPS and "collision" in FEATURE_TOOLTIPS
     assert "(low horizontal" not in win.cam_editor.feed_controls["low_engagement_feed"].specialValueText()
@@ -1202,7 +1203,7 @@ def test_feature_list_has_hsm_and_conflict_tooltips(win):
 def test_messages_dock_records_and_dont_show_again(win, monkeypatch):
     from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QMessageBox
-    from gcodeproducer.core import app_settings
+    import gcodeproducer.core.settings.preferences as app_settings
     assert win.dockWidgetArea(win.dock_messages) == Qt.DockWidgetArea.BottomDockWidgetArea
     assert any(win.dock_messages.toggleViewAction() in a.menu().actions()
                for a in win.menuBar().actions() if a.menu())
@@ -1238,7 +1239,7 @@ def test_dont_ask_again_never_remembers_no(win, monkeypatch):
 
 def test_area_order_uses_global_default_and_operation_override(win):
     from gcodeproducer.core.cam import CAMSetup
-    from gcodeproducer.gui.settings_dialog import SettingsDialog
+    from gcodeproducer.gui.dialogs.settings_dialog import SettingsDialog
     win.preferences["default_area_order"] = "depth"
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     ed = win.cam_editor
@@ -1263,7 +1264,7 @@ def test_area_order_uses_global_default_and_operation_override(win):
 def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_stl):
     import json
     import numpy as np
-    from gcodeproducer.core.cam_tabs import tab_pick
+    from gcodeproducer.core.cam.tabs import tab_pick
     from gcodeproducer.core.cam import highlight_geometry
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.open_model(cube_stl)
@@ -1298,8 +1299,8 @@ def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_st
 
 
 def test_settings_dialog_messages_section(win):
-    from gcodeproducer.core import app_settings
-    from gcodeproducer.gui.settings_dialog import SettingsDialog
+    import gcodeproducer.core.settings.preferences as app_settings
+    from gcodeproducer.gui.dialogs.settings_dialog import SettingsDialog
     dlg = SettingsDialog(win.preferences, win)
     assert set(dlg.message_checks) == set(app_settings.MESSAGES)
     dlg.message_checks["cam_warnings"].setChecked(False)

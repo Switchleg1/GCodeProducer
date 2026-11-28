@@ -4,15 +4,16 @@ import pytest
 from shapely.geometry import LineString, box
 
 from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, ToolGroup, Topology, generate
-from gcodeproducer.core.cam_tabs import HoldingTab, tab_bounds, tab_pick, resolve_tabs, clip_paths, mask_at, contact
-from gcodeproducer.core.cam_material import height_stock_for, simulate_material
+from gcodeproducer.core.cam.holding_tab import HoldingTab
+from gcodeproducer.core.cam.tabs import tab_bounds, tab_pick, resolve_tabs, clip_paths, mask_at, contact
+from gcodeproducer.core.cam.material import height_stock_for, simulate_material
 from gcodeproducer.core.geometry import Mesh, load_stl
-from gcodeproducer.core.job import Path
-from gcodeproducer.core.placement import Placement
-from gcodeproducer.core.session import build_job
-from gcodeproducer.core.stock import Stock
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.jobs.placement import Placement
+from gcodeproducer.core.jobs.session import build_job
+from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 
 
 def cube_job(cube_stl, libset):
@@ -80,7 +81,7 @@ def test_profile_can_cut_through_blank_bottom_except_at_tabs(cube_stl, libset):
 
 
 def test_compute_result_contains_current_tab_overlays(cube_stl, libset):
-    from gcodeproducer.core.compute import run_slice
+    from gcodeproducer.core.runtime.compute import run_slice
     from gcodeproducer.core.pipeline import SlicePipeline
     job, _ = cube_job(cube_stl, libset)
     out = run_slice(job, SlicePipeline.default("cam"))
@@ -200,7 +201,7 @@ def test_exact_tab_guard_survives_grid_coarsening(cube_stl, libset):
     assert live.max_height_along(a[:2], b[:2], .01) >= -18
     live.cut(a, b, 1)
     assert live.tab_contact(a, b, .01)  # cannot erase a tab to make the check pass
-    from gcodeproducer.core.builder import GCodeBuilder
+    from gcodeproducer.core.gcode.builder import GCodeBuilder
     builder = GCodeBuilder()
     builder.raw("G0 Z10\nM3 S12000\nG0 X17 Y10\nG1 Z-20 F100")
     builder.op = "bad custom cut"

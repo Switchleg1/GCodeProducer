@@ -3,13 +3,16 @@ import numpy as np
 import pytest
 from shapely.geometry import box
 
-from gcodeproducer.core.cam_engagement import measure_segments, engagement_band, feed_factor
+from gcodeproducer.core.cam.engagement import measure_segments, engagement_band, feed_factor
 from gcodeproducer.core.cam import generate, CAMSetup, ToolGroup, Operation
 from gcodeproducer.core.geometry import area
-from gcodeproducer.core.job import CutCondition, Layer, Path, Job
-from gcodeproducer.core.profiles import Profile
+from gcodeproducer.core.jobs.cut_condition import CutCondition
+from gcodeproducer.core.jobs.layer import Layer
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.jobs.job import Job
+from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
 
 
@@ -97,7 +100,7 @@ def test_emitted_slot_high_standard_feeds_and_machine_cap():
     assert [ln.engagement for ln in cuts]==[1,.8,.6]
     assert "neutral" in cuts[0].note and "climb" in cuts[1].note
     assert any("CAM feed capped" in s for s in context.messages)
-    from gcodeproducer.core.toolpath import build_toolpath
+    from gcodeproducer.core.gcode.toolpath import build_toolpath
     tp=build_toolpath(job.program)
     wanted={i for i,ln in enumerate(job.program.lines) if ln.cmd=="G1" and "X" in ln.params}
     assert np.allclose(tp.engagement[np.isin(tp.line,list(wanted))],[1,.8,.6])
@@ -105,8 +108,8 @@ def test_emitted_slot_high_standard_feeds_and_machine_cap():
 
 def test_mixed_hand_warning_survives_emission_and_stock_checks():
     from tests.test_cam_paths import circle
-    from gcodeproducer.core.cam_engagement import plan_engagement
-    from gcodeproducer.core.stock import Stock
+    from gcodeproducer.core.cam.engagement import plan_engagement
+    from gcodeproducer.core.cam.stock import Stock
     tool=Profile("tool","mill",values={"diameter":2})
     machine=Profile("machine","router",workflow="cam")
     op=Operation(kind="profile",name="mixed")

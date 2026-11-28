@@ -4,7 +4,8 @@ from __future__ import annotations
 from gcodeproducer.stages.fdm.fdm_constants import FDMSLICE_PARAMS
 from gcodeproducer.core.geometry.decimate import decimate_rings
 from gcodeproducer.core.settings.preferences import pref
-from gcodeproducer.stages.base.api import AUTO, FDM
+from gcodeproducer.core.parameters.parameters_constants import AUTO
+from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

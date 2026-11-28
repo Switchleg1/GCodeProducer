@@ -2,10 +2,10 @@ import numpy as np
 import pytest
 
 from conftest import model_support, write_boxes
-from gcodeproducer.core import workflow as wf
+import gcodeproducer.core.workflows.validation as wf
 from gcodeproducer.core.pipeline import SlicePipeline
-from gcodeproducer.core.placement import Placement
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
+from gcodeproducer.core.jobs.placement import Placement
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 
 T_SHAPE = [(10, 10, 0, 20, 20, 15), (0, 0, 15, 30, 30, 18)]                       # plate on a pillar
 SHELF = [(0, 0, 0, 30, 30, 4), (0, 0, 4, 10, 10, 20), (0, 0, 20, 30, 30, 22)]       # overhang above a base
@@ -23,7 +23,7 @@ def _support_lines(libset, path, enabled=True, placement="buildplate", pl=None):
 
 
 def test_support_off_by_default():
-    from gcodeproducer.core.support import ModelSupport
+    from gcodeproducer.core.fdm.model_support import ModelSupport
     assert ModelSupport().mode == "none"                       # a model starts without support
     assert SlicePipeline.default(wf.FDM).step("fdm_support").enabled
 
@@ -57,7 +57,7 @@ def test_buildplate_vs_everywhere(libset, tmp_path):
 
 
 def test_support_keeps_clear_of_model(libset, tmp_path):
-    from gcodeproducer.core import sim
+    import gcodeproducer.core.gcode.simulation as sim
     path = write_boxes(tmp_path / "t.stl", T_SHAPE)
     lines, res = _support_lines(libset, path)
     s = sim.simulate(res.program)
@@ -88,7 +88,7 @@ def _hole_plate(tmp_path, hole=8):
 
 
 def _support_pts(libset, path, mode="buildplate", blocks=None, **params):
-    from gcodeproducer.core import sim
+    import gcodeproducer.core.gcode.simulation as sim
     pipe = SlicePipeline.default(wf.FDM)
     ms, proc = model_support({"placement": mode, **params})
     pipe.step("fdm_support").params.update(proc)
@@ -113,7 +113,7 @@ def _count(pts, x0, y0, x1, y1, z=14.8):
 
 @pytest.mark.parametrize("mode", ["buildplate", "blocks"])
 def test_small_hole_is_supported_underneath(libset, tmp_path, mode):
-    from gcodeproducer.core.support import SupportBlock
+    from gcodeproducer.core.fdm.support_block import SupportBlock
     path = _hole_plate(tmp_path, hole=8)                     # 64 mm2 < 100 mm2
     blocks = [SupportBlock(95, 95, 0, 125, 125, 30)]
     pts = _support_pts(libset, path, mode, blocks, fill_holes=100)
@@ -135,15 +135,15 @@ def test_edge_margin_supports_hole_perimeters(libset, tmp_path):
 
 
 def test_margin_keeps_z_gap(libset, tmp_path):
-    from gcodeproducer.core.support import SupportBlock
+    from gcodeproducer.core.fdm.support_block import SupportBlock
     path = _hole_plate(tmp_path, hole=14)
     pts = _support_pts(libset, path, "blocks", [SupportBlock(95, 95, 0, 125, 125, 30)], edge_margin=1.0)
     assert pts[:, 2].max() == pytest.approx(14.8)            # plate starts at 15.0: one empty layer
 
 
 def test_support_polys_fill_holes():
-    from gcodeproducer.core.job import Layer
-    from gcodeproducer.core.support import support_polys
+    from gcodeproducer.core.jobs.layer import Layer
+    from gcodeproducer.core.fdm.support import support_polys
     sq = lambda a, b: np.array([[a, a], [b, a], [b, b], [a, b]], float)
     layer = Layer(0, 0.2, 0.2, outline=[sq(0, 30), sq(5, 9), sq(10, 25), sq(12, 14)])   # hole 16, hole 225 with island
     assert len(support_polys(layer, 0)) == 4
@@ -157,8 +157,8 @@ def test_support_polys_fill_holes():
 @pytest.mark.parametrize("margin", [0.0, 1.0, 2.0, 3.0, 5.0])
 def test_extend_past_model_edge(libset, tmp_path, mode, margin):
     """The support bead reaches the requested distance past the plate's edge (within the grid)."""
-    from gcodeproducer.core import sim
-    from gcodeproducer.core.support import SupportBlock
+    import gcodeproducer.core.gcode.simulation as sim
+    from gcodeproducer.core.fdm.support_block import SupportBlock
     path = write_boxes(tmp_path / "t.stl", T_SHAPE)          # plate spans 95..125 on the bed
     pipe = SlicePipeline.default(wf.FDM)
     ms, _ = model_support({"placement": mode, "edge_margin": margin})
@@ -174,15 +174,15 @@ def test_extend_past_model_edge(libset, tmp_path, mode, margin):
 
 
 def test_extend_default_is_one_mm():
-    from gcodeproducer.core.support import ModelSupport
+    from gcodeproducer.core.fdm.model_support import ModelSupport
     assert ModelSupport().extend == 1.0
 
 
 def _ring_reach(libset, tmp_path, r_in, margin, fill):
     """Median / min / max bead reach past the outer and the inner circle of a lifted ring."""
     from conftest import ring_tris, write_tris
-    from gcodeproducer.core import sim
-    from gcodeproducer.core.placement import Placement
+    import gcodeproducer.core.gcode.simulation as sim
+    from gcodeproducer.core.jobs.placement import Placement
     path = write_tris(tmp_path / f"ring{r_in}.stl", ring_tris(0, 0, 20.0, r_in, 0, 3))
     pipe = SlicePipeline.default(wf.FDM)
     ms, _ = model_support({"placement": "buildplate", "edge_margin": margin, "fill_holes": fill})
@@ -221,7 +221,7 @@ def test_fill_holes_option_still_fills(libset, tmp_path):
 
 
 def test_fill_holes_default_off():
-    from gcodeproducer.core.support import ModelSupport
+    from gcodeproducer.core.fdm.model_support import ModelSupport
     assert ModelSupport().fill_holes == 0.0
 
 
@@ -230,7 +230,7 @@ SHELF_EVERYWHERE = [(0, 0, 0, 30, 30, 4), (0, 0, 4, 10, 10, 20), (0, 0, 20, 30, 
 
 
 def _layers(libset, tmp_path, boxes, mode, **params):
-    from gcodeproducer.core import sim
+    import gcodeproducer.core.gcode.simulation as sim
     path = write_boxes(tmp_path / "m.stl", boxes)
     pipe = SlicePipeline.default(wf.FDM)
     ms, proc = model_support({"placement": mode, **params})
@@ -279,7 +279,7 @@ def test_bottom_interface_on_the_bed(libset, tmp_path):
 
 
 def test_bottom_gap_in_block_mode(libset, tmp_path):
-    from gcodeproducer.core.support import SupportBlock
+    from gcodeproducer.core.fdm.support_block import SupportBlock
     path = write_boxes(tmp_path / "s.stl", SHELF_EVERYWHERE)
     pipe = SlicePipeline.default(wf.FDM)
     ms, proc = model_support({"placement": "blocks", "bottom_z_gap_layers": 2})

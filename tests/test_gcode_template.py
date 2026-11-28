@@ -3,12 +3,13 @@ import os
 
 import pytest
 
-from gcodeproducer.core import gcode_vars as gv
-from gcodeproducer.core import workflow as wf
-from gcodeproducer.core.gcode_template import check, evaluate, render, TemplateError
+import gcodeproducer.core.gcode.variables as gv
+import gcodeproducer.core.workflows.validation as wf
+from gcodeproducer.core.gcode.templates import check, evaluate, render
+from gcodeproducer.core.gcode.template_error import TemplateError
 from gcodeproducer.core.pipeline import SlicePipeline
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 
 
 # ------------------------------------------------------------------ engine

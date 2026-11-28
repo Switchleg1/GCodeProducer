@@ -1,5 +1,6 @@
-from gcodeproducer.core import workflow as wf
-from gcodeproducer.core.profiles import LibrarySet, Profile
+import gcodeproducer.core.workflows.validation as wf
+from gcodeproducer.core.libraries.library_set import LibrarySet
+from gcodeproducer.core.libraries.profile import Profile
 
 
 def test_profile_resolve_defaults():

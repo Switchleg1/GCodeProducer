@@ -5,7 +5,7 @@ import pytest
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.core.cam import (CAMSetup, ToolGroup, Operation, Depth, Reference,
                                      Topology, generate, highlight_geometry)
-from gcodeproducer.core.session import build_job
+from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
 
 

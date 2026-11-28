@@ -3,10 +3,10 @@ import math
 
 import pytest
 
-from gcodeproducer.core import workflow as wf
+import gcodeproducer.core.workflows.validation as wf
 from gcodeproducer.core.pipeline import SlicePipeline
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 
 
 def _run(libset, cube_stl, machine=None, material=None, nozzle=None, **speeds):
@@ -109,7 +109,7 @@ def test_chamber(libset, cube_stl):
 
 
 def test_old_machine_profile_with_speeds_still_loads(tmp_path):
-    from gcodeproducer.core.profiles import LibrarySet
+    from gcodeproducer.core.libraries.library_set import LibrarySet
     import json
     d = tmp_path / "machines"
     d.mkdir()

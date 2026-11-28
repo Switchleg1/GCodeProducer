@@ -5,16 +5,20 @@ import numpy as np
 import pytest
 from shapely.geometry import box, Point, Polygon
 
-from gcodeproducer.core import app_settings
+import gcodeproducer.core.settings.preferences as app_settings
 from gcodeproducer.core.cam import Depth, Operation, Reference, generate
-from gcodeproducer.core.cam_material import HeightStock, PlanarStock
-from gcodeproducer.core.cam_paths import overcut_region, part_section
-from gcodeproducer.core.job import CutCondition, Job, Layer, Path
-from gcodeproducer.core.profiles import Profile
-from gcodeproducer.core.stock import Stock
+from gcodeproducer.core.cam.height_stock import HeightStock
+from gcodeproducer.core.cam.planar_stock import PlanarStock
+from gcodeproducer.core.cam.paths import overcut_region, part_section
+from gcodeproducer.core.jobs.cut_condition import CutCondition
+from gcodeproducer.core.jobs.job import Job
+from gcodeproducer.core.jobs.layer import Layer
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
-from gcodeproducer.stages.cam_emit import CAMEmit, mark_collisions
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit, mark_collisions
 from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
 from tests.test_gui import win, app  # noqa: F401  (GUI fixtures)
 
@@ -168,7 +172,7 @@ def test_conflict_segments_become_conflict_feature():
 
 
 def test_mark_collisions_maps_line_findings_only():
-    from gcodeproducer.core.builder import GCodeBuilder
+    from gcodeproducer.core.gcode.builder import GCodeBuilder
     b = GCodeBuilder()
     b.set_feature("rapid"); b.command("G0 X1"); b.command("G0 X2")
     prog = b.program()

@@ -23,7 +23,7 @@ dev = ["pytest", "pytest-timeout", "pytest-cov", "ruff", "mypy"]
 gcodeproducer = "gcodeproducer.cli:main"
 
 [project.gui-scripts]
-gcodeproducer-gui = "gcodeproducer.gui.app:run_gui"
+gcodeproducer-gui = "gcodeproducer.gui.application.app:run_gui"
 
 [tool.setuptools.packages.find]
 include = ["gcodeproducer*"]

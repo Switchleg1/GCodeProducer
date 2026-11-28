@@ -13,7 +13,8 @@ from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.fdm.fdm_constants import GAP_CLIPPED_FEATURES
 from gcodeproducer.core.fdm.layer_tasks import infill_task
 from gcodeproducer.core.fdm.layer_threads import layer_map
-from gcodeproducer.stages.base.api import AUTO, FDM
+from gcodeproducer.core.parameters.parameters_constants import AUTO
+from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

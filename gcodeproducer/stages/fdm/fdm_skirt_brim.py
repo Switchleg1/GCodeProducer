@@ -12,7 +12,8 @@ from __future__ import annotations
 from gcodeproducer.stages.fdm.fdm_constants import FDMSKIRTBRIM_PARAMS
 import math, numpy as np, gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.jobs.path import Path
-from gcodeproducer.stages.base.api import AUTO, FDM
+from gcodeproducer.core.parameters.parameters_constants import AUTO
+from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

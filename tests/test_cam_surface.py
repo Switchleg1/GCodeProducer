@@ -11,7 +11,7 @@ from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, surface_raster
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import job_for
 
 RADIUS = 1.5            # the library's 3 mm endmill
@@ -89,7 +89,7 @@ def assert_clear_of_model(job, tolerance=.02):
 
 def assert_program_clear(program, tolerance=.02):
     """Every emitted position (rapids, plunges, leads and cuts) respects the walls and the sloped floor."""
-    from gcodeproducer.core.sim import simulate
+    from gcodeproducer.core.gcode.simulation import simulate
     state = simulate(program)
     x, y, z = np.asarray(state.x), np.asarray(state.y), np.asarray(state.z)
     below = z < -1e-6

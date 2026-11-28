@@ -7,8 +7,8 @@ import pytest
 from gcodeproducer.core.cam import (CAMSetup, ToolGroup, Operation, Reference, Depth,
                                      Topology, generate, fingerprint, pick_geometry)
 from gcodeproducer.core.geometry import Mesh
-from gcodeproducer.core.session import load_mesh, build_job, slice_job, place_mesh
-from gcodeproducer.core.profiles import Profile
+from gcodeproducer.core.jobs.session import load_mesh, build_job, slice_job, place_mesh
+from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.stages.base import StageContext
 
 

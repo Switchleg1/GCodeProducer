@@ -4,9 +4,9 @@ import pytest
 
 from gcodeproducer.core.cam import CAMSetup, Depth, Operation, ToolGroup, generate
 from gcodeproducer.core.cam.two_sided import flip_mesh, flip_point, side_label, side_mesh
-from gcodeproducer.core.session import place_mesh
+from gcodeproducer.core.jobs.session import place_mesh
 from gcodeproducer.stages.base import StageContext
-from gcodeproducer.stages.cam_emit import CAMEmit
+from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
 
 

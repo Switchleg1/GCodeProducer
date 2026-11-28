@@ -10,7 +10,9 @@ with `python tools/generate_reference.py` after a version change.
 ## Architecture and validation
 
 - Keep one class per Python file and subsystem tables/constants in the local
-  `<directory>_constants.py`. Preserve compatibility facades.
+  `<directory>_constants.py`. Import a name from the module that defines it: there are no
+  re-export modules except the plugin API (`stages/base/api.py`, `importers/base.py`)
+  and package `__init__` files, each with `__all__`.
 - Model placement, support, CAM setup/stock/tabs/references are model-owned;
   process presets must not change them.
 - Keep expensive geometry/picking in the spawned compute process.

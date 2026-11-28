@@ -9,7 +9,7 @@ from gcodeproducer.stages.cam.cam_constants import CAMPROFILE_PARAMS
 import gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.jobs.layer import Layer
 from gcodeproducer.core.jobs.path import Path
-from gcodeproducer.stages.base.api import CAM
+from gcodeproducer.core.workflows.workflows_constants import CAM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 
 

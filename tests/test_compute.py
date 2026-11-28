@@ -16,7 +16,7 @@ def app():
 
 @pytest.fixture
 def svc(app):
-    from gcodeproducer.gui.compute_service import ComputeService
+    from gcodeproducer.gui.runtime.compute_service import ComputeService
     s = ComputeService()
     s.results = {}
     s.logs = []
@@ -43,10 +43,11 @@ def test_runs_in_another_process(app, svc):
 
 
 def test_slice_result_and_chunked_program(app, svc, libset, cube_stl, monkeypatch):
-    from gcodeproducer.core import workflow as wf
-    from gcodeproducer.core.compute import CHUNK, run_slice
+    import gcodeproducer.core.workflows.validation as wf
+    from gcodeproducer.core.runtime.runtime_constants import CHUNK
+    from gcodeproducer.core.runtime.compute import run_slice
     from gcodeproducer.core.pipeline import SlicePipeline
-    from gcodeproducer.core.session import build_job, load_mesh
+    from gcodeproducer.core.jobs.session import build_job, load_mesh
 
     def job():
         return build_job(wf.FDM, libset.machines.get("generic-220-fdm"), material=libset["material"].get("pla"),

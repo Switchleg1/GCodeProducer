@@ -57,20 +57,32 @@ def test_builtin_tables_create_independent_profiles_and_processes():
         profile.resolved()
 
 
-def test_legacy_public_imports_resolve_to_split_classes():
+def test_package_exports_resolve_and_no_re_export_modules_remain():
     routes = {
         "core.cam": ("Reference", "core.cam.reference"),
         "core.geometry": ("Mesh", "core.geometry.mesh"),
-        "core.job": ("Job", "core.jobs.job"),
         "core.gcode": ("GCodeProgram", "core.gcode.program"),
-        "core.process": ("ProcessLibrary", "core.libraries.process_library"),
         "core.pipeline": ("Step", "core.pipeline.step"),
-        "core.profiles": ("Profile", "core.libraries.profile"),
     }
-    for old, (name, new) in routes.items():
-        assert getattr(importlib.import_module("gcodeproducer." + old), name) is getattr(importlib.import_module("gcodeproducer." + new), name)
-    api = importlib.import_module("gcodeproducer.stages.base")
-    assert all(hasattr(api, name) for name in api.__all__)
+    for package, (name, new) in routes.items():
+        assert getattr(importlib.import_module("gcodeproducer." + package), name) is getattr(importlib.import_module("gcodeproducer." + new), name)
+    # The plugin API is the one place names are re-exported from a module, and it says which.
+    for public in ("gcodeproducer.stages.base", "gcodeproducer.stages.base.api", "gcodeproducer.importers.base",
+                   "gcodeproducer.gui.app"):
+        api = importlib.import_module(public)
+        assert api.__all__ and all(hasattr(api, name) for name in api.__all__)
+    # No other module consists only of imports: a name has one home.
+    allowed = {"stages/base/api.py", "importers/base.py"}
+    for path in ROOT.rglob("*.py"):
+        relative = path.relative_to(ROOT).as_posix()
+        if path.name in ("__init__.py", "__main__.py") or relative in allowed:
+            continue
+        body = [node for node in ast.parse(path.read_text(encoding="utf-8")).body
+                if not (isinstance(node, ast.Expr) and isinstance(getattr(node, "value", None), ast.Constant))]
+        only_imports = body and all(isinstance(node, (ast.Import, ast.ImportFrom)) or
+                                    (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "__all__")
+                                    for node in body)
+        assert not only_imports, f"{relative} only re-exports names; import them from where they are defined"
 
 
 def test_recursive_builtin_discovery_registers_each_implementation_once(monkeypatch):

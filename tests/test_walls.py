@@ -3,11 +3,12 @@ import numpy as np
 import pytest
 
 from conftest import box_tris, frame_tris, model_support, ring_tris, write_tris
-from gcodeproducer.core import geometry, sim
-from gcodeproducer.core import workflow as wf
+from gcodeproducer.core import geometry
+import gcodeproducer.core.gcode.simulation as sim
+import gcodeproducer.core.workflows.validation as wf
 from gcodeproducer.core.pipeline import SlicePipeline
-from gcodeproducer.core.placement import Placement
-from gcodeproducer.core.session import build_job, load_mesh, slice_job
+from gcodeproducer.core.jobs.placement import Placement
+from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 
 
 def _square(a, b):
