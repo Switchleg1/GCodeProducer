@@ -1,6 +1,6 @@
 [Documentation](../README.md) / [CAM](README.md)
 
-# Pocket, Profile, Slot, Drill, Engrave and Contour
+# Pocket, Profile, Drill and Contour
 
 These are tree operations (`core.cam.Operation`), not independent pipeline
 stage presets. They share a tool group, selection system, start/end depth
@@ -15,15 +15,15 @@ boundaries, or can be retained as per-selection height-only references.
 
 | Field | New-operation behaviour | Meaning |
 |---|---|---|
-| Kind | Chosen in Add operation menu | Pocket, Profile, Drill, Engrave, Slot or Contour |
+| Kind | Chosen in Add operation menu | Pocket, Profile, Drill or Contour |
 | Limit by the model surface | On for a new Pocket | Pocket only. On: each depth clears only what stands free of the model above it (the former model-limited Pocket). Off: the selected shape is cut straight down to End Z whatever the model is |
 | Name | Kind's title | Human-readable tree/log/output label; rename for clarity |
 | Enabled | On | Off skips the operation |
 | Geometry | Empty | Operation-owned face/edge references; generation requires a selection |
 | Selection list | New picks checked | One row per pick: uncheck to keep it height-only, outside machining boundaries; select a row to link Start/End or **Remove** it |
 | Start | Pocket, Contour: machining selection maximum Z + 0; others: Model top + 0 | A flat Pocket selection falls back to material surface (model top without allocated stock); not safe approach height |
-| End | Pocket, Contour: machining selection minimum Z + 0; Profile/Slot/Drill: Model bottom + 0 | **Engrave defaults to Model top - 0.2 mm** |
-| Unlock depth of cut | Off for new GUI operations | Beside the normal-feed override. Off inherits material-specific Slot 15%, Pocket 25%, Profile 40% of diameter (model-limited Pocket uses Pocket; Drill, Engrave and Contour use Slot); on requests an independent operation depth in mm/pass. Tool Max depth/pass still caps it When the tool's **Max depth/pass** cuts the requested depth down, the value turns orange and its tooltip gives both depths (0.2.72) |
+| End | Pocket, Contour: machining selection minimum Z + 0; Profile/Drill: Model bottom + 0 | For engraving with Profile Middle, set a shallow End yourself |
+| Unlock depth of cut | Off for new GUI operations | Beside the normal-feed override. Off inherits material-specific Slot 15%, Pocket 25%, Profile 40% of diameter (model-limited Pocket uses Pocket; Profile Middle, Drill and Contour use Slot); on requests an independent operation depth in mm/pass. Tool Max depth/pass still caps it When the tool's **Max depth/pass** cuts the requested depth down, the value turns orange and its tooltip gives both depths (0.2.72) |
 | Depth of cut (mm/pass) | Calculated while locked; editable while unlocked | Existing manual stepdowns reopen unlocked; automatic depths reopen locked |
 | Area order | Each area to full depth | Hidden in the operation editor since 0.2.65; saved operations keep their value. Model-limited Pocket always works each depth across all areas |
 | RPM / normal feed / lead feed unlocks | Off | Calculated or legacy tool bases unless independently unlocked |
@@ -35,7 +35,7 @@ boundaries, or can be retained as per-selection height-only references.
 | Unlock cutting direction | Off | Immediately below Unlock Lead / plunge base feed. Off inherits the machine; on enables Climb/Conventional/Meander for this operation (Pocket, Profile and Contour). For raster lines, Meander cuts them both ways, each joined to the next without lifting |
 | Stay down between contours | On | Wall-parallel and Adaptive clearing: nearby paths use checked same-depth cutting-feed links; unsafe/disconnected links retract |
 | HSM / Cut / High engagement / Slot feed | Inherited (0) | HSM/Cut use tool defaults; High/Slot use machine defaults; thresholds are machine settings (High above 80% initially) |
-| Profile side | Outside | Outside or Inside; row visible only for Profile |
+| Profile side | Outside | Outside, Inside or Middle (on the edge itself; the only choice for open edges); row visible only for Profile |
 | Roughing clearance (mm) | 0 mm | Radial allowance left on every selected wall/island by Pocket/Profile; for Contour it is left above the surface (axial) |
 | Overcut (mm) | 0 mm (global default) | Pocket only: extends the removal region outward into stock clear of the model at the sampled pass depths, so adjacent operations can overlap without leaving a thin wall |
 | Material boundary (mm) | 0 mm (global default) | Pocket / Contour: where the region reaches the blank edge, the cutter's outer edge goes to blank edge + this value. 0 touches the edge, −1 leaves 1 mm of material, +1 passes 1 mm beyond it |
@@ -96,7 +96,7 @@ For **Pocket**, an area is a connected removal region: all offset contours,
 raster strokes and islands belonging to that region stay together. An annular
 pocket is one area, not an area for each contour. Disconnected regions are
 visited in spatial order (minimum X, then minimum Y); growing regions together
-with overcut makes them a single area. For Profile, Drill, Slot and Engrave,
+with overcut makes them a single area. For Profile and Drill,
 each independent generated contour/position/path is an area. All areas share
 the operation's Start/End definitions and other settings.
 
@@ -285,6 +285,21 @@ in [selection and depths](selection-and-depths.md#start-and-end-depth-fields) an
 
 Saved setups must use `pocket` with `limit_by_model` as the operation kind for **model-limited Pocket**. Unsupported operation kinds are rejected rather than converted by display name.
 
+### Limit by the model surface
+
+**Purpose:** with the box checked (a new Pocket starts this way), clear the
+full reachable region at each depth while protecting all model material above
+that level, instead of cutting the selected shape straight down.
+
+Select closed outlines (sloped edges are accepted), set Start/End and depth per
+pass (automatic: the tool's Pocket axial percentage). Stepover, strategy,
+stay-down links, material limit, overcut, cutting direction and leads apply as
+for any Pocket. Material above a lower selected Start is cleared first.
+**Follow the surface within each depth** is shown only with the box checked.
+Unchecked, the Pocket needs a flat selection and cuts it to End Z whatever the
+model is. Full description:
+[Pocket limited by the model surface](3d-operations.md#pocket-limited-by-the-model-surface).
+
 ## Cutting strategy
 
 The operation's **Cutting strategy** field has operation-specific choices:
@@ -293,7 +308,7 @@ The operation's **Cutting strategy** field has operation-specific choices:
 |---|---|
 | Pocket | Wall-parallel contours, Raster lines X, Raster lines Y, Adaptive clearing |
 | Contour | Wall-parallel contours, Raster lines X, Raster lines Y, Spiral from the centre |
-| Profile, Slot, Drill, Engrave | Row hidden (no strategy control) |
+| Profile, Drill | Row hidden (no strategy control) |
 
 X/Y means the cutting-line axis in CAM work coordinates. The **cutting
 direction** (the machine's, or the operation's with *Unlock cutting
@@ -407,25 +422,37 @@ lines Y if that was Y.)
 
 ## Profile
 
-**Purpose:** follow closed boundaries with optional radial cutter compensation.
+**Purpose:** follow selected edges: beside closed boundaries with radial cutter
+compensation, or along any constant-Z edge itself. Since 0.2.94 Profile also
+does what Slot and Engrave did (they are gone; saved Slot and Engrave
+operations are left out when a setup opens and the log names them).
 
 | Side | Centreline behaviour |
 |---|---|
 | Outside | Away from material by radius + radial stock; outer boundaries grow, holes shrink |
 | Inside | Into material by radius + radial stock; outer boundaries shrink, holes grow |
+| Middle | On the selected edge itself: a slot along it, or an engraving. No radial compensation and no roughing clearance. Open edges (a single model edge, a drawn **Line**) are followed from end to end; closed ones all the way round |
 
-The **Profile side** row is hidden for every other operation. Legacy saved
-`On` profiles remain readable and retain their original centreline behaviour;
-the field shows a legacy placeholder until Outside or Inside is explicitly
-chosen. Editing another field never silently offsets those saved paths.
+The **Profile side** row is hidden for every other operation. Outside and
+Inside need closed edges; an open edge with either is refused with a message
+pointing to Middle.
+
+**Middle** cuts the cutter's full width, so its automatic depth per pass is
+the tool/material **Slot % D** (initially 15%), not the Profile percentage
+(Outside / Inside, initially 40%). Full-width contact is hand-neutral. For
+engraving, set a shallow End (for example *Model top − 0.2 mm*): new Profile
+operations take their depths like any other, there is no engraving default.
+A V-bit label and V angle do not calculate carving depth or width; this is
+line-following, not variable-depth V-carving. Not implemented: text/font
+import, projected curves over 3D surfaces, variable-Z engraving.
 
 ![Profile side offers Outside and Inside](../pictures/cam-profile-side-choices.png)
 
 The outside/inside meaning is based on loop nesting/material, not merely
 clockwise versus counterclockwise input. Multiple selected cube edges can
 join into a closed contour. A single open edge does not become a complete
-outside profile automatically; use constant-Z Engrave when following an open
-line is appropriate.
+outside profile automatically; use Profile side **Middle** to follow an open
+line.
 
 The generator copies the compensated XY path to each depth pass. It does not
 derive a new wall surface at every Z from a general 3D part. Thus tapered,
@@ -447,21 +474,6 @@ stock edge; place them on side walls in Material / stock. Controller G41/G42
 compensation and fixture-aware routing are not implemented. Breaking through
 the bottom without adequate tabs/workholding may release the part; a generic
 tab configuration is not a mechanical holding guarantee.
-
-## Slot
-
-**Purpose:** follow a selected constant-Z open/closed edge chain with the full
-tool diameter, stepping down to the selected end depth. There is no radial
-Profile compensation; choose a tool/centreline that defines the intended slot.
-A horizontal face contributes its boundary lines, not a filled pocket.
-
-Slot is distinct from a Pocket operation whose first pass happens to be full
-width. Automatic axial defaults use the tool/material **Slot % D** (initially
-15%), while a Pocket still uses its Pocket axial default. Estimated Slot/High
-feed modifiers apply to the actual contact, not merely the operation's name.
-Full-width contact is hand-neutral. Contour-constrained leads are available
-when the chain has sufficient length; drilling and non-centre-cutting
-capability are not certified by this operation type.
 
 ## Drill
 
@@ -486,40 +498,6 @@ the source rather than bypassing the shape check.
 
 Not implemented: helical boring, tapping, automatic spot drilling, dwell,
 controller-specific peck cycles or exact analytic hole selection from STEP.
-
-## Engrave
-
-**Purpose:** follow open/closed constant-Z edge chains or horizontal face
-boundaries at user-defined cutting depths.
-
-Engrave follows the selected XY line without radial compensation. A V-bit
-label and V angle do not automatically calculate carving depth or width;
-this is line-following engraving, not variable-depth V-carving. Selection
-must have constant Z, but depth sources/offsets determine where the copied
-XY line is actually cut.
-
-New Engrave operations default to a shallow **-0.2 mm relative to model top**.
-Verify this for your cutter/material. Deeper End values can create multiple
-stepdown passes. To trace only a single open edge, select that feature chain;
-selecting a whole face engraves all its boundary loops.
-
-Not implemented: text/font import, projected curves over 3D surfaces,
-variable-Z engraving, ballnose surface following or collision-aware linking.
-
-### Limit by the model surface
-
-**Purpose:** with the box checked (a new Pocket starts this way), clear the
-full reachable region at each depth while protecting all model material above
-that level, instead of cutting the selected shape straight down.
-
-Select closed outlines (sloped edges are accepted), set Start/End and depth per
-pass (automatic: the tool's Pocket axial percentage). Stepover, strategy,
-stay-down links, material limit, overcut, cutting direction and leads apply as
-for any Pocket. Material above a lower selected Start is cleared first.
-**Follow the surface within each depth** is shown only with the box checked.
-Unchecked, the Pocket needs a flat selection and cuts it to End Z whatever the
-model is. Full description:
-[Pocket limited by the model surface](3d-operations.md#pocket-limited-by-the-model-surface).
 
 ## Contour
 

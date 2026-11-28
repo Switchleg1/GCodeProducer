@@ -100,12 +100,12 @@ def test_drawing_highlights_include_unselected_outlines_and_selected_edges():
 
 
 @pytest.mark.parametrize("shape_kind,method",[("circle","center"),("circle","edge"),("rectangle","center"),("rectangle","edge")])
-@pytest.mark.parametrize("operation_kind",["pocket","profile","slot","engrave","drill"])
+@pytest.mark.parametrize("operation_kind",["pocket","profile","middle","drill"])
 def test_drawn_boundaries_generate_real_operations(libset,shape_kind,method,operation_kind):
     shape=ReferenceShape(shape_kind,method,(-6,-4),(6,4),z=-2)
     job,op=job_for(stepped_part(),[Reference("drawing",[shape.id])],libset)
     job.cam_setup.reference_shapes=[shape]
-    op.kind=operation_kind
+    op.kind,op.side=("profile","middle") if operation_kind=="middle" else (operation_kind,"outside")
     if operation_kind == "drill" and shape_kind == "rectangle":
         with pytest.raises(ValueError,match="circular"):
             generate(job,StageContext())
@@ -145,3 +145,32 @@ def test_deleted_drawing_reference_fails_generation(libset):
     op.end=Depth("absolute",-2)
     with pytest.raises(ValueError,match="deleted"):
         generate(job,StageContext())
+
+
+def test_a_drawn_line_is_an_open_reference_a_middle_profile_follows(libset):
+    from gcodeproducer.core.cam.reference_geometry import filled_shapes, line_segments
+    line=ReferenceShape("line","edge",(-10,-3),(8,5),z=-1,name="Line 1")
+    assert not line.closed and line.segment_count()==1 and not line.contains((0,0))
+    assert np.allclose(line.polyline(),[(-10,-3,-1),(8,5,-1)])
+    assert len(line_segments([line]))==2 and len(filled_shapes([line]))==0
+    length,angle=line.length_angle()
+    assert length==pytest.approx(np.hypot(18,8)) and angle==pytest.approx(np.degrees(np.arctan2(8,18)))
+    line.set_geometry(size=ReferenceShape.line_half(10,90))         # resize keeps the centre
+    assert np.allclose(line.polyline()[:,:2],[(-1,-4),(-1,6)])
+    line.set_geometry(center=(0,0))
+    assert np.allclose(line.polyline()[:,:2],[(0,-5),(0,5)])
+    with pytest.raises(ValueError,match="positive"):
+        ReferenceShape("line","edge",(1,1),(1,1))
+    restored=CAMSetup.from_dict(CAMSetup(reference_shapes=[line]).to_dict()).reference_shapes[0]
+    assert restored.kind=="line" and np.allclose(restored.polyline(),line.polyline())
+    job,op=job_for(stepped_part(),[Reference("drawing",[line.id])],libset)
+    job.cam_setup.reference_shapes=[line]
+    op.kind,op.end="profile",Depth("absolute",-1)
+    with pytest.raises(ValueError,match="open edge can only be followed in the middle"):
+        generate(job,StageContext())                     # outside/inside of an open line: nothing to offset
+    op.side="middle"
+    generate(job,StageContext())
+    paths=[p for layer in job.layers for p in layer.paths]
+    assert paths and all(not p.closed for p in paths)
+    for p in paths:                                         # the cutter's centre runs along the line itself
+        assert np.allclose(sorted(map(tuple,np.asarray(p.points)[[0,-1],:2])),[(0,-5),(0,5)])

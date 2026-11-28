@@ -1,14 +1,14 @@
 """Model-owned reference outlines: draw, select, move, resize and delete."""
 import numpy as np
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (QComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget,
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QListWidget,
                              QListWidgetItem, QMessageBox, QPushButton, QWidget)
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam import registration_pins as pins
 from gcodeproducer.core.cam.cam_constants import PIN_CORNERS
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.reference_geometry import plane_point
-from .editors_constants import REFERENCE_DRAW_MODES, REFERENCE_MODES, REFERENCE_HINTS
+from .editors_constants import REFERENCE_DRAW_MODES, REFERENCE_MODES, REFERENCE_HINTS, SNAP_DEFAULT_MM, SNAP_RANGE_MM
 from .section import Section
 from gcodeproducer.gui.controls import NumberBox
 
@@ -53,6 +53,18 @@ class ReferenceGeometryEditor(Section):
                                    "model placement.")
         self.z.valueChanged.connect(self._cancel_drawing)
         form.addRow("Drawing plane Z", self.z)
+        snap = QHBoxLayout()
+        snap.setContentsMargins(0, 0, 0, 0)
+        self.snap_size = NumberBox(*SNAP_RANGE_MM, SNAP_DEFAULT_MM, suffix=" mm",
+                                   tooltip="Grid spacing: with Snap checked, every click while drawing, moving or "
+                                           "resizing lands on the nearest X and Y that are multiples of this.")
+        self.snap = QCheckBox("Snap")
+        self.snap.setToolTip("Snap clicks to the grid: the preview and the readout show where the click will land.")
+        self.snap.toggled.connect(lambda on: self.snap_size.setEnabled(on))
+        self.snap_size.setEnabled(False)
+        snap.addWidget(self.snap_size, 1)
+        snap.addWidget(self.snap)
+        form.addRow("Snap to grid", snap)
         self.items = QListWidget()
         self.items.setMaximumHeight(95)
         self.items.currentRowChanged.connect(self._selected)
@@ -149,7 +161,7 @@ class ReferenceGeometryEditor(Section):
                 self.cancel()
             return
         center, size = shape.dimensions()
-        circle = shape.kind == "circle"
+        circle, line = shape.kind == "circle", shape.kind == "line"
         self._loading = True
         if shape.group:
             group = pins.members(self.setup.reference_shapes, shape.group)
@@ -159,12 +171,16 @@ class ReferenceGeometryEditor(Section):
         for key in ('x', 'y'):
             self.fields[key].setMinimum(.001 if shape.group else -10000)
             self.fields[key].setToolTip('Centre-to-centre distance between pins (mm)' if shape.group else '')
-        for key, value in (("x", center[0]), ("y", center[1]), ("z", shape.z),
-                           ("a", 2*size if circle else 2*size[0]), ("b", 0 if circle else 2*size[1])):
+        self.fields["b"].setMinimum(-360. if line else .001)
+        self.fields["b"].setMaximum(360. if line else 10000)
+        self.fields["b"].setSuffix("\u00b0" if line else "")
+        a, b = (shape.length_angle() if line else (2*size, 0) if circle else (2*size[0], 2*size[1]))
+        for key, value in (("x", center[0]), ("y", center[1]), ("z", shape.z), ("a", a), ("b", b)):
             self.fields[key].setValue(value)
-        self.fields["a"].setPrefix("D " if circle else "W ")
+        self.fields["a"].setPrefix("D " if circle else "L " if line else "W ")
+        self.fields["b"].setPrefix("A " if line else "H ")
         self.fields["b"].setVisible(not circle)
-        self.size_label.setText("Diameter" if circle else "Size")
+        self.size_label.setText("Diameter" if circle else "Length, angle" if line else "Size")
         self._loading = False
 
     # ---------------------------------------------------------- modes
@@ -226,7 +242,7 @@ class ReferenceGeometryEditor(Section):
     def preview(self, origin, direction):
         """(shape a click at this ray would make or None, readout text)."""
         if self.mode == "draw":
-            point = plane_point(origin, direction, self.z.value())
+            point = self.snapped(plane_point(origin, direction, self.z.value()))
             if point is None:
                 return None, ""
             _, kind, method, first, second = REFERENCE_DRAW_MODES[self.method.currentIndex()]
@@ -243,7 +259,7 @@ class ReferenceGeometryEditor(Section):
         current = self.current()
         if self.mode not in ("move", "resize") or current is None:
             return None, ""
-        point = plane_point(origin, direction, current.z)
+        point = self.snapped(plane_point(origin, direction, current.z))
         if point is None:
             return None, ""
         import copy
@@ -252,12 +268,7 @@ class ReferenceGeometryEditor(Section):
         shape = next(s for s in shapes if s.id == current.id)
         center, _ = shape.dimensions()
         try:
-            if self.mode == "move":
-                shape.set_geometry(center=point[:2])
-            elif shape.kind == "circle":
-                shape.set_geometry(size=float(np.linalg.norm(point[:2]-center)))
-            else:
-                shape.set_geometry(size=np.abs(point[:2]-center))
+            self._place(shape, point, center)
             if shape.group:
                 pins.sync(shapes, shape, pins.stock_centre(self.setup))
                 return shapes, self.pin_readout(shapes)
@@ -300,9 +311,37 @@ class ReferenceGeometryEditor(Section):
         """Position and size of a shape: centre, then diameter (circle) or width x height (rectangle)."""
         center, size = shape.dimensions()
         where = f"Center X{center[0]:.3f} Y{center[1]:.3f} Z{shape.z:g}"
+        if shape.kind == "line":
+            length, angle = shape.length_angle()
+            ends = shape.polyline()
+            return (f"From X{ends[0, 0]:.3f} Y{ends[0, 1]:.3f} to X{ends[1, 0]:.3f} Y{ends[1, 1]:.3f} Z{shape.z:g} "
+                    f"\u2022 Length {length:.3f} mm \u2022 Angle {angle:.2f}\u00b0")
         if shape.kind == "circle":
             return f"{where} \u2022 Diameter {2*size:.3f} mm"
         return f"{where} \u2022 Width {2*size[0]:.3f} \u00d7 Height {2*size[1]:.3f} mm"
+
+    def snapped(self, point):
+        """``point`` with X and Y moved to the nearest grid line when Snap is checked (Z unchanged)."""
+        if point is None or not self.snap.isChecked():
+            return point
+        step = self.snap_size.value()
+        if step <= 0:
+            return point
+        out = np.array(point, float)
+        out[:2] = np.round(out[:2]/step)*step
+        out[:2] = np.where(np.abs(out[:2]) < 1e-12, 0., out[:2])     # no "-0.000" in the readout
+        return out
+
+    def _place(self, shape, point, center):
+        """Move the shape's centre to ``point`` (Move), or put its rim, corner or end there (Resize)."""
+        if self.mode == "move":
+            shape.set_geometry(center=point[:2])
+        elif shape.kind == "circle":
+            shape.set_geometry(size=float(np.linalg.norm(point[:2]-center)))
+        elif shape.kind == "line":
+            shape.set_geometry(size=point[:2]-center)
+        else:
+            shape.set_geometry(size=np.abs(point[:2]-center))
 
     # ---------------------------------------------------------- viewport clicks
     def accept_ray(self, origin, direction):
@@ -310,7 +349,7 @@ class ReferenceGeometryEditor(Section):
             return self._reshape(origin, direction)
         if self.mode != "draw":
             return
-        point = plane_point(origin, direction, self.z.value())
+        point = self.snapped(plane_point(origin, direction, self.z.value()))
         if point is None:
             self.status.setText(REFERENCE_HINTS["edge_on"])
             return
@@ -380,18 +419,13 @@ class ReferenceGeometryEditor(Section):
         shape = self.current()
         if shape is None:
             return self.cancel()
-        point = plane_point(origin, direction, shape.z)
+        point = self.snapped(plane_point(origin, direction, shape.z))
         if point is None:
             self.status.setText(REFERENCE_HINTS["edge_on"])
             return
         center, size = shape.dimensions()
         try:
-            if self.mode == "move":
-                shape.set_geometry(center=point[:2])
-            elif shape.kind == "circle":
-                shape.set_geometry(size=float(np.linalg.norm(point[:2]-center)))
-            else:
-                shape.set_geometry(size=np.abs(point[:2]-center))
+            self._place(shape, point, center)
             try:
                 self._sync_pins(shape)
             except ValueError:
@@ -410,7 +444,8 @@ class ReferenceGeometryEditor(Section):
         if self._loading or shape is None:
             return
         f = {key: sb.value() for key, sb in self.fields.items()}
-        size = f["a"]/2 if shape.kind == "circle" else (f["a"]/2, f["b"]/2)
+        size = (f["a"]/2 if shape.kind == "circle" else ReferenceShape.line_half(f["a"], f["b"])
+                if shape.kind == "line" else (f["a"]/2, f["b"]/2))
         before = (*shape.dimensions(), shape.z)
         try:
             at = (f['x'], f['y'])

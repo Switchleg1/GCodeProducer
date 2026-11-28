@@ -69,9 +69,9 @@ works. CPU tests passing does not validate your graphics driver.
   crease threshold; a shallow edge/triangle seam may be absent. Curved CAD
   surfaces are not analytic selectable faces.
 - **Open contour error:** select all required connected edges, or a horizontal
-  face boundary. One cube edge is not a closed profile. Use Engrave for a
+  face boundary. One cube edge is not a closed profile. Use Profile side Middle for a
   suitable open line, not to bypass an unsafe profile plan.
-- **Horizontal/constant-Z error:** Profile, Slot, Engrave and Drill require
+- **Horizontal/constant-Z error:** Profile and Drill require
   horizontal faces or constant-Z edge chains, as does Pocket. Model-limited Pocket and
   Contour accept sloped edges and stop at the model surface instead; see
   [3D operations](cam/3d-operations.md). A height reference may be nonhorizontal.

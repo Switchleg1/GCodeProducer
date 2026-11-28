@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.depth import Depth
-from gcodeproducer.core.cam.cam_constants import KINDS, RAMP_ANGLE, LEAD_MODE_KEYS, STRATEGIES
+from gcodeproducer.core.cam.cam_constants import KINDS, RAMP_ANGLE, LEAD_MODE_KEYS, STRATEGIES, PROFILE_SIDES
 
 @dataclass
 class Operation:
@@ -14,7 +14,7 @@ class Operation:
     end: Depth = field(default_factory=lambda: Depth("bottom"))
     stepdown: float = 1.0
     stepover: float = 40.0  # % of the cutter diameter; Adaptive: the most of its width a cut may engage
-    side: str = "outside"
+    side: str = "outside"              # Profile: outside / inside / middle (on the edge itself)
     stock: float = 0.0
     enabled: bool = True
     strategy: str = ""                 # one of STRATEGIES[kind]; empty: the kind's first. Kinds without strategies keep ""
@@ -61,6 +61,8 @@ class Operation:
         self.lead_in, self.lead_out = self.lead_mode(self.lead_in), self.lead_mode(self.lead_out)
         if self.kind not in KINDS:
             raise ValueError(f"Unsupported CAM operation kind: {self.kind!r}")
+        if self.kind == "profile" and self.side not in PROFILE_SIDES:
+            raise ValueError(f"Unsupported profile side {self.side!r}")
         choices = STRATEGIES.get(self.kind, ())
         if not choices:
             self.strategy = ""

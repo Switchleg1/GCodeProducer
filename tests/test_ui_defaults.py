@@ -151,7 +151,7 @@ def test_direction_unlock_is_below_the_feeds_and_preserves_legacy_override(app):
     editor.close()
 
 
-@pytest.mark.parametrize("method", range(4))
+@pytest.mark.parametrize("method", range(5))
 def test_reference_drawing_two_clicks_are_saved_not_machining_picks(app, method):
     from gcodeproducer.core.cam import CAMSetup
     from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
@@ -504,3 +504,51 @@ def test_preview_tool_settings_are_colours_switches_and_transparency(tmp_path):
     assert editor.values["preview_flute_color"] == "#00ff00" and seen
     button.setColor("nonsense")
     assert button.color() == "#808080"
+
+
+def test_reference_line_and_snap_to_grid(app):
+    import numpy as np
+    from gcodeproducer.core.cam import CAMSetup
+    from gcodeproducer.gui.editors.editors_constants import REFERENCE_DRAW_MODES
+    from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
+    setup = CAMSetup()
+    editor = ReferenceGeometryEditor(setup)
+    previews = []
+    editor.previewChanged.connect(lambda lines, text: previews.append((lines, text)))
+    line = next(i for i, mode in enumerate(REFERENCE_DRAW_MODES) if mode[1] == "line")
+    editor.method.setCurrentIndex(line)
+    # Off by default: clicks land where they are.
+    assert not editor.snap.isChecked() and not editor.snap_size.isEnabled() and editor.snap_size.value() == 1.
+    editor.snap.setChecked(True)
+    assert editor.snap_size.isEnabled()
+    editor.snap_size.setValue(2.5)
+    editor.start()
+    editor.hover_ray([1.4, -3.8, 10], [0, 0, -1])
+    assert previews[-1][1].startswith("First endpoint: X2.500 Y-5.000")          # where the click will land
+    editor.accept_ray([1.4, -3.8, 10], [0, 0, -1])
+    assert editor.first == (2.5, -5.)
+    editor.hover_ray([11.2, 6.1, 10], [0, 0, -1])
+    lines, text = previews[-1]
+    assert np.allclose(np.asarray(lines)[:, :2], [(2.5, -5), (10, 5)])            # the preview, snapped too
+    assert "From X2.500 Y-5.000 to X10.000 Y5.000" in text and "Length 12.500 mm" in text
+    editor.accept_ray([11.2, 6.1, 10], [0, 0, -1])
+    shape, = setup.reference_shapes
+    assert shape.kind == "line" and np.allclose(shape.polyline()[:, :2], [(2.5, -5), (10, 5)])
+    assert "Line 1" in shape.summary() and "L12.5" in shape.summary()
+    # Numeric edit: length and angle.
+    assert editor.size_label.text() == "Length, angle" and editor.fields["b"].isVisible() is not None
+    assert editor.fields["a"].value() == pytest.approx(12.5) and editor.fields["b"].value() == pytest.approx(53.13, abs=.01)
+    editor.fields["b"].setValue(0.)
+    assert np.allclose(shape.polyline()[:, :2], [(0, 0), (12.5, 0)])
+    # Move snaps the centre; resize puts the end on the grid.
+    editor.cancel()
+    editor.start("move")
+    editor.accept_ray([3.6, 1.1, 10], [0, 0, -1])
+    assert np.allclose(shape.dimensions()[0], (2.5, 0))
+    editor.start("resize")
+    editor.accept_ray([4.9, 6.4, 10], [0, 0, -1])
+    assert np.allclose(shape.polyline()[:, :2], [(0, -7.5), (5, 7.5)])           # (4.9, 6.4) lands on (5, 7.5)
+    # Unchecked again: no snapping.
+    editor.snap.setChecked(False)
+    assert np.allclose(editor.snapped(np.array([1.234, 5.678, 0.])), (1.234, 5.678, 0.))
+    editor.close()

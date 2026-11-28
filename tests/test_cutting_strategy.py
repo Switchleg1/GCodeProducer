@@ -27,7 +27,7 @@ def test_operation_specific_choices_and_hidden_rows(app):
     editor.set_tools([Profile('tool', 'Cutter')])
     editor.add_tool()
     try:
-        for kind in ('pocket', 'contour', 'profile', 'slot', 'drill', 'engrave'):
+        for kind in ('pocket', 'contour', 'profile', 'drill'):
             editor.kind.setCurrentIndex(editor.kind.findData(kind))
             editor.add_operation()
             labels = [editor.strategy.itemText(i) for i in range(editor.strategy.count())]
@@ -41,7 +41,7 @@ def test_operation_specific_choices_and_hidden_rows(app):
             assert form.labelForField(editor.strategy).isHidden() == (not expected)
             assert editor.side.isHidden() == (kind != 'profile')
             assert form.labelForField(editor.side).isHidden() == (kind != 'profile')
-            assert [editor.side.itemText(i) for i in range(editor.side.count())] == ['Outside', 'Inside']
+            assert [editor.side.itemText(i) for i in range(editor.side.count())] == ['Outside', 'Inside', 'Middle']
             editor.lead_angle.setValue(4.5)
             assert editor.operation().lead_angle == 4.5
             assert CAMSetup.from_dict(editor.setup.to_dict()).groups[0].operations[-1].lead_angle == 4.5

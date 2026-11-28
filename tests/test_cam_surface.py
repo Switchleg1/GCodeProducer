@@ -100,7 +100,7 @@ def assert_program_clear(program, tolerance=.02):
 
 
 def test_kind_tables_have_one_pocket_and_a_contour():
-    assert set(KINDS) == {"pocket", "profile", "drill", "engrave", "slot", "contour"} and AREA_KINDS == ("pocket", "contour")
+    assert set(KINDS) == {"pocket", "profile", "drill", "contour"} and AREA_KINDS == ("pocket", "contour")
     assert set(KIND_LABELS) == set(KINDS)
     assert KIND_LABELS["pocket"] == "Pocket" and KIND_LABELS["contour"] == "Contour"
     # The model's surface always bounds a Contour; a Pocket only with its switch on.
@@ -548,9 +548,9 @@ def test_rough_then_finish_sequence_shares_one_setup(libset):
     assert_program_clear(job.program)
 
 
-@pytest.mark.parametrize("kind", ["profile", "slot", "engrave", "pocket"])
-def test_planar_operations_still_reject_sloped_edges_clearly(libset, kind):
-    job, op = surface_job(libset, kind=kind)
+@pytest.mark.parametrize("kind,side", [("profile", "outside"), ("profile", "middle"), ("pocket", "outside")])
+def test_planar_operations_still_reject_sloped_edges_clearly(libset, kind, side):
+    job, op = surface_job(libset, kind=kind, side=side)
     with pytest.raises(ValueError, match="constant-Z edges. Contour, and Pocket with 'Limit by the model surface'"):
         generate(job, StageContext())
 

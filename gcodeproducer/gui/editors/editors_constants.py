@@ -5,6 +5,7 @@ REFERENCE_DRAW_MODES = (
     ("Circle — diameter endpoints", "circle", "edge", "first diameter endpoint", "opposite diameter endpoint"),
     ("Rectangle — center then corner", "rectangle", "center", "center", "corner"),
     ("Rectangle — opposite corners", "rectangle", "edge", "first corner", "opposite corner"),
+    ("Line — two endpoints", "line", "edge", "first endpoint", "second endpoint"),
     ("Registration pins — box about the stock centre, then pin size", "pins", "center",
      "a corner of the pin box", "the pin size"),
 )
@@ -12,15 +13,15 @@ REFERENCE_DRAW_MODES = (
 REFERENCE_MODES = {
     "draw": ("Draw", "Draw a new shape with two clicks in the Prepare view. Click again or press Esc to stop."),
     "move": ("Move", "Click a new center for the selected shape (on its own Z plane). Click again or Esc to stop."),
-    "resize": ("Resize", "Click a new rim point (circle) or corner (rectangle) for the selected shape; "
-                         "the center stays. Click again or Esc to stop."),
+    "resize": ("Resize", "Click a new rim point (circle), corner (rectangle) or end (line) for the selected "
+                         "shape; the center stays. Click again or Esc to stop."),
 }
 
 REFERENCE_HINTS = {
     "idle": "Draw shapes on an XY plane, then pick them in an operation with Select edges/faces. "
             "Select a shape to move or resize it.",
     "move": "Click the new center.",
-    "resize": "Click a new rim point / corner.",
+    "resize": "Click a new rim point / corner / end.",
     "leave": "Esc or the highlighted button ends this tool.",
     "edge_on": "The drawing plane is edge-on or behind the camera; change the view and click again.",
     "no_stock": "Registration pins are centred on the stock: allocate it first (Auto \u2014 fit material to part).",
@@ -56,7 +57,7 @@ PICK_MODES = (("Navigate / place model", ""), ("Select faces", "face"), ("Select
 
 DEPTH_ROWS = (("start", "Start Z"), ("end", "End Z"))
 
-OPERATION_SIDES = ("outside", "inside")
+OPERATION_SIDES = ("outside", "inside", "middle")
 
 CLEARING_STRATEGIES = (("Wall-parallel contours", "contour"), ("Raster lines X", "raster_x"),
                        ("Raster lines Y", "raster_y"),
@@ -103,3 +104,7 @@ SECTION_BODY_MARGINS = (6, 4, 4, 6)
 SECTION_STATE_PREFIX = "sections/"
 
 CAPPED_COLOUR = "#e8890c"   # orange: a value the tool or machine has cut down
+
+# Reference geometry: Snap to grid (the size field and its default; off until checked).
+SNAP_DEFAULT_MM = 1.
+SNAP_RANGE_MM = (.001, 1000.)

@@ -39,10 +39,12 @@ class Selection:
             cam_vertices = np.vstack((topo.vertices, stock_vertices(setup.stock)))
         for ref in op.geometry:
             if ref.kind == "drawing":
-                points = topo.polylines(ref, setup.stock)[0][:-1]
+                line = topo.polylines(ref, setup.stock)[0]
+                closed = len(line) > 2 and np.allclose(line[0], line[-1])
+                points = line[:-1] if closed else line          # a drawn line is open: no closing edge
                 ids = list(range(len(cam_vertices), len(cam_vertices)+len(points)))
                 cam_vertices = np.vstack((cam_vertices, points))
-                edges = list(zip(ids, ids[1:]+ids[:1]))
+                edges = list(zip(ids, ids[1:]+ids[:1] if closed else ids[1:]))
                 keep_edges.update(tuple(sorted(e)) for e in edges)
             elif ref.kind.startswith("stock_"):
                 from gcodeproducer.core.cam.stock_geometry import indices as stock_indices

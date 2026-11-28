@@ -85,7 +85,7 @@ still exists below it. See [current material](material-state-and-leads.md).
 Slot-dominated paths (at least 75% of their length near full engagement) are
 neutral as a whole. Short closing/entry portions cannot establish their hand.
 Meander alternates successive **one-sided** passes; neutral slots do not
-advance it. Engrave estimates engagement/feed but has no requested-hand control;
+advance it. Profile Middle estimates engagement/feed but has no requested-hand control;
 Drill uses its lead/plunge feed instead of an XY engagement multiplier.
 
 If uncut material switches sides inside one contour, reversing the whole loop

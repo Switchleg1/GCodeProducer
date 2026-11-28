@@ -24,14 +24,14 @@ In **Libraries → Tool**, each material category has its own:
 |---|---|---|
 | SFM | feet/minute | Requested surface-speed ceiling |
 | Chip load | mm/tooth | Nominal linear feed per flute revolution |
-| Slot axial depth | % of tool diameter | Default depth/pass for Slot operations |
+| Slot axial depth | % of tool diameter | Default depth/pass for Profile side Middle (the full-width cut), Drill and Contour |
 | Pocket axial depth | % of tool diameter | Default depth/pass for Pocket operations |
 | Profile axial depth | % of tool diameter | Default depth/pass for Profile operations |
 
 Illustrative axial defaults are **15% D Slot, 25% D Pocket, 40% D Profile**.
 They can vary for every tool/material pair. For a 6 mm tool, these request
 0.9, 1.5 and 2.4 mm respectively, before the tool's positive **Max depth/pass**
-ceiling. Engrave/Drill use the Slot axial default when automatic depth is
+ceiling. Profile Middle and Drill use the Slot axial default when automatic depth is
 selected. Do not confuse these axial percentages with radial engagement.
 
 The initial SFM/chip-load values are **demonstration data**, not manufacturer
@@ -193,7 +193,7 @@ press Enter or click another field before saving.
 The selected process type controls this default. A Pocket operation can begin
 with a full-width slot at the Pocket depth; radial Slot feed classification
 does not silently replace that operation's axial request. Reduce depth or
-choose a dedicated Slot operation if the entry requires a smaller axial load.
+choose a Profile with side Middle if the entry requires a smaller axial load.
 
 ## Engagement settings and compatibility
 

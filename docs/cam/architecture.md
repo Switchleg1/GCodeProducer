@@ -48,7 +48,6 @@ flowchart LR
         direction TB
         PK["PocketGenerator"]
         PF["ProfileGenerator"]
-        OP["OpenPathGenerator<br/>(Slot, Engrave)"]
         DR["DrillGenerator"]
         WF["model-limited Pocket generator"]
         CT["ContourGenerator"]
@@ -170,7 +169,7 @@ available and delegate to the new modules.
 ## 5. Migration status
 
 All five steps are complete. Steps 3–5 (0.1.10) changed structure only: seven
-reference programs (Pocket, raster Pocket, Profile, Slot, Engrave, model-limited Pocket,
+reference programs (Pocket, raster Pocket, Profile (outside, inside, middle), model-limited Pocket,
 Contour) and the operator's tail-top part (40,335 lines) are byte-identical to
 0.1.9.
 

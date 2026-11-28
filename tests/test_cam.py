@@ -91,9 +91,9 @@ def test_edge_pick_screen_tolerance(mesh):
     assert result and result["reference"].kind == "edge"
 
 
-@pytest.mark.parametrize("kind", ["profile", "pocket", "engrave"])
-def test_operation_generation(libset, mesh, kind):
-    op = Operation(kind=kind, geometry=[face_ref(mesh, 20)], start=Depth("top"),
+@pytest.mark.parametrize("kind,side", [("profile", "outside"), ("pocket", "outside"), ("profile", "middle")])
+def test_operation_generation(libset, mesh, kind, side):
+    op = Operation(kind=kind, side=side, geometry=[face_ref(mesh, 20)], start=Depth("top"),
                    end=Depth("top", -2), stepdown=0.75)
     job = job_for(libset, mesh, [op])
     generate(job, StageContext())
@@ -110,7 +110,7 @@ def test_operation_generation(libset, mesh, kind):
 def test_tool_changer_range_warning(libset, mesh, auto, highest, warned):
     ref = face_ref(mesh, 20)
     job = job_for(libset, mesh, [Operation(name="first", geometry=[ref], end=Depth("top", -1))],
-                  [Operation(name="second", kind="engrave", geometry=[ref], end=Depth("top", -0.1))])
+                  [Operation(name="second", kind="profile", side="middle", geometry=[ref], end=Depth("top", -0.1))])
     job.machine.values.update(auto_tool_change=auto, max_tool_number=highest)
     slice_job(job)
     found = [w for w in job.warnings if "outside the tool changer's range" in w]
@@ -122,7 +122,7 @@ def test_manual_tool_changes_split_one_self_contained_file_per_tool(libset, mesh
     from gcodeproducer.core.gcode.program_parts import part_path
     ref = face_ref(mesh, 20)
     first = Operation(name="first", geometry=[ref], end=Depth("top", -1))
-    second = Operation(name="second", kind="engrave", geometry=[ref], end=Depth("top", -0.1))
+    second = Operation(name="second", kind="profile", side="middle", geometry=[ref], end=Depth("top", -0.1))
     job = job_for(libset, mesh, [first], [second])
     job.machine.values.update(auto_tool_change=False, start_gcode="; start T{tool} S{spindle_rpm}\nG90",
                               end_gcode="M5\n; end T{tool}\nM30")
@@ -158,7 +158,7 @@ def test_manual_tool_changes_split_one_self_contained_file_per_tool(libset, mesh
 def test_tool_change_order_and_template_values(libset, mesh):
     ref = face_ref(mesh, 20)
     op = Operation(name="first", geometry=[ref], end=Depth("top", -1))
-    second = Operation(name="second", kind="engrave", geometry=[ref], end=Depth("top", -0.1))
+    second = Operation(name="second", kind="profile", side="middle", geometry=[ref], end=Depth("top", -0.1))
     job = job_for(libset, mesh, [op], [second])
     job.machine.values["end_gcode"] = "G0 Z{safe_z}\nM5\n; last tool {tool}"
     result = slice_job(job)

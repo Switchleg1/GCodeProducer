@@ -116,7 +116,7 @@ lead-out and the tool retracts straight up. (Pulling sideways away from the
 wall would be the ideal exit; it is not attempted yet.) Zero length requests an automatic lead.
 Drill/one-point paths keep their vertical drilling entry.
 
-Every operation — Pocket, Profile, Slot, Engrave, model-limited Pocket and 3D
+Every operation — Pocket, Profile, model-limited Pocket and 3D
 Contour — uses the same entry/exit rules from the shared CAM motion planner
 ([architecture](architecture.md)):
 

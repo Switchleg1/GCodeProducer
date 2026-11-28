@@ -3,8 +3,6 @@
 GENERATORS = {
     "pocket": ("pocket_generator", "PocketGenerator"),
     "profile": ("profile_generator", "ProfileGenerator"),
-    "slot": ("open_path_generator", "OpenPathGenerator"),
-    "engrave": ("open_path_generator", "OpenPathGenerator"),
     "drill": ("drill_generator", "DrillGenerator"),
     "contour": ("contour_generator", "ContourGenerator"),
 }

@@ -55,12 +55,14 @@ def test_sfm_chipload_and_tool_machine_caps():
     assert resolve_cutting(machine,tool,stock,op).rpm==10000
 
 
-@pytest.mark.parametrize("kind,step",[("slot",.9),("pocket",1.5),("profile",2.4)])
-def test_material_axial_defaults_and_explicit_override(kind,step):
+@pytest.mark.parametrize("kind,side,axial,step",[("profile","middle","slot",.9),("pocket","outside","pocket",1.5),
+                                                ("profile","outside","profile",2.4),("drill","outside","slot",.9)])
+def test_material_axial_defaults_and_explicit_override(kind,side,axial,step):
+    # A profile in the middle of its edge cuts the cutter's full width: it takes the slot depth.
     machine,tool,stock=fixture()
-    op=Operation(kind=kind,auto_stepdown=True)
+    op=Operation(kind=kind,side=side,auto_stepdown=True)
     assert resolve_cutting(machine,tool,stock,op).stepdown==pytest.approx(step)
-    tool.values[f"steel_{kind}_axial"]=10
+    tool.values[f"steel_{axial}_axial"]=10
     assert resolve_cutting(machine,tool,stock,op).stepdown==pytest.approx(.6)
     op.auto_stepdown=False;op.stepdown=.3
     assert resolve_cutting(machine,tool,stock,op).stepdown==.3

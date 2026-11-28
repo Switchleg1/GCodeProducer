@@ -117,7 +117,7 @@ not a search for a curved path around every obstruction.
 Permissions are limited to one depth pass. The emitter also verifies the
 expected preceding XY endpoint, falling back to a retract if path edits have
 made that link metadata stale. No permission carries into another depth pass,
-operation or tool change. Profiles, Raster, Drill and Engrave retain their own
+operation or tool change. Profiles, Raster and Drill retain their own
 entry/retract behaviour; this option currently applies to wall-parallel pockets.
 
 Disable **Stay down between contours** to force a safe-height entry for every
@@ -209,9 +209,9 @@ operation-driven setup, the same remaining-material analysis can reverse open
 scan lines when the next uncut side requires it. A scan's label or initial
 ordering alone is not a proof of climb engagement.
 
-Drill has no XY contour handedness. Engrave follows selected curves without
+Drill has no XY contour handedness. Profile Middle follows selected curves without
 retained-side knowledge; the Pocket/Profile direction control is disabled for
-these operations. Engrave still receives estimated engagement/feed factors.
+these operations. Profile Middle still receives estimated engagement/feed factors.
 Legacy single-tool CLI profiles inherit a wall-based machine direction without
 the operation removal/engagement plan; they do not claim slot-aware clearing.
 

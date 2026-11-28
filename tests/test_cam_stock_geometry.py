@@ -177,7 +177,7 @@ def test_material_side_face_is_height_only_and_stock_edges_can_engrave(libset):
     with pytest.raises(ValueError,match="horizontal material face"):
         generate(job,StageContext())
     op.geometry=[Reference("stock_edge",[4])]
-    op.kind="engrave"
+    op.kind,op.side="profile","middle"
     generate(job,StageContext())
     assert len(job.layers[0].paths[0].points)==2
     assert np.allclose(job.layers[0].paths[0].points[:,1],job.cam_setup.stock.y)

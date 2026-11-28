@@ -47,13 +47,13 @@ def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
     assert job.program.layer_z == [z for _, z in expected]  # non-monotonic Z remains execution order
 
 
-@pytest.mark.parametrize("kind", ["profile", "slot", "engrave", "drill"])
+@pytest.mark.parametrize("kind,side", [("profile", "outside"), ("profile", "middle"), ("drill", "outside")])
 @pytest.mark.parametrize("order", ["area", "depth"])
-def test_non_pocket_area_scheduling(libset, kind, order):
+def test_non_pocket_area_scheduling(libset, kind, side, order):
     from gcodeproducer.core.cam import Reference
     job, op = two_pockets(libset)
     n = len(stepped_part().vertices)
-    op.kind, op.area_order = kind, order
+    op.kind, op.side, op.area_order = kind, side, order
     op.geometry = [Reference("edge", [96, 97]), Reference("edge", [n+96, n+97])]
     op.end = Depth("absolute", -2)
     generate(job, StageContext())
@@ -81,7 +81,7 @@ def test_area_order_serialization_and_validation(libset, tmp_path):
 
 def test_profile_drill_and_open_paths_are_independent_areas():
     paths = [Path("cut", np.array([[0., 0.], [1., 0.]])), Path("cut", np.array([[10., 0.], [11., 0.]]))]
-    for kind in ("profile", "drill", "engrave", "slot"):
+    for kind in ("profile", "drill"):
         assert machining_areas(paths, kind) == [[paths[0]], [paths[1]]]
 
 

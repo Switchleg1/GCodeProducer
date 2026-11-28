@@ -7,10 +7,12 @@ from gcodeproducer.core.geometry.geometry_constants import (
 from gcodeproducer.core.parameters.param import Param
 import math
 
-KINDS = ("pocket", "profile", "drill", "engrave", "slot", "contour")
+KINDS = ("pocket", "profile", "drill", "contour")
 
-KIND_LABELS = {"pocket": "Pocket", "profile": "Profile", "drill": "Drill", "engrave": "Engrave", "slot": "Slot",
-               "contour": "Contour"}
+KIND_LABELS = {"pocket": "Pocket", "profile": "Profile", "drill": "Drill", "contour": "Contour"}
+# Profile: which side of the selected edge the cutter runs on. Middle follows the edge itself (a slot
+# along it, or an engraving) and is the only side an open edge allows.
+PROFILE_SIDES = ("outside", "inside", "middle")
 
 # Registration pins: the corners of the box centred on the stock, in the order the four circles are kept.
 PIN_CORNERS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
@@ -74,6 +76,7 @@ ADAPTIVE_BLEND_TURN_THRESHOLD = math.radians(15.)
 ADAPTIVE_BLEND_MAX_CHORD_ANGLE = math.radians(10.)
 ADAPTIVE_POCKET_AREA_EPS = 1e-8  # mm²; numerical residue, not a machining tolerance
 
+REFERENCE_KINDS = ("circle", "rectangle", "line")   # a line is open: picked as an edge, followed by Profile Middle
 REFERENCE_CHORD_ERROR = .01  # mm; circles are polygonal, not fitted G2/G3 arcs
 REFERENCE_MIN_SEGMENTS = 64
 REFERENCE_MAX_SEGMENTS = 8192

@@ -254,8 +254,10 @@ class CAMEditor(QWidget):
                                    "Finish one area before moving to the next, or visit all areas at each depth. "
                                    "Default for new operations comes from Settings → Default operation settings.")
         self.side = QComboBox()
-        self.side.setPlaceholderText("Legacy: On")
-        self.side.setToolTip("Profile only: Outside or Inside. A legacy On value keeps its saved centreline until you explicitly choose a side.")
+        self.side.setToolTip("Profile: which side of the selected edge the cutter runs on. Outside / Inside: beside a "
+                             "closed edge, a cutter radius plus the roughing clearance away. Middle: on the edge itself "
+                             "(a slot along it, or an engraving); open edges, such as a drawn line, need Middle. "
+                             "Middle takes the tool's Slot depth per pass.")
         for k in OPERATION_SIDES:
             self.side.addItem(k.title(), k)
         self.stock = self.spin(0, 100, 0)
@@ -430,8 +432,6 @@ class CAMEditor(QWidget):
         if kind in AREA_KINDS:
             op.start = Depth("selection", extreme="max")
             op.end = Depth("selection", extreme="min")
-        elif kind == "engrave":
-            op.end = Depth("top", -0.2)
         self.setup.groups[gi].operations.append(op)
         self.rebuild((gi, len(self.setup.groups[gi].operations) - 1))
         self.changed.emit()

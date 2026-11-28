@@ -111,7 +111,7 @@ independent review.
 
 Some invalid setups fail before output: missing tool/selection, invalid
 start/end ordering, nonhorizontal cutting geometry for Profile / Slot /
-Engrave / Drill, invalid stepdown or insufficient safe Z. Other stock findings
+Profile Middle / Drill, invalid stepdown or insufficient safe Z. Other stock findings
 are **advisory warnings** attached to generated output, logged as
 `STOCK WARNING`, listed in the Messages dock and shown in a dialog. The
 dialog displays a limited number; inspect the full Log too. The checker caps

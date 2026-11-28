@@ -3,8 +3,8 @@
 # Drawn reference geometry
 
 The **Reference geometry** pane, at the bottom of the **Model** dock under
-Material / stock and Holding tabs (CAM only), draws circles and axis-aligned
-rectangles on a chosen XY plane. Shapes can then be moved and resized.
+Material / stock and Holding tabs (CAM only), draws circles, axis-aligned
+rectangles and lines on a chosen XY plane. Shapes can then be moved and resized.
 They are owned by the model's CAM setup. They are saved construction outlines, not new
 mesh faces, stock or retained material. Operations can select their boundaries
 or use them only for height references.
@@ -28,12 +28,27 @@ outside material or prove a safe cutting/workholding plan.
 
 ## Construction methods
 
+**Snap to grid** (under *Drawing plane Z*): a spacing in mm and a checkbox, off
+by default. Checked, every click while drawing, moving or resizing lands on
+the nearest X and Y that are multiples of the spacing; the preview outline and
+the readout under the mouse show the snapped position, so you can see where
+the click will land. Z is the drawing plane's. Numeric edits in the
+Center / Size fields are taken as typed. The setting is not saved with the
+model or the session.
+
+A **line** has no inside: it is picked as an edge, not a face, is not filled
+when selected, and can only be followed in the middle. Its numeric fields are
+its centre, its length and its angle from +X; *Move* moves its centre, *Resize*
+puts its second end where you click (the centre stays).
+
+
 | Method | First click | Second click | Result |
 |---|---|---|---|
 | Circle — center then rim | Center | Any point on circumference | Radius is the XY distance between clicks |
 | Circle — diameter endpoints | Point on circle | Opposite endpoint of diameter | Center is the midpoint; radius is half the distance |
 | Rectangle — center then corner | Center | Any corner | Full width/height are twice the absolute X/Y differences |
 | Rectangle — opposite corners | First corner | Diagonally opposite corner | Bounds are the minimum/maximum clicked X/Y coordinates |
+| Line — two endpoints | First end | Second end | An open line; machine it with Profile side **Middle** |
 
 | Registration pins | Corner of the box centred on the stock | Rim of any of the four pins | Four linked circular references, symmetric under either stock flip |
 
@@ -106,7 +121,7 @@ do not affect *Machining selection* maximum/minimum depths.
 - **Pocket:** a drawn closed boundary defines the removal region, subject to
   normal cutter clearance, stock limits, depth/air-cut planning and tabs.
 - **Profile:** Outside/Inside and roughing clearance apply as with other rims.
-- **Slot / Engrave:** follow the closed outline at the operation depths.
+- **Profile Middle:** follow the outline or line itself at the operation depths.
 - **Drill:** circular references can locate hole centers under the existing
   circular-rim checks. Rectangles are rejected as drill geometry.
 - **Mixed with material boundaries:** the blank supplies the outer envelope;

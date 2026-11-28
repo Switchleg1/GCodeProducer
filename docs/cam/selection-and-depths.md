@@ -98,7 +98,7 @@ edge wins.
   its adjacent horizontal face's closed outline when available. Otherwise
   complete the part's closed boundary explicitly.
 - Profile still needs a face or complete closed edge loop. A single material
-  edge remains an open line for Slot/Engrave.
+  edge remains an open line for Profile Middle.
 - Side faces and vertical edges can be picked as **height references** (minimum
   or maximum Z), but not as cutting geometry for a 2.5D operation. This does
   not implement side milling.
@@ -164,7 +164,7 @@ the model top can clear the whole blank plane. Deeper stock-boundary pockets
 use a conservative union of part sections over the entire depth range, so a
 part that widens below the floor can limit clearance for all passes. They are
 not an adaptive 3D rest-machining strategy or a general solid collision check.
-Profile/Slot/Engrave retain their normal side/depth rules; a stock reference is
+Profile retains its normal side/depth rules; a stock reference is
 not permission to ignore tool reach, fixtures, or workholding checks.
 
 ## Drawn reference outlines
@@ -290,7 +290,7 @@ is still semantically correct after remeshing or replacing a model.
 - **Select machining geometry first:** operation has no cutting references.
 - **Select closed edges or a horizontal face:** a required boundary is open.
 - **Horizontal face / constant-Z edges required:** selected cutting geometry
-  does not satisfy the restrictions of Pocket, Profile, Slot, Engrave or Drill. Sloped
+  does not satisfy the restrictions of Pocket, Profile or Drill. Sloped
   edges are valid boundaries for model-limited Pocket and Contour
   ([3D operations](3d-operations.md)).
 - **Reference no longer exists:** geometry topology/indices no longer match;

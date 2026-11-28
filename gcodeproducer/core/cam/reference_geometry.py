@@ -20,9 +20,11 @@ def line_segments(shapes):
 
 
 def filled_shapes(shapes):
-    """Triangle fans for the supported convex circle/rectangle reference shapes."""
+    """Triangle fans for the supported convex circle/rectangle reference shapes (a line has no area)."""
     triangles = []
     for shape in shapes:
+        if not shape.closed:
+            continue
         p = shape.polyline()
         center = p[:-1].mean(axis=0)
         triangles.extend(np.stack((np.tile(center, (len(p)-1, 1)), p[:-1], p[1:]), axis=1).reshape(-1, 3))

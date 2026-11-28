@@ -12,7 +12,7 @@ T1 — large endmill
   Profile: outside boundary
 T2 — small endmill
   Profile: finish boundary
-  Engrave: marking
+  Profile (Middle): marking
 T3 — drill
   Drill: selected hole rims
 ```
@@ -53,8 +53,8 @@ Read [stock allocation and safety](stock-and-safety.md) before relying on it.
    maximum Z and every operation start Z.
 3. Choose an allowed tool and **Add tool change**. A group references the tool
    library ID. Check its T number, diameter, feed, plunge feed, RPM and max DOC.
-4. Select the group, choose the operation kind (Pocket, Profile, Drill, Engrave,
-   Slot, model-limited Pocket or Contour), then **Add operation**.
+4. Select the group, choose the operation kind (Pocket, Profile, Drill or
+   Contour), then **Add operation**.
 5. Select machining faces/edges (part, material blank or
    [drawn reference geometry](reference-geometry.md)) and define start/end
    heights. Uncheck a row's **Use for machining** when it should supply depth
