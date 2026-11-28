@@ -10,9 +10,13 @@ class Contour3dGenerator(OperationGenerator):
     allows_sloped = True
 
     def band_paths(self, run, region, surface, floors, z, ceiling, planning, *, simplifier=None):
-        """XYZ raster lines for one depth band — pure geometry on the drop surface."""
-        from gcodeproducer.core.cam.surface_paths import surface_raster, surface_spiral
+        """XYZ paths for one depth band — pure geometry on the drop surface."""
+        from gcodeproducer.core.cam.surface_paths import surface_contours, surface_raster, surface_spiral
         op = run.op
+        if op.strategy == "wall_parallel":
+            return surface_contours(region, surface, run.radius, run.diameter*op.stepover/100, z, op.stock,
+                                    planning.ctx.log, floors, ceiling, shadow=planning.shadow.at(z),
+                                    simplifier=simplifier, direction=run.direction, stay_down=op.stay_down_lines)
         if op.strategy == "spiral":
             return surface_spiral(region, surface, run.radius, run.diameter*op.stepover/100, z, op.stock,
                                   planning.ctx.log, floors, ceiling, simplifier=simplifier,

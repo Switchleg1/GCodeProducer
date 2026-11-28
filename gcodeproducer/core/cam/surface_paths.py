@@ -11,7 +11,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge, unary_union
 from shapely.prepared import prep
 from .cam_constants import (SURFACE_MAX_POINTS, SURFACE_DIP_FILL, SURFACE_DIP_DEPTH, SURFACE_WALL_SLOPE,
-                            SPIRAL_ON_WALL)
+                            SPIRAL_ON_WALL, CONTOUR_WALL_TOLERANCE, CONTOUR_ARC_SEGMENTS, CONTOUR_STEP_ACROSS)
 from .surface_simplifier import simplify3d
 from .paths import _polygons, orient_contour, pocket_region
 
@@ -156,6 +156,170 @@ def _along_the_wall(region, a, b, step):
                 return np.array([a, b], float)[:, :2]
             return np.asarray(segmentize(LineString(way), step).coords, float)[:, :2]
     return None
+
+
+def _with_middle(inward, spacing):
+    """Inward contours plus one half a step further in, where one fits.
+
+    The innermost contour can be up to a whole step from the middle; with a
+    stepover over half the cutter that would leave a pip standing there.
+    """
+    if not inward:
+        return inward
+    middle = inward[-1].buffer(-spacing/2, quad_segs=CONTOUR_ARC_SEGMENTS)
+    return inward if middle.is_empty else [*inward, middle]
+
+
+def surface_contours(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
+                     *, shadow=None, simplifier=None, direction="climb", stay_down=False):
+    """One depth band of 3D Contour as wall-parallel contours, from the middle of the model outwards.
+
+    The contours are the ones 3D Pocket cuts at this depth - the model's
+    outline at ``floor`` (``shadow``: everything standing above it) set off by
+    the cutter's radius and the stock to leave, then by ``spacing`` again and
+    again out to the edge of the area - carried on inwards over the model as
+    well, ``spacing`` apart, until nothing is left. Where the model does not
+    stand above this depth in the area, they are parallel to the area's own
+    edges instead. Like the raster lines and the spiral, every contour follows
+    the model under the cutter and never goes below ``floor``.
+
+    They are cut in order from the innermost out, each from the point nearest
+    the end of the one before. A contour the edge of the area cuts off is cut
+    in its stretches inside the area. With ``stay_down`` the cutter steps
+    straight across to the next contour, or walks along the edge of the area
+    to the next stretch, without lifting (a new path only where neither stays
+    inside the area); without it every contour is a path of its own. It ends
+    with one pass round each edge of the area, as the spiral does.
+
+    Climb goes counter-clockwise round the model (M3: the uncut contours
+    outside are on the cutter's right) and clockwise round a hollow in it;
+    Conventional the other way. Contours cannot alternate, so Meander cuts as
+    Climb.
+    """
+    from shapely import segmentize
+    from shapely.geometry.polygon import orient
+    if region.is_empty or spacing <= 0:
+        return []
+    if direction not in ("climb", "conventional", "meander"):
+        raise ValueError(f"Unknown cutting direction '{direction}'")
+    step = surface.resolution
+    minx, miny, maxx, maxy = region.bounds
+    reach = math.hypot(maxx-minx, maxy-miny)
+    if region.area/spacing/step > SURFACE_MAX_POINTS:
+        raise ValueError("3D contour would need too many surface samples; increase stepover or reduce the area")
+    sign = 1. if direction != "conventional" else -1.
+    walls = None
+    if shadow is not None and not shadow.is_empty:
+        near = shadow.intersection(region.buffer(radius+allowance+spacing))
+        if not near.is_empty and near.area > 1e-9:
+            walls = near.simplify(CONTOUR_WALL_TOLERANCE)
+    levels = []      # each: the polygons whose outlines are one set of contours, innermost first
+    if walls is not None:
+        first = radius+allowance
+        inward = []
+        k = 1
+        while True:
+            inner = walls.buffer(first-k*spacing, quad_segs=CONTOUR_ARC_SEGMENTS)
+            if inner.is_empty:
+                break
+            inward.append(inner)
+            k += 1
+        levels.extend(_with_middle(inward, spacing)[::-1])
+        k = 0
+        while first+k*spacing <= reach+first:
+            outer = walls.buffer(first+k*spacing, quad_segs=CONTOUR_ARC_SEGMENTS)
+            if outer.covers(region):
+                break
+            levels.append(outer)
+            k += 1
+    else:
+        inward, k = [], 1
+        while True:
+            inner = region.buffer(-k*spacing, quad_segs=CONTOUR_ARC_SEGMENTS)
+            if inner.is_empty:
+                break
+            inward.append(inner)
+            k += 1
+        levels.extend(_with_middle(inward, spacing)[::-1])
+    top = ceiling if math.isfinite(ceiling) else None
+    area = region.buffer(1e-7)
+
+    def track(xy):
+        return _cutter_track(xy, surface, radius, allowance, floors, floor, top, area)
+
+    def cuts(run):
+        return top is None or bool(np.any(run[:, 2] < top-1e-6))
+
+    paths, joined, walked, count = [], 0, 0, 0
+    for level in levels:
+        for polygon in sorted(_polygons(level), key=lambda p: p.bounds):
+            polygon = orient(polygon, sign=sign)
+            for ring in (polygon.exterior, *polygon.interiors):
+                line = LineString(ring.coords)
+                if line.length < max(.05, radius*.1):
+                    continue
+                if region.covers(line):
+                    xy = np.asarray(segmentize(line, step).coords, float)[:-1, :2]
+                    if paths:
+                        # Start where the cutter already is.
+                        at = int(np.argmin(np.linalg.norm(xy-paths[-1][-1, :2], axis=1)))
+                        xy = np.roll(xy, -at, axis=0)
+                    stretches = [(np.vstack((xy, xy[:1])), True)]
+                else:
+                    hit = region.intersection(line)
+                    pieces = [g for g in getattr(hit, "geoms", [hit])
+                              if g.geom_type == "LineString" and g.length > max(.05, radius*.1)]
+                    merged = linemerge(pieces) if len(pieces) > 1 else (pieces[0] if pieces else None)
+                    pieces = [] if merged is None else [g for g in getattr(merged, "geoms", [merged])
+                                                        if g.geom_type == "LineString"]
+                    stretches = []
+                    for piece in pieces:
+                        xy = np.asarray(segmentize(piece, step).coords, float)[:, :2]
+                        a, b = line.project(Point(xy[0])), line.project(Point(xy[min(1, len(xy)-1)]))
+                        if (b < a) != (abs(b-a) > line.length/2):       # keep the ring's direction of travel
+                            xy = xy[::-1]
+                        stretches.append((xy, False))
+                    stretches.sort(key=lambda s: line.project(Point(s[0][0])))
+                for xy, closed in stretches:
+                    run = track(xy)
+                    if not cuts(run):
+                        continue                                        # riding on the top all the way
+                    count += 1
+                    link = None
+                    if stay_down and paths:
+                        a, b = paths[-1][-1, :2], run[0, :2]
+                        across = LineString([a, b])
+                        if across.length <= CONTOUR_STEP_ACROSS*spacing and area.covers(across):
+                            n = max(1, int(math.ceil(across.length/step)))
+                            link = a + (b-a)*np.linspace(0, 1, n+1)[:, None]
+                            joined += 1
+                        else:
+                            link = _along_the_wall(region, a, b, step)
+                            walked += link is not None and len(link) > 1
+                    if link is None or len(link) < 2:
+                        paths.append(run)
+                    else:
+                        paths[-1] = np.vstack((paths[-1], track(link)[1:-1], run))
+    if not paths:
+        return []
+    # A contour cut off at an edge leaves the strip beside that edge to the next one out, which lies
+    # outside the area: one pass round each edge of the area takes those strips (stock inside the
+    # area: climb keeps it on the right).
+    edges = 0
+    for polygon in _polygons(region):
+        polygon = orient(polygon, sign=-sign)
+        for ring in (polygon.exterior, *polygon.interiors):
+            lap = track(np.asarray(segmentize(LineString(ring.coords), step).coords, float)[:, :2])
+            if cuts(lap):
+                paths.append(lap)
+                edges += 1
+    result = simplifier(paths) if simplifier is not None else [simplify3d(p) for p in paths]
+    if log:
+        log(f"    {count} wall-parallel contours from the middle out in {len(result)-edges} paths"
+            + (f", {joined} stepped across" if joined else "")
+            + (f", {walked} joined along the edge of the area" if walked else "")
+            + f", then {edges} pass(es) round the edge")
+    return [p for p in result if len(p) >= 2]
 
 
 def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,

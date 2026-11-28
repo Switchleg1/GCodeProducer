@@ -64,7 +64,8 @@ CLEARING_STRATEGIES = (("Wall-parallel contours", "contour"), ("Raster lines X",
 CUTTING_STRATEGIES = {
     "pocket": CLEARING_STRATEGIES,
     "pocket3d": CLEARING_STRATEGIES,
-    "contour3d": (("Raster lines X", "raster_x"), ("Raster lines Y", "raster_y"),
+    "contour3d": (("Wall-parallel contours", "wall_parallel"), ("Raster lines X", "raster_x"),
+                  ("Raster lines Y", "raster_y"),
                   ("Spiral from the centre", "spiral")),
 }
 

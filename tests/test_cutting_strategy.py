@@ -33,7 +33,7 @@ def test_operation_specific_choices_and_hidden_rows(app):
             labels = [editor.strategy.itemText(i) for i in range(editor.strategy.count())]
             expected = (['Wall-parallel contours', 'Raster lines X', 'Raster lines Y', 'Adaptive clearing']
                         if kind in ('pocket', 'pocket3d') else
-                        ['Raster lines X', 'Raster lines Y', 'Spiral from the centre'] if kind == 'contour3d' else [])
+                        ['Wall-parallel contours', 'Raster lines X', 'Raster lines Y', 'Spiral from the centre'] if kind == 'contour3d' else [])
             assert labels == expected
             form = editor.operation_form
             assert form.labelForField(editor.strategy).text() == 'Cutting strategy'
@@ -396,3 +396,58 @@ def test_tool_library_rates_the_machine_caps_are_reported():
     assert set(found) == {'spindle_rpm', 'feed'} and '12000 rpm' in found['spindle_rpm']
     assert tool_overrides({'spindle_rpm': 18000, 'max_spindle_rpm': 16000, 'stickout': 30}, {}) .keys() == {'spindle_rpm'}
     assert tool_overrides({'auto_cutting_data': True, 'spindle_rpm': 1e6, 'stickout': 30}, machine) == {}
+
+
+@pytest.mark.parametrize('direction', ['climb', 'conventional', 'meander'])
+def test_contour_wall_parallel_follows_the_models_outline_from_the_middle_out(direction):
+    from shapely.geometry import LinearRing, LineString, Point
+    from shapely.ops import unary_union
+    from gcodeproducer.core.cam.surface_paths import surface_contours
+    # A boss 3 mm across its flat top in the middle of the area, standing above the depth being cut.
+    boss = Point(10, 8).buffer(3., quad_segs=64)
+    from shapely import contains_xy
+    surface = SimpleNamespace(resolution=.1, heights=lambda xy, radius: np.where(
+        contains_xy(boss.buffer(radius-.05), xy[:, 0], xy[:, 1]), -1., -9.))
+    region = box(0, 0, 20, 16)
+    paths = surface_contours(region, surface, 1, 1, -5, 0, shadow=boss, direction=direction)
+    *paths, edge = paths
+    assert region.exterior.buffer(1e-6).covers(LineString(edge[:, :2]))
+    assert LinearRing(edge[:-1, :2]).is_ccw == (direction == 'conventional')
+    rings = [p for p in paths if np.allclose(p[0, :2], p[-1, :2])]
+    assert len(rings) >= 8
+    radii = [np.hypot(*(p[:, :2] - (10, 8)).T) for p in rings]
+    for r in radii:
+        assert r.max() - r.min() < .02                                    # parallel to the boss's wall
+    middles = [float(r.mean()) for r in radii]
+    assert middles == sorted(middles)                                     # from the middle outwards, in order
+    assert np.allclose(np.diff(middles)[1:], 1., atol=.02)                # a stepover apart
+    assert any(abs(m - 4.) < .02 for m in middles)                        # the contour 3D Pocket cuts: wall + radius
+    assert middles[0] == pytest.approx(.5, abs=.02)                       # on inwards over the boss, to its middle
+    for p, m in zip(rings, middles):
+        assert LinearRing(p[:-1, :2]).is_ccw == (direction != 'conventional')
+        assert np.all(p[:, 2] == (-1. if m < 4. - .02 else -5.))          # on the model; never below the depth
+    cut_off = [p for p in paths if not np.allclose(p[0, :2], p[-1, :2])]
+    assert cut_off                                                        # stretches the area's edge cuts off
+    for p in paths:
+        assert region.buffer(1e-6).covers(LineString(p[:, :2]))
+    swept = unary_union([LineString(p[:, :2]).buffer(.5 + .03) for p in (*paths, edge)])
+    assert region.difference(swept).area < .05
+
+
+def test_contour_wall_parallel_staying_down_steps_across_and_without_a_model_follows_the_area():
+    from shapely.geometry import LineString, Point
+    from gcodeproducer.core.cam.surface_paths import surface_contours
+    surface = SimpleNamespace(resolution=.1, heights=lambda xy, radius: np.full(len(xy), -2.))
+    region = box(0, 0, 10, 6)
+    lifting = surface_contours(region, surface, 1, 1, -5, 0)
+    assert len(lifting) == 4                                              # three contours inside, then the edge
+    assert [round(LineString(p[:, :2]).distance(region.exterior), 2) for p in lifting] == [2.5, 2., 1., 0.]
+    down = surface_contours(region, surface, 1, 1, -5, 0, stay_down=True)
+    assert len(down) == 2                                                 # one path, then the edge pass
+    for piece in lifting[:-1]:
+        assert LineString(down[0][:, :2]).distance(LineString(piece[:, :2])) < 1e-9
+    assert region.buffer(1e-6).covers(LineString(down[0][:, :2]))
+    # Round a boss the contours are single paths either way; staying down they are one.
+    boss = Point(5, 3).buffer(1.)
+    assert len(surface_contours(region, surface, 1, 1, -5, 0, shadow=boss, stay_down=True)) < len(
+        surface_contours(region, surface, 1, 1, -5, 0, shadow=boss))

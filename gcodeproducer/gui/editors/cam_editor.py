@@ -285,7 +285,8 @@ class CAMEditor(QWidget):
         self.stay_down.setToolTip("Use short cutting-feed links inside the cutter-clearance region. Retract when no direct safe link exists. "
                                   "3D Contour cut one way (Climb/Conventional): come back along the line just cut instead of "
                                   "lifting back to the start of the next (off by default). 3D Contour spiral: where it "
-                                  "runs into the edge of the area, walk along the edge to where it comes back in.")
+                                  "runs into the edge of the area, walk along the edge to where it comes back in. 3D Contour "
+                                  "wall-parallel contours: step straight across to the next contour.")
         self.stay_down.toggled.connect(self._edit)
         form.addRow(self.stay_down)
         self.follow_surface = QCheckBox("Follow the surface within each depth")
@@ -413,7 +414,7 @@ class CAMEditor(QWidget):
             return
         kind = self.kind.currentData()
         tool = next((t for t in self.tools if t.id == self.setup.groups[gi].tool_id), None)
-        op = Operation(name=KIND_LABELS[kind], kind=kind, strategy="raster_x" if kind == "contour3d" else "contour",
+        op = Operation(name=KIND_LABELS[kind], kind=kind, strategy="wall_parallel" if kind == "contour3d" else "contour",
                        auto_stepdown=True, stepdown=float(tool.get("max_doc", 1) or 1) if tool else 1,
                        area_order=self.defaults.get("default_area_order", DEFAULTS["default_area_order"]),
                        material_limit=float(self.defaults.get("default_material_limit", DEFAULTS["default_material_limit"])),

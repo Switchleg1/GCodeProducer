@@ -17,7 +17,7 @@ class Operation:
     side: str = "outside"
     stock: float = 0.0
     enabled: bool = True
-    strategy: str = "contour"          # Pocket/3D Pocket: contour, raster_x/y, adaptive; 3D Contour: raster_x/y
+    strategy: str = "contour"          # Pocket/3D Pocket: contour, raster_x/y, adaptive; 3D Contour: wall_parallel, raster_x/y, spiral
     cut_direction: str = "machine"     # inherit machine default, climb/conventional/meander
     stay_down: bool = True             # pocket contours: region-validated same-depth feed links
     stay_down_lines: bool = False      # 3D Contour cut one way: come back along the line just cut instead of lifting

@@ -714,6 +714,30 @@ def test_3d_contour_keeps_the_cutters_edge_inside_the_selection_and_follows_the_
 
 
 @pytest.mark.parametrize("stay_down", [False, True])
+def test_3d_contour_wall_parallel_generates_depth_limited_passes_clear_of_the_model(libset, stay_down):
+    job, op = surface_job(libset, kind="contour3d", strategy="wall_parallel", stay_down_lines=stay_down)
+    generate(job, StageContext())
+    assert_clear_of_model(job)
+    assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
+    for layer in job.layers:
+        points = np.vstack([np.asarray(p.points) for p in layer.paths])
+        assert points[:, 0].min() >= 10+RADIUS-1e-6 and points[:, 0].max() <= 30-RADIUS+1e-6   # cutter edge in the rim
+        assert points[:, 1].min() >= 8+RADIUS-1e-6 and points[:, 1].max() <= 22-RADIUS+1e-6
+    CAMEmit().run(job, CAMEmit.defaults(), StageContext())
+    assert_program_clear(job.program)
+    assert CAMSetup.from_dict(job.cam_setup.to_dict()).groups[0].operations[0].strategy == "wall_parallel"
+
+
+def test_3d_contour_offers_wall_parallel_contours_first_and_keeps_saved_strategies():
+    from gcodeproducer.gui.editors.editors_constants import CUTTING_STRATEGIES
+    assert CUTTING_STRATEGIES["contour3d"][0] == ("Wall-parallel contours", "wall_parallel")
+    assert [value for _, value in CUTTING_STRATEGIES["contour3d"]] == ["wall_parallel", "raster_x", "raster_y", "spiral"]
+    # "contour" on a saved 3D Contour was the old joined raster; it must stay a raster.
+    assert Operation(kind="contour3d", strategy="contour").strategy == "raster_x"
+    assert Operation(kind="contour3d", strategy="wall_parallel").strategy == "wall_parallel"
+
+
+@pytest.mark.parametrize("stay_down", [False, True])
 def test_3d_contour_spiral_generates_depth_limited_passes_clear_of_the_model(libset, stay_down):
     job, op = surface_job(libset, kind="contour3d", strategy="spiral", stay_down_lines=stay_down)
     generate(job, StageContext())
