@@ -103,7 +103,7 @@ has valid engagement or follows a valid machining strategy.
 Current height-field removal persists across paths, passes and operations,
 including leads. Entry checks compare with current local material. Planning
 also retains depth-tagged planar sweeps for later engagement/direction.
-Both representations have 2.5D/resolution limits; 3D Contour moves update the
+Both representations have 2.5D/resolution limits; Contour moves update the
 height field but not the planar history. Uncertainty still requires
 independent review.
 

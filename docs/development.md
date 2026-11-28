@@ -71,7 +71,7 @@ metadata. Depth-tagged planar sweeps now carry removal across operations;
 identical material states reuse engagement plans. Emitted movements additionally
 update a height field and per-operation display meshes in `core/cam/material.py`.
 Surface-limited operations (`_surface_operation` in `core/cam/planning.py`) plan
-each level against `ModelShadow.at(z)`; 3D Contour stores `(n, 3)` path points,
+each level against `ModelShadow.at(z)`; Contour stores `(n, 3)` path points,
 which the emitter writes as XYZ moves and which the planar material history
 deliberately ignores. `surface_leads.py` constructs bounded, surface-protected
 XYZ entries/exits. `surface_engagement.py` classifies local moves from current

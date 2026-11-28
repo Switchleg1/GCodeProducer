@@ -326,11 +326,11 @@ class MotionPlanner:
     def skips_air(self, state):
         """Whether surface paths may be cut short where they cross cleared ground.
 
-        Only 3D Pocket (pocket3d) paths may be cut short, reordered or sent to a
-        new place: 3D Contour lines are followed from end to end, in order (it
+        Only Pocket paths may be cut short, reordered or sent to a
+        new place: Contour lines are followed from end to end, in order (it
         may lift at the end of a line to go back to the start of the next).
         """
-        return self.skip_air and state is not None and getattr(self.config, 'kind', None) != 'contour3d'
+        return self.skip_air and state is not None and getattr(self.config, 'kind', None) != 'contour'
 
     def surface_layer(self, paths):
         """One XYZ depth band: drop air, then visit the remaining pieces nearest-first.

@@ -1,4 +1,4 @@
-"""Shared removal-region geometry for Pocket and 3D Pocket."""
+"""Shared removal-region geometry for Pocket, flat or limited by the model surface."""
 from __future__ import annotations
 
 import math

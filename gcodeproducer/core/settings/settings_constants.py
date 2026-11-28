@@ -46,11 +46,11 @@ SCHEMA = [
                "coarsened and a warning is issued."),
     Param("cam_surface_resolution", "float", 0., min=0, max=5, unit="mm", decimals=3,
           group="CAM planner resolution", label="3D surface grid",
-          help="Cell size of the model height grid used by 3D Contour. 0 = auto: the material grid "
+          help="Cell size of the model height grid used by Contour. 0 = auto: the material grid "
                "resolution, no coarser than tool diameter / 40 and no finer than 0.05 mm."),
     Param("cam_surface_tolerance", "float", .005, min=.001, max=1, unit="mm", decimals=3,
           group="CAM planner resolution", label="3D path tolerance",
-          help="Maximum deviation when simplifying 3D Contour paths. Larger values write fewer points "
+          help="Maximum deviation when simplifying Contour paths. Larger values write fewer points "
                "and can leave or remove up to this much more material along the surface."),
     Param("cam_engagement_step", "float", 0., min=0, max=50, unit="mm", decimals=3,
           group="CAM planner resolution", label="Engagement sample spacing",
@@ -78,7 +78,7 @@ SCHEMA = [
                "one area before moving to the next; each depth visits all areas before stepping down."),
     Param("default_overcut", "float", 0.0, min=0, max=1000, unit="mm", group="Default operation settings",
           label="Overcut",
-          help="Initial overcut for new Pocket and 3D Pocket operations."),
+          help="Initial overcut for new Pocket operations."),
     Param("preview_show_tool", "bool", True, group="Preview: tool and spindle", label="Show the tool",
           help="CAM Preview: draw the cutter at the playback position, from the tool's diameter, type, Flute "
                "length and Stickout length. Without a Stickout length only the flute length is drawn. Needs "

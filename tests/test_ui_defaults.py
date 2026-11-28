@@ -289,7 +289,7 @@ def test_3d_operation_kinds_labels_defaults_and_model_surface_option(app):
     assert [editor.kind.itemText(i) for i in range(editor.kind.count())] == [KIND_LABELS[k] for k in KINDS]
     editor.set_tools([Profile("tool", "Test cutter")])
     editor.add_tool()
-    for kind in ("pocket3d", "contour3d", "pocket"):
+    for kind in ("contour", "pocket"):
         editor.kind.setCurrentIndex(editor.kind.findData(kind))
         editor.add_operation()
         op = editor.operation()
@@ -298,20 +298,30 @@ def test_3d_operation_kinds_labels_defaults_and_model_surface_option(app):
         assert KIND_LABELS[kind] in editor.tree.currentItem().text(0)
         assert not editor.b_selection_depths.isHidden()
         assert editor.stepover.isEnabled()
-        assert editor.direction_override.isEnabled()          # 3D Contour too: Meander is a direction
+        assert editor.direction_override.isEnabled()          # Contour too: Meander is a direction
         assert editor.area_order.isHidden()
-        assert editor.stay_down.isEnabled() and editor.stay_down.isChecked() == (kind != "contour3d")
-        if kind == "contour3d":                     # its own flag: off by default, set by the same checkbox
+        assert editor.stay_down.isEnabled() and editor.stay_down.isChecked() == (kind != "contour")
+        if kind == "contour":                     # its own flag: off by default, set by the same checkbox
             editor.stay_down.setChecked(True)
             assert op.stay_down_lines and op.stay_down
             editor.stay_down.setChecked(False)
             assert not op.stay_down_lines and op.stay_down
         assert editor.strategy.isEnabled()
-        assert not hasattr(editor, "protect_model")
-        assert not op.protect_model
+        form = editor.operation_form
+        assert form.isRowVisible(editor.limit_by_model) == (kind == "pocket")
+        if kind == "pocket":
+            # A new Pocket stops at the model; Follow the surface belongs to that and shows only with it.
+            assert editor.limit_by_model.text() == "Limit by the model surface"
+            assert op.limit_by_model and editor.limit_by_model.isChecked() and form.isRowVisible(editor.follow_surface)
+            editor.follow_surface.setChecked(True)
+            editor.limit_by_model.setChecked(False)
+            assert not op.limit_by_model and not form.isRowVisible(editor.follow_surface)
+            editor.limit_by_model.setChecked(True)
+            assert op.limit_by_model and form.isRowVisible(editor.follow_surface) and op.follow_surface
+        else:
+            assert not form.isRowVisible(editor.follow_surface) and not op.limit_by_model
     restored = CAMSetup.from_dict(editor.setup.to_dict())
-    assert [o.kind for o in restored.groups[0].operations] == ["pocket3d", "contour3d", "pocket"]
-    assert not restored.groups[0].operations[2].protect_model
+    assert [(o.kind, o.limit_by_model) for o in restored.groups[0].operations] == [("contour", False), ("pocket", True)]
     editor.close()
 
 

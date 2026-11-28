@@ -1,20 +1,21 @@
-"""Depth-limited 3D Pocket (kind "pocket3d") clearing and 3D Contour surface passes."""
+"""Pocket limited by the model surface (depth-limited clearing) and Contour surface passes."""
 import numpy as np
 import pytest
 from shapely.geometry import Point, Polygon, box
 
 from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, Topology, generate
-from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, SURFACE_KINDS, SURFACE_TOLERANCE
+from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, AREA_KINDS, SURFACE_TOLERANCE
 from gcodeproducer.core.cam.drop_surface import DropSurface
 from gcodeproducer.core.cam.model_shadow import ModelShadow, clip_band
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
-from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, surface_raster, pocket3d_paths
+from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, surface_raster, shadow_paths
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam_emit import CAMEmit
 from tests.test_pocket_bounds import job_for
 
 RADIUS = 1.5            # the library's 3 mm endmill
+MODEL_POCKET = "pocket+model"   # in these tests: a Pocket with 'Limit by the model surface' on
 POCKET = box(10, 8, 30, 22)
 
 
@@ -53,10 +54,15 @@ def sloped_floor_edges(mesh):
     return refs
 
 
-def surface_job(libset, kind="pocket3d", refs=None, **fields):
+def surface_job(libset, kind=MODEL_POCKET, limit_by_model=None, refs=None, **fields):
+    """A job on the wedge pocket. kind: an Operation kind, or MODEL_POCKET for a Pocket limited by the model
+    surface (the default); a plain "pocket" is not limited unless limit_by_model says so."""
     mesh = wedge_pocket()
     job, op = job_for(mesh, refs or sloped_floor_edges(mesh), libset)
-    op.kind = kind
+    op.kind = "pocket" if kind == MODEL_POCKET else kind
+    op.limit_by_model = kind == MODEL_POCKET if limit_by_model is None else limit_by_model
+    if kind == "contour":
+        op.strategy = "raster_x"      # the raster these tests were written against
     op.start = Depth("selection", extreme="max")
     for key, value in fields.items():
         setattr(op, key, value)
@@ -93,10 +99,22 @@ def assert_program_clear(program, tolerance=.02):
     assert np.all(z[below] >= floor_z(np.maximum(x[below]-RADIUS, 10))-tolerance)
 
 
-def test_kind_tables_cover_the_new_operations():
-    assert {"pocket3d", "contour3d"} <= set(KINDS) and set(SURFACE_KINDS) == {"pocket3d", "contour3d"}
+def test_kind_tables_have_one_pocket_and_a_contour():
+    assert set(KINDS) == {"pocket", "profile", "drill", "engrave", "slot", "contour"} and AREA_KINDS == ("pocket", "contour")
     assert set(KIND_LABELS) == set(KINDS)
-    assert KIND_LABELS["pocket3d"] == "3D Pocket" and KIND_LABELS["contour3d"] == "3D Contour"
+    assert KIND_LABELS["pocket"] == "Pocket" and KIND_LABELS["contour"] == "Contour"
+    # The model's surface always bounds a Contour; a Pocket only with its switch on.
+    assert Operation(kind="contour").surface_limited and not Operation(kind="pocket").surface_limited
+    assert Operation(kind="pocket", limit_by_model=True).surface_limited
+    assert not Operation(kind="profile", limit_by_model=True).surface_limited
+    # Operations of the kinds that are gone are refused, not converted.
+    for old in ("pocket3d", "contour3d"):
+        with pytest.raises(ValueError, match="Unsupported CAM operation kind"):
+            Operation(kind=old)
+    from gcodeproducer.core.cam.operations import generator_for
+    assert type(generator_for(Operation(kind="pocket"))).__name__ == "PocketGenerator"
+    assert type(generator_for(Operation(kind="pocket", limit_by_model=True))).__name__ == "SurfacePocketGenerator"
+    assert type(generator_for(Operation(kind="contour"))).__name__ == "ContourGenerator"
 
 
 def test_clip_band_and_shadow_levels():
@@ -189,7 +207,7 @@ def test_overlapping_selection_boundaries_merge_instead_of_failing():
     assert nested.area == pytest.approx(96)
 
 
-def test_pocket3d_with_sloped_boundary_follows_the_floor_in_terraces(libset):
+def test_model_pocket_with_sloped_boundary_follows_the_floor_in_terraces(libset):
     job, op = surface_job(libset)
     ctx = StageContext()
     generate(job, ctx)
@@ -207,7 +225,7 @@ def test_pocket3d_with_sloped_boundary_follows_the_floor_in_terraces(libset):
     assert_program_clear(job.program)
 
 
-def test_pocket3d_can_vary_each_depth_to_follow_the_slope(libset):
+def test_model_pocket_can_vary_each_depth_to_follow_the_slope(libset):
     flat, _ = surface_job(libset)
     generate(flat, StageContext())
     job, op = surface_job(libset, follow_surface=True)
@@ -244,7 +262,7 @@ def test_pocket3d_can_vary_each_depth_to_follow_the_slope(libset):
 
 
 @pytest.mark.parametrize("strategy", ["raster_x", "adaptive"])
-def test_pocket3d_varies_depth_for_raster_and_adaptive_stays_planar(libset, strategy):
+def test_model_pocket_varies_depth_for_raster_and_adaptive_stays_planar(libset, strategy):
     job, op = surface_job(libset, follow_surface=True, strategy=strategy)
     generate(job, StageContext())
     assert_clear_of_model(job)
@@ -272,8 +290,8 @@ def test_surface_following_heights_are_smooth_and_never_below_the_safe_grid():
     assert np.all(fill_dips(saw, 1, .25) == np.minimum(filled, saw+.25))   # a corner is not filled in
 
 
-def test_3d_contour_follows_the_same_smoothed_heights_as_pocket3d():
-    """3D Contour samples its rasters with follow_heights, the rule 3D Pocket's lifted paths use."""
+def test_3d_contour_follows_the_same_smoothed_heights_as_the_model_pocket():
+    """Contour samples its rasters with follow_heights, the rule a model-limited Pocket's lifted paths use."""
     from gcodeproducer.core.cam.surface_paths import follow_heights
     surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), .3, 10**7)
     path, = surface_raster(box(14, 10, 26, 20), surface, 1.5, 1.5, -20, 0., strategy="raster_x", direction="meander")
@@ -287,31 +305,32 @@ def test_3d_contour_follows_the_same_smoothed_heights_as_pocket3d():
         assert int((turns != 0).sum()) <= 2                # no sawing up and down
 
 
-def test_flat_pocket_and_legacy_surface_stop_migration(libset):
+def test_one_pocket_cuts_straight_down_or_stops_at_the_model(libset):
     rim = ReferenceShape("rectangle", "edge", (10, 8), (30, 22), z=0)
     ref = [Reference("drawing", [rim.id])]
-    legacy, op = surface_job(libset, kind="pocket", refs=ref, end=Depth("absolute", -6))
-    legacy.cam_setup.reference_shapes = [rim]
-    generate(legacy, StageContext())
-    deepest = min(legacy.layers, key=lambda layer: layer.z)
-    assert min(float(np.asarray(p.points)[:, 0].min()) for p in deepest.paths) < 12    # flat floor everywhere
-    data = legacy.cam_setup.to_dict()
-    data["groups"][0]["operations"][0]["protect_model"] = True
+    flat, op = surface_job(libset, kind="pocket", refs=ref, end=Depth("absolute", -6))
+    assert not op.limit_by_model
+    flat.cam_setup.reference_shapes = [rim]
+    generate(flat, StageContext())
+    deepest = min(flat.layers, key=lambda layer: layer.z)
+    # Unchecked: the selected shape, the same at every depth, whatever the model is (here: into the sloped floor).
+    assert min(float(np.asarray(p.points)[:, 0].min()) for p in deepest.paths) < 12
+    data = flat.cam_setup.to_dict()
+    assert data["groups"][0]["operations"][0]["limit_by_model"] is False
+    data["groups"][0]["operations"][0]["limit_by_model"] = True
     job, op = surface_job(libset, refs=ref, end=Depth("absolute", -6))
     job.cam_setup = CAMSetup.from_dict(data)
-    assert job.cam_setup.groups[0].operations[0].kind == "pocket3d"
+    limited = job.cam_setup.groups[0].operations[0]
+    assert limited.kind == "pocket" and limited.limit_by_model
     generate(job, StageContext())
-    assert_clear_of_model(job)
+    assert_clear_of_model(job)                         # checked: the same pocket stops at the model
     assert min(layer.z for layer in job.layers) == -6
     restored = CAMSetup.from_dict(job.cam_setup.to_dict()).groups[0].operations[0]
-    assert restored.kind == "pocket3d" and not restored.protect_model
-    assert Operation(kind="pocket", protect_model=True).kind == "pocket3d"
-    data["groups"][0]["operations"][0].pop("protect_model")
-    assert CAMSetup.from_dict(data).groups[0].operations[0].kind == "pocket"
+    assert restored.kind == "pocket" and restored.limit_by_model
 
 
-def test_pocket3d_clears_the_interior_not_just_one_wall_contour(libset):
-    job, op = surface_job(libset, kind="pocket3d")
+def test_model_pocket_clears_the_interior_not_just_one_wall_contour(libset):
+    job, op = surface_job(libset, kind=MODEL_POCKET)
     generate(job, StageContext())
     assert_clear_of_model(job)
     levels = sorted({layer.z for layer in job.layers}, reverse=True)
@@ -337,19 +356,19 @@ def test_pocket3d_clears_the_interior_not_just_one_wall_contour(libset):
     assert_program_clear(job.program)
 
 
-def test_pocket3d_clips_to_the_selection_and_honours_stock_to_leave():
+def test_model_pocket_clips_to_the_selection_and_honours_stock_to_leave():
     blocked = box(0, 0, 10, 10)
-    full = pocket3d_paths(blocked, box(-20, -20, 30, 30), 1., .5, "climb")
+    full = shadow_paths(blocked, box(-20, -20, 30, 30), 1., .5, "climb")
     assert len(full) == 1 and full[0][1]
     assert np.allclose([blocked.distance(Point(q)) for q in full[0][0]], 1.5, atol=1e-3)
-    half = pocket3d_paths(blocked, box(-20, -20, 5, 30), 1., 0., "climb")
+    half = shadow_paths(blocked, box(-20, -20, 5, 30), 1., 0., "climb")
     assert half and all(not closed for _, closed in half)
     assert max(float(p[:, 0].max()) for p, _ in half) <= 5+1e-6
-    assert pocket3d_paths(Polygon(), box(0, 0, 1, 1), 1., 0., "climb") == []
+    assert shadow_paths(Polygon(), box(0, 0, 1, 1), 1., 0., "climb") == []
 
 
-def test_contour3d_clears_in_depth_limited_passes_then_follows_the_surface(libset):
-    job, op = surface_job(libset, kind="contour3d")
+def test_contour_clears_in_depth_limited_passes_then_follows_the_surface(libset):
+    job, op = surface_job(libset, kind="contour")
     generate(job, StageContext())
     assert len(job.layers) == 10
     assert np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
@@ -382,7 +401,7 @@ def test_contour3d_clears_in_depth_limited_passes_then_follows_the_surface(libse
 
 def test_merged_feed_moves_keep_measurement_material_and_checks(libset):
     def emitted(merge, step=0.):
-        job, _ = surface_job(libset, kind="contour3d")
+        job, _ = surface_job(libset, kind="contour")
         job.preferences.update(cam_merge_moves=merge, cam_engagement_step=step)
         generate(job, StageContext())
         CAMEmit().run(job, CAMEmit.defaults(), StageContext())
@@ -407,12 +426,12 @@ def test_merged_feed_moves_keep_measurement_material_and_checks(libset):
 
 
 def test_second_tool_skips_3d_moves_through_material_already_removed(libset):
-    """3D Pocket paths that follow the surface may be cut short over cleared ground (3D Contour may not)."""
+    """a model-limited Pocket paths that follow the surface may be cut short over cleared ground (Contour may not)."""
     import copy
     from gcodeproducer.core.cam import ToolGroup
     from gcodeproducer.core.gcode.simulation import simulate
 
-    def emitted(skip, kind="pocket3d"):
+    def emitted(skip, kind=MODEL_POCKET):
         job, op = surface_job(libset, kind=kind, strategy="raster_x", follow_surface=True)
         finish = copy.deepcopy(op)
         finish.name = "Finish"
@@ -439,9 +458,9 @@ def test_second_tool_skips_3d_moves_through_material_already_removed(libset):
     sim = simulate(skipped.program)
     cuts = [i for i in skipped_feeds if skipped.program.lines[i].feature not in ("air", "lead_out", "approach")]
     assert all(sim.moved[i] for i in cuts)
-    # 3D Contour follows every line from end to end, cleared ground or not.
-    _, contour_kept, _ = emitted(False, "contour3d")
-    _, contour_skipped, _ = emitted(True, "contour3d")
+    # Contour follows every line from end to end, cleared ground or not.
+    _, contour_kept, _ = emitted(False, "contour")
+    _, contour_skipped, _ = emitted(True, "contour")
     assert len(contour_skipped) == len(contour_kept)
 
 
@@ -484,7 +503,7 @@ def test_partially_cleared_xyz_path_is_split_at_long_air_gaps():
 def test_planner_resolution_preferences_reach_contour_geometry(libset):
     lines = []
     for tolerance, resolution in ((.005, 0.), (.2, 0.), (.005, .5)):
-        job, _ = surface_job(libset, kind="contour3d")
+        job, _ = surface_job(libset, kind="contour")
         job.preferences.update(cam_surface_tolerance=tolerance, cam_surface_resolution=resolution)
         generate(job, StageContext())
         lines.append(sum(len(p.points) for layer in job.layers for p in layer.paths))
@@ -492,7 +511,7 @@ def test_planner_resolution_preferences_reach_contour_geometry(libset):
     assert lines[1] < lines[0] and lines[2] != lines[0]
 
 
-def test_contour3d_raises_floor_over_retained_areas_and_leaves_stock():
+def test_contour_raises_floor_over_retained_areas_and_leaves_stock():
     surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), .1, 2_000_000)
     region = box(12, 10, 28, 20)
     plain = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.))
@@ -509,7 +528,7 @@ def test_contour3d_raises_floor_over_retained_areas_and_leaves_stock():
     assert checked
     assert surface_raster(Polygon(), surface, RADIUS, 1.2, -10, 0.) == []
     # The lines cross the whole area even where the cutter rides at or above the ceiling (on material
-    # an earlier depth already traced): a 3D Contour band does not stop and lift there.
+    # an earlier depth already traced): a Contour band does not stop and lift there.
     whole = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0., ceiling=-5))
     assert whole[:, 0].min() < 12.01 and whole[:, 0].max() > 27.99 and whole[:, 2].max() > -5
 
@@ -518,7 +537,7 @@ def test_rough_then_finish_sequence_shares_one_setup(libset):
     job, op = surface_job(libset)
     refs = list(op.geometry)
     group = job.cam_setup.groups[0]
-    for kind in ("contour3d",):
+    for kind in ("contour",):
         group.operations.append(Operation(name=KIND_LABELS[kind], kind=kind, geometry=list(refs), stepdown=1,
                                           start=Depth("selection", extreme="max"), end=Depth("selection", extreme="min")))
     generate(job, StageContext())
@@ -532,11 +551,11 @@ def test_rough_then_finish_sequence_shares_one_setup(libset):
 @pytest.mark.parametrize("kind", ["profile", "slot", "engrave", "pocket"])
 def test_planar_operations_still_reject_sloped_edges_clearly(libset, kind):
     job, op = surface_job(libset, kind=kind)
-    with pytest.raises(ValueError, match="constant-Z edges; 3D Pocket"):
+    with pytest.raises(ValueError, match="constant-Z edges. Contour, and Pocket with 'Limit by the model surface'"):
         generate(job, StageContext())
 
 
-@pytest.mark.parametrize("kind", ["pocket3d", "contour3d"])
+@pytest.mark.parametrize("kind", [MODEL_POCKET, "contour"])
 def test_3d_depth_of_cut_clears_stock_above_start_and_obeys_tool_cap(libset, kind):
     job, op = surface_job(libset, kind=kind, stepdown=.8)
     job.tools[0].values["max_doc"] = .5
@@ -556,7 +575,7 @@ def test_3d_depth_of_cut_clears_stock_above_start_and_obeys_tool_cap(libset, kin
     assert not any("uncleared entry depth" in warning for warning in job.warnings)
 
 
-def test_pocket3d_removes_air_already_cleared_by_an_earlier_operation(libset):
+def test_model_pocket_removes_air_already_cleared_by_an_earlier_operation(libset):
     import copy
     job, op = surface_job(libset)
     duplicate = copy.deepcopy(op)
@@ -569,7 +588,7 @@ def test_pocket3d_removes_air_already_cleared_by_an_earlier_operation(libset):
 
 
 def test_surface_operation_reports_when_nothing_is_reachable(libset):
-    job, op = surface_job(libset, kind="pocket3d", start=Depth("absolute", 5), end=Depth("absolute", 4))
+    job, op = surface_job(libset, kind=MODEL_POCKET, start=Depth("absolute", 5), end=Depth("absolute", 4))
     job.machine.values["safe_z"] = 30
     with pytest.raises(ValueError, match="End Z is below the surface"):
         generate(job, StageContext())
@@ -618,7 +637,7 @@ def test_adaptive_following_the_surface_adds_flat_step_up_levels_on_the_slope(li
 
 def test_slope_passes_finish_one_patch_before_moving_to_the_next():
     from shapely.geometry import box
-    from gcodeproducer.core.cam.operations.pocket3d_generator import Pocket3DGenerator
+    from gcodeproducer.core.cam.operations.surface_pocket_generator import SurfacePocketGenerator
     step = .4
     pieces = []
     for k in (1, 2, 3, 4):                      # each step's pass crosses both patches, as round a model
@@ -626,7 +645,7 @@ def test_slope_passes_finish_one_patch_before_moving_to_the_next():
             y = k*step
             pieces.append((k, np.array([[x0, y], [x0 + 5., y]]), False))
     band = box(-1, 0, 6, 2).union(box(29, 0, 36, 2))
-    paths = Pocket3DGenerator.chain_band(pieces, band, step, 3.)
+    paths = SurfacePocketGenerator.chain_band(pieces, band, step, 3.)
     assert len(paths) == 2                      # one path per patch: one lead-in, one lead-out each
     for path in paths:
         xs = np.asarray(path.points)[:, 0]
@@ -668,7 +687,7 @@ def test_a_full_width_first_cut_goes_the_way_the_following_passes_do(libset):
     lo, hi = job.cam_setup.stock.bounds
     blank = box(lo[0], lo[1], hi[0], hi[1])
     for direction, clockwise in (('climb', True), ('conventional', False)):
-        op = Operation(kind='pocket3d', strategy='contour', cut_direction=direction, stepover=40)
+        op = Operation(kind='pocket', limit_by_model=True, strategy='contour', cut_direction=direction, stepover=40)
         paths = pocket_paths(op, [], blank, 3., direction)
         plan_engagement(paths, job, op, job.tools[0], None, blank)
         rings = [p for p in paths if p.closed and len(p.points) > 2]
@@ -686,8 +705,8 @@ def test_3d_contour_keeps_the_cutters_edge_inside_the_selection_and_follows_the_
     positive passes beyond). Elsewhere the boundary is the selection itself.
     """
     from types import SimpleNamespace
-    from gcodeproducer.core.cam.operations.contour3d_generator import Contour3dGenerator
-    job, op = surface_job(libset, kind="contour3d")
+    from gcodeproducer.core.cam.operations.contour_generator import ContourGenerator
+    job, op = surface_job(libset, kind="contour")
     generate(job, StageContext())
     xy = np.vstack([np.asarray(p.points)[:, :2] for layer in job.layers for p in layer.paths])
     assert xy[:, 0].min() >= 10+RADIUS-1e-6 and xy[:, 0].max() <= 30-RADIUS+1e-6      # the rim is x 10..30, y 8..22
@@ -700,7 +719,7 @@ def test_3d_contour_keeps_the_cutters_edge_inside_the_selection_and_follows_the_
 
     def centre(region, limit):
         run = SimpleNamespace(op=SimpleNamespace(name="c", material_limit=limit), radius=2.)
-        return Contour3dGenerator.centre_region(run, region, planning)
+        return ContourGenerator.centre_region(run, region, planning)
 
     for limit in (0., -1., 1.5):
         assert centre(blank, limit).bounds == pytest.approx(blank.buffer(limit-2., join_style=2).bounds)
@@ -715,7 +734,7 @@ def test_3d_contour_keeps_the_cutters_edge_inside_the_selection_and_follows_the_
 
 @pytest.mark.parametrize("stay_down", [False, True])
 def test_3d_contour_wall_parallel_generates_depth_limited_passes_clear_of_the_model(libset, stay_down):
-    job, op = surface_job(libset, kind="contour3d", strategy="wall_parallel", stay_down_lines=stay_down)
+    job, op = surface_job(libset, kind="contour", strategy="wall_parallel", stay_down_lines=stay_down)
     generate(job, StageContext())
     assert_clear_of_model(job)
     assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
@@ -730,16 +749,14 @@ def test_3d_contour_wall_parallel_generates_depth_limited_passes_clear_of_the_mo
 
 def test_3d_contour_offers_wall_parallel_contours_first_and_keeps_saved_strategies():
     from gcodeproducer.gui.editors.editors_constants import CUTTING_STRATEGIES
-    assert CUTTING_STRATEGIES["contour3d"][0] == ("Wall-parallel contours", "wall_parallel")
-    assert [value for _, value in CUTTING_STRATEGIES["contour3d"]] == ["wall_parallel", "raster_x", "raster_y", "spiral"]
-    # "contour" on a saved 3D Contour was the old joined raster; it must stay a raster.
-    assert Operation(kind="contour3d", strategy="contour").strategy == "raster_x"
-    assert Operation(kind="contour3d", strategy="wall_parallel").strategy == "wall_parallel"
+    assert CUTTING_STRATEGIES["contour"][0] == ("Wall-parallel contours", "wall_parallel")
+    assert [value for _, value in CUTTING_STRATEGIES["contour"]] == ["wall_parallel", "raster_x", "raster_y", "spiral"]
+    assert Operation(kind="contour", strategy="wall_parallel").strategy == "wall_parallel"
 
 
 @pytest.mark.parametrize("stay_down", [False, True])
 def test_3d_contour_spiral_generates_depth_limited_passes_clear_of_the_model(libset, stay_down):
-    job, op = surface_job(libset, kind="contour3d", strategy="spiral", stay_down_lines=stay_down)
+    job, op = surface_job(libset, kind="contour", strategy="spiral", stay_down_lines=stay_down)
     generate(job, StageContext())
     assert_clear_of_model(job)
     assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
@@ -756,7 +773,7 @@ def test_3d_contour_spiral_generates_depth_limited_passes_clear_of_the_model(lib
 
 
 def test_step_in_passes_that_take_no_stock_are_not_made():
-    from gcodeproducer.core.cam.operations.pocket3d_generator import Pocket3DGenerator
+    from gcodeproducer.core.cam.operations.surface_pocket_generator import SurfacePocketGenerator
     from gcodeproducer.core.jobs.path import Path
     material = box(0, 0, 20, 3)                                   # a strip of stock 3 mm wide
     lap = Path("cut", np.array([(0., 10.), (20., 10.), (20., 12.), (0., 12.)]), closed=True, width=4.)   # through air
@@ -764,6 +781,6 @@ def test_step_in_passes_that_take_no_stock_are_not_made():
     cut = Path("cut", np.array([(0., 4.), (20., 4.)]), width=4.)              # takes 1 mm off the strip
     again = Path("cut", np.array([(0., 4.), (20., 4.)]), width=4.)            # the same again: nothing left for it
     deeper = Path("cut", np.array([(0., 3.), (20., 3.)]), width=4.)
-    kept = Pocket3DGenerator.worth_cutting([lap, dot, cut, again, deeper], material, 2.)
+    kept = SurfacePocketGenerator.worth_cutting([lap, dot, cut, again, deeper], material, 2.)
     assert kept == [cut, deeper]
-    assert Pocket3DGenerator.worth_cutting([], material, 2.) == [] and Pocket3DGenerator.worth_cutting(None, material, 2.) == []
+    assert SurfacePocketGenerator.worth_cutting([], material, 2.) == [] and SurfacePocketGenerator.worth_cutting(None, material, 2.) == []

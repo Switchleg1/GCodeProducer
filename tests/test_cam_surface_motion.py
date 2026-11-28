@@ -27,7 +27,7 @@ def state_with_strip(width):
                                               (2.4, 'cut', .9), (.4, 'hsm', 1.1), (0, 'air', 1.)])
 def test_xyz_engagement_bands_and_operation_overrides(width, band, factor):
     state = state_with_strip(width)
-    op = Operation(kind='contour3d', slotting_feed=35, high_engagement_feed=60,
+    op = Operation(kind='contour', slotting_feed=35, high_engagement_feed=60,
                    standard_engagement_feed=90, low_engagement_feed=110)
     cut = condition(state, [10, 10, -1], [14, 10, -1], 2, op, {}, {})
     assert cut.regime == band
@@ -40,7 +40,7 @@ def test_xyz_engagement_bands_and_operation_overrides(width, band, factor):
 
 def test_short_incremental_moves_do_not_misclassify_full_slot_as_hsm():
     state = state_with_strip(4)
-    op = Operation(kind='contour3d')
+    op = Operation(kind='contour')
     a = np.array([10., 10., -1.])
     state.cut(a, a, 2)
     for _ in range(12):
@@ -53,7 +53,7 @@ def test_short_incremental_moves_do_not_misclassify_full_slot_as_hsm():
 
 def test_engagement_uses_current_xyz_removal_and_machine_thresholds():
     state = state_with_strip(2.4)
-    op = Operation(kind='contour3d')
+    op = Operation(kind='contour')
     assert condition(state, [10, 10, -1], [14, 10, -1], 2, op, {}, {}).regime == 'cut'
     machine = {'hsm_engagement_threshold': 20, 'high_engagement_threshold': 50, 'slot_engagement_threshold': 90}
     assert condition(state, [10, 10, -1], [14, 10, -1], 2, op, {}, machine).regime == 'high'
@@ -100,8 +100,8 @@ def test_surface_exit_follows_the_cleared_xyz_profile():
 
 
 def motion_job(libset, lead_in=True, lead_out=True, repeat=False, parallel=False):
-    # 3D Pocket: its XYZ paths are the ones the planner may cut short over cleared ground.
-    job, op = surface_job(libset, kind='pocket3d')
+    # A model-limited Pocket: its XYZ paths are the ones the planner may cut short over cleared ground.
+    job, op = surface_job(libset)
     op.lead_in, op.lead_out = lead_in, lead_out
     op.unlock_feed, op.feed = True, 1000
     op.unlock_lead_feed, op.lead_feed = True, 300

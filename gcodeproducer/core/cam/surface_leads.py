@@ -9,13 +9,13 @@ def surface_entry(points, entry_z, length, angle=RAMP_ANGLE):
     from .leads import path_ramp
     p = np.asarray(points, float)
     if len(p) < 2:
-        raise ValueError('3D Contour lead-in requires a nonzero surface path')
+        raise ValueError('Contour lead-in requires a nonzero surface path')
     drop = float(entry_z-p[0, 2])
     if not math.isfinite(drop) or drop <= 0:
-        raise ValueError('3D Contour lead-in start must be above the surface path')
+        raise ValueError('Contour lead-in start must be above the surface path')
     lead, kind = path_ramp(p, False, entry_z, length, angle)
     if lead is None:
-        raise ValueError('3D Contour lead-in has no usable XY length')
+        raise ValueError('Contour lead-in has no usable XY length')
     return lead, kind
 
 

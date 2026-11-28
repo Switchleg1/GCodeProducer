@@ -12,7 +12,7 @@ from gcodeproducer.core.cam import CAMSetup, Operation, Depth, Reference
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.surface_paths import surface_raster
 from gcodeproducer.stages.base import StageContext
-from tests.test_cam_surface import surface_job, assert_program_clear
+from tests.test_cam_surface import MODEL_POCKET, surface_job, assert_program_clear
 
 
 @pytest.fixture(scope='module')
@@ -27,13 +27,13 @@ def test_operation_specific_choices_and_hidden_rows(app):
     editor.set_tools([Profile('tool', 'Cutter')])
     editor.add_tool()
     try:
-        for kind in ('pocket', 'pocket3d', 'contour3d', 'profile', 'slot', 'drill', 'engrave'):
+        for kind in ('pocket', 'contour', 'profile', 'slot', 'drill', 'engrave'):
             editor.kind.setCurrentIndex(editor.kind.findData(kind))
             editor.add_operation()
             labels = [editor.strategy.itemText(i) for i in range(editor.strategy.count())]
             expected = (['Wall-parallel contours', 'Raster lines X', 'Raster lines Y', 'Adaptive clearing']
-                        if kind in ('pocket', 'pocket3d') else
-                        ['Wall-parallel contours', 'Raster lines X', 'Raster lines Y', 'Spiral from the centre'] if kind == 'contour3d' else [])
+                        if kind == 'pocket' else
+                        ['Wall-parallel contours', 'Raster lines X', 'Raster lines Y', 'Spiral from the centre'] if kind == 'contour' else [])
             assert labels == expected
             form = editor.operation_form
             assert form.labelForField(editor.strategy).text() == 'Cutting strategy'
@@ -45,13 +45,13 @@ def test_operation_specific_choices_and_hidden_rows(app):
             editor.lead_angle.setValue(4.5)
             assert editor.operation().lead_angle == 4.5
             assert CAMSetup.from_dict(editor.setup.to_dict()).groups[0].operations[-1].lead_angle == 4.5
-            if kind == 'contour3d':
+            if kind == 'contour':
                 assert editor.lead_in.isEnabled() and editor.lead_out.isEnabled()
                 assert all(field.isEnabled() for field in editor.feed_controls.values())
                 editor.feed_controls['slotting_feed'].setValue(42)
                 assert editor.operation().slotting_feed == 42
             if expected:
-                strategy = 'adaptive' if kind in ('pocket', 'pocket3d') else 'raster_y'
+                strategy = 'adaptive' if kind == 'pocket' else 'raster_y'
                 editor.strategy.setCurrentIndex(editor.strategy.findData(strategy))
                 assert editor.operation().strategy == strategy
                 restored = CAMSetup.from_dict(editor.setup.to_dict())
@@ -88,7 +88,7 @@ def test_hidden_fields_and_legacy_on_are_not_silently_overwritten(app):
         editor.close()
 
 
-@pytest.mark.parametrize('kind', ['pocket', 'pocket3d'])
+@pytest.mark.parametrize('kind', ['pocket', MODEL_POCKET])
 @pytest.mark.parametrize('strategy,axis', [('raster_x', 0), ('raster_y', 1)])
 def test_planar_clearing_raster_axis(libset, kind, strategy, axis):
     from gcodeproducer.core.cam import generate
@@ -139,7 +139,7 @@ def test_contour_one_way_staying_down_returns_over_the_cut_line_without_lifting(
         turn = np.flatnonzero(np.sign(np.diff(on[:, axis])) == -sign)[0]
         assert np.allclose(on[:turn+1][[0, -1]], line[[0, -1]])         # the same cut as when lifting
         assert np.allclose(on[:turn+1][::-1], on[turn:2*turn+1])        # and back over it exactly
-    assert not Operation(kind='contour3d').stay_down_lines              # off unless chosen; old files too
+    assert not Operation(kind='contour').stay_down_lines              # off unless chosen; old files too
 
 
 @pytest.mark.parametrize('strategy,axis', [('raster_x', 0), ('raster_y', 1)])
@@ -176,7 +176,7 @@ def test_contour_lines_cross_cleared_ground_and_gaps_without_stopping():
 def test_contour_axis_strategies_keep_depth_cap_and_model_clearance(libset, strategy):
     from gcodeproducer.core.cam import generate
     from gcodeproducer.stages.cam_emit import CAMEmit
-    job, _ = surface_job(libset, kind='contour3d', strategy=strategy)
+    job, _ = surface_job(libset, kind='contour', strategy=strategy)
     generate(job, StageContext())
     assert len(job.layers) == 10
     assert np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
@@ -185,7 +185,7 @@ def test_contour_axis_strategies_keep_depth_cap_and_model_clearance(libset, stra
     assert not any('uncleared entry depth' in w for w in job.warnings)
 
 
-@pytest.mark.parametrize('kind', ['pocket', 'pocket3d'])
+@pytest.mark.parametrize('kind', ['pocket', MODEL_POCKET])
 def test_adaptive_incomplete_pass_exports_only_debug_prefix(libset, kind, monkeypatch):
     from copy import deepcopy
     from gcodeproducer.core.cam import generate
@@ -214,7 +214,7 @@ def test_adaptive_can_return_a_covered_cut_but_never_falls_back_for_tabs():
 
     area = box(-3, -3, 3, 3)
     stock = Point(0, 0).buffer(1)
-    op = Operation(kind='pocket3d', strategy='adaptive')
+    op = Operation(kind='pocket', limit_by_model=True, strategy='adaptive')
     paths = pocket_paths(op, [], area, 3., 'climb', material=stock)
     assert paths and paths[0].closed and not any(p.closed for p in paths[1:])  # Orbit, then stay-down cuts.
     assert all(p.stay_down and p.stay_down_from == tuple(paths[i].points[-1 if not paths[i].closed else 0])
@@ -226,26 +226,24 @@ def test_adaptive_can_return_a_covered_cut_but_never_falls_back_for_tabs():
         pocket_paths(op, [], area, 3., 'climb', tabs=True)
 
 
-def test_loading_setup_rejects_unsupported_operation_kind():
-    op = {'kind': 'retired_kind', 'name': '3D Pocket', 'start': {}, 'end': {}}
+def test_loading_a_setup_leaves_out_operations_this_version_does_not_have():
+    old = [{'kind': 'pocket3d', 'name': 'An old 3D pocket', 'start': {}, 'end': {}},
+           {'kind': 'pocket', 'name': 'Old strategy', 'strategy': 'trochoidal', 'start': {}, 'end': {}},
+           {'kind': 'contour3d', 'name': 'An old 3D contour', 'start': {}, 'end': {}}]
+    # A setting that is gone is simply not read; the operation is kept.
+    kept = {'kind': 'pocket', 'name': 'Kept', 'limit_by_model': True, 'protect_model': False, 'start': {}, 'end': {}}
+    setup = CAMSetup.from_dict({'groups': [{'tool_id': 'tool', 'operations': [*old, kept]}],
+                                'stock': {'margin': 3.5}})
+    assert [(o.name, o.kind, o.limit_by_model) for o in setup.groups[0].operations] == [('Kept', 'pocket', True)]
+    assert setup.unread == ('An old 3D pocket', 'Old strategy', 'An old 3D contour')
+    assert setup.stock.margin == 3.5                          # the rest of the setup is read
+    assert 'unread' not in setup.to_dict() and CAMSetup.from_dict(setup.to_dict()).unread == ()
     with pytest.raises(ValueError, match='Unsupported CAM operation kind'):
-        CAMSetup.from_dict({'groups': [{'tool_id': 'tool', 'operations': [op]}]})
-
-
-def test_old_strategy_names_preserve_existing_behaviour():
-    for kind in ('pocket', 'pocket3d'):
-        setup = CAMSetup.from_dict({'groups': [{'tool_id': 'tool', 'operations': [
-            {'kind': kind, 'strategy': 'trochoidal', 'adaptive_peels': 8, 'start': {}, 'end': {}}]}]})
-        assert setup.groups[0].operations[0].strategy == 'adaptive'
-    assert Operation(kind='pocket', strategy='raster').strategy == 'raster_y'
-    assert Operation(kind='pocket3d', strategy='raster').strategy == 'raster_y'
-    # Meander moved from the 3D Contour strategy to the cutting direction: saved files keep it.
-    for old in ('meander', 'contour', 'raster'):
-        op = Operation(kind='contour3d', strategy=old)
-        assert (op.strategy, op.cut_direction) == ('raster_x', 'meander')
-    assert Operation(kind='contour3d', strategy='meander', cut_direction='climb').cut_direction == 'climb'
-    assert Operation(kind='contour3d', strategy='raster_y').cut_direction == 'machine'
-    assert Operation(kind='pocket', protect_model=True, strategy='raster').strategy == 'raster_y'
+        Operation(kind='pocket3d')
+    with pytest.raises(ValueError, match='Unsupported cutting strategy'):
+        Operation(kind='contour', strategy='contour')
+    assert Operation(kind='contour').strategy == 'wall_parallel' and Operation(kind='pocket').strategy == 'contour'
+    assert Operation(kind='profile', strategy='contour').strategy == ''      # kinds without strategies keep none
 
 
 def _hands(paths, area):
@@ -272,7 +270,7 @@ def test_adaptive_follows_the_cutting_direction_and_its_orbit_turns_the_same_way
     from gcodeproducer.core.cam.operations.pocket_generator import pocket_paths
 
     area = box(0, 0, 30, 20)
-    op = Operation(kind='pocket3d', strategy='adaptive')
+    op = Operation(kind='pocket', limit_by_model=True, strategy='adaptive')
     paths = pocket_paths(op, [], area, 4., direction, material=area)
     left, right = _hands(paths, area)
     assert (right > 5*left) if direction == 'climb' else (left > 5*right)
@@ -287,7 +285,7 @@ def test_adaptive_follows_the_cutting_direction_and_its_orbit_turns_the_same_way
 def test_adaptive_meander_cuts_fronts_from_the_nearer_end_instead_of_travelling_back():
     from gcodeproducer.core.cam.operations.pocket_generator import pocket_paths
     area = box(0, 0, 60, 30)
-    op = Operation(kind='pocket3d', strategy='adaptive')
+    op = Operation(kind='pocket', limit_by_model=True, strategy='adaptive')
     travel = {}
     for direction in ('climb', 'meander'):
         paths = pocket_paths(op, [], area, 4., direction, material=area)
@@ -314,7 +312,7 @@ def test_adaptive_walks_up_to_a_cutter_radius_from_the_area_edge_whatever_the_st
     from shapely import distance, points
     from gcodeproducer.core.cam.wavefront.app_paths import wavefront_paths
     area = box(0, 0, 40, 25)
-    op = Operation(kind='pocket3d', strategy='adaptive', stock=1.)
+    op = Operation(kind='pocket', limit_by_model=True, strategy='adaptive', stock=1.)
     paths = wavefront_paths(op, area, 4., 'climb', material=area, stock_applied=True)
     xy = np.vstack([np.asarray(p.points, float)[:, :2] for p in paths])
     gap = distance(area.exterior, points(xy))
@@ -374,18 +372,6 @@ def test_contour_spiral_staying_down_walks_the_wall_instead_of_lifting():
     assert LineString(way).length == pytest.approx(2.)
     holed = region.difference(box(4, 2, 6, 4))
     assert _along_the_wall(holed, (1, 0), (4, 3), .1) is None
-
-
-def test_saved_adaptive_engagement_becomes_the_stepover_only_for_adaptive():
-    def load(strategy, **extra):
-        return CAMSetup.from_dict({'groups': [{'tool_id': 't', 'operations': [
-            dict({'kind': 'pocket3d', 'strategy': strategy, 'stepover': 40., 'start': {}, 'end': {}}, **extra)]}]}
-        ).groups[0].operations[0]
-    assert load('adaptive', adaptive_engagement=10.).stepover == 10.
-    assert load('trochoidal', adaptive_engagement=12.).stepover == 12.       # old name of Adaptive
-    assert load('contour', adaptive_engagement=10.).stepover == 40.          # not Adaptive: kept
-    assert load('adaptive').stepover == 40.
-    assert not hasattr(load('adaptive', adaptive_engagement=10.), 'adaptive_engagement')
 
 
 def test_tool_library_rates_the_machine_caps_are_reported():

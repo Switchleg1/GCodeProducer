@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.depth import Depth
-from gcodeproducer.core.cam.cam_constants import KINDS, RAMP_ANGLE, LEAD_MODE_KEYS
+from gcodeproducer.core.cam.cam_constants import KINDS, RAMP_ANGLE, LEAD_MODE_KEYS, STRATEGIES
 
 @dataclass
 class Operation:
@@ -17,10 +17,10 @@ class Operation:
     side: str = "outside"
     stock: float = 0.0
     enabled: bool = True
-    strategy: str = "contour"          # Pocket/3D Pocket: contour, raster_x/y, adaptive; 3D Contour: wall_parallel, raster_x/y, spiral
+    strategy: str = ""                 # one of STRATEGIES[kind]; empty: the kind's first. Kinds without strategies keep ""
     cut_direction: str = "machine"     # inherit machine default, climb/conventional/meander
     stay_down: bool = True             # pocket contours: region-validated same-depth feed links
-    stay_down_lines: bool = False      # 3D Contour cut one way: come back along the line just cut instead of lifting
+    stay_down_lines: bool = False      # Contour cut one way: come back along the line just cut instead of lifting
     low_engagement_feed: float = 0.0   # percent of tool feed; 0 = inherit tool defaults
     standard_engagement_feed: float = 0.0
     high_engagement_feed: float = 0.0
@@ -39,11 +39,11 @@ class Operation:
     lead_in: str = "every"              # every entry / first entry of each layer / none (LEAD_MODES)
     lead_out: str = "every"             # every exit / last exit of each layer / none
     lead_length: float = 0.0            # 0 = auto: lengthens as needed to respect lead_angle
-    overcut: float = 0.0                # Pocket/3D Pocket: grow the removal region into void material
+    overcut: float = 0.0                # Pocket: grow the removal region into void material
     material_limit: float = 0.0         # cutter edge vs blank edge: 0 touch, <0 leave material, >0 pass beyond
     area_order: str = "area"           # area: each area to full depth; depth: all areas at each depth
-    follow_surface: bool = False       # 3D Pocket: each depth rides up the model to the depth above
-    protect_model: bool = False        # legacy input: migrates a surface-limited Pocket to 3D Pocket
+    limit_by_model: bool = False       # Pocket: stop at the model (each depth clears only what stands free of it)
+    follow_surface: bool = False       # model-limited Pocket: each depth rides up the model to the depth above
     height_references: list[Reference] = field(default_factory=list)  # picked but excluded from machining
 
     lead_angle: float = RAMP_ANGLE      # maximum lead-in descent, in degrees
@@ -61,12 +61,15 @@ class Operation:
         self.lead_in, self.lead_out = self.lead_mode(self.lead_in), self.lead_mode(self.lead_out)
         if self.kind not in KINDS:
             raise ValueError(f"Unsupported CAM operation kind: {self.kind!r}")
-        if self.kind == "pocket" and self.protect_model:
-            self.kind = "pocket3d"
-            self.protect_model = False
-        from .strategy import cutting_strategy
-        if self.kind == "contour3d" and self.strategy in ("contour", "raster", "meander")                 and self.cut_direction == "machine":
-            # Saved before Meander moved from the 3D Contour strategy to the cutting direction:
-            # keep cutting it both ways.
-            self.cut_direction = "meander"
-        self.strategy = cutting_strategy(self.kind, self.strategy)
+        choices = STRATEGIES.get(self.kind, ())
+        if not choices:
+            self.strategy = ""
+        elif not self.strategy:
+            self.strategy = choices[0]
+        elif self.strategy not in choices:
+            raise ValueError(f"Unsupported cutting strategy {self.strategy!r} for a {self.kind} operation")
+
+    @property
+    def surface_limited(self) -> bool:
+        """Whether the model's surface bounds the cut: always for Contour, for Pocket when it is switched on."""
+        return self.kind == "contour" or (self.kind == "pocket" and self.limit_by_model)

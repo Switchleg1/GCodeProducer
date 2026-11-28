@@ -50,8 +50,8 @@ flowchart LR
         PF["ProfileGenerator"]
         OP["OpenPathGenerator<br/>(Slot, Engrave)"]
         DR["DrillGenerator"]
-        WF["3D Pocket generator"]
-        CT["Contour3dGenerator"]
+        WF["model-limited Pocket generator"]
+        CT["ContourGenerator"]
     end
     subgraph PLANNER["core/cam/planner/"]
         direction TB
@@ -159,7 +159,7 @@ base(phase) = lead/plunge base for approach, plunge, lead_in, lead_out; cut base
 | Entries/exits, links, feeds | `planner/entry_exit_planner.py`, `link_planner.py`, `feed_policy.py` |
 | Records | `planner/motion_segment.py`, `motion_plan.py`, `planner_constants.py` |
 | Kind registry | `operations/__init__.py` (`generator_for`), `operations/operations_constants.py` |
-| Per-kind geometry | `operations/pocket_generator.py`, `profile_generator.py`, `open_path_generator.py`, `drill_generator.py`, `contour3d_generator.py`, `surface_common.py` |
+| Per-kind geometry | `operations/pocket_generator.py`, `profile_generator.py`, `open_path_generator.py`, `drill_generator.py`, `contour_generator.py`, `surface_common.py` |
 | Serialization, templates, output checks | `stages/cam/cam_emit.py` |
 
 Compatibility: `planning.generate`, `_pocket_paths`, `_drop_air_paths`,
@@ -170,7 +170,7 @@ available and delegate to the new modules.
 ## 5. Migration status
 
 All five steps are complete. Steps 3–5 (0.1.10) changed structure only: seven
-reference programs (Pocket, raster Pocket, Profile, Slot, Engrave, 3D Pocket,
+reference programs (Pocket, raster Pocket, Profile, Slot, Engrave, model-limited Pocket,
 Contour) and the operator's tail-top part (40,335 lines) are byte-identical to
 0.1.9.
 
@@ -185,14 +185,14 @@ Contour) and the operator's tail-top part (40,335 lines) are byte-identical to
 
 ## 6. Performance and parallelism
 
-3D Contour reuses simplification results from the previous depth band when
+Contour reuses simplification results from the previous depth band when
 sampled XYZ coordinates are exactly unchanged. It can reuse a whole path or
 an unchanged subspan of the same simplification tree. The 0.005 mm tolerance
 and the flat-cutter surface sampling are unchanged. On the 182-band Baby Yoda
 job, path generation dropped from 154 s to 79 s with identical XYZ paths.
 This timing excludes motion planning and the independent output replay.
 
-A profile on the tail-top 3D Pocket job identified repeated height-grid sweep
+A profile on the tail-top model-limited Pocket job identified repeated height-grid sweep
 construction as a hot spot. In 0.1.12 the grid uses broadcast coordinate slices
 and caches the last move's sweep geometry per grid. Contact, engagement and
 removal reuse that geometry but always read current material heights. Flat
@@ -205,13 +205,13 @@ Single-run local `slice_job` timings (seconds; same inputs before and after):
 
 | Job | G-code lines | 0.1.11 | 0.1.12 |
 |---|---:|---:|---:|
-| Dragon Head — 3D Contour | 119,995 | 71.14 | 31.55 |
-| Tail-top — 3D Pocket | 38,553 | 39.87 | 22.08 |
+| Dragon Head — Contour | 119,995 | 71.14 | 31.55 |
+| Tail-top — model-limited Pocket | 38,553 | 39.87 | 22.08 |
 
 G-code line data, warnings, and material height grids and display meshes
 matched exactly. These timings cover generation and its output checks, not GUI
 rendering. Each job retained its saved tool and machine settings; tail-top's
-sloped Pocket was switched to 3D Pocket in memory for both runs.
+sloped Pocket was switched to model-limited Pocket in memory for both runs.
 
 **Why not thread the motion loop?** A move's entry, engagement and feed depend
 on the material left by preceding moves. Independent geometry, such as some

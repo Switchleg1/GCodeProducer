@@ -20,7 +20,7 @@ def sliced():
     libset = LibrarySet(Path(tempfile.mkdtemp())/"lib").load()
     import gcodeproducer.core.libraries.defaults as defaults
     defaults.seed(libset)
-    job, op = surface_job(libset, kind="pocket3d")
+    job, op = surface_job(libset)
     generate(job, StageContext())
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     return job

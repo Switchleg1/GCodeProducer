@@ -16,20 +16,20 @@ lists the current values and `--pref KEY=VALUE` overrides one for a single run.
 | Minimum line segment length (FDM paths) | 0.2 mm | Slice contours and print paths drop vertices that leave segments shorter than this, as long as every removed point stays within the maximum deviation. Finely tessellated STLs otherwise produce many 0.01–0.05 mm moves, which bloat the G-code and slow slicing, travel planning and the firmware. 0 keeps every segment. |
 | Maximum path deviation (FDM paths) | 0.02 mm | How far simplified contours and paths may move from the sliced model; points closer than this to a straight line are removed at any segment length (Douglas–Peucker). Real corners and features larger than this stay. 0 disables simplification. |
 | Travel waypoint simplification (FDM travel) | 0.1 mm | Simplifies waypoint candidates for open-space detours. Legs are checked against the original outline; detailed waypoints are retried if needed. Set to 0 to use detailed waypoints only. |
-| Remove air cutting | On | CAM operations start at the first depth that still holds material (estimated from earlier operations in the same setup), pocket contours lying entirely in removed material are dropped, and operations/passes with nothing left to cut are skipped. 3D Contour moves that would only pass through material already removed by earlier passes or tools are left out (see [3D operations](cam/3d-operations.md)). Everything skipped is logged. |
+| Remove air cutting | On | CAM operations start at the first depth that still holds material (estimated from earlier operations in the same setup), pocket contours lying entirely in removed material are dropped, and operations/passes with nothing left to cut are skipped. Contour moves that would only pass through material already removed by earlier passes or tools are left out (see [3D operations](cam/3d-operations.md)). Everything skipped is logged. |
 | Short retracts within cleared material | On | Between entries, stay at the current depth when the straight move to the next cut or ramp start is clear of current material (including planar paths at the same cutting depth); otherwise retract only to *Short retract clearance* above the current material along the travel, then rapid down to the ramp start, instead of safe Z + feeding down through air. Needs allocated stock (without it, safe Z is used). Fixtures and clamps are not modelled: turn this off if anything stands above the material. |
 | Short retract clearance | 1 mm | Height of short rapid travels above the highest current material under the cutter along the move. |
 | Lead-in start above material | 0.5 mm | Where a lead-in ramp begins above the current local material (also the rapid-down target). A plain plunge stops its rapid at the short retract clearance and feeds from there. |
 | Material grid resolution | 0.2 mm | Height-field cell size for current-material contact checks, lead entry heights and the Material display. |
 | Maximum grid cells | 2,000,000 | Memory guard. If `width × depth / resolution²` exceeds it the grid is coarsened and a warning is issued. |
-| 3D surface grid (CAM planner resolution) | 0 = auto | 3D Contour model height grid. See below. |
-| 3D path tolerance (CAM planner resolution) | 0.005 mm | 3D Contour path simplification. See below. |
+| 3D surface grid (CAM planner resolution) | 0 = auto | Contour model height grid. See below. |
+| 3D path tolerance (CAM planner resolution) | 0.005 mm | Contour path simplification. See below. |
 | Engagement sample spacing (CAM planner resolution) | 0 = auto | Length of measured XYZ sub-moves. See below. |
 | Combine same-condition feed moves (CAM planner resolution) | On | Writes matching measured sub-moves as one G1. See below. |
 | Feed smoothing length (CAM planner resolution) | 2 mm | Short moves take the lowest feed nearby, so feeds do not flicker. See below. |
 | Colour conflicts and collisions | On | Moves flagged by the planner/stock checks are recoloured as the **Conflict** and **Collision** features in Feature colour mode. |
 | Material boundary limit (Default operation settings) | 0 mm | Initial value for new operations' *Material boundary limit* (see [Pocket](cam/operations.md#overcut-into-void-material)). |
-| Overcut (Default operation settings) | 0 mm | Initial overcut for new Pocket and 3D Pocket operations. Existing operations keep their saved values. |
+| Overcut (Default operation settings) | 0 mm | Initial overcut for new Pocket operations. Existing operations keep their saved values. |
 | Area order (Default operation settings) | Each area to full depth | New operations finish each disconnected area before the next. Select *Each depth across all areas* to visit every area at each depth. Each saved operation has its own override; see [multiple areas](cam/operations.md#multiple-machining-areas). |
 | Messages | all shown | Which pop-ups appear; see below. |
 
@@ -99,13 +99,13 @@ They apply to every CAM job and mark existing CAM output stale.
 
 | Setting | Default | Effect |
 |---|---|---|
-| 3D surface grid | 0 (auto) | Cell size of the drop-cutter height grid for 3D Contour. Auto uses the material grid resolution, no coarser than tool diameter / 40 and no finer than 0.05 mm. A coarser grid leaves more stock on slopes; it never cuts below the conservative surface. |
-| 3D path tolerance | 0.005 mm | Maximum deviation when simplifying 3D Contour paths. Larger values write fewer points; paths can deviate up to this much from the sampled surface heights, in either direction. |
+| 3D surface grid | 0 (auto) | Cell size of the drop-cutter height grid for Contour. Auto uses the material grid resolution, no coarser than tool diameter / 40 and no finer than 0.05 mm. A coarser grid leaves more stock on slopes; it never cuts below the conservative surface. |
+| 3D path tolerance | 0.005 mm | Maximum deviation when simplifying Contour paths. Larger values write fewer points; paths can deviate up to this much from the sampled surface heights, in either direction. |
 | Engagement sample spacing | 0 (auto) | Length of each XYZ sub-move measured for engagement, feed and material removal. Auto is half the tool radius (at least one material grid cell). Longer spacing plans faster but averages engagement over more distance. |
 | Combine same-condition feed moves | On | Consecutive measured sub-moves of one straight move are written as a single G1 when phase, feed and engagement band match; the merged line reports the peak engagement. Every sub-move is still measured and removes material. Lead-ins and plunges are never merged, so entry checks see the same spans. |
-| Feed smoothing length | 2 mm | Along a continuous run of cut, link and lead moves (no rapid or retract between), every move shorter than this takes the lowest feed within half this length on either side, so a rough surface or a band edge does not give a string of tiny moves jumping between feeds. Feeds are only lowered; longer moves keep their own. Collinear moves that then share phase, feature and feed are combined (when combining is on). Applies to every CAM operation. 0 turns it off. On the Mini Yoda 3D Pocket following the surface, tiny moves whose feed differs by over 30 % from both neighbours fell from 942 to 15, for 7 % more estimated machining time. |
+| Feed smoothing length | 2 mm | Along a continuous run of cut, link and lead moves (no rapid or retract between), every move shorter than this takes the lowest feed within half this length on either side, so a rough surface or a band edge does not give a string of tiny moves jumping between feeds. Feeds are only lowered; longer moves keep their own. Collinear moves that then share phase, feature and feed are combined (when combining is on). Applies to every CAM operation. 0 turns it off. On the Mini Yoda model-limited Pocket following the surface, tiny moves whose feed differs by over 30 % from both neighbours fell from 942 to 15, for 7 % more estimated machining time. |
 
-On a 23-pass Baby Yoda 3D Contour test, combining moves alone cut the program
+On a 23-pass Baby Yoda Contour test, combining moves alone cut the program
 from 473,632 to 68,318 lines (10.4 MB to 2.1 MB) with identical warnings;
 also setting a 0.02 mm path tolerance and 1.5 mm engagement spacing brought it
 to 41,373 lines and halved computation time. Results depend on the model.

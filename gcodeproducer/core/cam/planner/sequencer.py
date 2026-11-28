@@ -62,7 +62,7 @@ class Sequencer:
                 numbers[number] = tool.id
 
     def operation(self, job, planning, tool, gi, oi, op):
-        from gcodeproducer.core.cam.cam_constants import KINDS, SURFACE_KINDS
+        from gcodeproducer.core.cam.cam_constants import KINDS, AREA_KINDS
         from gcodeproducer.core.cam.depth import Depth
         from gcodeproducer.core.cam.cutting import resolve_cutting
         from gcodeproducer.core.cam.paths import direction_for
@@ -74,7 +74,7 @@ class Sequencer:
             raise ValueError(f"{op.name}: select machining geometry first")
         start = op.start.resolve(job.mesh, topo, op.geometry, setup.stock)
         end = op.end.resolve(job.mesh, topo, op.geometry, setup.stock)
-        if ((op.kind == "pocket" or op.kind in SURFACE_KINDS) and op.start.source == "selection"
+        if (op.kind in AREA_KINDS and op.start.source == "selection"
                 and math.isfinite(start) and math.isfinite(end) and start <= end + 1e-6):
             # A single flat floor selection has no higher edge: begin at the material
             # surface (air-cut removal then drops to the current material top).
@@ -95,7 +95,7 @@ class Sequencer:
         safe = safe_height(job)
         if safe <= max(float(job.mesh.bounds[1][2]), start, setup.stock.top if setup.stock.allocated else -math.inf):
             raise ValueError("Safe Z must be above the model and all operation start heights")
-        generator = generator_for(op.kind)
+        generator = generator_for(op)
         selection = Selection.resolve(op, topo, setup, generator.clearing)
         if op.area_order not in ("area", "depth"):
             raise ValueError(f"{op.name}: unknown area order '{op.area_order}'")

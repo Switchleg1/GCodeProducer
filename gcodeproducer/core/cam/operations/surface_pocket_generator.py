@@ -1,10 +1,10 @@
-"""Pocket3DGenerator — full-area clearing at each depth, protecting all model material above it."""
+"""SurfacePocketGenerator — Pocket limited by the model surface: full-area clearing at each depth, protecting all model material above it."""
 from __future__ import annotations
 from .operation_generator import OperationGenerator
 
 
-class Pocket3DGenerator(OperationGenerator):
-    kinds = ("pocket3d",)
+class SurfacePocketGenerator(OperationGenerator):
+    kinds = ("pocket",)
     clearing = True
     needs_closed = True
     allows_sloped = True
@@ -275,8 +275,8 @@ class Pocket3DGenerator(OperationGenerator):
             if outer.difference(grown).area < 1e-3:
                 break
         if follow is not None:
-            pieces = Pocket3DGenerator.on_the_slope(pieces, run, follow, ceiling)
-        return Pocket3DGenerator.chain_band(pieces, outer.difference(inner), step, run.diameter, outer)
+            pieces = SurfacePocketGenerator.on_the_slope(pieces, run, follow, ceiling)
+        return SurfacePocketGenerator.chain_band(pieces, outer.difference(inner), step, run.diameter, outer)
 
     @staticmethod
     def on_the_slope(pieces, run, follow, ceiling):
@@ -544,7 +544,7 @@ class Pocket3DGenerator(OperationGenerator):
             raise ValueError(f"{op.name}: no machinable paths between the selection and the model surface "
                              f"from Z{run.start:g} to Z{run.end:g}. Check that End Z is below the surface to machine "
                              "(link it to a lower edge/face) and that the cutter fits.")
-        ctx.log(f"  {op.name}: 3D Pocket limited by the model surface, {produced} area/depth passes, "
+        ctx.log(f"  {op.name}: Pocket limited by the model surface, {produced} area/depth passes, "
                 f"Z{run.start:g} to Z{run.end:g}" + (f"; {lifted} paths follow the surface up to the depth above"
                                                       if follow else "")
                 + (f"; {raised} adaptive step-up levels on the slopes" if raised else ""))

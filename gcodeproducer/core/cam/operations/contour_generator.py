@@ -1,11 +1,11 @@
-"""Contour3dGenerator — surface-following XYZ rasters clamped to successive depth floors."""
+"""ContourGenerator — surface-following XYZ rasters clamped to successive depth floors."""
 from __future__ import annotations
 import math
 from .operation_generator import OperationGenerator
 
 
-class Contour3dGenerator(OperationGenerator):
-    kinds = ("contour3d",)
+class ContourGenerator(OperationGenerator):
+    kinds = ("contour",)
     needs_closed = True
     allows_sloped = True
 
@@ -30,7 +30,7 @@ class Contour3dGenerator(OperationGenerator):
         """Where the cutter's centre may go: the selected area, set back by the cutter's radius.
 
         The selection bounds what is cut, so the cutter's edge comes up to it
-        and the centre stays a radius inside (as for Pocket and 3D Pocket).
+        and the centre stays a radius inside (as for Pocket).
         Where the selection reaches the edge of the blank, the cutter's edge
         goes to that edge plus the operation's Material boundary: 0 touches
         it, -1 leaves 1 mm of material, +1 passes 1 mm beyond.
@@ -88,5 +88,5 @@ class Contour3dGenerator(OperationGenerator):
         if not produced:
             raise ValueError(f"{op.name}: no model surface below Start Z{run.start:g} that the cutter can reach in the "
                              "selected area. Check Start/End Z and the tool diameter.")
-        ctx.log(f"  {op.name}: 3D Contour, {produced} depth-limited surface passes, "
+        ctx.log(f"  {op.name}: Contour, {produced} depth-limited surface passes, "
                 f"maximum depth per pass {run.step:g} mm, Z{run.start:g} to Z{run.end:g}")

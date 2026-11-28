@@ -13,7 +13,7 @@ from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
 from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.cam.topology import Topology
-from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, SURFACE_KINDS
+from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, AREA_KINDS
 from dataclasses import asdict
 import hashlib
 import numpy as np

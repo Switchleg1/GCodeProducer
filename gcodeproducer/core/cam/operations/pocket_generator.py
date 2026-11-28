@@ -6,14 +6,13 @@ from .operation_generator import OperationGenerator
 
 
 def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_options):
-    """Clearing paths for one planar pocket region (also used by 3D Pocket)."""
+    """Clearing paths for one planar pocket region (also used, depth by depth, when the pocket is limited by the model surface)."""
     from gcodeproducer.core.jobs.path import Path
     from gcodeproducer.core.geometry.infill import scan_fill
     from gcodeproducer.core.cam.paths import contour_pocket, link_contours, boundary_paths
-    from gcodeproducer.core.cam.strategy import cutting_strategy
     from shapely.geometry import LineString
     from .operations_constants import RASTER_LINK_STEPS
-    strategy = cutting_strategy(op.kind, op.strategy)
+    strategy = op.strategy
     paths = []
     if strategy == "contour":
         contours = contour_pocket(loops, diameter/2, op.stock, op.stepover, direction, log, region=region)

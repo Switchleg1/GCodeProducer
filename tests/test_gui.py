@@ -990,6 +990,9 @@ def test_cam_material_output_and_unlock_controls(win,cube_stl,app,monkeypatch):
     win._auto_stock()
     ed=win.cam_editor;ed.add_tool();ed.add_operation()
     op=ed.operation()
+    assert op.limit_by_model
+    ed.limit_by_model.setChecked(False)          # this pocket cuts 1 mm into the top face of the model itself
+    assert not op.limit_by_model
     assert op.auto_stepdown and not ed.stepdown.isEnabled()
     ed.doc_override.setChecked(True)
     assert not op.auto_stepdown and ed.stepdown.isEnabled()

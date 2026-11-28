@@ -33,9 +33,8 @@ from PyQt6.QtWidgets import (
 from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.operation import Operation
-from gcodeproducer.core.cam.strategy import cutting_strategy
 from gcodeproducer.core.cam.tool_group import ToolGroup
-from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, LEAD_ANGLE_RANGE, LEAD_MODES, LEAD_OUT_ANGLE_RANGE, RAMP_ANGLE, SURFACE_KINDS
+from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, LEAD_ANGLE_RANGE, LEAD_MODES, LEAD_OUT_ANGLE_RANGE, RAMP_ANGLE, AREA_KINDS
 from gcodeproducer.core.settings.settings_constants import DEFAULTS
 from gcodeproducer.gui.controls import NumberBox
 
@@ -260,13 +259,13 @@ class CAMEditor(QWidget):
         for k in OPERATION_SIDES:
             self.side.addItem(k.title(), k)
         self.stock = self.spin(0, 100, 0)
-        self.stock.setToolTip("Pocket/Profile/3D Pocket: radial material left on walls/islands. 3D Contour: axial stock above the surface.")
+        self.stock.setToolTip("Pocket/Profile: radial material left on walls/islands. Contour: axial stock above the surface.")
         self.overcut = self.spin(0, 1000, 0)
-        self.overcut.setToolTip("Pocket / 3D Pocket: extend the removal region outward into stock that is not part of the model "
+        self.overcut.setToolTip("Pocket: extend the removal region outward into stock that is not part of the model "
                                 "at the sampled pass depths, within the material boundary limit. "
                                 "Use this to overlap the next operation and avoid leaving a thin wall.")
         self.material_limit = self.spin(-1000, 1000, 0)
-        self.material_limit.setToolTip("Pocket / 3D Pocket / 3D Contour, where the region reaches the blank edge: how far the cutter's outer edge may go "
+        self.material_limit.setToolTip("Pocket / Contour, where the region reaches the blank edge: how far the cutter's outer edge may go "
                                        "relative to that edge. 0 touches it, -1 leaves 1 mm of material, +1 passes 1 mm beyond. "
                                        "Default comes from Settings → Default operation settings.")
         self.strategy = QComboBox()
@@ -283,15 +282,22 @@ class CAMEditor(QWidget):
                 w.valueChanged.connect(self._edit)
         self.stay_down = QCheckBox("Stay down between contours")
         self.stay_down.setToolTip("Use short cutting-feed links inside the cutter-clearance region. Retract when no direct safe link exists. "
-                                  "3D Contour cut one way (Climb/Conventional): come back along the line just cut instead of "
-                                  "lifting back to the start of the next (off by default). 3D Contour spiral: where it "
-                                  "runs into the edge of the area, walk along the edge to where it comes back in. 3D Contour "
+                                  "Contour cut one way (Climb/Conventional): come back along the line just cut instead of "
+                                  "lifting back to the start of the next (off by default). Contour spiral: where it "
+                                  "runs into the edge of the area, walk along the edge to where it comes back in. Contour "
                                   "wall-parallel contours (the shape of the area's walls, from its centre out): step straight "
                                   "across to the next contour.")
         self.stay_down.toggled.connect(self._edit)
         form.addRow(self.stay_down)
+        self.limit_by_model = QCheckBox("Limit by the model surface")
+        self.limit_by_model.setToolTip("Checked: the pocket stops at the model. Each depth clears only what stands free of "
+                                       "the model above it, so the part cannot be cut into, and the selection may have "
+                                       "sloped edges. Unchecked: the selected shape is cut straight down to End Z whatever "
+                                       "the model is (a flat selection is needed), the same at every depth.")
+        self.limit_by_model.toggled.connect(self._limit_toggled)
+        form.addRow(self.limit_by_model)
         self.follow_surface = QCheckBox("Follow the surface within each depth")
-        self.follow_surface.setToolTip("3D Pocket: each depth also works the area up to the depth above, riding up the "
+        self.follow_surface.setToolTip("Pocket limited by the model surface: each depth also works the area up to the depth above, riding up the "
                                        "model surface instead of stopping at it, so slopes are not left as steps.")
         self.follow_surface.toggled.connect(self._edit)
         form.addRow(self.follow_surface)
@@ -415,12 +421,13 @@ class CAMEditor(QWidget):
             return
         kind = self.kind.currentData()
         tool = next((t for t in self.tools if t.id == self.setup.groups[gi].tool_id), None)
-        op = Operation(name=KIND_LABELS[kind], kind=kind, strategy="wall_parallel" if kind == "contour3d" else "contour",
+        op = Operation(name=KIND_LABELS[kind], kind=kind, strategy="wall_parallel" if kind == "contour" else "contour",
+                       limit_by_model=kind == "pocket",
                        auto_stepdown=True, stepdown=float(tool.get("max_doc", 1) or 1) if tool else 1,
                        area_order=self.defaults.get("default_area_order", DEFAULTS["default_area_order"]),
                        material_limit=float(self.defaults.get("default_material_limit", DEFAULTS["default_material_limit"])),
-                       overcut=float(self.defaults.get("default_overcut", DEFAULTS["default_overcut"])) if kind in ("pocket", "pocket3d") else 0.0)
-        if kind == "pocket" or kind in SURFACE_KINDS:
+                       overcut=float(self.defaults.get("default_overcut", DEFAULTS["default_overcut"])) if kind == "pocket" else 0.0)
+        if kind in AREA_KINDS:
             op.start = Depth("selection", extreme="max")
             op.end = Depth("selection", extreme="min")
         elif kind == "engrave":
@@ -461,15 +468,16 @@ class CAMEditor(QWidget):
         self.details.setEnabled(op is not None)
         choices = CUTTING_STRATEGIES.get(op.kind, ()) if op else ()
         self.operation_form.setRowVisible(self.strategy, bool(choices))
-        # Area order is decided by the operation (3D Pocket works each depth across all areas).
+        # Area order is decided by the operation (a model-limited Pocket works each depth across all areas).
         self.operation_form.setRowVisible(self.area_order, False)
         self.operation_form.setRowVisible(self.side, op is not None and op.kind == "profile")
-        self.operation_form.setRowVisible(self.overcut, op is not None and op.kind in ("pocket", "pocket3d"))
-        self.operation_form.setRowVisible(self.follow_surface, op is not None and op.kind == "pocket3d")
+        self.operation_form.setRowVisible(self.overcut, op is not None and op.kind == "pocket")
+        self.operation_form.setRowVisible(self.limit_by_model, op is not None and op.kind == "pocket")
+        self.operation_form.setRowVisible(self.follow_surface, op is not None and op.kind == "pocket" and op.limit_by_model)
         self.strategy.clear()
         for label, value in choices:
             self.strategy.addItem(label, value)
-        self.b_selection_depths.setVisible(op is not None and (op.kind == "pocket" or op.kind in SURFACE_KINDS))
+        self.b_selection_depths.setVisible(op is not None and op.kind in AREA_KINDS)
         if op:
             self.name.setText(op.name)
             self.enabled.setChecked(op.enabled)
@@ -500,12 +508,13 @@ class CAMEditor(QWidget):
             self.stock.setValue(op.stock)
             self.overcut.setValue(op.overcut)
             self.material_limit.setValue(op.material_limit)
-            self.material_limit.setEnabled(op.kind in ("pocket", "pocket3d", "contour3d"))
-            self.strategy.setCurrentIndex(self.strategy.findData(cutting_strategy(op.kind, op.strategy)))
+            self.material_limit.setEnabled(op.kind in AREA_KINDS)
+            self.strategy.setCurrentIndex(self.strategy.findData(op.strategy))
             self.direction_override.setChecked(op.cut_direction != "machine")
             self.direction.setCurrentIndex(self.direction.findData(op.cut_direction))
-            # (3D Contour keeps its own flag, off by default: the saved clearing flag was never its choice.)
-            self.stay_down.setChecked(op.stay_down_lines if op.kind == "contour3d" else op.stay_down)
+            # (Contour keeps its own flag, off by default: the saved clearing flag was never its choice.)
+            self.stay_down.setChecked(op.stay_down_lines if op.kind == "contour" else op.stay_down)
+            self.limit_by_model.setChecked(op.limit_by_model)
             self.follow_surface.setChecked(op.follow_surface)
             self._update_stay_down(op)
             for key, sb in self.feed_controls.items():
@@ -514,14 +523,20 @@ class CAMEditor(QWidget):
             self.strategy.setEnabled(bool(choices))
             self.direction_override.setEnabled(op.kind in DIRECTED_KINDS)
             self.direction.setEnabled(op.kind in DIRECTED_KINDS and self.direction_override.isChecked())
-            self.stepover.setEnabled(op.kind in ("pocket", "pocket3d", "contour3d"))
+            self.stepover.setEnabled(op.kind in AREA_KINDS)
             self.side.setEnabled(op.kind == "profile")
         self._loading = False
         self.selectionChanged.emit()
 
     def _update_stay_down(self, op):
-        self.stay_down.setEnabled((op.kind in ("pocket", "pocket3d") and op.strategy in ("contour", "adaptive"))
-                                  or op.kind == "contour3d")
+        self.stay_down.setEnabled((op.kind == "pocket" and op.strategy in ("contour", "adaptive")) or op.kind == "contour")
+
+    def _limit_toggled(self, checked):
+        """Limit by the model surface: Follow the surface belongs to it and shows only with it."""
+        op = self.operation()
+        if op is not None and not self._loading:
+            self.operation_form.setRowVisible(self.follow_surface, op.kind == "pocket" and checked)
+        self._edit()
 
     def _edit(self, *_):
         if self._loading:
@@ -559,10 +574,12 @@ class CAMEditor(QWidget):
             self.direction.blockSignals(False)
         op.cut_direction = self.direction.currentData() if self.direction_override.isChecked() else "machine"
         self.direction.setEnabled(op.kind in DIRECTED_KINDS and self.direction_override.isChecked())
-        if op.kind == "contour3d":
+        if op.kind == "contour":
             op.stay_down_lines = self.stay_down.isChecked()
         else:
             op.stay_down = self.stay_down.isChecked()
+        if op.kind == "pocket":
+            op.limit_by_model = self.limit_by_model.isChecked()
         op.follow_surface = self.follow_surface.isChecked()
         for key, sb in self.feed_controls.items():
             setattr(op, key, sb.value())
@@ -690,7 +707,7 @@ class CAMEditor(QWidget):
 
     def use_selection_depths(self):
         op = self.operation()
-        if op is None or not (op.kind == "pocket" or op.kind in SURFACE_KINDS):
+        if op is None or op.kind not in AREA_KINDS:
             return
         op.start, op.end = Depth("selection", extreme="max"), Depth("selection", extreme="min")
         self._loading = True

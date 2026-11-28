@@ -1,6 +1,6 @@
 """CAMSetup — cam subsystem."""
 from __future__ import annotations
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.cam.holding_tab import HoldingTab
 from gcodeproducer.core.cam.reference import Reference
@@ -22,6 +22,8 @@ class CAMSetup:
     side: str = "a"
     flip_axis: str = "x"
     other_groups: list[ToolGroup] = field(default_factory=list)
+    # Names of saved operations from_dict could not read and left out (not a field: never saved).
+    unread = ()
 
     def to_dict(self):
         return asdict(self)
@@ -44,6 +46,9 @@ class CAMSetup:
     @classmethod
     def from_dict(cls, data):
         from gcodeproducer.core.cam.planning import fingerprint
+        unread = []
+        known = {f.name for f in fields(Operation)}
+
         def depth(d):
             d = dict(d)
             if d.get("reference"):
@@ -55,18 +60,18 @@ class CAMSetup:
         def group(g):
             ops = []
             for item in g.get("operations", []):
-                d = dict(item)
-                d.pop('adaptive_peels', None)  # retired per-depth planning cutoff
-                # Adaptive's engagement limit was its own field until 0.2.71; it is now the stepover.
-                engagement = d.pop('adaptive_engagement', None)
-                if engagement is not None:
-                    from .strategy import cutting_strategy
-                    if cutting_strategy(d.get('kind', 'pocket'), d.get('strategy', 'contour')) == 'adaptive':
-                        d['stepover'] = float(engagement)
+                # Settings this version does not have are not read.
+                d = {key: value for key, value in item.items() if key in known}
                 d["geometry"] = [Reference(**r) for r in d.get("geometry", [])]
                 d["height_references"] = [Reference(**r) for r in d.get("height_references", [])]
                 d["start"], d["end"] = depth(d["start"]), depth(d["end"])
-                ops.append(Operation(**d))
+                try:
+                    ops.append(Operation(**d))
+                except (ValueError, TypeError):
+                    # An operation of a kind or strategy this version does not have is left out, not
+                    # converted: the stock, tabs, reference geometry and the other operations
+                    # are still read.
+                    unread.append(str(item.get("name") or item.get("kind") or "operation"))
             return ToolGroup(g["tool_id"], ops)
         groups = tool_groups(data.get("groups", []))
         shapes = [ReferenceShape(**s) for s in data.get("reference_shapes", [])]
@@ -76,6 +81,8 @@ class CAMSetup:
         side, axis = data.get("side", "a"), data.get("flip_axis", "x")
         if side not in SIDES or axis not in FLIP_AXES:
             raise ValueError("Unknown side or flip axis in the CAM setup")
-        return cls(groups, data.get("fingerprint", ""), Stock.from_dict(data.get("stock", {})),
-                   [HoldingTab(**t) for t in data.get("tabs", [])], shapes,
-                   bool(data.get("two_sided", False)), side, axis, tool_groups(data.get("other_groups", [])))
+        setup = cls(groups, data.get("fingerprint", ""), Stock.from_dict(data.get("stock", {})),
+                    [HoldingTab(**t) for t in data.get("tabs", [])], shapes,
+                    bool(data.get("two_sided", False)), side, axis, tool_groups(data.get("other_groups", [])))
+        setup.unread = tuple(unread)
+        return setup

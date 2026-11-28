@@ -3,7 +3,7 @@
 # Wavefront clearing
 
 > **Adaptive clearing in the application uses this planner** for Pocket and
-> 3D Pocket (see [Adaptive clearing](toolpaths.md#adaptive-clearing)).
+> model-limited Pocket (see [Adaptive clearing](toolpaths.md#adaptive-clearing)).
 > The command line tool `tools/hsm_wavefront.py` also writes XY previews and
 > XYZ programs for a viewer; those are marked incomplete and are **never to
 > be run on a machine**.
@@ -304,7 +304,7 @@ complete, no safety findings.
 
 ## Low limits and complex parts
 
-At a low limit on a part with narrow necks (the Mini Yoda 3D Pocket at 10 %)
+At a low limit on a part with narrow necks (the Mini Yoda model-limited Pocket at 10 %)
 some fronts cannot be cut at any stepover, typically a thin wedge where a
 front meets the wall at a shallow angle. The planner then:
 
@@ -332,7 +332,7 @@ front meets the wall at a shallow angle. The planner then:
   taken from the polygons of the overlay only; a stray line in it made the
   search find no place, and a 14 × 7 mm corner was left to rest passes).
 
-With rest passes the Mini Yoda 3D Pocket at 10 % (eight depths, follow the
+With rest passes the Mini Yoda model-limited Pocket at 10 % (eight depths, follow the
 surface on) is **complete**, with no safety findings: before them it left
 6–270 mm² at every depth after the first and was marked DEBUG ONLY. Rest
 passes were 0–8 % of each depth's cutting (52–930 mm, most of it over the
@@ -348,7 +348,7 @@ bottom Z, none deeper than the step-down. Each level starts from intact
 stock at its own depth; its helices start from the floor of the level
 above. Given one outline (a 2.5D pocket) the plan is the same at every
 level, so it is worked out once and moved down, with only the helices
-changed; given a function of Z (the slices of a 3D Pocket) every level
+changed; given a function of Z (the slices of a model-limited Pocket) every level
 is planned from its own outline.
 
 `write_program()` writes all levels as one XYZ program for a viewer or
@@ -406,7 +406,7 @@ stop at the joins (ring 238.7 → 229.8 s, boss 329.0 → 322.7 s, L-shape
 
 ## Speed
 
-On the saved Stormtrooper setup (3D Pocket, two depths) Adaptive clearing
+On the saved Stormtrooper setup (model-limited Pocket, two depths) Adaptive clearing
 takes 58 s to compute in the application, from 151 s in 0.2.17; contours
 take 5 s. Each depth plans in about 22 s of processor time (from 37 s), and
 the depths are planned at the same time in worker processes. The rest is the
@@ -414,7 +414,7 @@ application's own work on the long paths: engagement and feed classes, the
 material model and the motion planner. One depth of the test shapes takes
 0.4–10.5 s (two-lobe fixture 10.5 s, ring 8.8 s). What made the difference:
 
-- **3D Pocket depths are planned at once in worker processes.** A depth's plan
+- **model-limited Pocket depths are planned at once in worker processes.** A depth's plan
   needs only its own free region and the material there, and cutting one
   depth never changes the material below it, so the depths are independent.
   The plans are made before the depth loop; each is used only if the
@@ -466,7 +466,7 @@ material model and the motion planner. One depth of the test shapes takes
   area is built in stretches of 200 points**: one buffer of a whole chain
   that doubles back on itself took 7 s a depth, the stretches 0.4 s.
 
-The Mini Yoda 3D Pocket at 10 % (eight depths, follow the surface on) now
+The Mini Yoda model-limited Pocket at 10 % (eight depths, follow the surface on) now
 computes in 310 s in the application, from 473 s with the first rest passes:
 the depths plan in 4–75 s each in worker processes, and most of the rest is
 the motion planner measuring the paths that follow the surface move by move.
@@ -558,7 +558,7 @@ cross still spend most of their cutting distance again on links.
   cannot turn into at a low limit are now finished by rest passes, which do
   not refuse a cut (up to full width on the Mini Yoda). The feed rules slow
   them, but the limit is not held there.
-- **Machining time at a low limit.** The Mini Yoda 3D Pocket at 10 % takes
+- **Machining time at a low limit.** The Mini Yoda model-limited Pocket at 10 % takes
   about 3 hours estimated (Wall-parallel contours: about 10 minutes). Cutting
   feed in air (links and fronts crossing cleared space) is about as long as
   cutting in contact, and with Follow the surface the fronts ride up and down
@@ -588,9 +588,9 @@ cross still spend most of their cutting distance again on links.
   to reach them.
 - **Not built:** tabs, the conventional direction and replay of rounded
   output coordinates. In the application, stock to leave is kept from every
-  wall and each 3D Pocket depth starts from the stock earlier passes left.
+  wall and each model-limited Pocket depth starts from the stock earlier passes left.
 - **Slower than wall-parallel contours at the same feed.** On the saved
-  Stormtrooper setup (3D Pocket, 4 mm endmill, two depths to Z-2.5, soft
+  Stormtrooper setup (model-limited Pocket, 4 mm endmill, two depths to Z-2.5, soft
   wood, cutting at 2,000 mm/min) the application estimates 1,553 s against
   236 s for wall-parallel contours at 40 % stepover and 495 s for raster
   lines; all three complete with no safety findings. Per depth the wavefront

@@ -81,7 +81,7 @@ def test_height_only_stock_boundary_does_not_change_generated_pocket(libset):
             assert np.array_equal(p.points,q.points)
 
 
-@pytest.mark.parametrize("strategy",["contour","raster"])
+@pytest.mark.parametrize("strategy",["contour","raster_y"])
 @pytest.mark.parametrize("selection",["face","edges","face_only"])
 def test_material_pocket_protects_part_and_accepts_stock_rim(libset,strategy,selection):
     mesh=stepped_part();job,op=job_for(mesh,[floor_ref(mesh)],libset)
@@ -120,15 +120,15 @@ def test_stock_pocket_uses_material_limit_even_without_overcut(libset,limit):
 
 @pytest.mark.parametrize("limit", [-1., 0., 1.])
 @pytest.mark.parametrize("stock", [0., 1.])
-def test_pocket3d_stock_to_leave_protects_the_part_not_the_blank_edge(libset, limit, stock):
+def test_model_pocket_stock_to_leave_protects_the_part_not_the_blank_edge(libset, limit, stock):
     mesh=stepped_part()
-    mesh.triangles=mesh.triangles[:,::-1].copy()   # outward normals: 3D Pocket's model shadow needs them
+    mesh.triangles=mesh.triangles[:,::-1].copy()   # outward normals: a model-limited Pocket's model shadow needs them
     job,op=job_for(mesh,[Reference("stock_face",[1])],libset)
     job.cam_setup.stock.margin=6;job.cam_setup.stock.auto(mesh)
-    op.kind="pocket3d";op.start=Depth("stock_top");op.end=Depth("absolute",-2)
+    op.kind = "pocket"; op.limit_by_model = True;op.start=Depth("stock_top");op.end=Depth("absolute",-2)
     op.material_limit=limit;op.stock=stock
     generate(job,StageContext())
-    # 3D Pocket writes each machining area at a depth as its own layer: take them all.
+    # a model-limited Pocket writes each machining area at a depth as its own layer: take them all.
     points=np.concatenate([p.points for l in job.layers if l.z==-2 for p in l.paths])
     # The cutter edge (radius 1.5) meets the blank edge (26) plus the material limit, whatever the
     # stock to leave: no wall of raw stock is left around the blank.
@@ -153,7 +153,7 @@ def test_facing_stock_above_the_part_has_no_spurious_part_island(libset):
     assert min(np.linalg.norm(p.points,axis=1).min() for p in job.layers[0].paths)<3
 
 
-@pytest.mark.parametrize("strategy", ["contour", "raster"])
+@pytest.mark.parametrize("strategy", ["contour", "raster_y"])
 def test_single_material_edge_and_part_rim_clear_only_between_selected_bounds(libset, strategy):
     mesh=stepped_part()
     # The selected part edge is the flange rim (radius 20, Z-4), not the boss

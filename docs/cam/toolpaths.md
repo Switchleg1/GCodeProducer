@@ -8,7 +8,7 @@ settings: selecting Climb does not by itself convert raster lines to contours.
 
 ## Adaptive clearing
 
-Choose **Adaptive clearing** for Pocket or 3D Pocket. It needs a flat
+Choose **Adaptive clearing** for Pocket or model-limited Pocket. It needs a flat
 endmill, **Lead-in ramp**, **Stay down between contours** and the **Climb**
 cutting direction. It is planned by the wavefront described in
 [Wavefront clearing](wavefront-clearing.md): a helix and an outward spiral
@@ -33,7 +33,7 @@ transient where the cut joins the wall.
 Each stay-down chain of cuts and links is one path. A chain that begins at
 a start leads with one lap of its helix orbit as a closed contour, so the
 normal CAM lead planner ramps down on it at the operation's lead-in angle;
-the chain follows at depth without lifting. 3D Pocket plans each depth
+the chain follows at depth without lifting. Model-limited Pocket plans each depth
 from the stock left by earlier passes, and only up to a cutter's width past
 the edge of that stock; a planar Pocket plans one depth from the full pocket
 and repeats it.
@@ -153,7 +153,7 @@ proof, chip-load model or rest-machining system.
 | Conventional | Request the opposite remaining-material hand |
 | Meander | Alternate the hand of successive one-sided passes; neutral slots do not choose/advance it |
 
-Pocket/Profile/3D Pocket **Unlock cutting direction**, immediately below
+Pocket/Profile **Unlock cutting direction**, immediately below
 the plunge feed unlock, defaults to unchecked: the disabled box then shows
 the machine's direction that will be used. Check it to choose an explicit
 direction for that operation. Unchecking restores inheritance.
@@ -179,7 +179,7 @@ it is the side the next path lies on. So the first ring along the edge of
 the blank goes the same way round as the rings inside it, instead of the
 other way as before. (Meander leaves slots as planned.)
 
-3D Pocket paths that follow the surface clear the plane only along their
+Model-limited Pocket paths that follow the surface clear the plane only along their
 stretches at the depth of the pass; those stretches now count as cut for the
 paths after them, so a flat ring beside one is no longer read, and fed, as a
 slot. A ring that would ride at the depth above all the way round cuts

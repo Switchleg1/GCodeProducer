@@ -7,24 +7,23 @@ from gcodeproducer.core.geometry.geometry_constants import (
 from gcodeproducer.core.parameters.param import Param
 import math
 
-KINDS = ("pocket", "profile", "drill", "engrave", "slot", "pocket3d", "contour3d")
+KINDS = ("pocket", "profile", "drill", "engrave", "slot", "contour")
 
 KIND_LABELS = {"pocket": "Pocket", "profile": "Profile", "drill": "Drill", "engrave": "Engrave", "slot": "Slot",
-               "pocket3d": "3D Pocket", "contour3d": "3D Contour"}
+               "contour": "Contour"}
 
 # Registration pins: the corners of the box centred on the stock, in the order the four circles are kept.
 PIN_CORNERS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
 SIDES = ("a", "b")            # two-sided machining: the side shown, planned and exported
 FLIP_AXES = ("x", "y")        # the stock is turned over about its X or its Y axis for Side B
 
-SURFACE_KINDS = ("pocket3d", "contour3d")   # always limited by the model surface (3-axis, no undercuts)
-
-STRATEGY_ALIASES = {
-    "pocket": {"raster": "raster_y", "trochoidal": "adaptive"},
-    "pocket3d": {"raster": "raster_y", "trochoidal": "adaptive"},
-    # 3D Contour lines run along X or Y; Meander is now the cutting direction, not a strategy.
-    "contour3d": {"contour": "raster_x", "raster": "raster_x", "meander": "raster_x"},
-}
+# Operations that work an area: their depths can come from the selection, and a flat selection
+# starts at the material surface. Contour is always limited by the model surface (3-axis, no
+# undercuts); Pocket is when its "Limit by the model surface" is on (Operation.limit_by_model).
+AREA_KINDS = ("pocket", "contour")
+# Cutting strategies by kind, the first being the one a new operation gets. Other kinds have none.
+STRATEGIES = {"pocket": ("contour", "raster_x", "raster_y", "adaptive"),
+              "contour": ("wall_parallel", "raster_x", "raster_y", "spiral")}
 
 SURFACE_TOLERANCE = 1e-3       # mm: model material this far above a level blocks the cutter at that level
 SHADOW_SEAL = 1e-5             # mm: closes hairline gaps between projected triangles
@@ -35,7 +34,7 @@ SURFACE_SIMPLIFY = .005        # mm: 3D polyline simplification tolerance
 CONTOUR_CORNER_STEPOVER = 70   # %: above this, contours a stepover apart leave a pip at a square corner (1/sqrt 2)
 CONTOUR_STEP_ACROSS = 2.5      # stepovers: staying down, the furthest a straight step to the next contour may be
 SPIRAL_ON_WALL = 1e-4          # mm: a spiral stretch ends on an edge of the area when this close to it
-SURFACE_WALL_SLOPE = 5.        # 3D Contour rises/descends vertically where the cutter climbs steeper than this
+SURFACE_WALL_SLOPE = 5.        # Contour rises/descends vertically where the cutter climbs steeper than this
 SURFACE_MAX_POINTS = 2_000_000
 SURFACE_ENGAGEMENT_STATIONS = (.25, .75, 1.)
 SURFACE_ENGAGEMENT_FORWARD = (0., .25, .5, .75)
@@ -132,7 +131,7 @@ def material_parameters():
                                 help=f"Automatic {process} stepdown for {label} only (choose the machining category in Material / stock). "
                                      "Percentage of tool diameter, capped by Max depth/pass; the operation depth override takes precedence."))
     return params
-# Surface-following paths (3D Contour, 3D Pocket following the surface): dips narrower
+# Surface-following paths (Contour, a model-limited Pocket following the surface): dips narrower
 # than SURFACE_DIP_FILL are filled, by at most SURFACE_DIP_DEPTH (raise only), so
 # height-grid noise does not saw the cutter up and down while real corners are kept.
 SURFACE_DIP_FILL = .5    # mm

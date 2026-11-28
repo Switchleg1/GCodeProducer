@@ -36,7 +36,7 @@ def selection_region(loops, log=None, name=""):
         return region
 
 
-def pocket3d_paths(shadow, allowed, radius, allowance, direction):
+def shadow_paths(shadow, allowed, radius, allowance, direction):
     """Cutter-centre contours around everything standing above this level.
 
     Returns ``(points, closed)``. Contours leaving ``allowed`` are clipped to
@@ -75,7 +75,7 @@ def pocket3d_paths(shadow, allowed, radius, allowance, direction):
 
 
 def follow_heights(surface, xy, radius, allowance, floors=()):
-    """Cutter heights along a path sampled every grid cell: the one rule 3D Contour and 3D Pocket follow.
+    """Cutter heights along a path sampled every grid cell: the one rule Contour and a model-limited Pocket follow.
 
     Interpolated safe heights (``DropSurface.follow``) plus stock to leave,
     never below a holding tab's top, with dips narrower than
@@ -172,7 +172,7 @@ def _with_middle(inward, spacing):
 
 def surface_contours(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
                      *, simplifier=None, direction="climb", stay_down=False):
-    """One depth band of 3D Contour as contours in the shape of the area's walls, from its centre outwards.
+    """One depth band of Contour as contours in the shape of the area's walls, from its centre outwards.
 
     The contours are the edge of the area (where the cutter's centre may go)
     set in by ``spacing`` again and again until nothing is left: a square
@@ -257,7 +257,7 @@ def surface_contours(region, surface, radius, spacing, floor, allowance, log=Non
 
 def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
                    *, simplifier=None, direction="climb", stay_down=False):
-    """One depth band of 3D Contour as a spiral out from the centre of the area.
+    """One depth band of Contour as a spiral out from the centre of the area.
 
     The spiral starts at the centre of the area's bounds and grows by
     ``spacing`` a turn until it has passed the area's farthest corner. Like the
@@ -345,7 +345,7 @@ def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None,
 
 def surface_raster(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
                    strategy="raster_x", *, simplifier=None, direction="climb", stay_down=False):
-    """One depth band of 3D Contour: XYZ raster lines along X or Y, in order across the area.
+    """One depth band of Contour: XYZ raster lines along X or Y, in order across the area.
 
     Every line runs the whole width of the selected area, from where it first
     enters the area to where it last leaves it, following the model under the
@@ -366,10 +366,8 @@ def surface_raster(region, surface, radius, spacing, floor, allowance, log=None,
     """
     if region.is_empty or spacing <= 0:
         return []
-    from .strategy import cutting_strategy
-    strategy = cutting_strategy("contour3d", strategy)
     if strategy not in ("raster_x", "raster_y"):
-        raise ValueError(f"Unknown 3D Contour cutting strategy '{strategy}'")
+        raise ValueError(f"Unknown Contour cutting strategy '{strategy}'")
     if direction not in ("climb", "conventional", "meander"):
         raise ValueError(f"Unknown cutting direction '{direction}'")
     minx, miny, maxx, maxy = region.bounds

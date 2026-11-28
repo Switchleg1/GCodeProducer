@@ -1348,6 +1348,9 @@ class MainWindow(QMainWindow):
             setup = CAMSetup.from_dict(json.loads(raw)) if raw else CAMSetup()
         except (ValueError, KeyError, TypeError):
             setup = CAMSetup()
+        if setup.unread:
+            self.log('Operations this version does not have were left out of the saved CAM setup: '
+                     + ', '.join(setup.unread))
         if not raw:      # a model without a saved setup starts in the mode chosen in the Workflow box
             setup.set_two_sided(self.cb_workflow.currentData() == TWO_SIDED_CHOICE)
         current = fingerprint(mesh)

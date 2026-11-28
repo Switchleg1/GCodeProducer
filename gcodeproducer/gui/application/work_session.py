@@ -117,6 +117,9 @@ def restore(window, data, *, base=None, skip_missing=False):
         current = assembly_fingerprint(plate)
         if cam is not None:
             setup = CAMSetup.from_dict(cam['setup'])
+            if setup.unread:
+                warnings.append('Operations this version does not have were left out of the saved CAM setup: '
+                                + ', '.join(setup.unread))
             if len(plate) != len(records) or (setup.fingerprint and setup.fingerprint != current):
                 warnings.append('CAM source geometry changed; the saved CAM setup was not restored.')
                 setup = CAMSetup()

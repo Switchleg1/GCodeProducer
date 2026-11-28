@@ -12,7 +12,7 @@ than treating every operation as starting in the original blank.
    removal; a deeper level still sees material below the previous cut. This
    planar history guides engagement, direction and feed planning across
    operations/tool changes. It is exact 2D polygon geometry at represented
-   depth levels, not a general solid model. 3D Contour passes (varying Z) are
+   depth levels, not a general solid model. Contour passes (varying Z) are
    not recorded in it.
 2. **Emitted-motion simulation:** generated G1 movements remove material from
    a rectangular height field in execution order. Current-state rapid/contact
@@ -116,7 +116,7 @@ lead-out and the tool retracts straight up. (Pulling sideways away from the
 wall would be the ideal exit; it is not attempted yet.) Zero length requests an automatic lead.
 Drill/one-point paths keep their vertical drilling entry.
 
-Every operation — Pocket, Profile, Slot, Engrave, 3D Pocket and 3D
+Every operation — Pocket, Profile, Slot, Engrave, model-limited Pocket and 3D
 Contour — uses the same entry/exit rules from the shared CAM motion planner
 ([architecture](architecture.md)):
 
@@ -130,7 +130,7 @@ Contour — uses the same entry/exit rules from the shared CAM motion planner
   `EntryExitPlanner.entry`): the ramp walks back along the path itself —
   around a closed path (a helix) or back and forth along an open one (a
   zigzag) — descending at the lead-in angle and never below the path, so a
-  flat Pocket contour, a 3D Pocket path following the surface and a 3D
+  flat Pocket contour, a model-limited Pocket path following the surface and a 3D
   Contour line all enter the same way. Exits (`EntryExitPlanner.exit`) follow
   the already-cut path back by the same rule.
 - **Lead-in** and **Lead-out** are each *Every entry*, *Layer entry* (lead-in
@@ -138,7 +138,7 @@ Contour — uses the same entry/exit rules from the shared CAM motion planner
   or *None* (entries plunge at the plunge feed; exits retract). Files saved
   with the former checkboxes open as *Every entry* (checked) or *None*.
 - Exits follow already-cut geometry only, and are skipped after a path that
-  removed no material. See [Contour leads and engagement](3d-operations.md#3d-contour).
+  removed no material. See [Contour leads and engagement](3d-operations.md#contour).
 
 For each entry (start of a pass, or a path that cannot stay down), the emitter:
 

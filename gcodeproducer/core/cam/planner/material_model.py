@@ -43,7 +43,7 @@ class MaterialModel:
             estimate.auto(self.job.mesh)
             self.height = height_stock_for(self.job, estimate)
             if self._log:
-                self._log("  3D Contour: conservative model-bounds blank for entry/engagement; "
+                self._log("  Contour: conservative model-bounds blank for entry/engagement; "
                           "allocate stock for accurate material history")
         return self.height
 

@@ -93,7 +93,7 @@ def test_operation_generator_inherits_machine_and_can_keep_raster(libset):
     op.cut_direction = "climb"
     generate(job, StageContext())
     assert np.allclose(climb, [area(p.points) for p in job.layers[0].paths])
-    op.strategy = "raster"
+    op.strategy = "raster_y"
     generate(job, StageContext())
     assert any(not p.closed for p in job.layers[0].paths)
 

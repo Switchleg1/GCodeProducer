@@ -1,4 +1,4 @@
-"""Shared preparation of the model-surface-limited operations (3D Pocket, Contour)."""
+"""Shared preparation of the model-surface-limited operations (model-limited Pocket, Contour)."""
 from __future__ import annotations
 import math
 

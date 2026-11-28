@@ -6,10 +6,11 @@ GENERATORS = {
     "slot": ("open_path_generator", "OpenPathGenerator"),
     "engrave": ("open_path_generator", "OpenPathGenerator"),
     "drill": ("drill_generator", "DrillGenerator"),
-    "pocket3d": ("pocket3d_generator", "Pocket3DGenerator"),
-    "contour3d": ("contour3d_generator", "Contour3dGenerator"),
+    "contour": ("contour_generator", "ContourGenerator"),
 }
-# Adaptive 3D Pocket following the surface: passes stepping up the slope between depths.
+# Pocket with "Limit by the model surface" on.
+SURFACE_POCKET = ("surface_pocket_generator", "SurfacePocketGenerator")
+# Adaptive model-limited Pocket following the surface: passes stepping up the slope between depths.
 SLOPE_STEP_MIN = .1  # mm; least step between them
 SLOPE_PASSES = 200  # most of them at one depth
 SLOPE_JOIN_STEPS = 3.  # a slope pass joins the one before when it starts within this many steps of its end
