@@ -5,7 +5,6 @@ from gcodeproducer.core.cam import Operation
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.cam.height_stock import HeightStock
 from gcodeproducer.core.cam.surface_engagement import condition
-from gcodeproducer.core.cam.surface_leads import surface_entry, surface_exit
 from gcodeproducer.core.cam.cam_constants import RAMP_TAN
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.jobs.layer import Layer
@@ -59,44 +58,6 @@ def test_engagement_uses_current_xyz_removal_and_machine_thresholds():
     assert condition(state, [10, 10, -1], [14, 10, -1], 2, op, {}, machine).regime == 'high'
     state.cut(np.array([8, 10, -1]), np.array([17, 10, -1]), 2)
     assert condition(state, [10, 10, -1], [14, 10, -1], 2, op, {}, machine).regime == 'air'
-
-
-@pytest.mark.parametrize('points', [np.array([[0, 0, -1], [2, 0, -1.]]),
-                                    np.array([[0, 0, -2], [20, 0, -10.]])])
-def test_surface_entry_stays_on_the_path_above_floor_and_below_ten_degrees(points):
-    lead, kind = surface_entry(points, .5, 3)
-    assert np.allclose(lead[-1], points[0])
-    assert lead[0, 2] == .5
-    run = np.linalg.norm(np.diff(lead[:, :2], axis=0), axis=1)
-    drop = -np.diff(lead[:, 2])
-    assert np.all(run > 0) and np.all(drop <= RAMP_TAN*run+1e-9)
-    floor = np.interp(lead[:, 0], points[:, 0], points[:, 2])
-    assert np.all(lead[:, 2] >= floor-1e-9)
-    assert np.all(lead[:, 1] == 0)
-    if points[-1, 0] == 2:
-        assert kind == 'zigzag'
-
-
-def test_surface_ramp_up_a_steep_path_follows_the_path_and_never_goes_below_it():
-    # Rising 4 mm in 5 mm from its start: no ramp at 10 degrees fits above it, so the
-    # lead follows the path where the path is higher (never below it, never a failure).
-    path = np.array([[0, 0, -4], [5, 0, 0.]])
-    lead, kind = surface_entry(path, .5, 3)
-    assert kind == 'zigzag' and np.allclose(lead[-1], path[0]) and lead[0, 2] == pytest.approx(.5)
-    floor = np.interp(lead[:, 0], path[:, 0], path[:, 2])
-    assert np.all(lead[:, 2] >= floor - 1e-9)
-    ramp = .5 - RAMP_TAN*np.r_[0., np.cumsum(np.linalg.norm(np.diff(lead[:, :2], axis=0), axis=1))]
-    assert np.allclose(lead[:-1, 2], np.maximum(ramp, floor)[:-1])
-    with pytest.raises(ValueError, match='nonzero surface path'):
-        surface_entry([[0, 0, -1]], .5, 3)
-
-
-def test_surface_exit_follows_the_cleared_xyz_profile():
-    points = np.array([[0, 0, -1], [5, 0, -3], [10, 0, -2.]])
-    result = surface_exit(points, 8)
-    assert np.array_equal(result[0], points[-1])
-    assert np.allclose(result[-1], [2, 0, -1.8])
-    assert np.allclose(result[:, 2], np.interp(result[:, 0], points[:, 0], points[:, 2]))
 
 
 def motion_job(libset, lead_in=True, lead_out=True, repeat=False, parallel=False):

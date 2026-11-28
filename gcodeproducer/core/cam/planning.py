@@ -225,11 +225,6 @@ def _tab_schedule(*args, **kwargs):
     return tab_schedule(*args, **kwargs)
 
 
-def _pocket_paths(*args, **kwargs):
-    from gcodeproducer.core.cam.operations.pocket_generator import pocket_paths
-    return pocket_paths(*args, **kwargs)
-
-
 def generate(job, ctx):
     """Generate the ordered CAM passes (job.layers) for the job's CAM setup.
 

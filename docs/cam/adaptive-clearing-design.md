@@ -2,6 +2,12 @@
 
 # Adaptive clearing: design and comparison cases
 
+> **Historical (0.2.97).** This page records research that led to the wavefront planner. The earlier
+> generators and the offline scripts it names (`core/cam/adaptive_*.py`, `tools/hsm_front_*.py`,
+> `tools/check_hsm_*.py`, `tools/compare_adaptive_peels.py` and others) were removed in 0.2.97; they are
+> in the git history. The current planner is described in [Wavefront clearing](wavefront-clearing.md).
+
+
 The target is **consistent cutter engagement during cutting, with as little
 non-cutting time as practicable**. A recognizably curved toolpath is not
 sufficient. **Adaptive clearing** plans stock-aware peels without a fixed

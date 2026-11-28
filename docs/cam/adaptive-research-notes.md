@@ -1,5 +1,11 @@
 # HSM/adaptive rewrite: research and decision gates
 
+> **Historical (0.2.97).** This page records research that led to the wavefront planner. The earlier
+> generators and the offline scripts it names (`core/cam/adaptive_*.py`, `tools/hsm_front_*.py`,
+> `tools/check_hsm_*.py`, `tools/compare_adaptive_peels.py` and others) were removed in 0.2.97; they are
+> in the git history. The current planner is described in [Wavefront clearing](wavefront-clearing.md).
+
+
 Scope: replace only the adaptive toolpath generator. This is a research and
 planning checkpoint. No changes to generated motion, cutting data, or saved
 jobs. The previous planner is a failed comparison case, not a release target.

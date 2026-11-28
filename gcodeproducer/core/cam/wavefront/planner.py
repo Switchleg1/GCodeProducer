@@ -8,7 +8,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union
 
-from gcodeproducer.core.cam.adaptive_entry import seed_entry
+from .entry import seed_entry
 from gcodeproducer.core.geometry.polygon_parts import polygons
 from .stroke import Stroke
 from .regions import roll_off_walls, spiral_pitch, clear_of, center_regions, find_lobes, choose_seeds, spiral_out, clearance, grow_clearance, fronts, eased, without_slivers, sweep, round_a_boss, channel_stretches

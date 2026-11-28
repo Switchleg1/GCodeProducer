@@ -36,44 +36,6 @@ def selection_region(loops, log=None, name=""):
         return region
 
 
-def shadow_paths(shadow, allowed, radius, allowance, direction):
-    """Cutter-centre contours around everything standing above this level.
-
-    Returns ``(points, closed)``. Contours leaving ``allowed`` are clipped to
-    open pieces; material stays on the contour's inner side (holes: outer side).
-    """
-    if shadow.is_empty:
-        return []
-    offset = shadow.buffer(radius+allowance, join_style=BufferJoinStyle.round)
-    result = []
-    for polygon in sorted(_polygons(offset), key=lambda p: p.bounds):
-        for ring, inside in [(polygon.exterior, True)]+[(r, False) for r in polygon.interiors]:
-            points = np.asarray(ring.coords, float)[:-1]
-            if len(points) < 3:
-                continue
-            points = orient_contour(points, direction, material_inside=inside, index=len(result))
-            line = LineString(np.vstack((points, points[0])))
-            if allowed.covers(line):
-                result.append((points, True))
-                continue
-            pieces = allowed.intersection(line)
-            if pieces.is_empty:
-                continue
-            if pieces.geom_type not in ("LineString", "MultiLineString"):
-                pieces = unary_union([g for g in getattr(pieces, "geoms", ()) if "Line" in g.geom_type])
-            if pieces.geom_type == "MultiLineString":
-                pieces = linemerge(pieces)
-            for piece in getattr(pieces, "geoms", [pieces]):
-                if piece.geom_type != "LineString" or piece.length < max(.05, radius*.1):
-                    continue
-                p = np.asarray(piece.coords, float)
-                a, b = line.project(Point(p[0])), line.project(Point(p[min(1, len(p)-1)]))
-                if (b < a) != (abs(b-a) > line.length/2):     # keep the oriented ring's travel direction
-                    p = p[::-1]
-                result.append((p, False))
-    return result
-
-
 def follow_heights(surface, xy, radius, allowance, floors=()):
     """Cutter heights along a path sampled every grid cell: the one rule Contour and a model-limited Pocket follow.
 

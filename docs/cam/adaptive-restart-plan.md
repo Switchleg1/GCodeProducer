@@ -1,5 +1,11 @@
 # Adaptive clearing restart plan
 
+> **Historical (0.2.97).** This page records research that led to the wavefront planner. The earlier
+> generators and the offline scripts it names (`core/cam/adaptive_*.py`, `tools/hsm_front_*.py`,
+> `tools/check_hsm_*.py`, `tools/compare_adaptive_peels.py` and others) were removed in 0.2.97; they are
+> in the git history. The current planner is described in [Wavefront clearing](wavefront-clearing.md).
+
+
 **Decision:** Replace the experimental adaptive path generator, not the CAM
 application. Do not spend another iteration tuning its local-turn search or
 raising its point guard. Keep that implementation available as a diagnostic

@@ -8,7 +8,7 @@ from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, AREA_KINDS,
 from gcodeproducer.core.cam.drop_surface import DropSurface
 from gcodeproducer.core.cam.model_shadow import ModelShadow, clip_band
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
-from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, surface_raster, shadow_paths
+from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, surface_raster
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam_emit import CAMEmit
@@ -354,17 +354,6 @@ def test_model_pocket_clears_the_interior_not_just_one_wall_contour(libset):
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert job.program is not None
     assert_program_clear(job.program)
-
-
-def test_model_pocket_clips_to_the_selection_and_honours_stock_to_leave():
-    blocked = box(0, 0, 10, 10)
-    full = shadow_paths(blocked, box(-20, -20, 30, 30), 1., .5, "climb")
-    assert len(full) == 1 and full[0][1]
-    assert np.allclose([blocked.distance(Point(q)) for q in full[0][0]], 1.5, atol=1e-3)
-    half = shadow_paths(blocked, box(-20, -20, 5, 30), 1., 0., "climb")
-    assert half and all(not closed for _, closed in half)
-    assert max(float(p[:, 0].max()) for p, _ in half) <= 5+1e-6
-    assert shadow_paths(Polygon(), box(0, 0, 1, 1), 1., 0., "climb") == []
 
 
 def test_contour_clears_in_depth_limited_passes_then_follows_the_surface(libset):

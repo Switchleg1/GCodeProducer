@@ -29,9 +29,9 @@ each commit that touches code paths; no function over 200 lines anywhere in
 - [ ] **4. Automated checks.** `ruff` lint and format configuration, a CI
   workflow (Windows, lint + tests), coverage configuration, `mypy` on the
   typed parts. Development dependencies in `pyproject.toml`.
-- [ ] **5. GUI tests cannot hang.** Autouse fixture that makes any modal
+- [x] **5. GUI tests cannot hang.** Autouse fixture that makes any modal
   dialog raise; `faulthandler_timeout` so a hang reports where it is.
-- [ ] **6. Superseded Adaptive code.** Keep what live code uses (moved under
+- [x] **6. Superseded Adaptive code.** Keep what live code uses (moved under
   `wavefront/`), delete the rest with its tools and tests; decide the XYZ
   prototype (keep outside the package, or delete).
 
@@ -67,7 +67,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
 - [ ] **L1.** Narrow the over-broad `except Exception` blocks and log.
 - [ ] **L2.** `Operation` default name follows its kind; strategy is `None`
   for kinds without one.
-- [ ] **L3.** `tools/`: keep the scripts in use, delete the rest.
+- [x] **L3.** `tools/`: keep the scripts in use, delete the rest.
 - [ ] **L4.** A reproducible real-part check under `examples/` (model +
   session), not one user's settings and a network path.
 - [ ] **L5.** `requirements.txt` no longer duplicates `pyproject.toml`.

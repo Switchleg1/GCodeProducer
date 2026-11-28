@@ -5,7 +5,7 @@ import math
 
 from shapely.geometry import LineString, box
 
-from gcodeproducer.core.cam.hsm_contact import contact_angle
+from tools.hsm_contact import contact_angle
 
 
 def sampled_contact(points, remaining, radius, step, quad_segs):

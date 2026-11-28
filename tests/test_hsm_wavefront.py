@@ -7,8 +7,8 @@ from shapely import segmentize
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from tools.check_hsm_neck import neck_fixture
-from tools.hsm_center_regions import center_regions
+from gcodeproducer.core.cam.wavefront import center_regions
+from tools.hsm_wavefront import neck_fixture
 from tools.hsm_contact_replay import indexed_contact
 from tools.hsm_wavefront import (along_wall, bow_across, choose_seeds, clear_pocket, clearance, cut, cutting_pieces, eased,
                                  channel_stretches, clear_depths, spiral_pitch, convex_corners, motion_time, smooth_link, write_program, corner_pecks, CORNER_DEPTH, round_a_boss,

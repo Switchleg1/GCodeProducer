@@ -1,4 +1,4 @@
-"""Experimental helical entry for a ramp-capable flat cutter."""
+"""HelixEntry — the helical entry into fresh stock at each start of a wavefront plan (ramp-capable flat cutter)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -19,7 +19,7 @@ from gcodeproducer.core.geometry.polygon_parts import polygons
 
 
 @dataclass(frozen=True)
-class AdaptiveEntry:
+class HelixEntry:
     points: np.ndarray  # XYZ; first point is at supplied stock top, not safe Z
     remaining: BaseGeometry  # only credits the flat lap at cut depth
 
@@ -76,4 +76,4 @@ def seed_entry(region, material, *, radius, top, depth, lead_angle=RAMP_ANGLE, s
     flat = np.column_stack((xy[1:], np.full(n, depth)))
     # Finish inside the swept patch so the next transfer has clearance on
     # both sides of the cutter, instead of starting at the fresh wall.
-    return AdaptiveEntry(np.vstack((ramp, flat, [*centre, depth])), material.difference(sweep))
+    return HelixEntry(np.vstack((ramp, flat, [*centre, depth])), material.difference(sweep))

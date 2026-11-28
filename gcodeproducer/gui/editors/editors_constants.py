@@ -103,7 +103,6 @@ STOCK_FIELDS = (
 SECTION_BODY_MARGINS = (6, 4, 4, 6)
 SECTION_STATE_PREFIX = "sections/"
 
-CAPPED_COLOUR = "#e8890c"   # orange: a value the tool or machine has cut down
 
 # Reference geometry: Snap to grid (the size field and its default; off until checked).
 SNAP_DEFAULT_MM = 1.

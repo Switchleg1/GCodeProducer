@@ -213,14 +213,6 @@ def test_operation_lead_angle_reaches_emitted_planar_ramp(libset):
     assert drops.sum()/xy.sum() > np.tan(np.deg2rad(3.))
 
 
-def test_surface_entry_uses_configured_angle():
-    from gcodeproducer.core.cam.surface_leads import surface_entry
-
-    path = np.array([[0., 0., -1.], [20., 0., -1.]])
-    ramp, _ = surface_entry(path, 0., 0., angle=4.)
-    assert np.linalg.norm(np.diff(ramp[:, :2], axis=0), axis=1).sum() == pytest.approx(1./np.tan(np.deg2rad(4.)))
-
-
 def test_planar_reentry_into_cleared_material_skips_the_ramp(libset):
     job, op = emitted(libset)
     first = len(job.motion_plan.of("lead_in"))

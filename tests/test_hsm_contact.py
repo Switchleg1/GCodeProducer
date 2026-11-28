@@ -4,7 +4,7 @@ import pytest
 from shapely import union_all
 from shapely.geometry import Polygon, box
 
-from gcodeproducer.core.cam.hsm_contact import contact_angle, occupied_arcs
+from tools.hsm_contact import contact_angle, occupied_arcs
 
 
 @pytest.mark.parametrize('radial_width, expected', [(0., 0.), (.25, 2*math.degrees(math.acos(.75))),

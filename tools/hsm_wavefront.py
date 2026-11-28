@@ -20,6 +20,16 @@ from gcodeproducer.core.geometry.polygon_parts import polygons  # noqa: F401
 from tools.hsm_replay_overlay import write_overlay
 
 
+def neck_fixture():
+    """(pocket, stock) of the two-lobe test pocket with part of it already cleared."""
+    from shapely import from_wkt, union_all
+    from shapely.geometry import box
+    fixture = Path(__file__).resolve().parents[1] / 'examples' / 'adaptive-neck-pocket.wkt'
+    pocket = from_wkt(fixture.read_text(encoding='utf-8'))
+    cleared = union_all([box(5, 16, 22, 30), box(5, 12, 14, 34), box(20, 24, 25, 34)])
+    return pocket, pocket.difference(cleared)
+
+
 def write_review(path, pocket, strokes, residual, report):
     """Save XY geometry for a viewer. G0 marks a retract and rapid; helix entries are not included."""
     path = Path(path)
@@ -56,7 +66,6 @@ def write_review(path, pocket, strokes, residual, report):
 
 
 if __name__ == '__main__':
-    from tools.check_hsm_neck import neck_fixture
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pocket-wkt', type=Path, help='pocket outline as a WKT polygon; default is the two-lobe fixture')
