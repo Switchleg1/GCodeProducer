@@ -15,3 +15,8 @@ venv/
 .chk.py
 *.jpg
 !docs/*.jpg
+.coverage
+coverage.xml
+.ruff_cache/
+.mypy_cache/
+htmlcov/

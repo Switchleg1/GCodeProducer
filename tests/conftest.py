@@ -26,6 +26,40 @@ def _qt_application_lifetime():
     yield app
 
 
+class UnexpectedDialog(AssertionError):
+    """A test opened a modal dialog it did not replace: offscreen, that would block for ever."""
+
+
+@pytest.fixture(autouse=True)
+def _no_modal_dialogs(monkeypatch):
+    """Any modal dialog a test has not replaced fails the test at once instead of hanging it.
+
+    A test that expects a dialog replaces that one call itself (its own
+    monkeypatch wins over this one); everything else raises with the dialog's
+    text, so a slice that failed in the worker shows its error, not a timeout.
+    """
+    try:
+        from PyQt6.QtWidgets import QColorDialog, QDialog, QFileDialog, QInputDialog, QMessageBox
+    except ImportError:
+        return
+
+    def refuse(name):
+        def opened(*args, **kwargs):
+            box = args[0] if args else None
+            text = box.text() if isinstance(box, QMessageBox) else ", ".join(str(a) for a in args[1:4])
+            raise UnexpectedDialog(f"{name} opened in a test: {text}")
+        return opened
+
+    monkeypatch.setattr(QMessageBox, "exec", refuse("QMessageBox"))
+    monkeypatch.setattr(QDialog, "exec", refuse("QDialog"))
+    for cls, names in ((QMessageBox, ("question", "warning", "information", "critical", "about")),
+                       (QFileDialog, ("getOpenFileName", "getOpenFileNames", "getSaveFileName", "getExistingDirectory")),
+                       (QInputDialog, ("getText", "getItem", "getInt", "getDouble")),
+                       (QColorDialog, ("getColor",))):
+        for name in names:
+            monkeypatch.setattr(cls, name, refuse(f"{cls.__name__}.{name}"))
+
+
 @pytest.fixture(autouse=True)
 def _isolated_qt_settings(monkeypatch):
     """Never read or write the user's real window/pane state from tests."""

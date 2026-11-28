@@ -1307,3 +1307,15 @@ def test_settings_dialog_messages_section(win):
     dlg._defaults()
     assert dlg.result_values()["messages"]["cam_warnings"] is True
     dlg.close()
+
+
+def test_an_unexpected_dialog_fails_the_test_instead_of_hanging_it(win):
+    UnexpectedDialog = AssertionError      # conftest.UnexpectedDialog is one
+    # A failed slice reports through a modal message box; offscreen that would block for ever.
+    with pytest.raises(UnexpectedDialog, match="boom"):
+        win.notify("slice_failed", "error", "Slice failed", "boom")
+    from PyQt6.QtWidgets import QFileDialog, QMessageBox
+    with pytest.raises(UnexpectedDialog, match="QFileDialog.getSaveFileName"):
+        QFileDialog.getSaveFileName(win, "Save")
+    with pytest.raises(UnexpectedDialog, match="QMessageBox.question"):
+        QMessageBox.question(win, "Sure?", "Really")

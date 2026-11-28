@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gcodeproducer"
-version = "0.2.96"
+version = "0.2.97"
 description = "Slicer / CAM app that produces G-code through a stage pipeline (Qt6 GUI + CLI)"
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}
@@ -17,7 +17,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pytest-timeout", "pytest-cov", "ruff", "mypy"]
 
 [project.scripts]
 gcodeproducer = "gcodeproducer.cli:main"
@@ -30,3 +30,37 @@ include = ["gcodeproducer*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# No test may hang: a stuck test is killed and reported with every thread's stack.
+timeout = 300
+faulthandler_timeout = 240
+
+[tool.coverage.run]
+source = ["gcodeproducer"]
+branch = true
+concurrency = ["multiprocessing", "thread"]
+
+[tool.coverage.report]
+skip_empty = true
+exclude_lines = ["pragma: no cover", "raise NotImplementedError", "if __name__ == .__main__.:"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["plugins", "examples"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "PLC0415"]
+ignore = [
+    "E741",     # short names (l, I) are the maths' own
+    "SIM108",   # a ternary is not always clearer
+    "B905",     # zip() of equal-length sequences built together
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLC0415", "E402", "B011"]
+"tools/*" = ["PLC0415", "E402"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+files = ["gcodeproducer/core/cam/wavefront", "gcodeproducer/core/cam/operations", "gcodeproducer/core/settings"]
