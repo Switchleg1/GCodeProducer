@@ -260,9 +260,11 @@ the user scrubs backwards), or keep them at display resolution.
 ## Low priority
 
 - **19 `except Exception`.** Most guard plugin loading and worker shutdown and
-  are right; `main_window.py:1560-1578` swallows three in a row while reading
-  saved state, and `wavefront/app_paths.py:149` turns any planning error into
-  "this level could not be planned". Narrow them and log the exception.
+  are right. `main_window.py:1560-1578` swallows three in a row while reading
+  a model's saved placement, support blocks and support settings, replacing
+  each with a default without a word; `wavefront/app_paths.py:149` re-plans in
+  process after any error from the worker pool, so a real planning error is
+  only raised on the second, slower attempt. Narrow them and log what was caught.
 - **Dataclass default that is wrong for its kind.** `Operation()` is a Profile
   named "Profile"; `Operation(kind="pocket")` is still named "Profile".
 - **`Operation.strategy` is `""` for kinds without strategies** and silently
@@ -273,8 +275,8 @@ the user scrubs backwards), or keep them at display resolution.
   `check_wavefront_session`, `generate_reference`, `check_sweep_stock`,
   `compare_yoda_stock`) and delete or archive the rest.
 - **Session checks depend on one user's saved Qt settings and a network
-  path** (`check_wavefront_session.py session`, the Mini Yoda STL on
-  `\\\\server`). The only real-part regression evidence is not reproducible
+  path** (`check_wavefront_session.py session`, the Mini Yoda STL on a
+  network share). The only real-part regression evidence is not reproducible
   elsewhere. Commit a small real model and a session file under `examples/`.
 - **`requirements.txt` duplicates `pyproject.toml`**; one of them will drift.
 - **Version bump on every request** (AGENTS.md) produced commits whose only
