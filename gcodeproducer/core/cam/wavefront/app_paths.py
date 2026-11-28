@@ -11,7 +11,9 @@ from gcodeproducer.core.cam.operation import Operation
 from shapely.affinity import scale
 from .planner import clear_pocket
 from .stroke import Stroke
-from .wavefront_constants import WALL_HOOKS, MIRROR_FOR_CLIMB, END_ALLOWANCE, MATERIAL_REACH, WAVEFRONT_LEFT_MM2, WAVEFRONT_SIMPLIFY
+from .wavefront_constants import (WALL_HOOKS, MIRROR_FOR_CLIMB, END_ALLOWANCE, MATERIAL_REACH, WAVEFRONT_LEFT_MM2,
+                                  WAVEFRONT_SIMPLIFY, STEPOVER_SHARES, STEPOVER_FLOOR, STEPOVER_FLOOR_SHARE,
+                                  SPIRAL_SHARE, SPIRAL_LARGEST)
 
 
 def engagement_width(op):
@@ -20,6 +22,27 @@ def engagement_width(op):
     if not math.isfinite(width) or not .001 <= width <= 1.:
         raise ValueError(f'{op.name}: Adaptive stepover (the engagement limit) must be between 0.1 and 100%')
     return width
+
+
+def stepover_ladder(diameter, limit):
+    """(stepovers a front may advance by in mm, largest first; widest spiral lap spacing in mm).
+
+    On a straight front the engaged width is the stepover, so the largest
+    useful stepover is the limit's width (limit x diameter) and the rest are
+    shares of it for fronts that curve round the cutter. A fixed list in mm
+    suited one cutter and one limit: with a 4 mm cutter it stopped at 1 mm
+    (25 %) and the spiral at 0.5 mm (12.5 %), so 25 % and 40 % cut the same
+    spiral, and at 10 % six stepovers too large to pass were tried first.
+    """
+    width = float(limit)*float(diameter)
+    floor = min(STEPOVER_FLOOR, STEPOVER_FLOOR_SHARE*width)
+    steps = []
+    for share in STEPOVER_SHARES:
+        step = round(max(floor, share*width), 4)
+        if not steps or step < steps[-1]-1e-9:
+            steps.append(step)
+    spiral = min(width, max(min(SPIRAL_LARGEST, width), SPIRAL_SHARE*width))
+    return tuple(steps), spiral
 
 
 def plan_level(op, region, diameter, material=None, depth_step=None, direction='climb', stock_applied=False):
@@ -53,7 +76,9 @@ def plan_level(op, region, diameter, material=None, depth_step=None, direction='
     # which cuts each front from whichever end is nearer (both hands; not for metals that gall).
     mirror = MIRROR_FOR_CLIMB if direction != 'conventional' else not MIRROR_FOR_CLIMB
     flip = (lambda g: scale(g, xfact=-1., yfact=1., origin=(0., 0.))) if mirror else (lambda g: g)
+    stepovers, spiral_largest = stepover_ladder(diameter, limit)
     strokes, residual, report = clear_pocket(flip(pocket), radius, limit=limit, measure='width',
+                                             stepovers=stepovers, spiral_largest=spiral_largest,
                                              material=None if material is None else flip(material),
                                              top=0., depth=-(depth_step or op.stepdown), lead_angle=op.lead_angle,
                                              end_allowance=END_ALLOWANCE, wall_pull_back=WALL_HOOKS,

@@ -569,3 +569,32 @@ def test_fronts_roll_off_short_of_the_wall_and_leave_its_crescents(name):
                      (heading(link.points, True), heading(after.points, False))):
             turns.append(math.degrees(math.acos(max(-1., min(1., a[0]*b[0] + a[1]*b[1])))))
     assert turns and max(turns) <= 90.                                 # no hard turns at all
+
+
+def test_stepovers_and_spiral_follow_the_cutter_and_the_limit():
+    from gcodeproducer.core.cam.wavefront.app_paths import stepover_ladder
+
+    narrow, narrow_spiral = stepover_ladder(4., .1)
+    wide, wide_spiral = stepover_ladder(4., .4)
+    # The largest advance is the limit's width; nothing above it is ever tried.
+    assert narrow[0] == pytest.approx(.4) and wide[0] == pytest.approx(1.6)
+    assert all(a > b for a, b in zip(wide, wide[1:])) and all(a > b for a, b in zip(narrow, narrow[1:]))
+    # 25 % and 40 % no longer share one spiral, and no spiral is wider than its limit.
+    assert stepover_ladder(4., .25)[1] < wide_spiral <= 1.6
+    assert narrow_spiral <= .4
+    # A 2 mm cutter at 25 % keeps the spacing the fixed list gave it.
+    assert stepover_ladder(2., .25)[1] == pytest.approx(.5)
+
+
+def test_a_wider_limit_spaces_the_spiral_laps_further_apart():
+    from gcodeproducer.core.cam.wavefront import clear_pocket
+    from gcodeproducer.core.cam.wavefront.app_paths import stepover_ladder
+
+    def spacing(limit):
+        stepovers, spiral = stepover_ladder(4., limit)
+        strokes, _, report = clear_pocket(box(0, 0, 40, 40), 2., limit=limit, measure='width', stepovers=stepovers,
+                                          spiral_largest=spiral)
+        assert max(s.peak_deg for s in strokes if s.kind == 'spiral') <= limit + 1e-6
+        return max(s.stepover_mm for s in strokes if s.kind == 'spiral')
+
+    assert spacing(.4) > spacing(.25) > spacing(.1)

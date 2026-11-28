@@ -23,7 +23,7 @@ from .wavefront_constants import (CORNER_RUN_IN, RESTARTS, RESTART_MM2, SPIRAL_L
 def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVERS, blend=3.,
                  islands=None, placement='lobes', wall_pull_back=True, wall_profile=True, trace=None, top=0., depth=-2., lead_angle=2.5, time_budget=None,
                  smooth_links=True, material=None, measure='angle', end_allowance=None, rest_finish=True,
-                 leave_wall_crescents=False, both_ways=False):
+                 leave_wall_crescents=False, both_ways=False, spiral_largest=None):
     """Return (strokes, residual, report) for one target plane.
 
     both_ways: cut an open front from whichever end is nearer the cutter
@@ -36,6 +36,11 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
     engaged width as a share of the cutter diameter (see contact.cut).
     end_allowance, as (mm, factor), lets each front's first and last mm reach
     factor times the limit (see contact.cut).
+
+    stepovers are the distances (mm, largest first) a front may advance by;
+    spiral_largest the widest lap spacing of the spiral round an entry. Both
+    default to fixed values that suit a 2 mm cutter; the application derives
+    them from the cutter and the limit (app_paths.stepover_ladder).
     """
     allowed = unary_union(center_regions(pocket, radius))
     wall = allowed.boundary
@@ -384,7 +389,8 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
         spread = 1 - 2*limit if measure == 'width' else math.cos(math.radians(limit))
         path = peak = None
         for scale in SPIRAL_SCALES:
-            pitch = spiral_pitch(radius, spread, min(stepovers[0], SPIRAL_LARGEST), scale=scale)
+            pitch = spiral_pitch(radius, spread, min(stepovers[0], SPIRAL_LARGEST if spiral_largest is None else spiral_largest),
+                                 scale=scale)
             trial_path = spiral_out(centre, reach, pitch(reach), blend=blend, pitch=pitch)
             tally = [0., 0., 0.]
             peak, trial = cut(trial_path, stock, radius, sample_step, tally=tally, stop_above=limit, measure=measure)

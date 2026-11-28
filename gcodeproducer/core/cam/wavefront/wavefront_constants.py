@@ -79,3 +79,9 @@ ROLL_BACK = 1.  # cutter radii before the wall where it leaves its course
 ROLL_STEPS = 12  # points on that quarter turn
 NEAR_WALL_ROLL = .05  # mm; a front end this close to the wall is rolled off short of it
 BOTH_WAYS_GAIN = 2.  # cutter radii: cutting both ways, a front is reversed only if its far end is this much nearer
+# The application's stepovers follow the cutter and the limit (app_paths.stepover_ladder): these shares
+# of the engaged-width limit in mm, largest first, down to STEPOVER_FLOOR (a thinner peel only rubs).
+STEPOVER_SHARES = (1., .8, .65, .5, .4, .3, .25, .2, .15, .12)
+STEPOVER_FLOOR = .12       # mm; or STEPOVER_FLOOR_SHARE of the limit's width where that is less
+STEPOVER_FLOOR_SHARE = .3
+SPIRAL_SHARE = .75         # widest spiral lap spacing as a share of the limit's width (never under SPIRAL_LARGEST if the limit allows it)

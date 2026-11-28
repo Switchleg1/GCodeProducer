@@ -51,7 +51,15 @@ at the end of each cut and back to the next run the wrong way round.
    (its floor sweep is removed from the stock), not written to the preview.
 4. **Spiral.** From the helix floor, the cutter spirals out in one continuous,
    clockwise cut until the circle touches the nearest wall, then rolls off
-   inward.
+   inward. The laps are close together round the helix and widen with the
+   radius, so the cut stays near the limit; their widest spacing is three
+   quarters of the limit's width (Stepover × cutter diameter, at least
+   0.5 mm where the limit allows it). The distances a front may advance by
+   are shares of the same width, down to 0.12 mm. Before 0.2.86 both were
+   fixed in millimetres (spiral 0.5 mm, fronts up to 1 mm), so with a 4 mm
+   cutter every setting from 12.5 % up cut the same spiral. The helix itself
+   is a ramp at the cutter's full width whatever the Stepover; its load is
+   set by Lead angle and the plunge feed.
 5. **Fronts.** The cleared region is grown by one stepover and clipped to the
    pocket; the new edge is the next cut. Each island grows as if it were alone,
    so its fronts stay concentric where two islands meet. Where two islands can
