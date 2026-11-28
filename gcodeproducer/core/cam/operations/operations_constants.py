@@ -22,3 +22,4 @@ STEP_UP_SHORTEST = .2  # mm; shorter stretches of a step-in pass are not cut
 SLOPE_SAME = 1e-4  # mm; a stretch of a step-in pass this close to the pass before is the same stretch
 STEP_UP_CLEAR = .02  # mm; the step-in passes start this clear of the stock
 RASTER_LINK_STEPS = 2.5  # Meander raster lines join the next without lifting when it starts within this many stepovers
+STEP_UP_LEAST_MM2 = 1.  # a step-in or wall pass taking no more stock than this is not made (a lap through air, a dot at a corner)

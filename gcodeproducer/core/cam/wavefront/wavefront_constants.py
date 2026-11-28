@@ -95,3 +95,4 @@ RELIEF_GRID = .25     # mm between points where the path is moved
 RELIEF_MARGIN = 1.    # mm of unmoved path either side that is re-pointed with it
 RELIEF_WORTH = .9    # an eased stretch must remove this share of what the next stepover down would, per mm
 RELIEF_LEAVE = 4.    # cutter radii; a longer stretch is not left standing: the whole front goes to a smaller stepover
+WALL_SCRAP_LENGTH = 5.  # cutter radii; a shorter stretch of front cutting only in the wall band is left for the wall pass

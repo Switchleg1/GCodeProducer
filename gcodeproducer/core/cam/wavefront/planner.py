@@ -4,7 +4,7 @@ import time
 import numpy as np
 
 from shapely import distance, points, segmentize
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union
 
@@ -17,7 +17,7 @@ from .relief import relieve
 from .walls import wall_ends, convex_corners, corner_pecks
 from .links import stay_down_link, smooth_link, heading
 from .timing import machine_time
-from .wavefront_constants import (CORNER_RUN_IN, RESTARTS, RESTART_MM2, SPIRAL_LARGEST, STEPOVERS, SPIRAL_SCALES, STUCK_SPOT, SWEEP_SEGMENTS, WALL_TOLERANCE, MIN_GAIN_MM2, PROFILE_CHUNK, ROLL_STEPOVER, STEADY_STEPOVER, RAISE_PATIENCE, RAISE_PATIENCE_MAX, PROFILE_INSETS, REST_MM2, REST_STEPOVER, REST_PASSES, RELIEF_ROUNDS, RELIEF_WORTH, RELIEF_LEAVE, FRONT_RUN_OUT, BOTH_WAYS_GAIN,
+from .wavefront_constants import (CORNER_RUN_IN, RESTARTS, RESTART_MM2, SPIRAL_LARGEST, STEPOVERS, SPIRAL_SCALES, STUCK_SPOT, SWEEP_SEGMENTS, WALL_TOLERANCE, MIN_GAIN_MM2, PROFILE_CHUNK, ROLL_STEPOVER, STEADY_STEPOVER, RAISE_PATIENCE, RAISE_PATIENCE_MAX, PROFILE_INSETS, REST_MM2, REST_STEPOVER, REST_PASSES, RELIEF_ROUNDS, WALL_SCRAP_LENGTH, RELIEF_WORTH, RELIEF_LEAVE, FRONT_RUN_OUT, BOTH_WAYS_GAIN,
                                   LINK_RUN_MIN, LINK_RUN_POINTS, LINK_TOLERANCE, LINK_WALL_NEAR, LINK_WALL_RUN, LINK_WALL_TURN)
 
 
@@ -168,6 +168,26 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
         run_off[0] = None
         strokes.append(Stroke(kind, path, stepover, peak))
 
+    scraps = [0]
+
+    def for_the_wall_pass(piece, stock_now):
+        """Whether a short stretch of front would take only stock in the wall band.
+
+        Leaving the walls alone, the band within a cutter radius of the wall is
+        finished by a pass along it. A front that has shrunk to a short arc
+        cutting only inside that band is a scrap of the same stock: each one
+        costs a link or a lift and an entry, for a few mm2. It is left for the
+        wall pass. Longer stretches along the wall are still cut by the fronts.
+        """
+        if wall_band is None:
+            return False
+        line = LineString(piece)
+        if line.length > WALL_SCRAP_LENGTH*radius:
+            return False
+        swept = line.buffer(radius, quad_segs=SWEEP_SEGMENTS)
+        taken = stock_now.intersection(box(*swept.bounds)).intersection(swept)
+        return taken.is_empty or taken.difference(wall_band).area < MIN_GAIN_MM2
+
     started = time.time()
 
     def out_of_time():
@@ -268,9 +288,6 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                                 break
                         trial, done, kept, search, changed = stock, [], [], 0, False
                         for piece in pieces:
-                            at, tally = [], [0., 0., 0.]
-                            peak, after = cut(piece, trial, radius, sample_step, where=at, tally=tally, stop_above=limit,
-                                              measure=measure, ends=end_allowance)
                             first = last = None
                             if easing:
                                 # Where this piece lies in the path, for what is swept from the island's own stock.
@@ -278,6 +295,15 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                                 last = path.index(piece[-1], first)
                                 kept.append(path[search:first+1])
                                 search = last
+                                if for_the_wall_pass(piece, trial):
+                                    # A scrap against the wall: the pass along the wall takes it with the
+                                    # crescents. Going to it now is a move of its own, often with a lift.
+                                    kept.append(piece)
+                                    scraps[0] += 1
+                                    continue
+                            at, tally = [], [0., 0., 0.]
+                            peak, after = cut(piece, trial, radius, sample_step, where=at, tally=tally, stop_above=limit,
+                                              measure=measure, ends=end_allowance)
                             spot = None
                             if peak > limit and at:
                                 where_over = LineString(piece).interpolate(at[0])
@@ -741,6 +767,7 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
               'seconds': time.time()-started}
     report['entries'] = entries
     report['wall_crescents_mm2'] = crescents if leave_wall_crescents else 0.
+    report['wall_scraps_left'] = scraps[0]
     report['top_mm'], report['depth_mm'] = top, depth
     report['machine_time'] = machine_time(strokes, report['islands'], top=top, depth=depth)
     return strokes, residual, report

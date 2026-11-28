@@ -753,3 +753,17 @@ def test_3d_contour_spiral_generates_depth_limited_passes_clear_of_the_model(lib
     assert_program_clear(job.program)
     assert Operation.__dataclass_fields__["strategy"] and CAMSetup.from_dict(
         job.cam_setup.to_dict()).groups[0].operations[0].strategy == "spiral"
+
+
+def test_step_in_passes_that_take_no_stock_are_not_made():
+    from gcodeproducer.core.cam.operations.pocket3d_generator import Pocket3DGenerator
+    from gcodeproducer.core.jobs.path import Path
+    material = box(0, 0, 20, 3)                                   # a strip of stock 3 mm wide
+    lap = Path("cut", np.array([(0., 10.), (20., 10.), (20., 12.), (0., 12.)]), closed=True, width=4.)   # through air
+    dot = Path("cut", np.array([(-1.9, -1.9), (-1.5, -1.5)]), width=4.)       # grazes a corner: a trace
+    cut = Path("cut", np.array([(0., 4.), (20., 4.)]), width=4.)              # takes 1 mm off the strip
+    again = Path("cut", np.array([(0., 4.), (20., 4.)]), width=4.)            # the same again: nothing left for it
+    deeper = Path("cut", np.array([(0., 3.), (20., 3.)]), width=4.)
+    kept = Pocket3DGenerator.worth_cutting([lap, dot, cut, again, deeper], material, 2.)
+    assert kept == [cut, deeper]
+    assert Pocket3DGenerator.worth_cutting([], material, 2.) == [] and Pocket3DGenerator.worth_cutting(None, material, 2.) == []

@@ -189,7 +189,36 @@ class Pocket3DGenerator(OperationGenerator):
         inner = outer.difference(material.intersection(free.buffer(run.radius)).buffer(run.radius+STEP_UP_CLEAR, quad_segs=32))
         if inner.is_empty:
             return []
-        return self.slope_band(run, None, free, inner=inner, shortest=STEP_UP_SHORTEST)
+        paths = self.slope_band(run, None, free, inner=inner, shortest=STEP_UP_SHORTEST)
+        return self.worth_cutting(paths, material, run.radius)
+
+    @staticmethod
+    def worth_cutting(paths, material, radius):
+        """The step-in passes that take stock, in order; the rest are dropped.
+
+        The passes are edges of regions grown a step at a time, so some come
+        out as a lap round ground the level below already cleared, or as a
+        dot where two edges meet at a corner of the blank: each would be a
+        travel, a descent and a lift for nothing. A pass is kept only if it
+        removes more than STEP_UP_LEAST_MM2 of the stock standing when its
+        turn comes (after the passes before it).
+        """
+        import numpy as np
+        from shapely.geometry import LineString
+        from .operations_constants import STEP_UP_LEAST_MM2
+        kept = []
+        for path in paths or []:
+            points = np.asarray(path.points, float)[:, :2]
+            if getattr(path, 'closed', False):
+                points = np.vstack((points, points[:1]))
+            if len(points) < 2:
+                continue
+            swept = LineString(points).buffer(radius, quad_segs=16)
+            if material.intersection(swept).area <= STEP_UP_LEAST_MM2:
+                continue
+            material = material.difference(swept)
+            kept.append(path)
+        return kept
 
     @staticmethod
     def slope_band(run, flat, wide, follow=None, z=None, ceiling=None, inner=None, shortest=None):

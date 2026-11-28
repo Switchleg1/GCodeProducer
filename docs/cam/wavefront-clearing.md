@@ -77,6 +77,21 @@ at the end of each cut and back to the next run the wrong way round.
    as before. Engagement still varies: every front starts and ends at
    nothing, and lumps are thin. On the Mini Yoda replay at 40 % the share of
    cutting feed above half the limit went from 52-62 % to 79-83 %.
+
+   **Scraps against the wall (0.2.91).** In the application the fronts leave
+   the wall alone: the band within a cutter radius of it is finished by a
+   pass along the wall after the depth. As the fronts close on a wall they
+   break into short arcs that cut only inside that band, each a few mm2 and
+   each reached by a link or a lift and a new entry. A stretch of front
+   shorter than 5 cutter radii whose cut lies wholly in the band is no longer
+   made; its stock is left for the wall pass with the crescents (the log's
+   "along the walls" figure includes it). Longer stretches along a wall are
+   still cut by the fronts. On Mini Yoda at 20 % the first depth went from 25
+   paths (12 of them under 3 mm) to 4, and the stock left along the walls
+   from 57 to 156 mm2. The wall pass steps in to that stock in pieces of its
+   own, so it grew from 2 paths to 10. Replayed, the wall pass removes stock
+   wider than the limit along most of its length (as it did before, on less
+   stock): it is not held to the limit the way a front is.
 5. **Fronts.** The cleared region is grown by one stepover and clipped to the
    pocket; the new edge is the next cut. Each island grows as if it were alone,
    so its fronts stay concentric where two islands meet. Where two islands can

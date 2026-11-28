@@ -641,3 +641,31 @@ def test_easing_stretches_keeps_the_pocket_complete_and_within_the_limit():
         assert max(s.peak_deg for s in strokes if s.kind == 'front') <= .4 + 1e-6
         results[relief] = report['cut_feed_mm']
     assert results[True] <= results[False]
+
+
+def test_scraps_against_the_wall_are_left_for_the_wall_pass(monkeypatch):
+    import gcodeproducer.core.cam.wavefront.planner as planner
+    from gcodeproducer.core.cam.wavefront.app_paths import stepover_ladder
+
+    # A boss with a wavy outline in a square pocket: fronts closing on it break into short arcs.
+    import math
+    wavy = Polygon([(20 + (5 + 1.2*math.sin(7*t))*math.cos(t), 20 + (5 + 1.2*math.sin(7*t))*math.sin(t))
+                    for t in [2*math.pi*k/180 for k in range(180)]])
+    pocket = box(0, 0, 40, 40).difference(wavy)
+    stepovers, spiral = stepover_ladder(4., .2)
+
+    def plan():
+        return planner.clear_pocket(pocket, 2., limit=.2, measure='width', stepovers=stepovers, spiral_largest=spiral,
+                                    wall_pull_back=False, wall_profile=False, leave_wall_crescents=True, relief=True)
+
+    strokes, _, report = plan()
+    monkeypatch.setattr(planner, 'WALL_SCRAP_LENGTH', 0.)       # as before: every scrap is gone to
+    chased, _, before = plan()
+    assert report['wall_scraps_left'] > 0 and before['wall_scraps_left'] == 0
+    # Nothing is left off the wall band either way; what is left for the wall pass is within a radius of the wall.
+    assert report['reachable_residual_mm2'] < .5 and before['reachable_residual_mm2'] < .5
+    assert report['wall_crescents_mm2'] >= before['wall_crescents_mm2']
+    fronts = [s for s in strokes if s.kind == 'front']
+    assert len(fronts) < len([s for s in chased if s.kind == 'front'])
+    assert report['retract_rapids'] <= before['retract_rapids']
+    assert max(s.peak_deg for s in fronts) <= .2 + 1e-6
