@@ -414,7 +414,6 @@ def test_values_not_used_as_entered_turn_orange_and_say_why(app):
 
 
 def test_number_boxes_share_limits_and_a_warning_state(app):
-    from PyQt6.QtWidgets import QAbstractSpinBox, QApplication
     from gcodeproducer.gui.controls import IntegerBox, NumberBox
     from gcodeproducer.gui.controls.controls_constants import WARNING_COLOUR
     box = NumberBox(0, 10, 2.5, decimals=2, suffix=" mm", tooltip="How deep")

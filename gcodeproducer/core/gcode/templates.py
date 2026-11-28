@@ -27,7 +27,7 @@ from __future__ import annotations
 from gcodeproducer.core.gcode.template_error import TemplateError
 from gcodeproducer.core.gcode.gcode_constants import _TAG, _BIN, _CMP, _FUNCS
 import ast
-from typing import Iterable
+from collections.abc import Iterable
 
 
 def _eval(node, variables: dict):

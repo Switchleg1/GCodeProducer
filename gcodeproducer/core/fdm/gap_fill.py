@@ -1,7 +1,6 @@
 """Fill thin gaps between perimeters with extra variable-width perimeters."""
 from __future__ import annotations
 
-import numpy as np
 import shapely
 from shapely.geometry import Polygon
 

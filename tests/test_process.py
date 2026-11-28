@@ -2,7 +2,7 @@ import numpy as np
 
 from gcodeproducer.core import geometry
 import gcodeproducer.core.libraries.defaults as defaults
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.libraries.process_library import ProcessLibrary
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
 from gcodeproducer.core.libraries.library_set import LibrarySet
@@ -58,9 +58,9 @@ def test_top_bottom_solid_present(libset, cube_stl):
 
 
 def test_infill_patterns_all_work(libset, cube_stl):
-    import gcodeproducer.core.geometry.infill as infill_gen
+    from gcodeproducer.core.geometry.geometry_constants import PATTERNS
     machine = libset.machines.get("generic-220-fdm")
-    for pattern, _ in infill_gen.PATTERNS:
+    for pattern, _ in PATTERNS:
         job = build_job(wf.FDM, machine, material=libset["material"].get("pla"),
                         nozzle=libset["nozzle"].get("0-4-mm"), mesh=load_mesh(cube_stl))
         pipe = __import__("gcodeproducer.core.pipeline", fromlist=["SlicePipeline"]).SlicePipeline.default(wf.FDM)

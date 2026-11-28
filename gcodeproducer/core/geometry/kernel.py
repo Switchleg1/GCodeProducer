@@ -11,7 +11,9 @@ from __future__ import annotations
 from gcodeproducer.core.geometry.mesh import Mesh
 from gcodeproducer.core.geometry.region_mask import RegionMask
 from gcodeproducer.core.geometry.geometry_constants import _STL_RECORD, OFFSET_MITRE_LIMIT
-import math, struct, numpy as np
+import math
+import struct
+import numpy as np
 
 
 # ------------------------------------------------------------------ STL I/O
@@ -434,7 +436,7 @@ def erode(grid: np.ndarray, r: int) -> np.ndarray:
     return ~dilate(~grid, r)
 
 
-def raster_lines(mask: "RegionMask", spacing: float, horizontal: bool, offset: float = 0.0,
+def raster_lines(mask: RegionMask, spacing: float, horizontal: bool, offset: float = 0.0,
                  min_length: float = 0.0, inset: float = 0.0) -> np.ndarray:
     """Parallel lines (along X if ``horizontal`` else along Y) covering the True cells.
 

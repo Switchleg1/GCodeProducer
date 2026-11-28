@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 import pytest
-from shapely.geometry import box, Point, Polygon
+from shapely.geometry import box, Point
 
 import gcodeproducer.core.settings.preferences as app_settings
 from gcodeproducer.core.cam import Depth, Operation, Reference, generate
@@ -18,7 +18,7 @@ from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from gcodeproducer.stages.cam.cam_emit import CAMEmit, mark_collisions
+from gcodeproducer.stages.cam.cam_emit import mark_collisions
 from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
 from tests.test_gui import win, app  # noqa: F401  (GUI fixtures)
 

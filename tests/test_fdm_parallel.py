@@ -23,7 +23,7 @@ def test_worker_count_follows_environment(monkeypatch):
 
 
 def _slice_cube(libset, cube_stl):
-    import gcodeproducer.core.workflows.validation as wf
+    import gcodeproducer.core.workflows as wf
     from gcodeproducer.core.pipeline import SlicePipeline
     from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
     job = build_job(wf.FDM, libset.machines.get("generic-220-fdm"), material=libset["material"].get("pla"),

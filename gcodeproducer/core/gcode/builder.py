@@ -1,7 +1,6 @@
 """GCodeBuilder — gcode subsystem."""
 from __future__ import annotations
 import math
-from typing import Optional
 from gcodeproducer.core.gcode.line import GCodeLine
 from gcodeproducer.core.gcode.program import GCodeProgram
 from gcodeproducer.core.gcode.parsing import format_number
@@ -31,14 +30,14 @@ class GCodeBuilder:
         self.dx, self.de = decimals_xyz, decimals_e
         self.x = self.y = self.z = 0.0
         self.e = 0.0
-        self.feed: Optional[float] = None      # mm/min
+        self.feed: float | None = None      # mm/min
         self.layer = 0
         self.feature = "unknown"
-        self.op: Optional[str] = None
+        self.op: str | None = None
         self._origin = 0
 
     # ---------------------------------------------------------- low level
-    def _emit(self, text: str, comment: Optional[str] = None) -> GCodeLine:
+    def _emit(self, text: str, comment: str | None = None) -> GCodeLine:
         raw = text if comment is None else (f"{text} ;{comment}" if text else f";{comment}")
         ln = GCodeLine(raw, origin=self._origin)
         self._origin += 1
@@ -59,7 +58,7 @@ class GCodeBuilder:
         for row in str(text).splitlines():
             self._emit(row.rstrip())
 
-    def command(self, text: str, comment: Optional[str] = None) -> GCodeLine:
+    def command(self, text: str, comment: str | None = None) -> GCodeLine:
         return self._emit(text, comment)
 
     # ------------------------------------------------------------ context
@@ -98,12 +97,12 @@ class GCodeBuilder:
             parts.append(self._fmt("F", f, 1)); self.feed = f
         return " ".join(parts)
 
-    def move_z(self, z: float, feed: Optional[float] = None) -> None:
+    def move_z(self, z: float, feed: float | None = None) -> None:
         body = self._xyzf(z=z, f=feed)
         if body:
             self._emit("G1 " + body if feed else "G0 " + body)
 
-    def travel(self, x: float, y: float, z: Optional[float] = None, feed: Optional[float] = None,
+    def travel(self, x: float, y: float, z: float | None = None, feed: float | None = None,
                *, force_xy: bool = False) -> None:
         body = self._xyzf(x=x, y=y, z=z, f=feed, force_xy=force_xy)
         if body:
@@ -116,7 +115,7 @@ class GCodeBuilder:
             self._emit(f"G1 {body}", "coast")
 
     def extrude_to(self, x: float, y: float, e_per_mm: float,
-                   z: Optional[float] = None, feed: Optional[float] = None) -> None:
+                   z: float | None = None, feed: float | None = None) -> None:
         """Print a straight segment to (x, y), depositing ``e_per_mm`` mm of filament per mm travelled."""
         dist = math.hypot(x - self.x, y - self.y)
         if z is not None:
@@ -184,7 +183,7 @@ class GCodeBuilder:
         self.e = 0.0
 
     # ---------------------------------------------------------- finalise
-    def program(self, path: Optional[str] = None) -> GCodeProgram:
+    def program(self, path: str | None = None) -> GCodeProgram:
         prog = GCodeProgram(self.lines, path)
         prog.machine = "fdm"
         if self.lines:

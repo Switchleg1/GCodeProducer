@@ -15,7 +15,7 @@ class SupportBlock:
     def __post_init__(self):
         self.normalize()
 
-    def normalize(self) -> "SupportBlock":
+    def normalize(self) -> SupportBlock:
         self.x0, self.x1 = sorted((float(self.x0), float(self.x1)))
         self.y0, self.y1 = sorted((float(self.y0), float(self.y1)))
         self.z0, self.z1 = sorted((float(self.z0), float(self.z1)))
@@ -49,5 +49,5 @@ class SupportBlock:
         return {k: round(v, 4) for k, v in asdict(self).items()}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "SupportBlock":
+    def from_dict(cls, d: dict) -> SupportBlock:
         return cls(*(float(d[k]) for k in ("x0", "y0", "z0", "x1", "y1", "z1")))

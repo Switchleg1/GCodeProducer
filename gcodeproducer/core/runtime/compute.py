@@ -24,7 +24,8 @@ in between.
 from __future__ import annotations
 
 
-import time, traceback
+import time
+import traceback
 
 
 def run_slice(job, pipeline, log=None, progress=None) -> dict:

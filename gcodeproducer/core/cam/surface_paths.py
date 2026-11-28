@@ -8,12 +8,11 @@ import math
 import numpy as np
 from shapely import BufferJoinStyle, contains_xy
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import linemerge, unary_union
-from shapely.prepared import prep
+from shapely.ops import unary_union
 from .cam_constants import (SURFACE_MAX_POINTS, SURFACE_DIP_FILL, SURFACE_DIP_DEPTH, SURFACE_WALL_SLOPE,
                             SPIRAL_ON_WALL, CONTOUR_STEP_ACROSS)
 from .surface_simplifier import simplify3d
-from .paths import _polygons, orient_contour, pocket_region
+from .paths import _polygons, pocket_region
 
 
 def selection_region(loops, log=None, name=""):

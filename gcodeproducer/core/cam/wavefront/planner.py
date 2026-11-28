@@ -3,7 +3,7 @@ import math
 import time
 import numpy as np
 
-from shapely import distance, points, segmentize
+from shapely import distance, segmentize
 from shapely.geometry import LineString, Point, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, unary_union

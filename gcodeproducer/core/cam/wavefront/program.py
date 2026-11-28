@@ -2,7 +2,6 @@
 import math
 from pathlib import Path
 
-from shapely import points
 from shapely.geometry import LineString
 
 from .wavefront_constants import (MACHINE_DEFAULTS)

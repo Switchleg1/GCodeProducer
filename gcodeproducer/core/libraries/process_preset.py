@@ -1,9 +1,9 @@
 """ProcessPreset — libraries subsystem."""
 from __future__ import annotations
-import json, gcodeproducer.core.workflows.validation as wf
+import json
+import gcodeproducer.core.workflows as wf
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 
 @dataclass
@@ -12,7 +12,7 @@ class ProcessPreset:
     workflow: str
     pipeline: dict = field(default_factory=dict)      # SlicePipeline.to_dict()
     id: str = ""
-    path: Optional[str] = None
+    path: str | None = None
 
     def __post_init__(self):
         from gcodeproducer.core.libraries.processes import slugify
@@ -26,9 +26,9 @@ class ProcessPreset:
         return SlicePipeline.from_dict(self.pipeline).ensure_defaults()
 
     @classmethod
-    def import_file(cls, path: str) -> "ProcessPreset":
+    def import_file(cls, path: str) -> ProcessPreset:
         """Load a preset from any file (also accepts a bare pipeline JSON)."""
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
         if "pipeline" not in d and "steps" in d:          # bare SlicePipeline file
             d = {"name": Path(path).stem, "workflow": d.get("workflow", wf.FDM), "pipeline": d}
@@ -48,7 +48,7 @@ class ProcessPreset:
         return {"name": self.name, "id": self.id, "workflow": self.workflow, "pipeline": self.pipeline}
 
     @classmethod
-    def from_dict(cls, d: dict, path: Optional[str] = None) -> "ProcessPreset":
+    def from_dict(cls, d: dict, path: str | None = None) -> ProcessPreset:
         return cls(name=d.get("name", d.get("id", "")), workflow=d.get("workflow", wf.FDM),
                    pipeline=dict(d.get("pipeline", {})), id=d.get("id", ""), path=path)
 
@@ -59,6 +59,6 @@ class ProcessPreset:
         self.path = path
 
     @classmethod
-    def load(cls, path: str) -> "ProcessPreset":
-        with open(path, "r", encoding="utf-8") as fh:
+    def load(cls, path: str) -> ProcessPreset:
+        with open(path, encoding="utf-8") as fh:
             return cls.from_dict(json.load(fh), str(path))

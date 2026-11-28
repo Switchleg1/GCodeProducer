@@ -1,6 +1,8 @@
 """Topology — cam subsystem."""
 from __future__ import annotations
-import math, numpy as np, gcodeproducer.core.geometry.kernel as geometry
+import math
+import numpy as np
+import gcodeproducer.core.geometry.kernel as geometry
 
 class Topology:
     """Built in the compute process, not on the GUI thread."""

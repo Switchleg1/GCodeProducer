@@ -6,8 +6,9 @@ a filled plate, a 10 mm grid (50 mm on very large beds), the plate outline and
 the build-volume frame.
 """
 from __future__ import annotations
-from .rendering_constants import BINARY_BOX_EDGES, BINARY_BOX_FACES
-import math, numpy as np
+from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_EDGES, BINARY_BOX_FACES
+import math
+import numpy as np
 from OpenGL import GL
 
 

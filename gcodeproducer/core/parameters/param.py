@@ -1,7 +1,8 @@
 """Param — parameters subsystem."""
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Any, Optional, Sequence
+from typing import Any
+from collections.abc import Sequence
 from gcodeproducer.core.parameters.parameters_constants import AUTO, ALL_ITEMS, NUMBER_CASTS
 from .type_conversion import coerce_bool
 
@@ -30,19 +31,19 @@ class Param:
     default: Any = None
     label: str = ""
     help: str = ""
-    min: Optional[float] = None
-    max: Optional[float] = None
-    step: Optional[float] = None
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
     decimals: int = 3
-    choices: Optional[Sequence] = None
+    choices: Sequence | None = None
     unit: str = ""
     allow_auto: bool = False
     group: str = "General"
-    row: Optional[str] = None
-    row_label: Optional[str] = None
-    hint: Optional[float] = None   # GUI: value offered when 'auto' is switched off
-    choices_from: Optional[str] = None
-    links: Optional[dict] = None
+    row: str | None = None
+    row_label: str | None = None
+    hint: float | None = None   # GUI: value offered when 'auto' is switched off
+    choices_from: str | None = None
+    links: dict | None = None
     hidden: bool = False           # GUI: not shown in the generated form (set elsewhere in the UI)
 
     def __post_init__(self):

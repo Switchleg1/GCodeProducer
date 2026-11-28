@@ -1,6 +1,5 @@
 """Shared rendering constants and declarative tables."""
 from __future__ import annotations
-from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_EDGES, BINARY_BOX_FACES
 import numpy as np
 from PyQt6.QtCore import Qt
 from gcodeproducer.core.gcode.toolpath import CUT, EXTRUDE, RAPID, TRAVEL

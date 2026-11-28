@@ -2,7 +2,7 @@
 import math
 
 import numpy as np
-from shapely import clip_by_rect, covers, distance, dwithin, get_coordinates, get_parts, points, prepare, segmentize, shortest_line
+from shapely import clip_by_rect, covers, dwithin, get_coordinates, get_parts, points, prepare, segmentize, shortest_line
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points, polylabel, split, unary_union

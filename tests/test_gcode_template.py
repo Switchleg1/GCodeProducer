@@ -4,7 +4,7 @@ import os
 import pytest
 
 import gcodeproducer.core.gcode.variables as gv
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.gcode.templates import check, evaluate, render
 from gcodeproducer.core.gcode.template_error import TemplateError
 from gcodeproducer.core.pipeline import SlicePipeline

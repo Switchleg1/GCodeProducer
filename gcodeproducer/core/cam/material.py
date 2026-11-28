@@ -2,7 +2,6 @@
 field for progress display and motion checks. Neither models fixtures/holders.
 """
 
-from gcodeproducer.core.cam.planar_stock import PlanarStock
 from gcodeproducer.core.cam.height_stock import HeightStock
 from gcodeproducer.core.cam.cam_constants import RAMP_ANGLE
 from gcodeproducer.core.cam.lead_angle import lead_slope

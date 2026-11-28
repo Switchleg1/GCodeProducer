@@ -10,7 +10,9 @@ Both are printed before anything else on their layer and tagged ``skirt``.
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMSKIRTBRIM_PARAMS
-import math, numpy as np, gcodeproducer.core.geometry.kernel as geometry
+import math
+import numpy as np
+import gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.workflows.workflows_constants import FDM

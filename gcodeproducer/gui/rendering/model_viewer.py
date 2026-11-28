@@ -28,7 +28,9 @@ from gcodeproducer.gui.rendering.rendering_constants import (
     _BOX_FACES,
     _BOX_EDGES,
 )
-import math, numpy as np, gcodeproducer.gui.rendering.rendering_constants as shaders
+import math
+import numpy as np
+import gcodeproducer.gui.rendering.rendering_constants as shaders
 from OpenGL import GL
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget

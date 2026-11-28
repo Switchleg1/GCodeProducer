@@ -4,7 +4,7 @@ Ids describe box corners/faces, not copied coordinates or triangles of the
 part. Resizing/repositioning the material therefore re-evaluates references.
 """
 
-from gcodeproducer.core.cam.cam_constants import EDGES, FACES, FACE_NAMES
+from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_EDGES as EDGES, BINARY_BOX_FACES as FACES
 import numpy as np
 
 

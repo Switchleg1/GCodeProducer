@@ -1,7 +1,6 @@
 """SliceStage — base subsystem."""
 from __future__ import annotations
-from typing import Optional
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.core.workflows.incompatible_workflow_error import IncompatibleWorkflowError
@@ -28,7 +27,7 @@ class SliceStage:
         return {p.name: p.default for p in cls.parameters()}
 
     @classmethod
-    def resolve(cls, values: Optional[dict], strict: bool = False) -> dict:
+    def resolve(cls, values: dict | None, strict: bool = False) -> dict:
         """Fill defaults / coerce.  Unknown keys (e.g. settings removed from a stage but
         still present in an older saved process) are ignored unless ``strict``."""
         values = dict(values or {})
@@ -49,14 +48,14 @@ class SliceStage:
     def target_tag(cls) -> str:
         return wf.tag(cls.workflow_set())
 
-    def execute(self, job: Job, params: dict, ctx: StageContext) -> Optional[str]:
+    def execute(self, job: Job, params: dict, ctx: StageContext) -> str | None:
         if not self.applies_to(job.workflow):
             raise IncompatibleWorkflowError(
                 f"{self.name} ({self.target_tag()}) can not run in a "
                 f"{wf.label(job.workflow)} job")
         return self.run(job, params, ctx)
 
-    def run(self, job: Job, params: dict, ctx: StageContext) -> Optional[str]:
+    def run(self, job: Job, params: dict, ctx: StageContext) -> str | None:
         raise NotImplementedError
 
     @classmethod

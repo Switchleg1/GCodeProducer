@@ -45,7 +45,6 @@ class CAMSetup:
 
     @classmethod
     def from_dict(cls, data):
-        from gcodeproducer.core.cam.planning import fingerprint
         unread = []
         known = {f.name for f in fields(Operation)}
 

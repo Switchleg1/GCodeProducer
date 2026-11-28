@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from gcodeproducer.core.gcode.sim_result import SimResult
 from gcodeproducer.core.gcode.gcode_constants import EPS_XYZ, MOTION_COMMANDS
-import math, numpy as np
+import math
+import numpy as np
 from gcodeproducer.core.gcode.program import GCodeProgram
 
 

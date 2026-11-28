@@ -156,7 +156,6 @@ def test_contour_meander_alternates_and_links_without_lifting(strategy, axis):
 def test_contour_lines_cross_cleared_ground_and_gaps_without_stopping():
     """A line traces the whole contour: over ground already at its floor, and over a gap in the selection
     at the top of the material (rising and descending vertically), never cutting outside the selection."""
-    from shapely.geometry import Polygon
     surface = SimpleNamespace(resolution=.1, heights=lambda xy, radius: np.where(xy[:, 0] < 5, -6., 1.))
     region = box(0, 0, 4, 6).union(box(6, 0, 10, 6))            # a 2 mm gap in the selection at x 4..6
     paths = surface_raster(region, surface, 1, 1, -5, 0, strategy='raster_x', direction='meander', ceiling=0.)
@@ -324,7 +323,7 @@ def test_adaptive_walks_up_to_a_cutter_radius_from_the_area_edge_whatever_the_st
 
 @pytest.mark.parametrize('direction', ['climb', 'conventional', 'meander'])
 def test_contour_spiral_starts_at_the_centre_and_covers_the_area(direction):
-    from shapely.geometry import LineString, Point
+    from shapely.geometry import LineString
     from shapely.ops import unary_union
     from gcodeproducer.core.cam.surface_paths import surface_spiral
     surface = SimpleNamespace(resolution=.1, heights=lambda xy, radius: np.full(len(xy), -2.))

@@ -11,25 +11,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-@pytest.fixture
-def win(app, tmp_path, monkeypatch):
-    monkeypatch.setenv("GCODEPRODUCER_LIBRARY", str(tmp_path / "lib"))
-    monkeypatch.setenv("GCODEPRODUCER_SETTINGS", f"pytest_{tmp_path.name}")
-    from PyQt6.QtCore import QSettings
-    QSettings("GCodeProducer", f"pytest_{tmp_path.name}").clear()
-    from gcodeproducer.gui.application.main_window import MainWindow
-    w = MainWindow()
-    yield w
-    w.dirty = {k: False for k in w.dirty}
-    w.close()
-    QSettings("GCodeProducer", f"pytest_{tmp_path.name}").clear()
-
-
 def test_work_session_file_roundtrip(win, cube_stl, tmp_path, monkeypatch):
     from gcodeproducer.gui.application.work_session import capture
 
@@ -834,7 +815,6 @@ def test_reference_pane_lives_in_model_dock_and_tools_toggle(win, cube_stl, app)
 def test_reference_move_resize_and_remembered_delete(win, cube_stl, app, monkeypatch):
     from gcodeproducer.core.cam import Depth, Reference
     from gcodeproducer.core.cam.reference_shape import ReferenceShape
-    import gcodeproducer.gui.messages.popup as popup
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.open_model(cube_stl)
     refs = win.reference_editor
@@ -1263,7 +1243,6 @@ def test_area_order_uses_global_default_and_operation_override(win):
 
 def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_stl):
     import json
-    import numpy as np
     from gcodeproducer.core.cam.tabs import tab_pick
     from gcodeproducer.core.cam import highlight_geometry
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))

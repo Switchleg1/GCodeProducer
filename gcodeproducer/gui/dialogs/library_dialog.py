@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.libraries.libraries_constants import KIND_LABEL, KINDS
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.libraries.profile import Profile

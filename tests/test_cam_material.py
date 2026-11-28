@@ -1,7 +1,6 @@
 """Ordered removal, current-material collision checks, leads and operation outputs."""
 import numpy as np
 import pytest
-from shapely.geometry import box
 
 from gcodeproducer.core.cam.height_stock import HeightStock
 from gcodeproducer.core.cam.planar_stock import PlanarStock

@@ -5,7 +5,7 @@ illustrative, NOT manufacturer-qualified machining recommendations.
 """
 
 from gcodeproducer.core.cam.cutting_data import CuttingData
-from gcodeproducer.core.cam.cam_constants import MATERIALS, MATERIAL_KEYS, PLUNGE_FEED_FIELD
+from gcodeproducer.core.cam.cam_constants import MATERIAL_KEYS, PLUNGE_FEED_FIELD
 import math
 
 

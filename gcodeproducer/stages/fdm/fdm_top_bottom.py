@@ -11,7 +11,8 @@ from __future__ import annotations
 from gcodeproducer.stages.fdm.fdm_constants import FDMTOPBOTTOM_PARAMS
 from functools import partial
 from types import SimpleNamespace
-import numpy as np, gcodeproducer.core.geometry.kernel as geometry
+import numpy as np
+import gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.jobs.path import Path
 from shapely import union_all
 from gcodeproducer.core.fdm.layer_tasks import top_bottom_task

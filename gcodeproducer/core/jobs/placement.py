@@ -11,9 +11,9 @@ the model's centre), i.e. ``R = Rz @ Ry @ Rx``.
 from __future__ import annotations
 
 
-import math, numpy as np
+import math
+import numpy as np
 from dataclasses import asdict, dataclass
-from typing import Optional
 from gcodeproducer.core.geometry.mesh import Mesh
 
 
@@ -83,8 +83,8 @@ def face_normals(vertices: np.ndarray, triangles: np.ndarray):
 
 @dataclass
 class Placement:
-    x: Optional[float] = None        # bounding-box centre X on the bed (None = auto)
-    y: Optional[float] = None        # bounding-box centre Y on the bed (None = auto)
+    x: float | None = None        # bounding-box centre X on the bed (None = auto)
+    y: float | None = None        # bounding-box centre Y on the bed (None = auto)
     rx: float = 0.0                  # rotation about X (deg)
     ry: float = 0.0
     rz: float = 0.0
@@ -158,7 +158,7 @@ class Placement:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "Placement":
+    def from_dict(cls, d: dict) -> Placement:
         keys = cls.__dataclass_fields__.keys()
         return cls(**{k: v for k, v in (d or {}).items() if k in keys})
 
@@ -179,7 +179,7 @@ def overhang_faces(vertices: np.ndarray, triangles: np.ndarray, angle_deg: float
 
 def bed_xy(machine, workflow: str):
     """Default model position: the bed / work-area centre (origin aware)."""
-    import gcodeproducer.core.workflows.validation as wf
+    import gcodeproducer.core.workflows as wf
     if machine is None:
         return None
     if wf.normalize(workflow) == wf.FDM:
@@ -193,7 +193,7 @@ def bed_xy(machine, workflow: str):
 
 def bed_rect(machine, workflow: str):
     """(x0, y0, x1, y1, height) of the build plate / work area."""
-    import gcodeproducer.core.workflows.validation as wf
+    import gcodeproducer.core.workflows as wf
     if wf.normalize(workflow) == wf.FDM:
         bx, by, h = machine.get("bed_x", 220), machine.get("bed_y", 220), machine.get("height", 250)
         if machine.get("origin_center"):

@@ -1,6 +1,6 @@
 import pytest
 
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline import SlicePipeline
 from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 from gcodeproducer.stages.base import IncompatibleWorkflowError

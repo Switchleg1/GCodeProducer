@@ -7,7 +7,6 @@ _LINE = re.compile(r"^Line (\d+):")
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.parameters.param import Param
 
-from gcodeproducer.core.cam.planner.planner_constants import ENGAGEMENT_FEATURES  # compatibility export
 
 CAMEMIT_PARAMS = []
 

@@ -15,7 +15,7 @@ class Registry:
 
     def _validate(self, cls):
         if self.kind == "stage":
-            import gcodeproducer.core.workflows.validation as wf
+            import gcodeproducer.core.workflows as wf
             wfs = getattr(cls, "workflows", ()) or ()
             if not wfs:
                 raise ValueError(f"stage '{cls.id}' must declare workflows, e.g. workflows=(FDM,)")

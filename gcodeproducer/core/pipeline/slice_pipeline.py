@@ -1,7 +1,10 @@
 """SlicePipeline — pipeline subsystem."""
 from __future__ import annotations
-import json, time, gcodeproducer.core.plugins.discovery as plugins, gcodeproducer.core.workflows.validation as wf
-from typing import Callable, Optional
+import json
+import time
+import gcodeproducer.core.plugins.discovery as plugins
+import gcodeproducer.core.workflows as wf
+from collections.abc import Callable
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.core.pipeline.step_result import StepResult
@@ -9,12 +12,12 @@ from gcodeproducer.core.pipeline.pipeline_result import PipelineResult
 from gcodeproducer.core.pipeline.pipeline_constants import DEFAULT_PIPELINES, DEFAULT_DISABLED, STAGE_OFF_PARAMS
 
 class SlicePipeline:
-    def __init__(self, workflow: str, steps: Optional[list] = None):
+    def __init__(self, workflow: str, steps: list | None = None):
         self.workflow = wf.normalize(workflow)
         self.steps: list[Step] = steps if steps is not None else []
 
     @classmethod
-    def default(cls, workflow: str) -> "SlicePipeline":
+    def default(cls, workflow: str) -> SlicePipeline:
         workflow = wf.normalize(workflow)
         steps = [Step(sid, enabled=sid not in DEFAULT_DISABLED) for sid in DEFAULT_PIPELINES.get(workflow, [])]
         return cls(workflow, steps)
@@ -24,7 +27,7 @@ class SlicePipeline:
         return {"workflow": self.workflow, "steps": [s.to_dict() for s in self.steps]}
 
     @classmethod
-    def from_dict(cls, d: dict) -> "SlicePipeline":
+    def from_dict(cls, d: dict) -> SlicePipeline:
         steps = [Step(s["stage"], dict(s.get("params", {})), bool(s.get("enabled", True)))
                  for s in d.get("steps", [])]
         pipeline = cls(d.get("workflow", wf.FDM), steps)
@@ -52,11 +55,11 @@ class SlicePipeline:
             json.dump(self.to_dict(), fh, indent=2)
 
     @classmethod
-    def load(cls, path: str) -> "SlicePipeline":
-        with open(path, "r", encoding="utf-8") as fh:
+    def load(cls, path: str) -> SlicePipeline:
+        with open(path, encoding="utf-8") as fh:
             return cls.from_dict(json.load(fh))
 
-    def ensure_defaults(self) -> "SlicePipeline":
+    def ensure_defaults(self) -> SlicePipeline:
         """Insert default stages missing from an older saved pipeline.
 
         Optional stages are added *disabled* so an old process keeps producing the
@@ -97,8 +100,8 @@ class SlicePipeline:
             plugins.stages.get(s.stage).resolve(s.params)
 
     # ----------------------------------------------------------------- run
-    def run(self, job: Job, log: Optional[Callable[[str], None]] = None,
-            progress: Optional[Callable[[float], None]] = None) -> PipelineResult:
+    def run(self, job: Job, log: Callable[[str], None] | None = None,
+            progress: Callable[[float], None] | None = None) -> PipelineResult:
         from gcodeproducer.core.pipeline.engine import _optional
         from gcodeproducer.stages.base.stage_context import StageContext
         results = []

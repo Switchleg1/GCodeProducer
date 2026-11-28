@@ -2,11 +2,10 @@
 import math
 import numpy as np
 
-from shapely import contains_xy, distance, dwithin, points, prepare
+from shapely import contains_xy, dwithin, points, prepare
 from shapely.geometry import LineString, box
 
 from gcodeproducer.core.geometry.polygon_parts import polygons
-from .links import heading
 from .wavefront_constants import (CUT_SEGMENTS)
 
 

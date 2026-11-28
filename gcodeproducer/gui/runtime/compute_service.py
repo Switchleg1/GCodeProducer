@@ -1,6 +1,9 @@
 """ComputeService — runtime subsystem."""
 from __future__ import annotations
-import atexit, gc, itertools, multiprocessing as mp
+import atexit
+import gc
+import itertools
+import multiprocessing as mp
 from PyQt6.QtCore import QObject, pyqtSignal
 from gcodeproducer.gui.runtime.result_reader import _Reader
 from .runtime_constants import MESSAGE_HANDLERS

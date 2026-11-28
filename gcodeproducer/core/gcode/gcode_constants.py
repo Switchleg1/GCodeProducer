@@ -1,6 +1,9 @@
 """Shared gcode constants and declarative tables."""
 from __future__ import annotations
-import re, ast, operator, gcodeproducer.core.workflows.validation as wf
+import re
+import ast
+import operator
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.gcode.template_variable import Var
 from gcodeproducer import __version__
 

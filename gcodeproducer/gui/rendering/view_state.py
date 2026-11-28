@@ -9,7 +9,8 @@ from gcodeproducer.gui.rendering.rendering_constants import (
     UNCHANGED_COLOR,
     _RAMP,
 )
-import math, numpy as np
+import math
+import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal
 from gcodeproducer.core.gcode.features import feature_color
 from gcodeproducer.core.gcode.toolpath import RAPID, TRAVEL, Toolpath

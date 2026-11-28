@@ -2,7 +2,6 @@
 import math
 import numpy as np
 
-from shapely import points
 
 from .wavefront_constants import (MACHINE_DEFAULTS)
 

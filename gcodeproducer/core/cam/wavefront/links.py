@@ -1,7 +1,7 @@
 """Stay-down links through cleared space between wavefront cuts."""
 import math
 
-from shapely import points, prepare
+from shapely import prepare
 from shapely.geometry import LineString, Point
 
 from gcodeproducer.core.geometry.polygon_parts import polygons

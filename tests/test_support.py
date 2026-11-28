@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from conftest import model_support, write_boxes
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import Placement
 from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job

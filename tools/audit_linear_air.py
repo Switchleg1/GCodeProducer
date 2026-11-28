@@ -5,7 +5,6 @@ column to include ramps at their actual Z. An absence of hits is not proof.
 """
 import argparse
 import math
-import re
 from collections import Counter
 
 import numpy as np

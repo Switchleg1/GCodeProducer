@@ -15,10 +15,10 @@ Everything works on per-layer boolean rasters on one shared grid
 """
 from __future__ import annotations
 
-from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.fdm.support_block import SupportBlock
-from gcodeproducer.core.fdm.fdm_constants import SUPPORT_MODES
-import math, numpy as np, gcodeproducer.core.geometry.kernel as geometry
+import math
+import numpy as np
+import gcodeproducer.core.geometry.kernel as geometry
 from collections import deque
 
 

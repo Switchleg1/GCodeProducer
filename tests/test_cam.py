@@ -1,5 +1,4 @@
 """Ordered CAM setups, STL topology, linked depths, geometry-driven 2.5D paths."""
-import copy
 
 import numpy as np
 import pytest
@@ -7,7 +6,7 @@ import pytest
 from gcodeproducer.core.cam import (CAMSetup, ToolGroup, Operation, Reference, Depth,
                                      Topology, generate, fingerprint, pick_geometry)
 from gcodeproducer.core.geometry import Mesh
-from gcodeproducer.core.jobs.session import load_mesh, build_job, slice_job, place_mesh
+from gcodeproducer.core.jobs.session import load_mesh, build_job, slice_job
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.stages.base import StageContext
 

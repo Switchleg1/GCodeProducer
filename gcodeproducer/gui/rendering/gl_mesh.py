@@ -1,6 +1,7 @@
 """_Mesh — rendering subsystem."""
 from __future__ import annotations
-import ctypes, numpy as np
+import ctypes
+import numpy as np
 from OpenGL import GL
 
 class _Mesh:

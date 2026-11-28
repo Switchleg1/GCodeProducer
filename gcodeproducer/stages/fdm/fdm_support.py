@@ -18,7 +18,11 @@ The top ``interface_layers`` of each column are printed denser
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMSUPPORT_PARAMS
-import numpy as np, gcodeproducer.core.geometry.kernel as geometry, gcodeproducer.core.geometry.infill as infill_gen, gcodeproducer.core.fdm.support as support
+import numpy as np
+import gcodeproducer.core.geometry.kernel as geometry
+import gcodeproducer.core.geometry.infill as infill_gen
+import gcodeproducer.core.fdm.support as support
+from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.workflows.workflows_constants import FDM
@@ -37,7 +41,7 @@ class FDMSupport(SliceStage):
     params = FDMSUPPORT_PARAMS
 
     def run(self, job, params, ctx):
-        ms = job.support or support.ModelSupport()        # the model's support settings
+        ms = job.support or ModelSupport()        # the model's support settings
         multi = len(job.plate_models) > 1
         sources = [model.support for model in job.plate_models if model.support.enabled] if multi else [ms] if ms.enabled else []
         if not sources:

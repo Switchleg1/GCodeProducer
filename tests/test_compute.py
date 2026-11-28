@@ -43,7 +43,7 @@ def test_runs_in_another_process(app, svc):
 
 
 def test_slice_result_and_chunked_program(app, svc, libset, cube_stl, monkeypatch):
-    import gcodeproducer.core.workflows.validation as wf
+    import gcodeproducer.core.workflows as wf
     from gcodeproducer.core.runtime.runtime_constants import CHUNK
     from gcodeproducer.core.runtime.compute import run_slice
     from gcodeproducer.core.pipeline import SlicePipeline

@@ -1,9 +1,5 @@
 """Shared cam constants and declarative tables."""
 from __future__ import annotations
-from gcodeproducer.core.geometry.geometry_constants import (
-    BINARY_BOX_EDGES as EDGES,
-    BINARY_BOX_FACES as FACES,
-)
 from gcodeproducer.core.parameters.param import Param
 import math
 

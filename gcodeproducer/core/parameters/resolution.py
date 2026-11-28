@@ -2,11 +2,10 @@
 from __future__ import annotations
 
 from gcodeproducer.core.parameters.param import Param
-from gcodeproducer.core.parameters.parameters_constants import AUTO, ALL_ITEMS
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 
-def resolve_params(params: Sequence[Param], values: Optional[dict]) -> dict:
+def resolve_params(params: Sequence[Param], values: dict | None) -> dict:
     """Fill defaults and coerce values; raises ValueError on unknown names."""
     values = dict(values or {})
     known = {p.name: p for p in params}

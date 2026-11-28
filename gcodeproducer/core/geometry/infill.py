@@ -10,8 +10,8 @@ other extrusions (solid infill, bridges...).
 """
 from __future__ import annotations
 
-from gcodeproducer.core.geometry.geometry_constants import PATTERNS
-import math, numpy as np
+import math
+import numpy as np
 
 
 def pattern_families(pattern: str, layer_index: int, z: float, spacing: float, angle_deg: float) -> list:

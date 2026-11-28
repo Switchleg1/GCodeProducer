@@ -8,9 +8,9 @@ rectangles also guard links/rapids independently of the display height grid.
 """
 from __future__ import annotations
 
-from gcodeproducer.core.cam.holding_tab import HoldingTab
 from dataclasses import replace
-import math, numpy as np
+import math
+import numpy as np
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 

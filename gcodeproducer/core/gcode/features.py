@@ -2,15 +2,8 @@
 from __future__ import annotations
 
 from gcodeproducer.core.gcode.gcode_constants import (
-    FEATURE_TABLE,
-    FEATURE_IDS,
     FEATURE_LABELS,
     _FEATURE_COLORS,
-    CAM_FEATURES,
-    CAM_CUT_FEATURES,
-    FEATURE_TOOLTIPS,
-    PRINT_FEATURES,
-    FDM_FEATURES,
 )
 import colorsys
 import hashlib

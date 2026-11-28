@@ -11,7 +11,8 @@ from __future__ import annotations
 from gcodeproducer.core.cam.cam_constants import (FEED_FIELDS, ADAPTIVE_ENGAGEMENT_BATCH_DIAMETERS,
                                                   SLOT_ADVANCE_REACH, SLOT_ADVANCE_SHARE, SLOT_ADVANCE_SAMPLES)
 from collections import Counter
-import math, numpy as np
+import math
+import numpy as np
 from shapely import covers, intersection, intersects, length, linestrings, prepare, total_bounds
 from shapely.geometry import LineString, box
 from gcodeproducer.core.cam.paths import direction_for

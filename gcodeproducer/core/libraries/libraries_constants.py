@@ -1,6 +1,7 @@
 """Shared libraries constants and declarative tables."""
 from __future__ import annotations
-import re, gcodeproducer.core.workflows.validation as wf
+import re
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.parameters.parameters_constants import ALL_ITEMS
 from gcodeproducer.core.parameters.param import Param
 from gcodeproducer.core.cam.cam_constants import material_parameters

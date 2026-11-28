@@ -1,9 +1,6 @@
 """Reusable widgets: parameter editor, G-code text view, workers."""
 from __future__ import annotations
 
-from gcodeproducer.gui.editors.param_editor import ParamEditor
-from gcodeproducer.gui.inspection.gcode_model import GCodeModel
-from gcodeproducer.gui.inspection.gcode_text_panel import GCodeTextPanel
 from PyQt6.QtWidgets import QPushButton
 
 

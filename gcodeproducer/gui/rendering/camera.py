@@ -1,7 +1,8 @@
 """Orbit camera (Z up) shared between viewers."""
 from __future__ import annotations
 from .rendering_constants import CAMERA_ANGLES
-import math, numpy as np
+import math
+import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal
 
 

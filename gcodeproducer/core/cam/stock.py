@@ -7,7 +7,9 @@ it. Custom arcs and controller-specific motion are explicitly unverifiable.
 
 
 from dataclasses import asdict, dataclass
-import math, re, numpy as np
+import math
+import re
+import numpy as np
 
 
 @dataclass

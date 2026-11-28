@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from gcodeproducer.core import geometry
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline import SlicePipeline
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
 from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job

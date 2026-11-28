@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 
-from typing import Callable, Optional
-import gcodeproducer.core.plugins.discovery as plugins, gcodeproducer.core.workflows.validation as wf
+from collections.abc import Callable
+import gcodeproducer.core.plugins.discovery as plugins
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.pipeline.pipeline_result import PipelineResult
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
@@ -21,11 +22,11 @@ def load_mesh(path: str):
     return find_importer(path)().load(path)
 
 
-def build_job(workflow: str, machine: Profile, *, material: Optional[Profile] = None,
-              nozzle: Optional[Profile] = None, tools: Optional[list] = None,
-              mesh=None, model_path: Optional[str] = None, settings: Optional[dict] = None,
+def build_job(workflow: str, machine: Profile, *, material: Profile | None = None,
+              nozzle: Profile | None = None, tools: list | None = None,
+              mesh=None, model_path: str | None = None, settings: dict | None = None,
               placement=None, support_blocks=None, support=None, cam_setup=None,
-              preferences: Optional[dict] = None, plate_models=None) -> Job:
+              preferences: dict | None = None, plate_models=None) -> Job:
     workflow = wf.normalize(workflow)
     if machine.workflow != workflow:
         raise ValueError(f"machine '{machine.name}' is a {machine.workflow} machine, not {workflow}")
@@ -65,9 +66,9 @@ def place_mesh(job: Job) -> None:
     job.mesh = _side(job, pl.apply(job.mesh, auto_xy=auto))
 
 
-def slice_job(job: Job, pipeline: Optional[SlicePipeline] = None,
-              log: Optional[Callable[[str], None]] = None,
-              progress: Optional[Callable[[float], None]] = None) -> PipelineResult:
+def slice_job(job: Job, pipeline: SlicePipeline | None = None,
+              log: Callable[[str], None] | None = None,
+              progress: Callable[[float], None] | None = None) -> PipelineResult:
     pipeline = pipeline or SlicePipeline.default(job.workflow)
     if job.cam_setup is not None and job.cam_setup.fingerprint:
         from gcodeproducer.core.cam.planning import fingerprint

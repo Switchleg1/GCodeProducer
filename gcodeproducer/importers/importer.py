@@ -1,6 +1,6 @@
 """Importer — importers subsystem."""
 from __future__ import annotations
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 
 class Importer:
     id: str = ""

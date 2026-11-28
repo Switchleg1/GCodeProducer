@@ -1,6 +1,7 @@
 """RegionMask — geometry subsystem."""
 from __future__ import annotations
-import math, numpy as np
+import math
+import numpy as np
 
 class RegionMask:
     """Filled boolean occupancy grid for closed polygons (even-odd rule).
@@ -19,13 +20,13 @@ class RegionMask:
         self.ny = max(1, int(math.ceil((hi[1] - self.lo[1]) / res)))
         self.grid = np.zeros((self.ny, self.nx), bool) if grid is None else grid
 
-    def like(self, grid=None) -> "RegionMask":
+    def like(self, grid=None) -> RegionMask:
         rm = RegionMask.__new__(RegionMask)
         rm.res, rm.lo, rm.nx, rm.ny = self.res, self.lo, self.nx, self.ny
         rm.grid = np.zeros((self.ny, self.nx), bool) if grid is None else grid
         return rm
 
-    def fill(self, polys: list) -> "RegionMask":
+    def fill(self, polys: list) -> RegionMask:
         e0, e1 = [], []
         for p in polys:
             p = np.asarray(p, float)

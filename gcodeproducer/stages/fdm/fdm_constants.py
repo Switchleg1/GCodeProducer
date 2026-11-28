@@ -16,7 +16,7 @@ _FEATURE_SPEED = {
 
 from gcodeproducer.core.parameters.param import Param
 from gcodeproducer.core.parameters.parameters_constants import AUTO
-import gcodeproducer.core.geometry.infill as infill_gen
+from gcodeproducer.core.geometry.geometry_constants import PATTERNS
 
 def _speed(name, default, label, help=""):
     return Param(name, "float", default, label=label, unit="mm/s", min=1, max=2000, decimals=1,
@@ -72,7 +72,7 @@ FDMINFILL_PARAMS = [
               help="Interleave sparse, top and bottom solid fill on the same layer to reduce travel."),
         Param("density", "float", 20.0, unit="%", min=0, max=100, decimals=1, group="Pattern",
               help="0 = hollow (walls and shells only)."),
-        Param("pattern", "choice", "grid", choices=list(infill_gen.PATTERNS), group="Pattern"),
+        Param("pattern", "choice", "grid", choices=list(PATTERNS), group="Pattern"),
         Param("angle", "float", 45.0, unit="\u00b0", min=-180, max=180, decimals=1, group="Pattern"),
         Param("line_width", "float", AUTO, unit="mm", min=0.05, max=3, allow_auto=True, hint=0.45,
               group="Lines", help="auto = wall line width."),

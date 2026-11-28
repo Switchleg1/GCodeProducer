@@ -31,6 +31,6 @@ class ModelSupport:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "ModelSupport":
+    def from_dict(cls, d: dict) -> ModelSupport:
         keys = cls.__dataclass_fields__.keys()
         return cls(**{k: v for k, v in (d or {}).items() if k in keys})

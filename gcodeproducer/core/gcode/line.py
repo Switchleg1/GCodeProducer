@@ -1,7 +1,6 @@
 """GCodeLine — gcode subsystem."""
 from __future__ import annotations
 import re
-from typing import Optional
 from gcodeproducer.core.gcode.gcode_constants import (
     _WORD_RE,
     _PAREN_RE,
@@ -32,20 +31,20 @@ class GCodeLine:
     __slots__ = ("raw", "cmd", "params", "comment", "extra", "layer", "feature", "op", "engagement",
                  "origin", "note", "dirty", "_text")
 
-    def __init__(self, raw: str = "", origin: Optional[int] = None):
+    def __init__(self, raw: str = "", origin: int | None = None):
         self.raw = raw
-        self.cmd: Optional[str] = None
+        self.cmd: str | None = None
         self.params: dict = _EMPTY
-        self.comment: Optional[str] = None
-        self.extra: Optional[str] = None
+        self.comment: str | None = None
+        self.extra: str | None = None
         self.layer: int = 0
         self.feature: str = "unknown"
-        self.op: Optional[str] = None
+        self.op: str | None = None
         self.engagement: float = float("nan")
         self.origin = origin
-        self.note: Optional[str] = None
+        self.note: str | None = None
         self.dirty = False
-        self._text: Optional[str] = None
+        self._text: str | None = None
         self._parse(raw)
 
     # ------------------------------------------------------------------ parse
@@ -96,7 +95,7 @@ class GCodeLine:
                 self.extra = " ".join(extras)
 
     @classmethod
-    def parsed(cls, raw: str, cmd: str, params: dict, origin: Optional[int] = None) -> "GCodeLine":
+    def parsed(cls, raw: str, cmd: str, params: dict, origin: int | None = None) -> GCodeLine:
         """A line whose command and words are already known (``raw`` must parse to them)."""
         ln = cls.__new__(cls)
         ln.raw = raw
@@ -115,7 +114,7 @@ class GCodeLine:
         return ln
 
     @classmethod
-    def make(cls, text: str, template: Optional["GCodeLine"] = None, note: Optional[str] = None) -> "GCodeLine":
+    def make(cls, text: str, template: GCodeLine | None = None, note: str | None = None) -> GCodeLine:
         """Create a new (inserted) line, inheriting layer/feature from ``template``."""
         ln = cls(text, origin=None)
         if template is not None:
@@ -125,7 +124,7 @@ class GCodeLine:
         ln.note = note
         return ln
 
-    def clone(self) -> "GCodeLine":
+    def clone(self) -> GCodeLine:
         c = GCodeLine.__new__(GCodeLine)
         c.raw = self.raw
         c.cmd = self.cmd
@@ -157,7 +156,7 @@ class GCodeLine:
     def get(self, letter: str, default=None):
         return self.params.get(letter, default)
 
-    def set(self, letter: str, value: float, decimals: Optional[int] = None) -> None:
+    def set(self, letter: str, value: float, decimals: int | None = None) -> None:
         if decimals is None:
             decimals = DECIMALS.get(letter, 4)
         value = round(float(value), decimals)

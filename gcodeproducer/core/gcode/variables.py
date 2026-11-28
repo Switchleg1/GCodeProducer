@@ -11,10 +11,10 @@ change' box) are passed as ``extra`` and override / add to the job values.
 """
 from __future__ import annotations
 
-from gcodeproducer.core.gcode.template_variable import Var
-from gcodeproducer.core.gcode.gcode_constants import VARIABLES, _BY_NAME, DEFAULT_START, DEFAULT_END
-import datetime, math, gcodeproducer.core.workflows.validation as wf
-from .gcode_constants import TEMPLATE_FDM as FDM, TEMPLATE_CAM as CAM, TEMPLATE_BOTH as BOTH
+from gcodeproducer.core.gcode.gcode_constants import VARIABLES, DEFAULT_START, DEFAULT_END
+import datetime
+import math
+import gcodeproducer.core.workflows as wf
 
 
 def variables_for(workflow: str) -> list:

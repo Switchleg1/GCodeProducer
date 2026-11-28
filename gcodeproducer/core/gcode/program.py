@@ -1,17 +1,17 @@
 """GCodeProgram — gcode subsystem."""
 from __future__ import annotations
-from typing import Iterator, Optional
+from collections.abc import Iterator
 from gcodeproducer.core.gcode.line import GCodeLine
 
 class GCodeProgram:
     """A complete G-code file."""
 
-    def __init__(self, lines: Optional[list] = None, path: Optional[str] = None):
+    def __init__(self, lines: list | None = None, path: str | None = None):
         self.lines: list[GCodeLine] = lines if lines is not None else []
         self.path = path
         self.newline = "\n"
         self.trailing_newline = True
-        self.reader_id: Optional[str] = None
+        self.reader_id: str | None = None
         self.reader_name: str = ""
         self.machine: str = "fdm"           # core.machines.FDM (3D printing) or CAM (machining)
         self.settings: dict = {}            # raw slicer/CAM settings
@@ -22,7 +22,7 @@ class GCodeProgram:
 
     # ------------------------------------------------------------ creation
     @classmethod
-    def from_text(cls, text: str, path: Optional[str] = None) -> "GCodeProgram":
+    def from_text(cls, text: str, path: str | None = None) -> GCodeProgram:
         newline = "\r\n" if "\r\n" in text[:10000] else "\n"
         trailing = text.endswith("\n")
         rows = text.splitlines()
@@ -32,12 +32,12 @@ class GCodeProgram:
         return prog
 
     @classmethod
-    def from_file(cls, path: str) -> "GCodeProgram":
-        with open(path, "r", encoding="utf-8", errors="replace", newline="") as fh:
+    def from_file(cls, path: str) -> GCodeProgram:
+        with open(path, encoding="utf-8", errors="replace", newline="") as fh:
             text = fh.read()
         return cls.from_text(text, path)
 
-    def clone(self) -> "GCodeProgram":
+    def clone(self) -> GCodeProgram:
         p = GCodeProgram([ln.clone() for ln in self.lines], self.path)
         p.newline = self.newline
         p.trailing_newline = self.trailing_newline

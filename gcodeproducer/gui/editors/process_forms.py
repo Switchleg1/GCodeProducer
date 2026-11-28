@@ -11,9 +11,6 @@ retraction and nozzle sizes come from their own libraries.
 """
 from __future__ import annotations
 
-from gcodeproducer.gui.editors.section import Section
-from gcodeproducer.gui.editors.process_editor import ProcessEditor
-from gcodeproducer.gui.editors.pipeline_dialog import PipelineDialog
 import gcodeproducer.core.plugins.discovery as plugins
 from gcodeproducer.core.pipeline.step import Step
 from .editors_constants import STAGE_SUMMARY_TEMPLATES

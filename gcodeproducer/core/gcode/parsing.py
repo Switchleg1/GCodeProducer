@@ -5,16 +5,6 @@ module modifies them, so untouched lines are written back byte-for-byte.
 """
 from __future__ import annotations
 
-from gcodeproducer.core.gcode.line import GCodeLine
-from gcodeproducer.core.gcode.program import GCodeProgram
-from gcodeproducer.core.gcode.gcode_constants import (
-    _WORD_RE,
-    _PAREN_RE,
-    TEXT_COMMANDS,
-    MOTION_COMMANDS,
-    DECIMALS,
-    _EMPTY,
-)
 
 
 # A G-code word: letter followed by a number (no exponent, 'E' is an axis).

@@ -1,7 +1,6 @@
 """LibrarySet — libraries subsystem."""
 from __future__ import annotations
 from pathlib import Path
-from typing import Optional
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.libraries.library import Library
 from gcodeproducer.core.libraries.libraries_constants import KINDS, KIND_WORKFLOW
@@ -9,7 +8,7 @@ from gcodeproducer.core.libraries.libraries_constants import KINDS, KIND_WORKFLO
 class LibrarySet:
     """All libraries under one root directory (``<root>/<kind>s/*.json``)."""
 
-    def __init__(self, root: Optional[Path] = None):
+    def __init__(self, root: Path | None = None):
         from gcodeproducer.core.libraries.schemas import default_root
         from gcodeproducer.core.libraries.process_library import ProcessLibrary
         self.root = Path(root) if root else default_root()
@@ -23,7 +22,7 @@ class LibrarySet:
     def machines(self) -> Library:
         return self.libraries["machine"]
 
-    def load(self) -> "LibrarySet":
+    def load(self) -> LibrarySet:
         for lib in self.libraries.values():
             lib.load_dir()
         self.processes.load_dir()

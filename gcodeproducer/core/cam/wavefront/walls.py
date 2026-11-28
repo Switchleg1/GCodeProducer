@@ -7,7 +7,6 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import nearest_points
 
 from .regions import eased, sweep
-from .links import heading
 from .polyline import stretch
 from .wavefront_constants import (WALL_TOLERANCE, CORNER_DEPTH, CORNER_TURN, CORNER_RUN_IN, CORNER_STEPS, GLANCE_TURN, GLANCE_REACH, GLANCE_ANGLE, BOW_WIDTH_FACTOR, BOW_SET_BACKS, BOW_EXCESS, BOW_PARALLEL, HOOK_SHARE, MIN_HOOK_TRIM, HOOK_SEARCH, HOOK_RADIUS_FACTOR, WALL_CORNER, CORNER_WINDOW, WALL_GAP, NEAR_WALL, WALL_REACH, PROBE_MARGIN)
 

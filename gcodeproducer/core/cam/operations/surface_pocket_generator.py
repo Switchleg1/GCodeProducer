@@ -234,7 +234,6 @@ class SurfacePocketGenerator(OperationGenerator):
         import numpy as np
         from shapely.geometry import LineString
         from shapely.geometry.polygon import orient
-        from gcodeproducer.core.jobs.path import Path
         from gcodeproducer.core.geometry.polygon_parts import polygons
         from shapely.ops import linemerge
         from .operations_constants import SLOPE_PASSES, SLOPE_STEP_MIN, SLOPE_SAME

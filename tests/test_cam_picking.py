@@ -1,5 +1,4 @@
 """Exercise the actual widget event -> worker -> operation selection path."""
-from tests.test_gui import app, win
 import time
 import numpy as np
 import pytest

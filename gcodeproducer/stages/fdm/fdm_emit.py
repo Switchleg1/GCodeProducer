@@ -18,7 +18,8 @@ Requested values above a limit are capped and the cap is reported in the log.
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMEMIT_PARAMS, _FEATURE_SPEED
-import math, numpy as np
+import math
+import numpy as np
 from gcodeproducer.core.fdm.emit_plan import make_router, orient_path, plan_layers, travel_to
 from gcodeproducer.core.gcode.gcode_constants import MOTION_DEFAULTS
 from gcodeproducer.core.gcode.time_estimate import motion_comment

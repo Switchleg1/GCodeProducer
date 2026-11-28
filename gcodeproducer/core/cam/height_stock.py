@@ -1,6 +1,7 @@
 """HeightStock — cam subsystem."""
 from __future__ import annotations
-import math, numpy as np
+import math
+import numpy as np
 
 class HeightStock:
     def __init__(self,stock,resolution=.2,max_cells=2_000_000):

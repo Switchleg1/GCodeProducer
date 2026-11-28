@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 
-import argparse, sys, gcodeproducer.core.libraries.defaults as defaults, gcodeproducer.core.plugins.discovery as plugins, gcodeproducer.core.workflows.validation as wf
+import argparse
+import sys
+import gcodeproducer.core.libraries.defaults as defaults
+import gcodeproducer.core.plugins.discovery as plugins
+import gcodeproducer.core.workflows as wf
 from pathlib import Path
 from gcodeproducer import __version__
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
@@ -125,7 +129,7 @@ def cmd_slice(args):
     if args.support_blocks:
         import json
         from gcodeproducer.core.fdm.support_block import SupportBlock
-        with open(args.support_blocks, "r", encoding="utf-8") as fh:
+        with open(args.support_blocks, encoding="utf-8") as fh:
             data = json.load(fh)
         blocks = [SupportBlock.from_dict(b) for b in (data.get("blocks", []) if isinstance(data, dict) else data)]
     from gcodeproducer.core.fdm.model_support import ModelSupport

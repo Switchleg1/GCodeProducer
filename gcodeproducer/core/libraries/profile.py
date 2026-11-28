@@ -1,9 +1,9 @@
 """Profile — libraries subsystem."""
 from __future__ import annotations
-import json, gcodeproducer.core.workflows.validation as wf
+import json
+import gcodeproducer.core.workflows as wf
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 from gcodeproducer.core.parameters.parameters_constants import ALL_ITEMS
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.core.libraries.libraries_constants import KIND_WORKFLOW
@@ -16,7 +16,7 @@ class Profile:
     values: dict = field(default_factory=dict)
     workflow: str = wf.FDM               # machine: its workflow; others: fixed by kind
     id: str = ""
-    path: Optional[str] = None           # file it was loaded from / saved to
+    path: str | None = None           # file it was loaded from / saved to
 
     def __post_init__(self):
         from gcodeproducer.core.libraries.schemas import slugify
@@ -61,7 +61,7 @@ class Profile:
                 "workflow": self.workflow, "values": dict(self.values)}
 
     @classmethod
-    def from_dict(cls, d: dict, path: Optional[str] = None) -> "Profile":
+    def from_dict(cls, d: dict, path: str | None = None) -> Profile:
         return cls(kind=d["kind"], name=d.get("name", d.get("id", "")),
                    values=dict(d.get("values", {})), workflow=d.get("workflow", wf.FDM),
                    id=d.get("id", ""), path=path)
@@ -73,6 +73,6 @@ class Profile:
         self.path = path
 
     @classmethod
-    def load(cls, path: str) -> "Profile":
-        with open(path, "r", encoding="utf-8") as fh:
+    def load(cls, path: str) -> Profile:
+        with open(path, encoding="utf-8") as fh:
             return cls.from_dict(json.load(fh), str(path))

@@ -1,14 +1,13 @@
 """ProcessLibrary — libraries subsystem."""
 from __future__ import annotations
 from pathlib import Path
-from typing import Optional
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
 
 class ProcessLibrary:
     """A collection of :class:`ProcessPreset`, backed by a directory."""
 
-    def __init__(self, directory: Optional[Path] = None):
+    def __init__(self, directory: Path | None = None):
         self.directory = Path(directory) if directory else None
         self._items: dict[str, ProcessPreset] = {}
 
@@ -26,7 +25,7 @@ class ProcessLibrary:
     def get(self, preset_id: str) -> ProcessPreset:
         return self._items[preset_id]
 
-    def all(self, workflow: Optional[str] = None) -> list:
+    def all(self, workflow: str | None = None) -> list:
         out = list(self._items.values())
         if workflow:
             out = [p for p in out if p.workflow == wf.normalize(workflow)]
@@ -38,7 +37,7 @@ class ProcessLibrary:
     def __len__(self) -> int:
         return len(self._items)
 
-    def load_dir(self, directory: Optional[Path] = None) -> int:
+    def load_dir(self, directory: Path | None = None) -> int:
         d = Path(directory) if directory else self.directory
         if not d or not d.is_dir():
             return 0
@@ -52,7 +51,7 @@ class ProcessLibrary:
                 pass
         return n
 
-    def save_all(self, directory: Optional[Path] = None) -> None:
+    def save_all(self, directory: Path | None = None) -> None:
         d = Path(directory) if directory else self.directory
         if not d:
             raise ValueError("no directory set for process library")

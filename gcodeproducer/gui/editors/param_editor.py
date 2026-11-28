@@ -1,7 +1,6 @@
 """ParamEditor — editors subsystem."""
 from __future__ import annotations
 from fnmatch import fnmatchcase
-from typing import Optional
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -28,7 +27,7 @@ class ParamEditor(QWidget):
     """Builds a form from a list of :class:`Param` and edits a value dict."""
     changed = pyqtSignal(dict)
 
-    def __init__(self, params: list, values: dict, parent=None, context: Optional[dict] = None,
+    def __init__(self, params: list, values: dict, parent=None, context: dict | None = None,
                  section_level: int = 0):
         super().__init__(parent)
         self.params = params

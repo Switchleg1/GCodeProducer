@@ -1,8 +1,6 @@
 """Messages panel (warnings/errors history) and pop-ups with "Don't show this again"."""
 from __future__ import annotations
 
-from gcodeproducer.gui.messages.messages_panel import MessagesPanel
-from gcodeproducer.gui.messages.messages_constants import LEVEL_COLORS
 from PyQt6.QtWidgets import QCheckBox, QMessageBox
 
 

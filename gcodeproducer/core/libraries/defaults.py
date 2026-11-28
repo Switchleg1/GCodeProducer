@@ -2,7 +2,7 @@
 from __future__ import annotations
 from copy import deepcopy
 from .libraries_constants import BUILTIN_PROFILE_SPECS, BUILTIN_FDM_PROCESSES, BUILTIN_CAM_PROCESSES
-import gcodeproducer.core.workflows.validation as wf
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
 from gcodeproducer.core.libraries.library_set import LibrarySet

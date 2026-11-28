@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from shapely.geometry import LineString, box
 
-from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, ToolGroup, Topology, generate
+from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, ToolGroup, generate
 from gcodeproducer.core.cam.holding_tab import HoldingTab
 from gcodeproducer.core.cam.tabs import tab_bounds, tab_pick, resolve_tabs, clip_paths, mask_at, contact
 from gcodeproducer.core.cam.material import height_stock_for, simulate_material

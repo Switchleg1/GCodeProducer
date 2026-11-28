@@ -1,6 +1,5 @@
 import os
 import struct
-from pathlib import Path
 
 # a small slicing worker pool for the test run (the default uses most cores)
 os.environ.setdefault("GCODEPRODUCER_WORKERS", "3")
@@ -190,3 +189,25 @@ def model_support(params: dict, enabled: bool = True):
     if not enabled:
         ms.mode = "none"
     return ms, proc
+
+
+@pytest.fixture(scope="module")
+def app():
+    """The Qt application (GUI tests; a module may define its own)."""
+    QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+@pytest.fixture
+def win(app, tmp_path, monkeypatch):
+    """A main window with its own empty library and Qt settings."""
+    monkeypatch.setenv("GCODEPRODUCER_LIBRARY", str(tmp_path / "lib"))
+    monkeypatch.setenv("GCODEPRODUCER_SETTINGS", f"pytest_{tmp_path.name}")
+    from PyQt6.QtCore import QSettings
+    QSettings("GCodeProducer", f"pytest_{tmp_path.name}").clear()
+    from gcodeproducer.gui.application.main_window import MainWindow
+    w = MainWindow()
+    yield w
+    w.dirty = {k: False for k in w.dirty}
+    w.close()
+    QSettings("GCodeProducer", f"pytest_{tmp_path.name}").clear()

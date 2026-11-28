@@ -48,7 +48,7 @@ class Selection:
                 keep_edges.update(tuple(sorted(e)) for e in edges)
             elif ref.kind.startswith("stock_"):
                 from gcodeproducer.core.cam.stock_geometry import indices as stock_indices
-                from gcodeproducer.core.cam.cam_constants import FACES
+                from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_FACES as FACES
                 local_ids = stock_indices(ref)
                 if ref.kind == "stock_edge" and clearing:
                     if np.ptp(cam_vertices[[len(topo.vertices)+i for i in local_ids], 2]) > 1e-4:

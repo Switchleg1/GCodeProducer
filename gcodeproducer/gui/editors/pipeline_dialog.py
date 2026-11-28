@@ -1,6 +1,8 @@
 """PipelineDialog — editors subsystem."""
 from __future__ import annotations
-import copy, gcodeproducer.core.plugins.discovery as plugins, gcodeproducer.core.workflows.validation as wf
+import copy
+import gcodeproducer.core.plugins.discovery as plugins
+import gcodeproducer.core.workflows as wf
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QComboBox,

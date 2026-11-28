@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from gcodeproducer.core.gcode.gcode_constants import SOLID_KINDS, EPS_E
-import math, numpy as np
+import math
+import numpy as np
 from dataclasses import dataclass, field
 from gcodeproducer.core.gcode.program import GCodeProgram
 from gcodeproducer.core.gcode.sim_result import SimResult

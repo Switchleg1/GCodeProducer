@@ -292,7 +292,6 @@ def test_surface_following_heights_are_smooth_and_never_below_the_safe_grid():
 
 def test_3d_contour_follows_the_same_smoothed_heights_as_the_model_pocket():
     """Contour samples its rasters with follow_heights, the rule a model-limited Pocket's lifted paths use."""
-    from gcodeproducer.core.cam.surface_paths import follow_heights
     surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), .3, 10**7)
     path, = surface_raster(box(14, 10, 26, 20), surface, 1.5, 1.5, -20, 0., strategy="raster_x", direction="meander")
     rows = np.flatnonzero(np.abs(np.diff(path[:, 1])) > 1e-9)

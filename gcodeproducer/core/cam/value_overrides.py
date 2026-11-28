@@ -34,8 +34,8 @@ def operation_overrides(machine, tool, stock, op):
         resolved = machine.resolved() if hasattr(machine, "resolved") else machine
         for regime, (field, default) in FEED_FIELDS.items():
             own = float(getattr(op, field, 0) or 0)
-            percent = own or float((resolved.get(field, default) if regime in ("slot", "high")
-                                    else tool.get(field, default)))
+            percent = own or float(resolved.get(field, default) if regime in ("slot", "high")
+                                    else tool.get(field, default))
             rate = data.feed*percent/100
             if rate > top+1e-9 and field not in messages:
                 messages[field] = (f"Capped by the machine: {percent:g} % of the {data.feed:g} mm/min cut feed is "
