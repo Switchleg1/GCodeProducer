@@ -85,3 +85,13 @@ STEPOVER_SHARES = (1., .8, .65, .5, .4, .3, .25, .2, .15, .12)
 STEPOVER_FLOOR = .12       # mm; or STEPOVER_FLOOR_SHARE of the limit's width where that is less
 STEPOVER_FLOOR_SHARE = .3
 SPIRAL_SHARE = .75         # widest spiral lap spacing as a share of the limit's width (never under SPIRAL_LARGEST if the limit allows it)
+# A stretch of a front that cuts wider than the limit is eased back toward cleared ground
+# (relief.relieve) or left standing, before a smaller stepover is tried for the whole front.
+RELIEF_ROUNDS = 4     # replays of one stretch, each easing what is still over the limit
+RELIEF_TARGET = .9    # share of the limit a relieved stretch is aimed at (a moved path turns, which widens its cut)
+RELIEF_SLOPE = .3     # mm the path may move back per mm travelled before a spot over the limit
+RELIEF_RETURN = .06   # mm it may come back out per mm travelled after it (heading into the stock widens the cut)
+RELIEF_GRID = .25     # mm between points where the path is moved
+RELIEF_MARGIN = 1.    # mm of unmoved path either side that is re-pointed with it
+RELIEF_WORTH = .9    # an eased stretch must remove this share of what the next stepover down would, per mm
+RELIEF_LEAVE = 4.    # cutter radii; a longer stretch is not left standing: the whole front goes to a smaller stepover

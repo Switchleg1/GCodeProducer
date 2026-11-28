@@ -598,3 +598,46 @@ def test_a_wider_limit_spaces_the_spiral_laps_further_apart():
         return max(s.stepover_mm for s in strokes if s.kind == 'spiral')
 
     assert spacing(.4) > spacing(.25) > spacing(.1)
+
+
+def test_a_stretch_over_the_limit_is_eased_back_toward_cleared_ground():
+    from gcodeproducer.core.cam.wavefront import cut
+    from gcodeproducer.core.cam.wavefront.relief import profile, relieve
+
+    # Stock above y = 0 with a lump an earlier pass left standing out from it; the cutter runs along
+    # 1 mm in, stock on its left.
+    radius, limit = 2., .3
+    stock = box(-30, 0, 30, 20).union(Point(0, 0).buffer(.3, quad_segs=64))
+    path = [(x/4, -1.) for x in range(-100, 101)]
+    along, widths = profile(path, stock, radius, .1)
+    assert widths.max() > limit and widths[5] == pytest.approx(.25, abs=.01)
+    eased = path
+    for _ in range(4):
+        moved = relieve(eased, stock, radius, limit, .1, most=1.)
+        if moved is None:
+            break
+        eased = moved
+    assert cut(eased, stock, radius, .1, measure='width')[0] <= limit
+    # Only toward the cleared side, never by more than the stepover, and not at all far from the hollow.
+    ys = [y for _, y in eased]
+    assert min(ys) >= -2. - 1e-9 and max(ys) <= -1. + 1e-9
+    assert eased[0] == pytest.approx(path[0]) and eased[-1] == pytest.approx(path[-1])
+    assert relieve(path, box(-30, 0, 30, 20), radius, limit, .1, most=1.) is None
+    assert along[-1] == pytest.approx(50.)
+
+
+def test_easing_stretches_keeps_the_pocket_complete_and_within_the_limit():
+    from gcodeproducer.core.cam.wavefront import clear_pocket
+    from gcodeproducer.core.cam.wavefront.app_paths import stepover_ladder
+
+    stepovers, spiral = stepover_ladder(4., .4)
+    pocket = box(0, 0, 40, 30)
+    results = {}
+    for relief in (False, True):
+        strokes, _, report = clear_pocket(pocket, 2., limit=.4, measure='width', stepovers=stepovers, spiral_largest=spiral,
+                                          wall_pull_back=False, wall_profile=False, leave_wall_crescents=True,
+                                          relief=relief)
+        assert report['reachable_residual_mm2'] < .5
+        assert max(s.peak_deg for s in strokes if s.kind == 'front') <= .4 + 1e-6
+        results[relief] = report['cut_feed_mm']
+    assert results[True] <= results[False]

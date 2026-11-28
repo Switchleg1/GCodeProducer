@@ -60,6 +60,23 @@ at the end of each cut and back to the next run the wrong way round.
    cutter every setting from 12.5 % up cut the same spiral. The helix itself
    is a ramp at the cutter's full width whatever the Stepover; its load is
    set by Lead angle and the plunge feed.
+
+   **Easing a stretch back (0.2.87).** A front usually meets the stock in
+   several stretches: the band it advances into, and lumps earlier passes
+   left near their ends. Where an earlier pass turned, the stock has a hollow
+   that wraps the cutter, and for under a millimetre of travel the cut is
+   wider than the stepover. Until 0.2.87 one such spot had the whole front
+   refused and cut again at a smaller stepover, so most fronts ran at about
+   half the limit. Now only the stretch that is over is changed: it is moved
+   toward cleared ground in proportion to how far it is over
+   (`relief.relieve`), quickly before the spot and slowly after it (a heading
+   a few degrees into a wall widens the cut by a good share of the limit).
+   A short stretch that still does not pass is left standing for a later
+   front; a long one, or one eased back so far that the next stepover down
+   would remove more per millimetre, sends the whole front to that stepover
+   as before. Engagement still varies: every front starts and ends at
+   nothing, and lumps are thin. On the Mini Yoda replay at 40 % the share of
+   cutting feed above half the limit went from 52-62 % to 79-83 %.
 5. **Fronts.** The cleared region is grown by one stepover and clipped to the
    pocket; the new edge is the next cut. Each island grows as if it were alone,
    so its fronts stay concentric where two islands meet. Where two islands can

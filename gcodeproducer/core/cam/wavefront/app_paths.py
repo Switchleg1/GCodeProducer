@@ -78,7 +78,7 @@ def plan_level(op, region, diameter, material=None, depth_step=None, direction='
     flip = (lambda g: scale(g, xfact=-1., yfact=1., origin=(0., 0.))) if mirror else (lambda g: g)
     stepovers, spiral_largest = stepover_ladder(diameter, limit)
     strokes, residual, report = clear_pocket(flip(pocket), radius, limit=limit, measure='width',
-                                             stepovers=stepovers, spiral_largest=spiral_largest,
+                                             stepovers=stepovers, spiral_largest=spiral_largest, relief=True,
                                              material=None if material is None else flip(material),
                                              top=0., depth=-(depth_step or op.stepdown), lead_angle=op.lead_angle,
                                              end_allowance=END_ALLOWANCE, wall_pull_back=WALL_HOOKS,

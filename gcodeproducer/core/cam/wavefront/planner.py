@@ -13,17 +13,18 @@ from gcodeproducer.core.geometry.polygon_parts import polygons
 from .stroke import Stroke
 from .regions import roll_off_walls, spiral_pitch, clear_of, center_regions, find_lobes, choose_seeds, spiral_out, clearance, grow_clearance, fronts, eased, without_slivers, sweep, round_a_boss, channel_stretches
 from .contact import cutting_pieces, cut
+from .relief import relieve
 from .walls import wall_ends, convex_corners, corner_pecks
 from .links import stay_down_link, smooth_link, heading
 from .timing import machine_time
-from .wavefront_constants import (CORNER_RUN_IN, RESTARTS, RESTART_MM2, SPIRAL_LARGEST, STEPOVERS, SPIRAL_SCALES, STUCK_SPOT, SWEEP_SEGMENTS, WALL_TOLERANCE, MIN_GAIN_MM2, PROFILE_CHUNK, ROLL_STEPOVER, STEADY_STEPOVER, RAISE_PATIENCE, RAISE_PATIENCE_MAX, PROFILE_INSETS, REST_MM2, REST_STEPOVER, REST_PASSES, FRONT_RUN_OUT, BOTH_WAYS_GAIN,
+from .wavefront_constants import (CORNER_RUN_IN, RESTARTS, RESTART_MM2, SPIRAL_LARGEST, STEPOVERS, SPIRAL_SCALES, STUCK_SPOT, SWEEP_SEGMENTS, WALL_TOLERANCE, MIN_GAIN_MM2, PROFILE_CHUNK, ROLL_STEPOVER, STEADY_STEPOVER, RAISE_PATIENCE, RAISE_PATIENCE_MAX, PROFILE_INSETS, REST_MM2, REST_STEPOVER, REST_PASSES, RELIEF_ROUNDS, RELIEF_WORTH, RELIEF_LEAVE, FRONT_RUN_OUT, BOTH_WAYS_GAIN,
                                   LINK_RUN_MIN, LINK_RUN_POINTS, LINK_TOLERANCE, LINK_WALL_NEAR, LINK_WALL_RUN, LINK_WALL_TURN)
 
 
 def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVERS, blend=3.,
                  islands=None, placement='lobes', wall_pull_back=True, wall_profile=True, trace=None, top=0., depth=-2., lead_angle=2.5, time_budget=None,
                  smooth_links=True, material=None, measure='angle', end_allowance=None, rest_finish=True,
-                 leave_wall_crescents=False, both_ways=False, spiral_largest=None):
+                 leave_wall_crescents=False, both_ways=False, spiral_largest=None, relief=False):
     """Return (strokes, residual, report) for one target plane.
 
     both_ways: cut an open front from whichever end is nearer the cutter
@@ -36,6 +37,13 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
     engaged width as a share of the cutter diameter (see contact.cut).
     end_allowance, as (mm, factor), lets each front's first and last mm reach
     factor times the limit (see contact.cut).
+
+    relief: a front usually meets the stock in several stretches (the band it
+    advances into, and lumps earlier passes left near it). Where one stretch
+    cuts wider than the limit, ease that stretch back toward cleared ground
+    (relief.relieve), or leave its stock standing for a later front, instead
+    of refusing the whole front and cutting all of it at a smaller stepover.
+    Width limits only.
 
     stepovers are the distances (mm, largest first) a front may advance by;
     spiral_largest the widest lap spacing of the spiral round an entry. Both
@@ -186,6 +194,7 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
         start, passes, arcs, blocked = 0, 0, 0, False
         own_clear = clearance(here, own, radius)
         steady, since, patience = 0, 0, RAISE_PATIENCE  # stepover level in use; passes at it; passes to wait
+        easing = relief and measure == 'width'
         # focus is the middle of the front last cut. Where it is given, that front is followed until it
         # is finished; elsewhere the front nearest the cutter goes next, which keeps links short and
         # measured better on the L-shape, cross and square with a boss.
@@ -215,12 +224,13 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                     else:
                         pick = min(range(len(runs)), key=lambda k: LineString(runs[k][0]).distance(Point(focus)))
                     run, closed = runs.pop(pick)
+                    side = 1
                     if both_ways and not closed and strokes:
                         # Cut it from whichever end is nearer: the far end would mean travelling the
                         # whole front back over cut ground first. Against its run that is conventional.
                         cutter = strokes[-1].points[-1]
                         if math.dist(cutter, run[-1]) + BOTH_WAYS_GAIN*radius < math.dist(cutter, run[0]):
-                            run = run[::-1]
+                            run, side = run[::-1], -1
                     # Sweep the wall at the arc ends; only at ROLL_STEPOVER or below fall back to
                     # rolling off before the wall, so a lighter cut gets to try the wall first.
                     if wall_pull_back and not closed:
@@ -236,6 +246,7 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                     else:
                         shapes = [eased(run, closed, part, allowed, blend)]
                     done, skip, near_stuck, before = None, False, None, len(peaks)
+                    kept, left_over = [], []
                     if stuck_zone is not None:
                         shapes.append(lambda run=run, closed=closed: eased(run, closed, part, allowed, blend))
                     for path in shapes:
@@ -255,16 +266,63 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                             if sum(owner(q) == index for q in points) < len(points)/2:
                                 skip = True  # A neighbour finishes this stretch; do not advance through it.
                                 break
-                        trial, done = stock, []
+                        trial, done, kept, search, changed = stock, [], [], 0, False
                         for piece in pieces:
                             at, tally = [], [0., 0., 0.]
                             peak, after = cut(piece, trial, radius, sample_step, where=at, tally=tally, stop_above=limit,
                                               measure=measure, ends=end_allowance)
-                            if peak > limit:
+                            first = last = None
+                            if easing:
+                                # Where this piece lies in the path, for what is swept from the island's own stock.
+                                first = path.index(piece[0], search)
+                                last = path.index(piece[-1], first)
+                                kept.append(path[search:first+1])
+                                search = last
+                            spot = None
+                            if peak > limit and at:
+                                where_over = LineString(piece).interpolate(at[0])
+                                spot = (where_over.x, where_over.y)
+                            if peak > limit and easing:
+                                # One stretch of the front is over the limit: ease that stretch back, and if it
+                                # still is, leave its stock standing. The rest of the front is cut as it is.
+                                eased_piece = piece
+                                for _ in range(RELIEF_ROUNDS):
+                                    eased_piece = relieve(eased_piece, trial, radius, limit, sample_step, most=stepover,
+                                                          ends=end_allowance, side=side)
+                                    if (eased_piece is None or len(eased_piece) < 2
+                                            or LineString(eased_piece).difference(allowed).length > 1e-3):
+                                        break
+                                    tally = [0., 0., 0.]
+                                    peak, after = cut(eased_piece, trial, radius, sample_step, tally=tally, stop_above=limit,
+                                                      measure=measure, ends=end_allowance)
+                                    if peak <= limit:
+                                        break
+                                if peak <= limit and eased_piece is not None and level < len(stepovers)-1:
+                                    # Eased back so far that the next stepover down would take more per mm of
+                                    # travel: no gain, that one is the better cut.
+                                    travel_mm = LineString(eased_piece).length
+                                    if trial.area - after.area < RELIEF_WORTH*stepovers[level+1]*travel_mm:
+                                        eased_piece = None
+                                if peak > limit or eased_piece is None:
+                                    if LineString(piece).length > RELIEF_LEAVE*radius:
+                                        # Too long a stretch to leave standing: the front is refused.
+                                        done = None
+                                        if spot is not None:
+                                            peaks.append(spot)
+                                        break
+                                    if spot is not None:
+                                        left_over.append(spot)
+                                    if trace is not None:
+                                        trace.append({'island': index, 'stepover_mm': stepover, 'retry': zone is not None,
+                                                      'run_start_xy': run[0], 'run_end_xy': run[-1], 'peak_deg': peak,
+                                                      'piece_mm': LineString(piece).length, 'outcome': 'piece_left'})
+                                    changed = True
+                                    continue
+                                piece, changed = eased_piece, True
+                            elif peak > limit:
                                 done = None
-                                if at:
-                                    spot = LineString(piece).interpolate(at[0])
-                                    peaks.append((spot.x, spot.y))
+                                if spot is not None:
+                                    peaks.append(spot)
                                 if trace is not None:
                                     trace.append({'island': index, 'stepover_mm': stepover, 'retry': zone is not None,
                                                   'wall_ended': path is shapes[0] and len(shapes[0]) > 0
@@ -275,9 +333,19 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                                                   'piece_mm': LineString(piece).length,
                                                   'piece_end_xy': piece[-1], 'outcome': 'over_limit'})
                                 break
+                            if easing:
+                                kept.append(piece)
                             if trial.area - after.area >= MIN_GAIN_MM2:
                                 done.append((piece, peak, tally))
                             trial = after
+                        if easing and done is not None:
+                            kept.append(path[search:])
+                            if changed and not done:
+                                # Every stretch that meets stock was left standing: no pass at all. Try a
+                                # smaller stepover.
+                                done = None
+                                peaks.extend(left_over)
+                            del left_over[:]
                         if done is not None:
                             break
                     if skip:
@@ -309,7 +377,13 @@ def clear_pocket(pocket, radius, *, limit=60., sample_step=.1, stepovers=STEPOVE
                         cleared[0] = grow_clearance(stock_clear(), allowed, trial, path, radius)
                     stock = trial
                     before = own.area
-                    own = sweep(path, own, radius)
+                    if easing:
+                        # Only what was travelled: a stretch left standing is still this island's to cut.
+                        for stretch_cut in kept:
+                            if len(stretch_cut) > 1:
+                                own = sweep(stretch_cut, own, radius)
+                    else:
+                        own = sweep(path, own, radius)
                     own_clear = grow_clearance(own_clear, here, own, path, radius)
                     # A pass through air counts only if it moved the front on; otherwise it would repeat for ever.
                     moved = bool(done) or before - own.area > MIN_GAIN_MM2
