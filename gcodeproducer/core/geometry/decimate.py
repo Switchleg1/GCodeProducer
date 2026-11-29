@@ -10,6 +10,7 @@ planner work and firmware load. Two limits (Cura/Prusa style) apply:
   away, but only while every removed vertex stays within ``max_deviation`` of
   the replacement segment. Real corners are therefore preserved.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -28,26 +29,26 @@ def _merge_short(points, closed, min_length, max_deviation, widths=None):
     min2 = min_length * min_length
     keep = [0]
     last = 0
-    end = n if closed else n - 1          # the final open vertex always stays
+    end = n if closed else n - 1  # the final open vertex always stays
     for i in range(1, end):
         nxt = i + 1 if i + 1 < n else 0
         ax, ay = xs[last], ys[last]
         bx, by = xs[nxt], ys[nxt]
-        if ((xs[i]-ax)**2 + (ys[i]-ay)**2 >= min2) and ((bx-xs[i])**2 + (by-ys[i])**2 >= min2):
+        if ((xs[i] - ax) ** 2 + (ys[i] - ay) ** 2 >= min2) and ((bx - xs[i]) ** 2 + (by - ys[i]) ** 2 >= min2):
             keep.append(i)
             last = i
             continue
         # every vertex removed since ``last`` must stay close to the replacement segment
         dx, dy = bx - ax, by - ay
-        length2 = dx*dx + dy*dy
+        length2 = dx * dx + dy * dy
         ok = True
         for k in range(last + 1, i + 1):
             px, py = xs[k] - ax, ys[k] - ay
-            t = 0. if length2 <= 1e-24 else min(1., max(0., (px*dx + py*dy) / length2))
-            if (px - t*dx)**2 + (py - t*dy)**2 > dev2:
+            t = 0.0 if length2 <= 1e-24 else min(1.0, max(0.0, (px * dx + py * dy) / length2))
+            if (px - t * dx) ** 2 + (py - t * dy) ** 2 > dev2:
                 ok = False
                 break
-            if ws is not None and abs(ws[k] - (ws[last] + t*(ws[nxt] - ws[last]))) > DECIMATE_WIDTH_TOLERANCE:
+            if ws is not None and abs(ws[k] - (ws[last] + t * (ws[nxt] - ws[last]))) > DECIMATE_WIDTH_TOLERANCE:
                 ok = False
                 break
         if not ok:
@@ -79,15 +80,15 @@ def _douglas_peucker(points, widths, tolerance):
     if widths is None:
         return keep
     seglen = np.hypot(*np.diff(points, axis=0).T)
-    s = np.r_[0., np.cumsum(seglen)]
+    s = np.r_[0.0, np.cumsum(seglen)]
     for _ in range(n):
         kept = np.flatnonzero(keep)
         right = kept[np.minimum(np.searchsorted(kept, np.arange(n)), len(kept) - 1)]
         left = kept[np.maximum(np.searchsorted(kept, np.arange(n), side="right") - 1, 0)]
         span = s[right] - s[left]
-        t = np.where(span > 1e-12, (s - s[left]) / np.where(span > 1e-12, span, 1.), 0.)
+        t = np.where(span > 1e-12, (s - s[left]) / np.where(span > 1e-12, span, 1.0), 0.0)
         error = np.abs(widths - (widths[left] + t * (widths[right] - widths[left])))
-        error[keep] = 0.
+        error[keep] = 0.0
         if error.max() <= DECIMATE_WIDTH_TOLERANCE:
             break
         # put back the worst vertex between each pair of kept neighbours
@@ -123,7 +124,7 @@ def decimate(points, closed, min_length, max_deviation, widths=None):
             wl = np.append(w, w[0])
             keep = np.zeros(len(loop), dtype=bool)
             if far > 0:
-                keep[:far+1] |= _douglas_peucker(loop[:far+1], wl[:far+1], max_deviation)
+                keep[: far + 1] |= _douglas_peucker(loop[: far + 1], wl[: far + 1], max_deviation)
                 keep[far:] |= _douglas_peucker(loop[far:], wl[far:], max_deviation)
             else:
                 keep[:] = True
@@ -134,7 +135,7 @@ def decimate(points, closed, min_length, max_deviation, widths=None):
             pts, widths = pts[keep], w[keep]
     if min_length > 0 and len(pts) >= 3:
         w = None if widths is None else np.asarray(widths, float)
-        idx = _merge_short(pts, closed, min_length, max(max_deviation, 0.), w)
+        idx = _merge_short(pts, closed, min_length, max(max_deviation, 0.0), w)
         if not closed or len(idx) >= 3:
             pts = pts[idx]
             if w is not None:
@@ -146,5 +147,4 @@ def decimate_rings(rings, min_length, max_deviation):
     """Decimate closed slice contours; rings that collapse keep their original points."""
     if min_length <= 0 and max_deviation <= 0:
         return list(rings)
-    return [decimate(ring, True, min_length, max_deviation)[0] if len(ring) >= 3 else ring
-            for ring in rings]
+    return [decimate(ring, True, min_length, max_deviation)[0] if len(ring) >= 3 else ring for ring in rings]

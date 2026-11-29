@@ -1,25 +1,29 @@
 """Shared rendering constants and declarative tables."""
+
 from __future__ import annotations
 import numpy as np
 from PyQt6.QtCore import Qt
 from gcodeproducer.core.gcode.toolpath import CUT, EXTRUDE, RAPID, TRAVEL
 
-CAMERA_VIEW_KEYS = ('iso', 'top', 'front', 'right')
+CAMERA_VIEW_KEYS = ("iso", "top", "front", "right")
 CAMERA_VIEWS = tuple((name.title(), name) for name in CAMERA_VIEW_KEYS)
 CAMERA_SHORTCUTS = dict(zip((Qt.Key.Key_1, Qt.Key.Key_2, Qt.Key.Key_3, Qt.Key.Key_4), CAMERA_VIEW_KEYS))
 
 CAM_PICK_HINTS = {
-    'tab_remove': 'CAM: click a tab rail to remove • Esc = navigate',
-    'sketch_move': 'CAM: click the new center of the selected reference • Esc = done',
-    'sketch_resize': 'CAM: click a new rim point / corner of the selected reference • Esc = done',
+    "tab_remove": "CAM: click a tab rail to remove • Esc = navigate",
+    "sketch_move": "CAM: click the new center of the selected reference • Esc = done",
+    "sketch_resize": "CAM: click a new rim point / corner of the selected reference • Esc = done",
 }
 CAM_PICK_PREFIX_HINTS = (
-    ('tab', 'CAM: click side walls to place holding tabs to the material edge • Esc = navigate'),
-    ('sketch_draw_pins', 'CAM: registration pins • click a corner of the pin box (it is centred on the stock), '
-                         'then click to set the pin size • Esc cancels'),
-    ('sketch_', 'CAM: draw reference on XY plane • click two points • Esc cancels'),
-    ('reference_', 'CAM: select reference geometry • Esc = navigate'),
-    ('stock_', 'CAM: select material {suffix}s • Esc = navigate'),
+    ("tab", "CAM: click side walls to place holding tabs to the material edge • Esc = navigate"),
+    (
+        "sketch_draw_pins",
+        "CAM: registration pins • click a corner of the pin box (it is centred on the stock), "
+        "then click to set the pin size • Esc cancels",
+    ),
+    ("sketch_", "CAM: draw reference on XY plane • click two points • Esc cancels"),
+    ("reference_", "CAM: select reference geometry • Esc = navigate"),
+    ("stock_", "CAM: select material {suffix}s • Esc = navigate"),
 )
 
 DEFAULT_RECT = (0.0, 0.0, 220.0, 220.0, 250.0)
@@ -28,10 +32,10 @@ MODEL_COLOR = (0.30, 0.58, 0.92)
 
 REFERENCE_COLOR = (0.1, 0.85, 1.0, 1.0)
 REFERENCE_SELECTION_COLOR = (1.0, 0.25, 1.0, 1.0)
-REFERENCE_FOCUS_COLOR = (0.3, 1.0, 0.15, 1.0)     # bright lime: Reference geometry pane selection
+REFERENCE_FOCUS_COLOR = (0.3, 1.0, 0.15, 1.0)  # bright lime: Reference geometry pane selection
 REFERENCE_SELECTION_FILL = (1.0, 0.1, 0.8, 0.35)
 REFERENCE_FOCUS_FILL = (0.3, 1.0, 0.15, 0.5)
-REFERENCE_ANCHOR_OFFSETS = ((-.5,0,0),(.5,0,0),(0,-.5,0),(0,.5,0))
+REFERENCE_ANCHOR_OFFSETS = ((-0.5, 0, 0), (0.5, 0, 0), (0, -0.5, 0), (0, 0.5, 0))
 
 MATERIAL_SELECTION_COLOR = (0.15, 1.0, 0.35, 1.0)
 MATERIAL_SELECTION_FILL = (0.15, 1.0, 0.35, 0.2)
@@ -46,8 +50,20 @@ BLOCK_SEL_COLOR = (1.0, 0.85, 0.2)
 
 BLOCK_DEL_COLOR = (1.0, 0.25, 0.25)
 
-_BOX_FACES = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 5), (0, 5, 1),
-              (1, 5, 6), (1, 6, 2), (2, 6, 7), (2, 7, 3), (3, 7, 4), (3, 4, 0)]
+_BOX_FACES = [
+    (0, 1, 2),
+    (0, 2, 3),
+    (4, 6, 5),
+    (4, 7, 6),
+    (0, 4, 5),
+    (0, 5, 1),
+    (1, 5, 6),
+    (1, 6, 2),
+    (2, 6, 7),
+    (2, 7, 3),
+    (3, 7, 4),
+    (3, 4, 0),
+]
 
 _BOX_EDGES = [(0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
 
@@ -142,13 +158,16 @@ void main() {
 }
 """
 
-TUBE_FS = """
+TUBE_FS = (
+    """
 #version 330 core
 in vec3 gWorld;
 in vec4 gColor;
 in float gAcross;
 out vec4 frag;
-""" + CLIP + """
+"""
+    + CLIP
+    + """
 void main() {
     if (clipped(gWorld)) discard;
     float a = gAcross;
@@ -158,29 +177,37 @@ void main() {
     frag = vec4(gColor.rgb * diff + vec3(spec), 1.0);
 }
 """
+)
 
-LINE_FS = """
+LINE_FS = (
+    """
 #version 330 core
 in vec3 vWorld;
 in vec4 vColor;
 in float vHidden;
 uniform float uAlpha;
 out vec4 frag;
-""" + CLIP + """
+"""
+    + CLIP
+    + """
 void main() {
     if (vHidden > 0.5 || clipped(vWorld)) discard;
     frag = vec4(vColor.rgb, uAlpha);
 }
 """
+)
 
-POINT_FS = """
+POINT_FS = (
+    """
 #version 330 core
 in vec3 vWorld;
 in vec4 vColor;
 in float vHidden;
 uniform int uNoClip;
 out vec4 frag;
-""" + CLIP + """
+"""
+    + CLIP
+    + """
 void main() {
     if (vHidden > 0.5) discard;
     if (uNoClip == 0 && clipped(vWorld)) discard;
@@ -190,6 +217,7 @@ void main() {
     frag = vec4(vColor.rgb * (1.0 - 0.35 * r), 1.0);
 }
 """
+)
 
 FLAT_VS = """
 #version 330 core
@@ -237,9 +265,11 @@ void main() {
 
 # Parts of the tool drawn at the playback position: (solid, colour preference, transparency preference,
 # preference that switches it on), drawn in this order (furthest from the tip first).
-TOOL_PARTS = (("chuck", "preview_chuck_color", "preview_chuck_transparency", "preview_show_chuck"),
-              ("stickout", "preview_stickout_color", "preview_tool_transparency", "preview_show_tool"),
-              ("flute", "preview_flute_color", "preview_tool_transparency", "preview_show_tool"))
+TOOL_PARTS = (
+    ("chuck", "preview_chuck_color", "preview_chuck_transparency", "preview_show_chuck"),
+    ("stickout", "preview_stickout_color", "preview_tool_transparency", "preview_show_tool"),
+    ("flute", "preview_flute_color", "preview_tool_transparency", "preview_show_tool"),
+)
 
 MESH_VS = """
 #version 330 core
@@ -284,9 +314,15 @@ void main() {
 }
 """
 
-COLOR_MODES = [("feature", "Feature type"), ("type", "Move type"), ("speed", "Speed / feed"),
-               ("layer", "Layer"), ("changes", "Changes"), ("operation", "Operation (CAM)"),
-               ("engagement", "Tool engagement (CAM)")]
+COLOR_MODES = [
+    ("feature", "Feature type"),
+    ("type", "Move type"),
+    ("speed", "Speed / feed"),
+    ("layer", "Layer"),
+    ("changes", "Changes"),
+    ("operation", "Operation (CAM)"),
+    ("engagement", "Tool engagement (CAM)"),
+]
 
 KIND_COLORS = {EXTRUDE: (1.0, 0.55, 0.15), TRAVEL: (0.35, 0.65, 1.0), CUT: (1.0, 0.75, 0.2), RAPID: (1.0, 0.25, 0.25)}
 
@@ -302,5 +338,12 @@ _RAMP = np.array([[0.1, 0.2, 0.9], [0.0, 0.8, 0.9], [0.1, 0.85, 0.2], [1.0, 0.9,
 
 HIGHLIGHT_PASSES = ((False, 0.35), (True, 1.0))
 
-CAMERA_ANGLES = {"iso": (-60, 35), "top": (-90, 89.9), "bottom": (-90, -89.9), "front": (-90, 0),
-                 "back": (90, 0), "left": (180, 0), "right": (0, 0)}
+CAMERA_ANGLES = {
+    "iso": (-60, 35),
+    "top": (-90, 89.9),
+    "bottom": (-90, -89.9),
+    "front": (-90, 0),
+    "back": (90, 0),
+    "left": (180, 0),
+    "right": (0, 0),
+}

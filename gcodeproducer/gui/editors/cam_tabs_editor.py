@@ -57,14 +57,16 @@ class CAMTabsEditor(Section):
         form.addRow("Width (mm)", self.width)
         form.addRow("Height above stock bottom (mm)", self.height)
         form.addRow("Extend to material edge", self.direction)
-        self.status = QLabel("Click a side wall to place a rail to an X/Y material edge. "
-                             "Width/height/direction also set the next tab. Esc leaves placement.")
+        self.status = QLabel(
+            "Click a side wall to place a rail to an X/Y material edge. "
+            "Width/height/direction also set the next tab. Esc leaves placement."
+        )
         self.status.setWordWrap(True)
         form.addRow(self.status)
 
     @staticmethod
     def spin(value):
-        return NumberBox(.05, 10000, value, tracking=False)
+        return NumberBox(0.05, 10000, value, tracking=False)
 
     def set_setup(self, setup):
         if self.setup is setup:
@@ -76,19 +78,25 @@ class CAMTabsEditor(Section):
     def _mode(self, mode, on):
         other = self.remove if mode == "tab" else self.place
         if on:
-            other.blockSignals(True); other.setChecked(False); other.blockSignals(False)
+            other.blockSignals(True)
+            other.setChecked(False)
+            other.blockSignals(False)
         self.modeRequested.emit(mode if on else "")
 
     def end_mode(self):
         for b in (self.place, self.remove):
-            b.blockSignals(True); b.setChecked(False); b.blockSignals(False)
+            b.blockSignals(True)
+            b.setChecked(False)
+            b.blockSignals(False)
 
     def rebuild(self, selected=-1):
         self.list.blockSignals(True)
         self.list.clear()
         for i, tab in enumerate(self.setup.tabs if self.setup else []):
-            self.list.addItem(f"Tab {i+1}: {tab.width:g} × {tab.height:g} mm, {tab.direction}"
-                              + (" (off)" if not tab.enabled else ""))
+            self.list.addItem(
+                f"Tab {i + 1}: {tab.width:g} × {tab.height:g} mm, {tab.direction}"
+                + (" (off)" if not tab.enabled else "")
+            )
         self.list.setCurrentRow(selected)
         self.list.blockSignals(False)
         self.delete.setEnabled(selected >= 0)
@@ -130,11 +138,17 @@ class CAMTabsEditor(Section):
                 del self.setup.tabs[index]
                 self.rebuild()
         else:
-            tab = HoldingTab(result["triangle"], result["barycentric"], self.width.value(), self.height.value(),
-                             self.direction.currentData(), True)
+            tab = HoldingTab(
+                result["triangle"],
+                result["barycentric"],
+                self.width.value(),
+                self.height.value(),
+                self.direction.currentData(),
+                True,
+            )
             self.setup.tabs.append(tab)
-            self.rebuild(len(self.setup.tabs)-1)
-            self._selected(len(self.setup.tabs)-1)
+            self.rebuild(len(self.setup.tabs) - 1)
+            self._selected(len(self.setup.tabs) - 1)
         self.status.setText("Holding tabs saved with this model. Each enabled rail is protected in every operation.")
         self.changed.emit()
 

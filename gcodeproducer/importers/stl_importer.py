@@ -1,8 +1,10 @@
 """STLImporter — importers subsystem."""
+
 from __future__ import annotations
 import gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.workflows.workflows_constants import CAM, FDM
 from gcodeproducer.importers.importer import Importer
+
 
 class STLImporter(Importer):
     id = "stl"

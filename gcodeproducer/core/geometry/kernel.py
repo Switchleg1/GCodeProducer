@@ -6,6 +6,7 @@ miter / vertex-normal method that is robust for simple prismatic parts
 (cubes, cylinders, convex-ish shapes).  Heavily concave parts and thin walls
 may need a proper polygon-clipping library (pyclipper) later.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.geometry.mesh import Mesh
@@ -30,7 +31,7 @@ def load_stl(path: str) -> Mesh:
 def _load_binary_stl(data: bytes) -> Mesh:
     """Binary STL, read in one numpy pass (50-byte records: normal, 3 vertices, attribute)."""
     n = struct.unpack_from("<I", data, 80)[0]
-    n = min(n, (len(data) - 84) // 50)              # tolerate a wrong count / truncated file
+    n = min(n, (len(data) - 84) // 50)  # tolerate a wrong count / truncated file
     rec = np.frombuffer(data, dtype=_STL_RECORD, count=n, offset=84)
     verts = rec["v"].reshape(-1, 3).astype(np.float64)
     tris = np.arange(n * 3).reshape(n, 3)
@@ -40,6 +41,7 @@ def _load_binary_stl(data: bytes) -> Mesh:
 def _load_ascii_stl(text: str) -> Mesh:
     # every 'vertex x y z' line, parsed in one go
     import re
+
     nums = re.findall(r"^\s*vertex\s+(\S+)\s+(\S+)\s+(\S+)", text, flags=re.MULTILINE)
     verts = np.array(nums, dtype=np.float64).reshape(-1, 3) if nums else np.zeros((0, 3))
     verts = verts[: len(verts) // 3 * 3]
@@ -56,7 +58,7 @@ def _weld(verts: np.ndarray, tris: np.ndarray, tol: float = 1e-6) -> Mesh:
     out_v = np.zeros((len(uniq), 3))
     out_v[inv] = verts
     mesh = Mesh(out_v, inv[tris].astype(np.int64))
-    if signed_volume(mesh) < 0:          # inside-out file: make the normals point outward
+    if signed_volume(mesh) < 0:  # inside-out file: make the normals point outward
         mesh.triangles = mesh.triangles[:, ::-1].copy()
     return mesh
 
@@ -87,6 +89,7 @@ def slice_planes(mesh: Mesh, planes):
     if len(planes) >= SLICE_PARALLEL_MIN_PLANES and mesh.vertices.dtype == np.float64:
         from functools import partial
         from gcodeproducer.core.fdm.layer_threads import layer_map, process_pool
+
         if process_pool() is not None:
             v, t = mesh.vertices, mesh.triangles
             zt = v[:, 2][t]
@@ -117,7 +120,7 @@ def _slice_planes_serial(mesh: Mesh, planes):
     zt = v[:, 2][t]
     low, high = zt.min(axis=1), zt.max(axis=1)
     for i in range(0, len(planes), SLICE_PLANE_BATCH):
-        batch = planes[i:i+SLICE_PLANE_BATCH]
+        batch = planes[i : i + SLICE_PLANE_BATCH]
         ids = np.flatnonzero((low <= batch[-1]) & (high > batch[0]))
         lo, hi = low[ids], high[ids]
         for z in batch:
@@ -225,6 +228,7 @@ def _chain_manifold(segs, tol):
 
 def _chain_general(segs, tol: float = 1e-4) -> list:
     """Join undirected edge segments into closed polygons (any topology)."""
+
     def key(p):
         return (round(p[0] / tol), round(p[1] / tol))
 
@@ -325,6 +329,7 @@ def offset(poly: np.ndarray, delta: float) -> list:
     from shapely import BufferJoinStyle
     from shapely.geometry import Polygon
     from shapely.geometry.polygon import orient
+
     p = np.asarray(poly, float)
     if len(p) < 3:
         return []
@@ -336,7 +341,7 @@ def offset(poly: np.ndarray, delta: float) -> list:
     grown = shape.buffer(float(delta), join_style=BufferJoinStyle.mitre, mitre_limit=OFFSET_MITRE_LIMIT)
     parts = [g for g in getattr(grown, "geoms", [grown]) if g.geom_type == "Polygon" and g.area >= 1e-6]
     parts.sort(key=lambda g: -g.area)
-    return [np.asarray(orient(g, 1.).exterior.coords, float)[:-1] for g in parts]
+    return [np.asarray(orient(g, 1.0).exterior.coords, float)[:-1] for g in parts]
 
 
 def point_in_polygon(pt, poly: np.ndarray) -> bool:
@@ -352,8 +357,10 @@ def point_in_polygon(pt, poly: np.ndarray) -> bool:
 
 def hole_flags(polys: list) -> list:
     """True for every contour that is a hole (inside an odd number of other contours)."""
-    return [sum(1 for j, q in enumerate(polys) if j != i and point_in_polygon(p[0], q)) % 2 == 1
-            for i, p in enumerate(polys)]
+    return [
+        sum(1 for j, q in enumerate(polys) if j != i and point_in_polygon(p[0], q)) % 2 == 1
+        for i, p in enumerate(polys)
+    ]
 
 
 def outer_contours(polys: list) -> list:
@@ -380,11 +387,14 @@ def convex_hull(points: np.ndarray) -> np.ndarray:
     def half(seq):
         h = []
         for q in seq:
-            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (q[1] - h[-2][1])
-                                   - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0])) <= 0:
+            while (
+                len(h) >= 2
+                and ((h[-1][0] - h[-2][0]) * (q[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0])) <= 0
+            ):
                 h.pop()
             h.append(q)
         return h
+
     lower = half(pts)
     upper = half(pts[::-1])
     return np.asarray(lower[:-1] + upper[:-1], float)
@@ -422,7 +432,7 @@ def dilate_round(grid: np.ndarray, r: int) -> np.ndarray:
     a = int(round(0.4142 * r))
     b = r - a
     out = dilate(grid, a) if a else grid.copy()
-    for _ in range(b):                      # diamond = repeated 4-neighbour dilation
+    for _ in range(b):  # diamond = repeated 4-neighbour dilation
         nxt = out.copy()
         nxt[1:, :] |= out[:-1, :]
         nxt[:-1, :] |= out[1:, :]
@@ -436,8 +446,9 @@ def erode(grid: np.ndarray, r: int) -> np.ndarray:
     return ~dilate(~grid, r)
 
 
-def raster_lines(mask: RegionMask, spacing: float, horizontal: bool, offset: float = 0.0,
-                 min_length: float = 0.0, inset: float = 0.0) -> np.ndarray:
+def raster_lines(
+    mask: RegionMask, spacing: float, horizontal: bool, offset: float = 0.0, min_length: float = 0.0, inset: float = 0.0
+) -> np.ndarray:
     """Parallel lines (along X if ``horizontal`` else along Y) covering the True cells.
 
     Returns segments (n, 2, 2).  Lines are ``spacing`` apart, shifted by ``offset``.
@@ -450,8 +461,8 @@ def raster_lines(mask: RegionMask, spacing: float, horizontal: bool, offset: flo
     if not horizontal:
         g = g.T
     n_rows = g.shape[0]
-    a0 = lo[1] if horizontal else lo[0]          # coordinate across the lines
-    b0 = lo[0] if horizontal else lo[1]          # coordinate along the lines
+    a0 = lo[1] if horizontal else lo[0]  # coordinate across the lines
+    b0 = lo[0] if horizontal else lo[1]  # coordinate along the lines
     start = a0 + ((offset - a0) % spacing)
     out = []
     pos = start
@@ -507,8 +518,8 @@ def perimeter_loops(contours: list, line_width: float, count: int) -> list:
             if not got:
                 break
             loop = got[0]
-            if parent is not None and not all(point_in_polygon(pt, parent) for pt in loop[::max(1, len(loop) // 32)]):
-                break                       # thin rim: no room for another wall around the hole
+            if parent is not None and not all(point_in_polygon(pt, parent) for pt in loop[:: max(1, len(loop) // 32)]):
+                break  # thin rim: no room for another wall around the hole
             loops.append(loop)
         if loops:
             result.append(loops)

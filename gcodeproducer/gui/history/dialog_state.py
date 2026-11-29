@@ -1,4 +1,5 @@
 """Small domain adapters for modal editors; Cancel never commits their history."""
+
 import copy
 from gcodeproducer.core.libraries.libraries_constants import KINDS
 from gcodeproducer.core.libraries.profile import Profile
@@ -14,6 +15,7 @@ def settings_history(dialog):
     def restore(values):
         dialog.values = copy.deepcopy(values)
         dialog.editor.values.update({k: v for k, v in values.items() if k in dialog.editor.values})
+
     return EditHistory(dialog, capture, restore)
 
 
@@ -21,14 +23,18 @@ def pipeline_history(dialog):
     def restore(state):
         dialog.pipeline = SlicePipeline.from_dict(state)
         dialog._reload(dialog.lst.currentRow())
+
     return EditHistory(dialog, lambda: dialog.pipeline.to_dict(), restore)
 
 
 def library_history(dialog):
     def capture():
-        return ({k: [p.to_dict() for p in dialog.libset[k].all()] for k in KINDS},
-                [p.to_dict() for p in dialog._deleted], dialog.kind(),
-                dialog._current().id if dialog._current() else None)
+        return (
+            {k: [p.to_dict() for p in dialog.libset[k].all()] for k in KINDS},
+            [p.to_dict() for p in dialog._deleted],
+            dialog.kind(),
+            dialog._current().id if dialog._current() else None,
+        )
 
     def restore(state):
         libraries, deleted, kind, selected = state
@@ -43,4 +49,5 @@ def library_history(dialog):
         dialog.tabs.setCurrentIndex(KINDS.index(kind))
         dialog.tabs.blockSignals(False)
         dialog._reload(selected)
+
     return EditHistory(dialog, capture, restore)

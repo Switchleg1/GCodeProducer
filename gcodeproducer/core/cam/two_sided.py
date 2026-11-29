@@ -16,6 +16,7 @@ stock's centre therefore coincide after the turn).
 The material of Side B is planned as a full, uncut block. That is on the safe
 side: what Side A removed can only make Side B's cuts lighter, never heavier.
 """
+
 from __future__ import annotations
 import numpy as np
 
@@ -29,7 +30,7 @@ def flip_centre(mesh, stock):
         lo, hi = stock.bounds
     else:
         lo, hi = mesh.bounds
-    return (np.asarray(lo, float)+np.asarray(hi, float))/2
+    return (np.asarray(lo, float) + np.asarray(hi, float)) / 2
 
 
 def flip_mesh(mesh, stock, axis):
@@ -37,16 +38,16 @@ def flip_mesh(mesh, stock, axis):
     if axis not in FLIP_AXES:
         raise ValueError(f"Unknown flip axis '{axis}'")
     centre = flip_centre(mesh, stock)
-    sign = np.array([1., -1., -1.]) if axis == "x" else np.array([-1., 1., -1.])
-    vertices = centre + (np.asarray(mesh.vertices, float)-centre)*sign
-    return Mesh(vertices, mesh.triangles)       # a rotation: the triangles keep their winding
+    sign = np.array([1.0, -1.0, -1.0]) if axis == "x" else np.array([-1.0, 1.0, -1.0])
+    vertices = centre + (np.asarray(mesh.vertices, float) - centre) * sign
+    return Mesh(vertices, mesh.triangles)  # a rotation: the triangles keep their winding
 
 
 def flip_point(point, mesh, stock, axis):
     """A work-coordinate point of one side on the other side (the turn is its own inverse)."""
     centre = flip_centre(mesh, stock)
-    sign = np.array([1., -1., -1.]) if axis == "x" else np.array([-1., 1., -1.])
-    return centre + (np.asarray(point, float)-centre)*sign
+    sign = np.array([1.0, -1.0, -1.0]) if axis == "x" else np.array([-1.0, 1.0, -1.0])
+    return centre + (np.asarray(point, float) - centre) * sign
 
 
 def side_mesh(mesh, setup):

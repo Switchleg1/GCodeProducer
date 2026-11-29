@@ -1,4 +1,5 @@
 """Built-in starter profiles, used to seed an empty library."""
+
 from __future__ import annotations
 from copy import deepcopy
 from .libraries_constants import BUILTIN_PROFILE_SPECS, BUILTIN_FDM_PROCESSES, BUILTIN_CAM_PROCESSES
@@ -13,12 +14,22 @@ def builtin_profiles() -> list:
     return [Profile(**deepcopy(spec)) for spec in BUILTIN_PROFILE_SPECS]
 
 
-def _fdm_process(name, *, layer_height, first_layer_height=None, perimeters=2,
-                 density=20, pattern="grid", top=4, bottom=4, adhesion="skirt", brim_width=5.0):
+def _fdm_process(
+    name,
+    *,
+    layer_height,
+    first_layer_height=None,
+    perimeters=2,
+    density=20,
+    pattern="grid",
+    top=4,
+    bottom=4,
+    adhesion="skirt",
+    brim_width=5.0,
+):
     pipe = SlicePipeline.default(wf.FDM)
     pset = {
-        "fdm_slice": {"layer_height": layer_height,
-                      "first_layer_height": first_layer_height or layer_height},
+        "fdm_slice": {"layer_height": layer_height, "first_layer_height": first_layer_height or layer_height},
         "fdm_skirt_brim": {"type": adhesion, "brim_width": brim_width},
         "fdm_perimeters": {"perimeters": perimeters},
         "fdm_top_bottom": {"top_layers": top, "bottom_layers": bottom},
@@ -30,8 +41,9 @@ def _fdm_process(name, *, layer_height, first_layer_height=None, perimeters=2,
 
 
 def builtin_processes() -> list:
-    return ([_fdm_process(**spec) for spec in BUILTIN_FDM_PROCESSES]
-            + [ProcessPreset(name, wf.CAM) for name in BUILTIN_CAM_PROCESSES])
+    return [_fdm_process(**spec) for spec in BUILTIN_FDM_PROCESSES] + [
+        ProcessPreset(name, wf.CAM) for name in BUILTIN_CAM_PROCESSES
+    ]
 
 
 def seed(libset: LibrarySet, save: bool = True) -> int:

@@ -1,4 +1,5 @@
 """3D Douglas–Peucker with exact reuse between successive surface bands."""
+
 import numpy as np
 
 from .cam_constants import SURFACE_SIMPLIFY, SURFACE_REUSE_MIN_POINTS
@@ -18,29 +19,29 @@ def _simplify_mask(points, tolerance, previous=None):
     keep[[0, -1]] = True
     intervals = set() if previous is not None else None
     prior_mask, prior_intervals, changed = previous if previous is not None else (None, (), None)
-    stack = [(0, len(points)-1)]
+    stack = [(0, len(points) - 1)]
     while stack:
         first, last = stack.pop()
-        if intervals is not None and last-first >= SURFACE_REUSE_MIN_POINTS-1:
+        if intervals is not None and last - first >= SURFACE_REUSE_MIN_POINTS - 1:
             key = first, last
             intervals.add(key)
-            if key in prior_intervals and changed[last+1] == changed[first]:
-                keep[first:last+1] = prior_mask[first:last+1]
+            if key in prior_intervals and changed[last + 1] == changed[first]:
+                keep[first : last + 1] = prior_mask[first : last + 1]
                 continue
-        a, d = points[first], points[last]-points[first]
-        rel = points[first+1:last]-a
+        a, d = points[first], points[last] - points[first]
+        rel = points[first + 1 : last] - a
         length = float(d @ d)
         if length >= 1e-24:
-            t = (rel @ d/length).clip(0, 1)
-            rel -= t[:, None]*d
+            t = (rel @ d / length).clip(0, 1)
+            rel -= t[:, None] * d
         distances = np.linalg.norm(rel, axis=1)
         worst = int(distances.argmax())
         if distances[worst] > tolerance:
-            middle = first+1+worst
+            middle = first + 1 + worst
             keep[middle] = True
-            if middle-first >= 2:
+            if middle - first >= 2:
                 stack.append((first, middle))
-            if last-middle >= 2:
+            if last - middle >= 2:
                 stack.append((middle, last))
     return keep, intervals
 
@@ -67,7 +68,7 @@ class SurfaceSimplifier:
                     current.append(prior)
                     result.append(reduced)
                     continue
-                changed = np.empty(len(points)+1, dtype=np.int32)
+                changed = np.empty(len(points) + 1, dtype=np.int32)
                 changed[0] = 0
                 np.cumsum(differs, dtype=np.int32, out=changed[1:])
                 context = mask, intervals, changed

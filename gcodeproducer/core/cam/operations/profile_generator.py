@@ -1,4 +1,5 @@
 """ProfileGenerator — follow the selected edges: offset outside or inside closed ones, or run along any edge."""
+
 from __future__ import annotations
 import numpy as np
 from .operation_generator import OperationGenerator
@@ -7,18 +8,22 @@ from .operation_generator import OperationGenerator
 class ProfileGenerator(OperationGenerator):
     """Profile, with its side: outside / inside of a closed edge by the cutter radius plus stock to leave,
     or middle, on the edge itself (a slot along it, or an engraving), the only side an open edge allows."""
+
     kinds = ("profile",)
 
     def validate(self, run, selection):
         super().validate(run, selection)
         if run.op.side != "middle" and not selection.closed:
-            raise ValueError(f"{run.op.name}: an open edge can only be followed in the middle; "
-                             "choose Profile side Middle, or select closed edges")
+            raise ValueError(
+                f"{run.op.name}: an open edge can only be followed in the middle; "
+                "choose Profile side Middle, or select closed edges"
+            )
 
     def paths(self, run, selection, planning):
         import gcodeproducer.core.geometry.kernel as geometry
         from gcodeproducer.core.jobs.path import Path
         from gcodeproducer.core.cam.paths import orient_contour
+
         op, diameter = run.op, run.diameter
         if op.side == "middle":
             # The cutter's centre on the edge: closed edges as closed paths, open ones from end to end.

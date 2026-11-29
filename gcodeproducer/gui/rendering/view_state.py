@@ -1,4 +1,5 @@
 """Display options shared by the viewers + colour computation."""
+
 from __future__ import annotations
 
 from gcodeproducer.gui.rendering.rendering_constants import (
@@ -37,7 +38,7 @@ class ViewState(QObject):
         super().__init__()
         self.color_mode = "feature"
         self.hidden_features: set = set()
-        self.hidden_ops: set = set()        # CAM operations hidden in the viewer
+        self.hidden_ops: set = set()  # CAM operations hidden in the viewer
         self.show_extrude = True
         self.show_travel = False
         self.show_retracts = True

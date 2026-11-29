@@ -1,4 +1,5 @@
 """One independently placed model instance; copies can share source geometry."""
+
 from dataclasses import dataclass, field
 
 from gcodeproducer.core.fdm.model_support import ModelSupport
@@ -12,4 +13,4 @@ class PlateModel:
     placement: Placement
     blocks: list = field(default_factory=list)
     support: ModelSupport = field(default_factory=ModelSupport)
-    persistent: bool = True   # cloned instances must not overwrite file defaults
+    persistent: bool = True  # cloned instances must not overwrite file defaults

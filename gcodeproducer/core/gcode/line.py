@@ -1,4 +1,5 @@
 """GCodeLine — gcode subsystem."""
+
 from __future__ import annotations
 import re
 from gcodeproducer.core.gcode.gcode_constants import (
@@ -9,6 +10,7 @@ from gcodeproducer.core.gcode.gcode_constants import (
     DECIMALS,
     _EMPTY,
 )
+
 
 class GCodeLine:
     """A single line of G-code.
@@ -28,8 +30,21 @@ class GCodeLine:
     note     description of the modification made by a module (None = untouched)
     """
 
-    __slots__ = ("raw", "cmd", "params", "comment", "extra", "layer", "feature", "op", "engagement",
-                 "origin", "note", "dirty", "_text")
+    __slots__ = (
+        "raw",
+        "cmd",
+        "params",
+        "comment",
+        "extra",
+        "layer",
+        "feature",
+        "op",
+        "engagement",
+        "origin",
+        "note",
+        "dirty",
+        "_text",
+    )
 
     def __init__(self, raw: str = "", origin: int | None = None):
         self.raw = raw
@@ -50,10 +65,11 @@ class GCodeLine:
     # ------------------------------------------------------------------ parse
     def _parse(self, raw: str) -> None:
         from gcodeproducer.core.gcode.parsing import _normalise_cmd
+
         code = raw
         idx = raw.find(";")
         if idx >= 0:
-            self.comment = raw[idx + 1:]
+            self.comment = raw[idx + 1 :]
             code = raw[:idx]
         if "(" in code:
             parts = _PAREN_RE.findall(code)
@@ -67,14 +83,14 @@ class GCodeLine:
         if code[0] in "Nn":  # strip line number
             m = re.match(r"[Nn]\d+\s*", code)
             if m:
-                code = code[m.end():]
+                code = code[m.end() :]
         star = code.find("*")
         if star >= 0:
             code = code[:star]
         m = _WORD_RE.match(code)
         if m and m.group(1).upper() in "GMT":
             self.cmd = _normalise_cmd(m.group(1), m.group(2))
-            rest = code[m.end():]
+            rest = code[m.end() :]
             if self.cmd in TEXT_COMMANDS:
                 self.extra = rest.strip()
                 return
@@ -188,6 +204,7 @@ class GCodeLine:
     @property
     def text(self) -> str:
         from gcodeproducer.core.gcode.parsing import format_number
+
         if not self.dirty:
             return self.raw
         if self._text is None:

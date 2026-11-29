@@ -8,6 +8,7 @@ the placed mesh, so what the placement view shows is what gets sliced.
 Rotation is stored as Euler angles in degrees applied X, then Y, then Z (about
 the model's centre), i.e. ``R = Rz @ Ry @ Rx``.
 """
+
 from __future__ import annotations
 
 
@@ -44,7 +45,7 @@ def matrix_to_euler(R: np.ndarray) -> tuple:
     if abs(math.cos(ry)) > 1e-6:
         rx = math.atan2(R[2, 1], R[2, 2])
         rz = math.atan2(R[1, 0], R[0, 0])
-    else:                                    # gimbal lock
+    else:  # gimbal lock
         rx = math.atan2(-R[1, 2], R[1, 1])
         rz = 0.0
     out = []
@@ -61,7 +62,7 @@ def align_matrix(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
     b = np.asarray(dst, float) / np.linalg.norm(dst)
     v = np.cross(a, b)
     c = float(np.dot(a, b))
-    if c < -1 + 1e-9:                        # opposite: 180 deg about any perpendicular axis
+    if c < -1 + 1e-9:  # opposite: 180 deg about any perpendicular axis
         axis = np.cross(a, [1.0, 0, 0])
         if np.linalg.norm(axis) < 1e-6:
             axis = np.cross(a, [0, 1.0, 0])
@@ -83,16 +84,16 @@ def face_normals(vertices: np.ndarray, triangles: np.ndarray):
 
 @dataclass
 class Placement:
-    x: float | None = None        # bounding-box centre X on the bed (None = auto)
-    y: float | None = None        # bounding-box centre Y on the bed (None = auto)
-    rx: float = 0.0                  # rotation about X (deg)
+    x: float | None = None  # bounding-box centre X on the bed (None = auto)
+    y: float | None = None  # bounding-box centre Y on the bed (None = auto)
+    rx: float = 0.0  # rotation about X (deg)
     ry: float = 0.0
     rz: float = 0.0
-    scale: float = 100.0             # uniform scale (%)
-    drop: bool = True                # put the lowest point at height ``z`` (else keep original Z)
-    z: float = 0.0                   # anchor height: FDM bottom / CAM top (mm)
+    scale: float = 100.0  # uniform scale (%)
+    drop: bool = True  # put the lowest point at height ``z`` (else keep original Z)
+    z: float = 0.0  # anchor height: FDM bottom / CAM top (mm)
 
-    z_anchor: str = "bottom"         # CAM: top referenced to z (normally surface Z0)
+    z_anchor: str = "bottom"  # CAM: top referenced to z (normally surface Z0)
 
     def rotation(self) -> np.ndarray:
         return euler_matrix(self.rx, self.ry, self.rz)
@@ -153,7 +154,6 @@ class Placement:
         f = {"x": rot_x, "y": rot_y, "z": rot_z}[axis.lower()]
         self.set_rotation(f(math.radians(degrees)) @ self.rotation())
 
-
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -163,8 +163,9 @@ class Placement:
         return cls(**{k: v for k, v in (d or {}).items() if k in keys})
 
 
-def overhang_faces(vertices: np.ndarray, triangles: np.ndarray, angle_deg: float,
-                   bed_tol: float = 0.05, bed_z: float = 0.0) -> np.ndarray:
+def overhang_faces(
+    vertices: np.ndarray, triangles: np.ndarray, angle_deg: float, bed_tol: float = 0.05, bed_z: float = 0.0
+) -> np.ndarray:
     """Bool per triangle: faces that need support for an overhang ``angle_deg`` (from vertical).
 
     A face needs support when it points downward more steeply than the angle
@@ -180,6 +181,7 @@ def overhang_faces(vertices: np.ndarray, triangles: np.ndarray, angle_deg: float
 def bed_xy(machine, workflow: str):
     """Default model position: the bed / work-area centre (origin aware)."""
     import gcodeproducer.core.workflows as wf
+
     if machine is None:
         return None
     if wf.normalize(workflow) == wf.FDM:
@@ -194,6 +196,7 @@ def bed_xy(machine, workflow: str):
 def bed_rect(machine, workflow: str):
     """(x0, y0, x1, y1, height) of the build plate / work area."""
     import gcodeproducer.core.workflows as wf
+
     if wf.normalize(workflow) == wf.FDM:
         bx, by, h = machine.get("bed_x", 220), machine.get("bed_y", 220), machine.get("height", 250)
         if machine.get("origin_center"):
@@ -208,5 +211,11 @@ def bed_rect(machine, workflow: str):
 def fits(mesh: Mesh, rect, tol: float = 1e-3) -> bool:
     lo, hi = mesh.bounds
     x0, y0, x1, y1, h = rect
-    return (lo[0] >= x0 - tol and lo[1] >= y0 - tol and hi[0] <= x1 + tol and hi[1] <= y1 + tol
-            and lo[2] >= min(0, h) - tol and hi[2] <= max(0, h) + tol)
+    return (
+        lo[0] >= x0 - tol
+        and lo[1] >= y0 - tol
+        and hi[0] <= x1 + tol
+        and hi[1] <= y1 + tol
+        and lo[2] >= min(0, h) - tol
+        and hi[2] <= max(0, h) + tol
+    )

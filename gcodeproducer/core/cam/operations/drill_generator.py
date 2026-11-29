@@ -1,4 +1,5 @@
 """DrillGenerator — drill points from fitted circular hole rims."""
+
 from __future__ import annotations
 import numpy as np
 from .operation_generator import OperationGenerator
@@ -10,6 +11,7 @@ class DrillGenerator(OperationGenerator):
 
     def paths(self, run, selection, planning):
         from gcodeproducer.core.jobs.path import Path
+
         op, diameter = run.op, run.diameter
         paths = []
         for p in selection.loops:

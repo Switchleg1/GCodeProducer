@@ -1,4 +1,5 @@
 """GCodeTemplateEdit — editors subsystem."""
+
 from __future__ import annotations
 
 from .editors_constants import TEMPLATE_BLOCK_SNIPPETS
@@ -18,6 +19,7 @@ from PyQt6.QtWidgets import (
 )
 import gcodeproducer.core.gcode.variables as gcode_vars
 from gcodeproducer.core.gcode.templates import check, render
+
 
 class GCodeTemplateEdit(QWidget):
     changed = pyqtSignal(str)
@@ -62,7 +64,7 @@ class GCodeTemplateEdit(QWidget):
         self.problems.setStyleSheet("color:#f0a040;")
         lay.addWidget(self.problems)
 
-        self._timer = QTimer(self)                 # emit / check shortly after typing stops
+        self._timer = QTimer(self)  # emit / check shortly after typing stops
         self._timer.setSingleShot(True)
         self._timer.setInterval(250)
         self._timer.timeout.connect(self._commit)

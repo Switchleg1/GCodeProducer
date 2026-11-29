@@ -43,10 +43,13 @@ def test_libset_seeds_processes(tmp_path):
 
 def test_top_bottom_solid_present(libset, cube_stl):
     pre = libset.processes.get("0-20-mm-standard")
-    job = build_job(wf.FDM, libset.machines.get("generic-220-fdm"),
-                    material=libset["material"].get("pla"),
-                    nozzle=libset["nozzle"].get("0-4-mm"),
-                    mesh=load_mesh(cube_stl))
+    job = build_job(
+        wf.FDM,
+        libset.machines.get("generic-220-fdm"),
+        material=libset["material"].get("pla"),
+        nozzle=libset["nozzle"].get("0-4-mm"),
+        mesh=load_mesh(cube_stl),
+    )
     prog = slice_job(job, pre.slice_pipeline()).program
     feats = {}
     for ln in prog.lines:
@@ -59,10 +62,16 @@ def test_top_bottom_solid_present(libset, cube_stl):
 
 def test_infill_patterns_all_work(libset, cube_stl):
     from gcodeproducer.core.geometry.geometry_constants import PATTERNS
+
     machine = libset.machines.get("generic-220-fdm")
     for pattern, _ in PATTERNS:
-        job = build_job(wf.FDM, machine, material=libset["material"].get("pla"),
-                        nozzle=libset["nozzle"].get("0-4-mm"), mesh=load_mesh(cube_stl))
+        job = build_job(
+            wf.FDM,
+            machine,
+            material=libset["material"].get("pla"),
+            nozzle=libset["nozzle"].get("0-4-mm"),
+            mesh=load_mesh(cube_stl),
+        )
         pipe = __import__("gcodeproducer.core.pipeline", fromlist=["SlicePipeline"]).SlicePipeline.default(wf.FDM)
         for s in pipe.steps:
             if s.stage == "fdm_infill":

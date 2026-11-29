@@ -8,6 +8,7 @@ drill, pocket or profile operation to cut the holes) that share a ``group``:
 moving or resizing one moves and resizes all four so they stay a box centred
 on the stock, and they follow the stock's centre when the stock changes.
 """
+
 from __future__ import annotations
 import uuid
 import numpy as np
@@ -22,27 +23,30 @@ def stock_centre(setup):
     if stock is None or not stock.allocated:
         return None
     lo, hi = stock.bounds
-    return (np.asarray(lo[:2], float)+np.asarray(hi[:2], float))/2
+    return (np.asarray(lo[:2], float) + np.asarray(hi[:2], float)) / 2
 
 
 def next_number(shapes):
     """Number for a new set of pins: one more than the sets there are."""
-    return len({s.group for s in shapes if s.group})+1
+    return len({s.group for s in shapes if s.group}) + 1
 
 
 def make_pins(centre, corner, radius, z, number=1, group=None):
     """Four circles at the corners of the box centred on ``centre`` that reaches ``corner``."""
     centre = np.asarray(centre, float)
-    half = np.abs(np.asarray(corner, float)[:2]-centre)
+    half = np.abs(np.asarray(corner, float)[:2] - centre)
     radius = float(radius)
     if not np.all(half > 0) or not radius > 0 or not np.isfinite(np.r_[half, radius]).all():
         raise ValueError("Registration pins need a box with a width and a height, and a pin size")
     group = group or uuid.uuid4().hex
     shapes = []
     for k, sign in enumerate(PIN_CORNERS):
-        at = centre+half*np.asarray(sign, float)
-        shapes.append(ReferenceShape("circle", "center", tuple(at), (at[0]+radius, at[1]), z,
-                                     f"Pin {number}.{k+1}", group=group))
+        at = centre + half * np.asarray(sign, float)
+        shapes.append(
+            ReferenceShape(
+                "circle", "center", tuple(at), (at[0] + radius, at[1]), z, f"Pin {number}.{k + 1}", group=group
+            )
+        )
     return shapes
 
 
@@ -53,7 +57,7 @@ def members(shapes, group):
 
 def box_of(pins, centre):
     """(half width, half height, radius) of a set of pins about ``centre``."""
-    offsets = np.array([np.abs(np.asarray(s.dimensions()[0], float)-centre) for s in pins])
+    offsets = np.array([np.abs(np.asarray(s.dimensions()[0], float) - centre) for s in pins])
     return float(offsets[:, 0].mean()), float(offsets[:, 1].mean()), float(pins[0].dimensions()[1])
 
 
@@ -68,11 +72,11 @@ def sync(shapes, edited, centre):
         return
     centre = np.asarray(centre, float)
     at, radius = edited.dimensions()
-    half = np.abs(np.asarray(at, float)-centre)
+    half = np.abs(np.asarray(at, float) - centre)
     if not np.all(half > 1e-9):
         raise ValueError("A registration pin cannot sit on the stock's centre line")
     for pin, sign in zip(pins, PIN_CORNERS):
-        pin.set_geometry(center=centre+half*np.asarray(sign, float), size=float(radius), z=edited.z)
+        pin.set_geometry(center=centre + half * np.asarray(sign, float), size=float(radius), z=edited.z)
 
 
 def recentre(setup):
@@ -88,7 +92,7 @@ def recentre(setup):
         old = np.mean([s.dimensions()[0] for s in pins], axis=0)
         hx, hy, radius = box_of(pins, old)
         for pin, sign in zip(pins, PIN_CORNERS):
-            target = centre+np.array([hx, hy])*np.asarray(sign, float)
+            target = centre + np.array([hx, hy]) * np.asarray(sign, float)
             if not np.allclose(pin.dimensions()[0], target, atol=1e-9):
                 pin.set_geometry(center=target, size=radius)
                 moved = True

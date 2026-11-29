@@ -1,4 +1,5 @@
 """Sample progressive planar stock contact, independent of path generation."""
+
 from __future__ import annotations
 
 import math
@@ -22,19 +23,18 @@ def sampled_contact(points, remaining, radius, step, quad_segs):
 def indexed_contact(points, remaining, radius, step, quad_segs):
     """Like sampled_contact, with the zero-based chord index prepended."""
     if not math.isfinite(step) or step <= 0:
-        raise ValueError('contact step must be positive and finite')
+        raise ValueError("contact step must be positive and finite")
     xs, ys = zip(*points)
-    local = remaining.intersection(box(min(xs)-radius, min(ys)-radius,
-                                       max(xs)+radius, max(ys)+radius))
+    local = remaining.intersection(box(min(xs) - radius, min(ys) - radius, max(xs) + radius, max(ys) + radius))
     for index, (start, end) in enumerate(zip(points, points[1:])):
         distance = math.dist(start, end)
         if not distance:
             continue
         count = math.ceil(distance / step)
         last = start
-        for k in range(1, count+1):
+        for k in range(1, count + 1):
             t = k / count
-            pose = end if k == count else tuple(a+(b-a)*t for a, b in zip(start, end))
+            pose = end if k == count else tuple(a + (b - a) * t for a, b in zip(start, end))
             yield index, contact_angle(pose, radius, local), distance / count
             if not local.is_empty:
                 local = local.difference(LineString([last, pose]).buffer(radius, quad_segs=quad_segs))
@@ -46,7 +46,7 @@ def distance_percentile(samples, fraction):
     if not samples:
         return None
     target = sum(distance for _, distance in samples) * fraction
-    weight = 0.
+    weight = 0.0
     for angle, distance in sorted(samples):
         weight += distance
         if weight >= target:

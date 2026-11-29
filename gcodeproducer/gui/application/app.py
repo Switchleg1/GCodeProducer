@@ -1,4 +1,5 @@
 """GUI entry point."""
+
 from __future__ import annotations
 from .application_constants import THEME_COLORS, THEME_ROLES, THEME_STYLESHEET
 import sys
@@ -7,6 +8,7 @@ import sys
 def apply_theme(app) -> None:
     """Apply the application's dark Fusion theme."""
     from PyQt6.QtGui import QColor, QPalette
+
     app.setStyle("Fusion")
     palette = QPalette()
     for role, color in THEME_ROLES.items():
@@ -19,7 +21,8 @@ def apply_theme(app) -> None:
 
 def run_gui(path: str | None = None) -> int:
     import multiprocessing
-    multiprocessing.freeze_support()          # slicing runs in a spawned process (also when frozen)
+
+    multiprocessing.freeze_support()  # slicing runs in a spawned process (also when frozen)
     from PyQt6.QtGui import QSurfaceFormat
     from PyQt6.QtWidgets import QApplication
 
@@ -32,10 +35,12 @@ def run_gui(path: str | None = None) -> int:
     apply_theme(app)
 
     from gcodeproducer.gui.application.main_window import MainWindow
+
     win = MainWindow(resume_session=not path)
 
     def excepthook(etype, value, tb):
         import traceback
+
         txt = "".join(traceback.format_exception(etype, value, tb))
         sys.stderr.write(txt)
         try:
@@ -43,6 +48,7 @@ def run_gui(path: str | None = None) -> int:
             win.statusBar().showMessage(f"Error: {value}", 8000)
         except Exception:
             pass
+
     sys.excepthook = excepthook
     win.show()
     if path:

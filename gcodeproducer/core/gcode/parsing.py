@@ -3,8 +3,8 @@
 Lines keep their original text (``raw``) and are only re-generated when a
 module modifies them, so untouched lines are written back byte-for-byte.
 """
-from __future__ import annotations
 
+from __future__ import annotations
 
 
 # A G-code word: letter followed by a number (no exponent, 'E' is an axis).

@@ -1,12 +1,20 @@
 """PlaybackBar — Preview transport shared by FDM and CAM."""
+
 from __future__ import annotations
 import time
 import numpy as np
 from PyQt6.QtCore import QSignalBlocker, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 from gcodeproducer.gui.editors.widgets import small_button
-from .inspection_constants import (TRANSPORT_BUTTONS, PLAY_ICON, PAUSE_ICON, PLAY_INTERVAL_MS,
-                                   PLAY_SPEED_STEPS, PLAY_SPEED_DECADES, PLAY_SPEED_DEFAULT)
+from .inspection_constants import (
+    TRANSPORT_BUTTONS,
+    PLAY_ICON,
+    PAUSE_ICON,
+    PLAY_INTERVAL_MS,
+    PLAY_SPEED_STEPS,
+    PLAY_SPEED_DECADES,
+    PLAY_SPEED_DEFAULT,
+)
 from gcodeproducer.gui.controls import IntegerBox
 
 
@@ -18,9 +26,10 @@ class PlaybackBar(QWidget):
     status line. It knows nothing about FDM or CAM: both use the same program
     and toolpath representation.
     """
-    cursorChanged = pyqtSignal(int)          # line index
-    headChanged = pyqtSignal(object)         # interpolated XYZ, or None when seeking
-    layersChanged = pyqtSignal(int, int)     # lowest, highest visible layer
+
+    cursorChanged = pyqtSignal(int)  # line index
+    headChanged = pyqtSignal(object)  # interpolated XYZ, or None when seeking
+    layersChanged = pyqtSignal(int, int)  # lowest, highest visible layer
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -40,14 +49,14 @@ class PlaybackBar(QWidget):
         self.line_slider.setToolTip("Position in the whole program")
         self.line_slider.valueChanged.connect(lambda v: self.set_cursor(v))
         self.line_spin = IntegerBox(0, 0, prefix="line ", tracking=False)
-        self.line_spin.valueChanged.connect(lambda v: self.set_cursor(v-1))
+        self.line_spin.valueChanged.connect(lambda v: self.set_cursor(v - 1))
         self.layer_line_slider = QSlider(Qt.Orientation.Horizontal)
         self.layer_line_slider.setToolTip("Position within the top visible layer")
         self.layer_line_slider.valueChanged.connect(lambda v: self.set_cursor(v, follow=False))
         self.layer_min_spin = IntegerBox(0, 0, prefix="from ", tooltip="Lowest visible layer")
         self.layer_min_spin.valueChanged.connect(self._on_layer_min)
         self.layer_max_spin = IntegerBox(0, 0, prefix="to ", tooltip="Highest visible layer")
-        self.layer_max_spin.valueChanged.connect(lambda v: self.set_layer_max(v-1))
+        self.layer_max_spin.valueChanged.connect(lambda v: self.set_layer_max(v - 1))
         self.single_layer = QCheckBox("Single layer")
         self.single_layer.setToolTip("Show only the top visible layer")
         self.single_layer.toggled.connect(lambda _on: self._apply_layers(update_cursor=False))
@@ -55,10 +64,15 @@ class PlaybackBar(QWidget):
         self.follow_layer.setChecked(True)
         self.follow_layer.setToolTip("The top visible layer follows the line cursor while scrubbing / playing")
 
-        actions = {"start": lambda: self.set_cursor(0), "prev_layer": lambda: self.step_layer(-1),
-                   "prev_line": lambda: self.step_line(-1), "play": self.toggle_play,
-                   "next_line": lambda: self.step_line(1), "next_layer": lambda: self.step_layer(1),
-                   "end": self.show_all}
+        actions = {
+            "start": lambda: self.set_cursor(0),
+            "prev_layer": lambda: self.step_layer(-1),
+            "prev_line": lambda: self.step_line(-1),
+            "play": self.toggle_play,
+            "next_line": lambda: self.step_line(1),
+            "next_layer": lambda: self.step_layer(1),
+            "end": self.show_all,
+        }
         self.buttons = {}
         transport = QHBoxLayout()
         transport.setSpacing(2)
@@ -127,32 +141,32 @@ class PlaybackBar(QWidget):
         n = max(1, len(program.lines))
         layers = max(1, program.num_layers)
         with QSignalBlocker(self.line_slider):
-            self.line_slider.setRange(0, n-1)
-            self.line_slider.setPageStep(max(1, n//100))
+            self.line_slider.setRange(0, n - 1)
+            self.line_slider.setPageStep(max(1, n // 100))
         with QSignalBlocker(self.line_spin):
             self.line_spin.setRange(1, n)
         for spin in (self.layer_min_spin, self.layer_max_spin):
             with QSignalBlocker(spin):
                 spin.setRange(1, layers)
-        self.layer_min, self.layer_max = 0, layers-1
+        self.layer_min, self.layer_max = 0, layers - 1
         with QSignalBlocker(self.layer_min_spin):
             self.layer_min_spin.setValue(1)
         self._apply_layers(update_cursor=False)
-        self.set_cursor(n-1, follow=False)
+        self.set_cursor(n - 1, follow=False)
 
     @property
     def last_layer(self):
-        return max(0, (self.program.num_layers if self.program is not None else 1)-1)
+        return max(0, (self.program.num_layers if self.program is not None else 1) - 1)
 
     # ----------------------------------------------------------------- cursor
     def set_cursor(self, line, follow=True, *, seek=True):
         if self.program is None or not len(self.program.lines):
             return
-        line = max(0, min(len(self.program.lines)-1, int(line)))
+        line = max(0, min(len(self.program.lines) - 1, int(line)))
         if seek:
             self._distance = 0.0
             if self.tp is not None and len(self.tp.line):
-                segment = self.tp.line.searchsorted(line, side='right') - 1
+                segment = self.tp.line.searchsorted(line, side="right") - 1
                 if segment >= 0:
                     self._distance = float(self.tp.distance_ends[segment])
             self.headChanged.emit(None)
@@ -160,7 +174,7 @@ class PlaybackBar(QWidget):
         with QSignalBlocker(self.line_slider):
             self.line_slider.setValue(line)
         with QSignalBlocker(self.line_spin):
-            self.line_spin.setValue(line+1)
+            self.line_spin.setValue(line + 1)
         layer = int(self.tp.line_layer[line]) if self.tp is not None and len(self.tp.line_layer) else 0
         if follow and self.follow_layer.isChecked() and layer != self.layer_max:
             self.layer_max = max(0, min(self.last_layer, layer))
@@ -171,7 +185,7 @@ class PlaybackBar(QWidget):
     def _layer_range(self, layer):
         lo, hi = self.tp.layer_line_range(layer)
         if layer == self.last_layer:
-            hi = len(self.program.lines)-1        # the top layer includes the end G-code
+            hi = len(self.program.lines) - 1  # the top layer includes the end G-code
         return lo, max(lo, hi)
 
     def _update_layer_line_slider(self):
@@ -186,9 +200,9 @@ class PlaybackBar(QWidget):
         """Next / previous line that does something (comments and blank lines are skipped)."""
         if self.program is None:
             return
-        line = self.cursor+direction
+        line = self.cursor + direction
         lines = self.program.lines
-        while 0 < line < len(lines)-1 and lines[line].cmd is None:
+        while 0 < line < len(lines) - 1 and lines[line].cmd is None:
             line += direction
         self.set_cursor(line)
 
@@ -201,17 +215,17 @@ class PlaybackBar(QWidget):
         self._apply_layers(update_cursor=move_cursor)
 
     def step_layer(self, direction):
-        self.set_layer_max(self.layer_max+direction)
+        self.set_layer_max(self.layer_max + direction)
 
     def show_all(self):
         if self.program is None:
             return
         self.layer_max = self.last_layer
         self._apply_layers(update_cursor=False)
-        self.set_cursor(len(self.program.lines)-1, follow=False)
+        self.set_cursor(len(self.program.lines) - 1, follow=False)
 
     def _on_layer_min(self, value):
-        self.layer_min = value-1
+        self.layer_min = value - 1
         if self.layer_min > self.layer_max:
             self.layer_max = self.layer_min
         self._apply_layers(update_cursor=False)
@@ -222,10 +236,10 @@ class PlaybackBar(QWidget):
         if self.single_layer.isChecked():
             low = self.layer_max
         else:
-            low = min(self.layer_min_spin.value()-1, self.layer_max)
+            low = min(self.layer_min_spin.value() - 1, self.layer_max)
         self.layer_min = low
         with QSignalBlocker(self.layer_max_spin):
-            self.layer_max_spin.setValue(self.layer_max+1)
+            self.layer_max_spin.setValue(self.layer_max + 1)
         self.layersChanged.emit(self.layer_min, self.layer_max)
         if update_cursor and self.tp is not None and not self.timer.isActive():
             self.set_cursor(self._layer_range(self.layer_max)[1], follow=False)
@@ -237,7 +251,7 @@ class PlaybackBar(QWidget):
         return self.timer.isActive()
 
     def _on_speed(self, value):
-        self.play_speed = 10 ** (value/PLAY_SPEED_STEPS*PLAY_SPEED_DECADES)
+        self.play_speed = 10 ** (value / PLAY_SPEED_STEPS * PLAY_SPEED_DECADES)
         self.speed_lbl.setText(f"{self.play_speed:,.0f} mm/s")
 
     def toggle_play(self):
@@ -246,8 +260,8 @@ class PlaybackBar(QWidget):
             return
         if self.program is None or not len(self.program.lines):
             return
-        if self.cursor >= len(self.program.lines)-1:
-            self.set_cursor(0)                     # replay from the start
+        if self.cursor >= len(self.program.lines) - 1:
+            self.set_cursor(0)  # replay from the start
             self._distance = 0.0
         self._play_t = time.perf_counter()
         self.timer.start()
@@ -261,26 +275,26 @@ class PlaybackBar(QWidget):
         """Move the cursor by ``seconds`` of playback; returns False when the end is reached."""
         if self.program is None or not self.program.lines:
             return False
-        self._distance += max(0., seconds)*self.play_speed
+        self._distance += max(0.0, seconds) * self.play_speed
         ends = self.tp.distance_ends if self.tp is not None else ()
         if not len(ends) or self._distance >= ends[-1]:
-            self.set_cursor(len(self.program.lines)-1)
+            self.set_cursor(len(self.program.lines) - 1)
             return False
-        segment = int(np.searchsorted(ends, self._distance, side='right'))
+        segment = int(np.searchsorted(ends, self._distance, side="right"))
         # Show complete lines only. Non-motion lines don't consume playback time.
-        line = max(0, int(self.tp.line[segment])-1)
+        line = max(0, int(self.tp.line[segment]) - 1)
         if line != self.cursor:
             self.set_cursor(line, seek=False)
-        start = ends[segment-1] if segment else 0.
-        t = (self._distance-start)/(ends[segment]-start)
+        start = ends[segment - 1] if segment else 0.0
+        t = (self._distance - start) / (ends[segment] - start)
         a, b = self.tp.p0[segment], self.tp.p1[segment]
-        self.headChanged.emit(a + t*(b-a))
+        self.headChanged.emit(a + t * (b - a))
         return True
 
     def _tick(self):
         if self.program is None:
             return self.stop_play()
         now = time.perf_counter()
-        elapsed, self._play_t = now-self._play_t, now
+        elapsed, self._play_t = now - self._play_t, now
         if not self.advance(elapsed):
             self.stop_play()

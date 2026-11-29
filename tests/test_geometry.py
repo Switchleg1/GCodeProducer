@@ -8,7 +8,7 @@ def test_load_and_bounds(cube_stl):
     lo, hi = m.bounds
     assert np.allclose(lo, [0, 0, 0])
     assert np.allclose(hi, [20, 20, 20])
-    assert len(m.vertices) == 8          # welded
+    assert len(m.vertices) == 8  # welded
 
 
 def test_slice_square(cube_stl):
@@ -32,4 +32,4 @@ def test_perimeter_loops(cube_stl):
     c = geometry.slice_z(m, 10.0)
     loops = geometry.perimeter_loops(c, 0.45, 3)
     assert len(loops) == 1
-    assert len(loops[0]) == 3            # three nested walls
+    assert len(loops[0]) == 3  # three nested walls

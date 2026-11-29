@@ -1,8 +1,6 @@
 """One planned move of a wavefront pocket."""
+
 from typing import NamedTuple
-
-
-
 
 
 class Stroke(NamedTuple):

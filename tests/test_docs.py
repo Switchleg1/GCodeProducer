@@ -1,4 +1,5 @@
 """Keep the offline manual navigable and schema-derived references current."""
+
 from pathlib import Path
 import importlib
 import inspect
@@ -37,7 +38,8 @@ def anchors(path):
 def test_generated_documentation_matches_code():
     for name, expected in render_documents().items():
         assert (DOCS / "reference" / name).read_text(encoding="utf-8") == expected, (
-            f"Run python tools/generate_reference.py: {name} is stale")
+            f"Run python tools/generate_reference.py: {name} is stale"
+        )
 
 
 def test_local_documentation_links_and_anchors():
@@ -86,6 +88,7 @@ def test_documentation_images_are_centralized_and_indexed():
 def test_feature_reference_coverage_and_lightweight_readme():
     from gcodeproducer import stages as builtins
     from gcodeproducer.stages.base import SliceStage
+
     discovered = set()
     for info in pkgutil.walk_packages(builtins.__path__, prefix="gcodeproducer.stages."):
         module = importlib.import_module(info.name)

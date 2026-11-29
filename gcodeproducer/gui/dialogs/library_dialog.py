@@ -1,4 +1,5 @@
 """Library editor: machines, materials, nozzles and tools (each its own library)."""
+
 from __future__ import annotations
 
 from gcodeproducer.gui.dialogs.dialogs_constants import _HINT
@@ -55,8 +56,12 @@ class LibraryDialog(QDialog):
         self.lst.currentRowChanged.connect(self._select)
         ll.addWidget(self.lst, 1)
         row = QHBoxLayout()
-        for text, fn in (("New\u2026", self._new), ("Duplicate", self._dup), ("Rename\u2026", self._rename),
-                         ("Delete", self._del)):
+        for text, fn in (
+            ("New\u2026", self._new),
+            ("Duplicate", self._dup),
+            ("Rename\u2026", self._rename),
+            ("Delete", self._del),
+        ):
             b = QPushButton(text)
             b.clicked.connect(fn)
             row.addWidget(b)
@@ -76,6 +81,7 @@ class LibraryDialog(QDialog):
         self.tabs.setCurrentIndex(KINDS.index(kind) if kind in KINDS else 0)
         self._reload(profile_id)
         from gcodeproducer.gui.history.dialog_state import library_history
+
         self.history = library_history(self)
 
     def kind(self) -> str:
@@ -103,7 +109,7 @@ class LibraryDialog(QDialog):
         if self.lst.count():
             self.lst.setCurrentRow(row)
             self.lst.blockSignals(False)
-            self._select(row)       # create once, after the complete list is ready
+            self._select(row)  # create once, after the complete list is ready
         else:
             self.lst.blockSignals(False)
             self.editor_area.setWidget(QLabel("  No profiles yet \u2014 click New\u2026"))
@@ -115,60 +121,73 @@ class LibraryDialog(QDialog):
         return self.libset[self.kind()].get(it.data(Qt.ItemDataRole.UserRole))
 
     def _select(self, _row):
-        self._commit_editor()   # still bound to the previous profile, not the new list row
+        self._commit_editor()  # still bound to the previous profile, not the new list row
         previous = self.editor_area.widget()
         if isinstance(previous, ParamEditor):
             previous.changed.disconnect()  # late focus-out signals must not overwrite the replacement form
         p = self._current()
         if p is None:
             return
-        ctx = {"workflow": p.workflow}   # template boxes offer this workflow's variables
-        if p.kind == "machine":       # allowed_* multiselects list the consumable libraries
+        ctx = {"workflow": p.workflow}  # template boxes offer this workflow's variables
+        if p.kind == "machine":  # allowed_* multiselects list the consumable libraries
             for k in ("material", "nozzle", "tool"):
                 ctx[k] = [q.id for q in self.libset[k].all()]
         params = schema(p.kind, p.workflow)
         if p.kind == "tool":
             from gcodeproducer.core.cam.cam_constants import MATERIALS
+
             parent = self.parent()
             setup = getattr(getattr(parent, "cam_editor", None), "setup", None)
             active = setup.stock.category if setup is not None and getattr(parent, "workflow", None) == wf.CAM else None
             labels = {m[0]: m[1] for m in MATERIALS}
             if active in labels:
-                prefix = active+"_"
-                params = [replace(q, group=q.group+" — active CAM material")
-                          if q.group.startswith("Cut data:") and q.name.startswith(prefix) else q for q in params]
-                self.hint.setText(_HINT["tool"] + f" Active CAM material: {labels[active]}. Its table is marked; "
-                                  "materials stay in softest-to-hardest order. Auto depth uses the stock's machining category.")
+                prefix = active + "_"
+                params = [
+                    replace(q, group=q.group + " — active CAM material")
+                    if q.group.startswith("Cut data:") and q.name.startswith(prefix)
+                    else q
+                    for q in params
+                ]
+                self.hint.setText(
+                    _HINT["tool"] + f" Active CAM material: {labels[active]}. Its table is marked; "
+                    "materials stay in softest-to-hardest order. Auto depth uses the stock's machining category."
+                )
             else:
-                self.hint.setText(_HINT["tool"] + " Cutting tables are per material. Auto depth uses the category "
-                                  "selected in CAM Material / stock, not always the first table.")
+                self.hint.setText(
+                    _HINT["tool"] + " Cutting tables are per material. Auto depth uses the category "
+                    "selected in CAM Material / stock, not always the first table."
+                )
         editor = ParamEditor(params, p.resolved(), context=ctx)
-        if p.kind == 'material':
+        if p.kind == "material":
+
             def show_bridge_fields(values):
-                for setting in ('speed', 'cooling'):
-                    modifier = values[f'bridge_{setting}_mode'] == 'modifier'
-                    editor.set_field_visible(f'bridge_{setting}', not modifier)
-                    editor.set_field_visible(f'bridge_{setting}_modifier', modifier)
+                for setting in ("speed", "cooling"):
+                    modifier = values[f"bridge_{setting}_mode"] == "modifier"
+                    editor.set_field_visible(f"bridge_{setting}", not modifier)
+                    editor.set_field_visible(f"bridge_{setting}_modifier", modifier)
 
             show_bridge_fields(editor.values)
             editor.changed.connect(show_bridge_fields)
-        if p.kind in ('material', 'tool'):
+        if p.kind in ("material", "tool"):
             # Values the active machine will not use as entered (temperatures, spindle speed, feeds).
-            machine = getattr(self.parent(), '_machine', lambda: None)()
+            machine = getattr(self.parent(), "_machine", lambda: None)()
 
             def show_overrides(values, kind=p.kind, machine=machine):
-                if kind == 'material':
+                if kind == "material":
                     from gcodeproducer.core.fdm.value_overrides import material_overrides
+
                     editor.set_warnings(material_overrides(values, machine))
                 else:
                     from gcodeproducer.core.cam.value_overrides import tool_overrides
+
                     editor.set_warnings(tool_overrides(values, machine))
 
             show_overrides(editor.values)
             editor.changed.connect(show_overrides)
-        if p.kind == 'machine' and 'auto_tool_change' in editor.values:
+        if p.kind == "machine" and "auto_tool_change" in editor.values:
+
             def show_changer_fields(values):
-                editor.set_field_visible('max_tool_number', bool(values['auto_tool_change']))
+                editor.set_field_visible("max_tool_number", bool(values["auto_tool_change"]))
 
             show_changer_fields(editor.values)
             editor.changed.connect(show_changer_fields)
@@ -187,8 +206,11 @@ class LibraryDialog(QDialog):
             workflow = wf.ALL[labels.index(sel)]
         name, ok = QInputDialog.getText(self, f"New {kind}", "Name:")
         if ok and name.strip():
-            p = self._unique(Profile(kind, name.strip(), workflow=workflow,
-                                     values={"auto_cutting_data": True} if kind == "tool" else {}))
+            p = self._unique(
+                Profile(
+                    kind, name.strip(), workflow=workflow, values={"auto_cutting_data": True} if kind == "tool" else {}
+                )
+            )
             self.libset[kind].add(p)
             self._reload(p.id)
 
@@ -210,7 +232,7 @@ class LibraryDialog(QDialog):
             return
         name, ok = QInputDialog.getText(self, "Rename", "Name:", text=p.name)
         if ok and name.strip():
-            p.name = name.strip()          # id (file name) stays, so machine references keep working
+            p.name = name.strip()  # id (file name) stays, so machine references keep working
             self._reload(p.id)
 
     def _del(self):

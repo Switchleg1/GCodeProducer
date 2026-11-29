@@ -1,13 +1,16 @@
 """_TriMesh — rendering subsystem."""
+
 from __future__ import annotations
 import numpy as np
 from OpenGL import GL
+
 
 class _TriMesh:
     """VAO with position(3) + normal(3) + colour(4)."""
 
     def __init__(self):
         import ctypes
+
         self.vao = GL.glGenVertexArrays(1)
         self.vbos = list(np.atleast_1d(GL.glGenBuffers(3)))
         self.count = 0
@@ -24,8 +27,7 @@ class _TriMesh:
         for vbo, arr in zip(self.vbos, (pos, normal, color)):
             arr = np.ascontiguousarray(arr, np.float32)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
-            GL.glBufferData(GL.GL_ARRAY_BUFFER, max(arr.nbytes, 16), arr if arr.nbytes else None,
-                            GL.GL_DYNAMIC_DRAW)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, max(arr.nbytes, 16), arr if arr.nbytes else None, GL.GL_DYNAMIC_DRAW)
 
     def upload_color(self, color):
         arr = np.ascontiguousarray(color, np.float32)

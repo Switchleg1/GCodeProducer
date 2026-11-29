@@ -52,7 +52,14 @@ extend-exclude = ["plugins", "examples"]
 select = ["E", "F", "W", "B", "UP", "SIM", "PLC0415"]
 ignore = [
     "E741",     # short names (l, I) are the maths' own
+    "E731",     # a one-line lambda bound to a name reads fine in geometry code and tests
+    "SIM102",   # nested ifs often carry separate comments
+    "SIM105",   # try/except/pass is as clear as contextlib.suppress
     "SIM108",   # a ternary is not always clearer
+    "SIM115",
+    "B007",     # an unused loop variable in an unpacking is not an error
+    "B008",     # Qt overrides take a default-constructed QModelIndex
+    "B023",     # closures defined and called within the same loop iteration
     "B905",     # zip() of equal-length sequences built together
 ]
 

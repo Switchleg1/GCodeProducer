@@ -14,6 +14,7 @@ A slice stage declares which workflows it belongs to, and a pipeline for a
 given workflow only ever runs stages that target it, so FDM operations such as
 retraction or infill can never leak into a machining job (and vice versa).
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.workflows.incompatible_workflow_error import IncompatibleWorkflowError

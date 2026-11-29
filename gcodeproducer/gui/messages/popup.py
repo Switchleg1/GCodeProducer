@@ -1,11 +1,13 @@
 """Messages panel (warnings/errors history) and pop-ups with "Don't show this again"."""
+
 from __future__ import annotations
 
 from PyQt6.QtWidgets import QCheckBox, QMessageBox
 
 
-def show_message(parent, prefs: dict, key: str, level: str, title: str, text: str,
-                 question: bool = False, default_no: bool = False) -> bool:
+def show_message(
+    parent, prefs: dict, key: str, level: str, title: str, text: str, question: bool = False, default_no: bool = False
+) -> bool:
     """Pop-up with "Don't show this again". Returns True for OK/Yes (and when disabled).
 
     Disabled messages are not shown; a disabled *question* permits the action as
@@ -16,7 +18,11 @@ def show_message(parent, prefs: dict, key: str, level: str, title: str, text: st
     if not messages.get(key, True):
         return True
     box = QMessageBox(parent)
-    box.setIcon({"error": QMessageBox.Icon.Critical, "warning": QMessageBox.Icon.Warning}.get(level, QMessageBox.Icon.Information))
+    box.setIcon(
+        {"error": QMessageBox.Icon.Critical, "warning": QMessageBox.Icon.Warning}.get(
+            level, QMessageBox.Icon.Information
+        )
+    )
     box.setWindowTitle(title)
     box.setText(text)
     if question:

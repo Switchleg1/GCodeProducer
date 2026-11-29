@@ -1,4 +1,5 @@
 """Shared runtime constants and declarative tables."""
+
 from __future__ import annotations
 from gcodeproducer.core.runtime.compute import (
     run_slice,

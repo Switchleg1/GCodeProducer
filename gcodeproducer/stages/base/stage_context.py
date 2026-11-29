@@ -1,10 +1,11 @@
 """StageContext — base subsystem."""
+
 from __future__ import annotations
 from collections.abc import Callable
 
+
 class StageContext:
-    def __init__(self, log: Callable[[str], None] | None = None,
-                 progress: Callable[[float], None] | None = None):
+    def __init__(self, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None):
         self._log = log
         self._progress = progress
         self.cancelled = False

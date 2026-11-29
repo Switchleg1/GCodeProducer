@@ -1,4 +1,5 @@
 """Declarative parameter definitions shared by the CLI and the GUI."""
+
 from __future__ import annotations
 
 from gcodeproducer.core.parameters.param import Param

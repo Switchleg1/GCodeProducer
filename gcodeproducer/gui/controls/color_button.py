@@ -1,4 +1,5 @@
 """ColorButton — a button showing a colour, which opens the colour picker when pressed."""
+
 from __future__ import annotations
 
 from PyQt6.QtCore import pyqtSignal

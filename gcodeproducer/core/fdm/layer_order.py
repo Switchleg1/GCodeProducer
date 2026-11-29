@@ -20,14 +20,19 @@ Closed loops are entered where the emitter will start them: at the point
 closest to the seam target (``xy``), at their first point (``origin``), or
 at the point closest to the head (``nearest``).
 """
+
 from __future__ import annotations
 
 import numpy as np
 import shapely
 
-from gcodeproducer.core.fdm.fdm_constants import (LAYER_ORDER_FILL_FEATURES, LAYER_ORDER_LOOP_SAMPLES,
-                                                   LAYER_ORDER_RELOCATE_MIN, LAYER_ORDER_RELOCATE_PASSES,
-                                                   WALL_FEATURES)
+from gcodeproducer.core.fdm.fdm_constants import (
+    LAYER_ORDER_FILL_FEATURES,
+    LAYER_ORDER_LOOP_SAMPLES,
+    LAYER_ORDER_RELOCATE_MIN,
+    LAYER_ORDER_RELOCATE_PASSES,
+    WALL_FEATURES,
+)
 from gcodeproducer.core.fdm.fill_runs import build_runs, run_entries
 from gcodeproducer.core.fdm.path_order import closed_loop
 
@@ -51,7 +56,7 @@ def _nearest_first(paths, head, seam, target):
     if len(paths) <= 1:
         if paths:
             pts, _ = _entries(paths[0], seam, target)
-            head = _exit(paths[0], int(np.argmin(((pts - head)**2).sum(1))), pts, head)
+            head = _exit(paths[0], int(np.argmin(((pts - head) ** 2).sum(1))), pts, head)
         return list(paths), head
     points, owner, reverse = [], [], []
     for i, path in enumerate(paths):
@@ -68,11 +73,11 @@ def _nearest_first(paths, head, seam, target):
     out = []
     head = np.asarray(head, float)
     for _ in range(len(paths)):
-        d = ((points - head)**2).sum(axis=1)
+        d = ((points - head) ** 2).sum(axis=1)
         d[~alive] = np.inf
         k = int(d.argmin())
         i = int(owner[k])
-        alive[first_entry[i]:last_entry[i]] = False
+        alive[first_entry[i] : last_entry[i]] = False
         path = paths[i]
         out.append(path)
         if path.closed:
@@ -118,7 +123,7 @@ def _order_fill(fill, head, seam, target):
     order = []
     branches = ()
     while alive.any():
-        d = ((points - head)**2).sum(axis=1)
+        d = ((points - head) ** 2).sum(axis=1)
         d[~alive] = np.inf
         options = [r for r in branches if not done[r]]
         if len(options) >= 2:
@@ -156,7 +161,7 @@ def _relocate(order, points, exits, owner, start):
         seq = np.asarray(order)
         prev_exit = np.vstack((start[None], exits[seq[:-1]]))
         hop = np.hypot(*(points[seq] - prev_exit).T)
-        nxt_hop = np.r_[hop[1:], 0.]
+        nxt_hop = np.r_[hop[1:], 0.0]
         for p in np.argsort(-(hop + nxt_hop)).tolist():
             if len(order) < 3:
                 break
@@ -170,16 +175,18 @@ def _relocate(order, points, exits, owner, start):
             if nxt is not None:
                 gain += np.hypot(*(nxt - exits[k])) - np.hypot(*(nxt - prev_e))
             rest = np.delete(seq, p)
-            slot_prev = np.vstack((start[None], exits[rest]))                 # gap q sits after rest[q-1]
+            slot_prev = np.vstack((start[None], exits[rest]))  # gap q sits after rest[q-1]
             slot_next = np.vstack((points[rest], np.full((1, 2), np.nan)))
             base = np.hypot(*(slot_next - slot_prev).T)
-            base = np.where(np.isnan(base), 0., base)
+            base = np.where(np.isnan(base), 0.0, base)
             cand = rows[int(owner[k])]
             e_in = points[cand]
             e_out = exits[cand]
-            cost = (np.hypot(*(slot_prev[:, None, :] - e_in[None]).transpose(2, 0, 1))
-                    + np.nan_to_num(np.hypot(*(e_out[None] - slot_next[:, None, :]).transpose(2, 0, 1)))
-                    - base[:, None])
+            cost = (
+                np.hypot(*(slot_prev[:, None, :] - e_in[None]).transpose(2, 0, 1))
+                + np.nan_to_num(np.hypot(*(e_out[None] - slot_next[:, None, :]).transpose(2, 0, 1)))
+                - base[:, None]
+            )
             q, r = np.unravel_index(int(np.argmin(cost)), cost.shape)
             if cost[q, r] < gain - LAYER_ORDER_RELOCATE_MIN:
                 order = rest.tolist()
@@ -226,7 +233,7 @@ def _print_walls(walls, head, seam, target):
     Outer walls with no inner walls join the same nearest-first walk.
     """
     groups = _wall_groups(walls)
-    items, owner = [], []                  # inner walls, and outer walls of groups without any
+    items, owner = [], []  # inner walls, and outer walls of groups without any
     for g, group in enumerate(groups):
         inner = [p for p in group if p.feature != "outer_perimeter"]
         for p in inner or [p for p in group if p.feature == "outer_perimeter"]:
@@ -250,11 +257,11 @@ def _print_walls(walls, head, seam, target):
     last_row = np.r_[first_row[1:], len(rows)]
     alive = np.ones(len(points), bool)
     for _ in range(len(items)):
-        d = ((points - head)**2).sum(axis=1)
+        d = ((points - head) ** 2).sum(axis=1)
         d[~alive] = np.inf
         k = int(d.argmin())
         i = int(rows[k])
-        alive[first_row[i]:last_row[i]] = False
+        alive[first_row[i] : last_row[i]] = False
         path = items[i]
         out.append(path)
         if path.closed:
@@ -266,8 +273,9 @@ def _print_walls(walls, head, seam, target):
         if g >= 0:
             remaining[g] -= 1
             if remaining[g] == 0:
-                ordered, head = _nearest_first([p for p in groups[g] if p.feature == "outer_perimeter"],
-                                               head, seam, target)
+                ordered, head = _nearest_first(
+                    [p for p in groups[g] if p.feature == "outer_perimeter"], head, seam, target
+                )
                 out.extend(ordered)
     return out, head
 
@@ -284,12 +292,12 @@ def _island_of(paths, islands):
     missing = np.flatnonzero(owner < 0)
     if len(missing):
         # paths starting just outside an island (rounding) still belong to the nearest one
-        src, dst = tree.query_nearest(reps[missing], all_matches=False, max_distance=1.)
+        src, dst = tree.query_nearest(reps[missing], all_matches=False, max_distance=1.0)
         owner[missing[src]] = dst
     return owner
 
 
-def order_layer(paths, head, islands, seam="nearest", target=(0., 0.), mixed_fill=True):
+def order_layer(paths, head, islands, seam="nearest", target=(0.0, 0.0), mixed_fill=True):
     """Paths of one layer in travel-saving order (see module docstring).
 
     ``islands`` are the layer's part polygons; ``mixed_fill`` False keeps the
@@ -298,7 +306,7 @@ def order_layer(paths, head, islands, seam="nearest", target=(0., 0.), mixed_fil
     target = np.asarray(target, float)
     part = [p.feature in WALL_FEATURES or p.feature in LAYER_ORDER_FILL_FEATURES for p in paths]
     owner = _island_of([p for p, inside in zip(paths, part) if inside], islands)
-    out = [p for p, inside in zip(paths, part) if not inside]       # skirt, brim, support...
+    out = [p for p, inside in zip(paths, part) if not inside]  # skirt, brim, support...
     if out:
         last = out[-1]
         pts = np.asarray(last.points, float)
@@ -309,9 +317,11 @@ def order_layer(paths, head, islands, seam="nearest", target=(0., 0.), mixed_fil
     pending = list(members)
     head = np.asarray(head, float)
     while pending:
+
         def distance(isl):
             pts = np.concatenate([_entries(p, seam, target)[0] for p in members[isl]])
-            return float(((pts - head)**2).sum(1).min())
+            return float(((pts - head) ** 2).sum(1).min())
+
         isl = min(pending, key=distance)
         pending.remove(isl)
         group = members[isl]

@@ -1,10 +1,12 @@
 """Param — parameters subsystem."""
+
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 from collections.abc import Sequence
 from gcodeproducer.core.parameters.parameters_constants import AUTO, ALL_ITEMS, NUMBER_CASTS
 from .type_conversion import coerce_bool
+
 
 @dataclass
 class Param:
@@ -26,6 +28,7 @@ class Param:
     group: GUI group box title
     row / row_label: params sharing a ``row`` key are laid out on one line
     """
+
     name: str
     type: str = "float"
     default: Any = None
@@ -41,10 +44,10 @@ class Param:
     group: str = "General"
     row: str | None = None
     row_label: str | None = None
-    hint: float | None = None   # GUI: value offered when 'auto' is switched off
+    hint: float | None = None  # GUI: value offered when 'auto' is switched off
     choices_from: str | None = None
     links: dict | None = None
-    hidden: bool = False           # GUI: not shown in the generated form (set elsewhere in the UI)
+    hidden: bool = False  # GUI: not shown in the generated form (set elsewhere in the UI)
 
     def __post_init__(self):
         if not self.label:

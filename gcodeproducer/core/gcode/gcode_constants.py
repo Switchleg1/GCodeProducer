@@ -1,4 +1,5 @@
 """Shared gcode constants and declarative tables."""
+
 from __future__ import annotations
 import re
 import ast
@@ -8,38 +9,38 @@ from gcodeproducer.core.gcode.template_variable import Var
 from gcodeproducer import __version__
 
 FEATURE_TABLE = [
-    ("outer_perimeter",   "Outer perimeter",      (1.00, 0.50, 0.10)),
-    ("middle_perimeter",  "Middle perimeter",     (1.00, 0.72, 0.25)),
-    ("inner_perimeter",   "Inner perimeter",      (1.00, 0.88, 0.35)),
-    ("overhang_perimeter", "Overhang perimeter",  (0.15, 0.30, 1.00)),
-    ("infill",            "Infill (sparse)",      (0.78, 0.22, 0.22)),
-    ("dense_infill",      "Dense infill",         (0.85, 0.40, 0.40)),
-    ("solid_infill",      "Solid infill",         (0.60, 0.25, 0.85)),
-    ("top_infill",        "Top solid infill",     (0.95, 0.30, 0.50)),
-    ("bridge",            "Bridge",               (0.30, 0.60, 1.00)),
-    ("gap_fill",          "Gap fill",             (0.95, 0.95, 0.95)),
-    ("skirt",             "Skirt / brim",         (0.00, 0.80, 0.60)),
-    ("support",           "Support",              (0.45, 0.85, 0.25)),
-    ("support_interface", "Support interface",    (0.20, 0.60, 0.30)),
-    ("raft",              "Raft",                 (0.50, 0.50, 0.80)),
-    ("prime_tower",       "Prime tower / wipe",   (0.70, 0.70, 0.30)),
-    ("shield",            "Ooze shield",          (0.55, 0.55, 0.45)),
-    ("ironing",           "Ironing",              (0.90, 0.60, 0.90)),
-    ("custom",            "Custom / start-end",   (0.50, 0.50, 0.50)),
+    ("outer_perimeter", "Outer perimeter", (1.00, 0.50, 0.10)),
+    ("middle_perimeter", "Middle perimeter", (1.00, 0.72, 0.25)),
+    ("inner_perimeter", "Inner perimeter", (1.00, 0.88, 0.35)),
+    ("overhang_perimeter", "Overhang perimeter", (0.15, 0.30, 1.00)),
+    ("infill", "Infill (sparse)", (0.78, 0.22, 0.22)),
+    ("dense_infill", "Dense infill", (0.85, 0.40, 0.40)),
+    ("solid_infill", "Solid infill", (0.60, 0.25, 0.85)),
+    ("top_infill", "Top solid infill", (0.95, 0.30, 0.50)),
+    ("bridge", "Bridge", (0.30, 0.60, 1.00)),
+    ("gap_fill", "Gap fill", (0.95, 0.95, 0.95)),
+    ("skirt", "Skirt / brim", (0.00, 0.80, 0.60)),
+    ("support", "Support", (0.45, 0.85, 0.25)),
+    ("support_interface", "Support interface", (0.20, 0.60, 0.30)),
+    ("raft", "Raft", (0.50, 0.50, 0.80)),
+    ("prime_tower", "Prime tower / wipe", (0.70, 0.70, 0.30)),
+    ("shield", "Ooze shield", (0.55, 0.55, 0.45)),
+    ("ironing", "Ironing", (0.90, 0.60, 0.90)),
+    ("custom", "Custom / start-end", (0.50, 0.50, 0.50)),
     # ---- CAM (machining)
-    ("rapid",             "Rapid",                (1.00, 0.30, 0.30)),
-    ("plunge",            "Plunge",               (0.95, 0.25, 0.95)),
-    ("retract",           "Retract (feed up)",    (0.60, 0.60, 1.00)),
-    ("lead_in",           "Lead-in (ramp / helix / arc)", (0.15, 0.90, 0.95)),
-    ("lead_out",          "Lead-out",             (0.20, 0.55, 1.00)),
-    ("slot",              "Slot",    (1.00, 0.55, 0.00)),
-    ("high_engagement",   "High engagement",     (1.00, 0.20, 0.10)),
-    ("cut",               "Cut",                  (0.30, 0.85, 0.35)),
-    ("hsm",               "HSM",                  (0.20, 0.65, 1.00)),
-    ("air",               "Air cut",              (0.55, 0.55, 0.55)),
-    ("conflict",          "Conflict (wrong hand / uncertain)", (1.00, 0.95, 0.10)),
-    ("collision",         "Collision (material contact)", (1.00, 0.00, 1.00)),
-    ("unknown",           "Unknown",              (0.65, 0.65, 0.65)),
+    ("rapid", "Rapid", (1.00, 0.30, 0.30)),
+    ("plunge", "Plunge", (0.95, 0.25, 0.95)),
+    ("retract", "Retract (feed up)", (0.60, 0.60, 1.00)),
+    ("lead_in", "Lead-in (ramp / helix / arc)", (0.15, 0.90, 0.95)),
+    ("lead_out", "Lead-out", (0.20, 0.55, 1.00)),
+    ("slot", "Slot", (1.00, 0.55, 0.00)),
+    ("high_engagement", "High engagement", (1.00, 0.20, 0.10)),
+    ("cut", "Cut", (0.30, 0.85, 0.35)),
+    ("hsm", "HSM", (0.20, 0.65, 1.00)),
+    ("air", "Air cut", (0.55, 0.55, 0.55)),
+    ("conflict", "Conflict (wrong hand / uncertain)", (1.00, 0.95, 0.10)),
+    ("collision", "Collision (material contact)", (1.00, 0.00, 1.00)),
+    ("unknown", "Unknown", (0.65, 0.65, 0.65)),
 ]
 
 FEATURE_IDS = [f[0] for f in FEATURE_TABLE]
@@ -48,14 +49,28 @@ FEATURE_LABELS = {f[0]: f[1] for f in FEATURE_TABLE}
 
 _FEATURE_COLORS = {f[0]: f[2] for f in FEATURE_TABLE}
 
-CAM_FEATURES = ["rapid", "plunge", "retract", "lead_in", "lead_out", "slot", "high_engagement", "cut", "hsm", "air",
-                "conflict", "collision"]
+CAM_FEATURES = [
+    "rapid",
+    "plunge",
+    "retract",
+    "lead_in",
+    "lead_out",
+    "slot",
+    "high_engagement",
+    "cut",
+    "hsm",
+    "air",
+    "conflict",
+    "collision",
+]
 
 CAM_CUT_FEATURES = {"cut", "slot", "high_engagement", "hsm", "air", "conflict"}
 
-FEATURE_TOOLTIPS = {"hsm": "HSM: low horizontal (radial) engagement, below the machine HSM threshold",
-                    "conflict": "Cut segments the planner could not keep on the requested climb/conventional hand",
-                    "collision": "Moves the stock checks flagged: rapid/spindle-off/unexpected contact, below-bottom or deep entry"}
+FEATURE_TOOLTIPS = {
+    "hsm": "HSM: low horizontal (radial) engagement, below the machine HSM threshold",
+    "conflict": "Cut segments the planner could not keep on the requested climb/conventional hand",
+    "collision": "Moves the stock checks flagged: rapid/spindle-off/unexpected contact, below-bottom or deep entry",
+}
 
 PRINT_FEATURES = [f for f in FEATURE_IDS if f not in ("custom", "unknown") and f not in CAM_FEATURES]
 
@@ -75,15 +90,28 @@ _EMPTY: dict = {}
 
 _TAG = re.compile(r"\{\{|\}\}|\{([^{}]*)\}")
 
-_BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
-        ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
+_BIN = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
 
-_CMP = {ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt, ast.LtE: operator.le,
-        ast.Gt: operator.gt, ast.GtE: operator.ge}
+_CMP = {
+    ast.Eq: operator.eq,
+    ast.NotEq: operator.ne,
+    ast.Lt: operator.lt,
+    ast.LtE: operator.le,
+    ast.Gt: operator.gt,
+    ast.GtE: operator.ge,
+}
 
 _FUNCS = {"round": round, "int": int, "float": float, "min": min, "max": max, "abs": abs, "str": str}
 
-TEMPLATE_FDM, TEMPLATE_CAM, TEMPLATE_BOTH = (wf.FDM,), (wf.CAM,), (wf.FDM,wf.CAM)
+TEMPLATE_FDM, TEMPLATE_CAM, TEMPLATE_BOTH = (wf.FDM,), (wf.CAM,), (wf.FDM, wf.CAM)
 
 VARIABLES = [
     # ---- general
@@ -111,7 +139,9 @@ VARIABLES = [
     Var("nozzle_temp_first", "Temperatures", "First-layer nozzle temperature (\u00b0C)", 210.0, TEMPLATE_FDM),
     Var("bed_temp", "Temperatures", "Bed temperature (\u00b0C)", 60.0, TEMPLATE_FDM),
     Var("bed_temp_first", "Temperatures", "First-layer bed temperature (\u00b0C)", 60.0, TEMPLATE_FDM),
-    Var("chamber_temp", "Temperatures", "Chamber temperature (\u00b0C); 0 = none / no heated chamber", 0.0, TEMPLATE_FDM),
+    Var(
+        "chamber_temp", "Temperatures", "Chamber temperature (\u00b0C); 0 = none / no heated chamber", 0.0, TEMPLATE_FDM
+    ),
     # ---- tool / nozzle / material
     Var("tool", "Tool", "Tool / extruder number (T)", 0),
     Var("nozzle", "Tool", "Nozzle profile name", "0.4 mm", TEMPLATE_FDM),
@@ -130,8 +160,8 @@ VARIABLES = [
     Var("spindle_rpm", "Tool", "Selected spindle speed (rpm)", 18000.0, TEMPLATE_CAM),
     Var("machining_material", "Stock", "Machining category (not FDM filament)", "non_iron_metal", TEMPLATE_CAM),
     Var("sfm", "Tool", "Configured tool/material SFM ceiling (ft/min)", 200.0, TEMPLATE_CAM),
-    Var("chip_load", "Tool", "Configured tool/material chip load (mm/tooth)", .025, TEMPLATE_CAM),
-    Var("axial_depth", "Layers", "Resolved maximum depth per pass (mm)", .75, TEMPLATE_CAM),
+    Var("chip_load", "Tool", "Configured tool/material chip load (mm/tooth)", 0.025, TEMPLATE_CAM),
+    Var("axial_depth", "Layers", "Resolved maximum depth per pass (mm)", 0.75, TEMPLATE_CAM),
     Var("feed", "Tool", "Cutting feed (mm/min)", 1000.0, TEMPLATE_CAM),
     Var("plunge_feed", "Tool", "Plunge feed (mm/min)", 300.0, TEMPLATE_CAM),
     # ---- CAM blank
@@ -145,8 +175,13 @@ VARIABLES = [
     # ---- layers
     Var("layer_height", "Layers", "Layer height (mm)", 0.2, TEMPLATE_FDM),
     Var("first_layer_height", "Layers", "First layer height (mm)", 0.2, TEMPLATE_FDM),
-    Var("current_layer_height", "Layers", "Height of the current layer (mm); the first layer at the start",
-        0.2, TEMPLATE_FDM),
+    Var(
+        "current_layer_height",
+        "Layers",
+        "Height of the current layer (mm); the first layer at the start",
+        0.2,
+        TEMPLATE_FDM,
+    ),
     Var("layer", "Layers", "Current layer number (1-based); 1 at the start, last layer at the end", 1),
     Var("layer_z", "Layers", "Z of the current layer (mm)", 0.2),
     Var("layer_count", "Layers", "Number of layers / depth passes", 100),
@@ -216,8 +251,12 @@ SOLID_KINDS = (EXTRUDE, CUT)
 
 # Firmware motion assumed by the time estimate when the program does not say
 # (``feed`` in mm/min for moves before any F word).
-MOTION_DEFAULTS = {"print_acceleration": 1500., "travel_acceleration": 0., "junction_deviation": .013,
-                   "feed": 1500.}
-MOTION_COMMENT = "MOTION"                # ";MOTION key=value ..." header written by the FDM output
+MOTION_DEFAULTS = {
+    "print_acceleration": 1500.0,
+    "travel_acceleration": 0.0,
+    "junction_deviation": 0.013,
+    "feed": 1500.0,
+}
+MOTION_COMMENT = "MOTION"  # ";MOTION key=value ..." header written by the FDM output
 MOTION_KEYS = ("print_acceleration", "travel_acceleration", "junction_deviation")
-MOTION_HEADER_LINES = 200               # how far to look for the ;MOTION header
+MOTION_HEADER_LINES = 200  # how far to look for the ;MOTION header

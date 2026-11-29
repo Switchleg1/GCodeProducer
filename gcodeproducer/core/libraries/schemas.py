@@ -24,6 +24,7 @@ a given machine runs every material / tool at its own rates.
 Each kind has a declarative :class:`~gcodeproducer.core.parameters.param.Param` schema,
 which is shared by the GUI forms and CLI options.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.libraries.libraries_constants import (
@@ -57,6 +58,7 @@ def slugify(name: str) -> str:
 
 def default_root() -> Path:
     import os
+
     env = os.environ.get("GCODEPRODUCER_LIBRARY")
     if env:
         return Path(env)

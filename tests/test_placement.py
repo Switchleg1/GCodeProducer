@@ -26,13 +26,13 @@ def test_position_and_drop(cube):
 def test_auto_xy_and_keep(cube):
     lo, hi = Placement().apply(cube, auto_xy=(110, 110)).bounds
     assert np.allclose((lo + hi)[:2] / 2, [110, 110])
-    lo, hi = Placement().apply(cube).bounds                 # no auto: keep original XY
+    lo, hi = Placement().apply(cube).bounds  # no auto: keep original XY
     assert np.allclose((lo + hi)[:2] / 2, [10, 10])
 
 
 def test_rotation_and_scale(cube):
     lo, hi = Placement(rz=45).apply(cube).bounds
-    assert hi[0] - lo[0] == pytest.approx(20 * 2 ** 0.5, abs=1e-6)
+    assert hi[0] - lo[0] == pytest.approx(20 * 2**0.5, abs=1e-6)
     lo, hi = Placement(scale=50).apply(cube).bounds
     assert np.allclose(hi - lo, 10)
 
@@ -46,7 +46,7 @@ def test_lay_flat(cube):
 
 def test_place_on_face_and_rotate_by(cube):
     p = Placement()
-    p.place_on_face([1, 0, 0])          # the +X face goes down onto the bed
+    p.place_on_face([1, 0, 0])  # the +X face goes down onto the bed
     assert np.allclose(p.rotation() @ [1, 0, 0], [0, 0, -1])
     p2 = Placement()
     p2.rotate_by("x", 90)
@@ -56,7 +56,7 @@ def test_place_on_face_and_rotate_by(cube):
 
 def test_overhangs(tmp_path, cube):
     t = geometry.load_stl(write_boxes(tmp_path / "t.stl", [(10, 10, 0, 20, 20, 15), (0, 0, 15, 30, 30, 18)]))
-    assert overhang_faces(t.vertices, t.triangles, 50).sum() == 2    # plate underside; the foot is on the bed
+    assert overhang_faces(t.vertices, t.triangles, 50).sum() == 2  # plate underside; the foot is on the bed
     assert overhang_faces(cube.vertices, cube.triangles, 50).sum() == 0
     # a cube tilted 20 deg rests on an edge: its old bottom (20 deg from down) needs support...
     m = Placement(rx=20).apply(cube)
@@ -75,6 +75,7 @@ def test_fits(cube):
 
 def test_bed_rect_origin_center(libset):
     from gcodeproducer.core.libraries.profile import Profile
+
     m = Profile("machine", "delta", workflow="fdm", values={"bed_x": 200, "bed_y": 200, "origin_center": True})
     assert bed_rect(m, "fdm")[:4] == (-100, -100, 100, 100)
 

@@ -4,6 +4,7 @@ They run in worker processes (see :mod:`layer_threads`), so they take all
 their settings as arguments and return plain data instead of changing the
 job: the stage applies the results in layer order.
 """
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -23,8 +24,9 @@ from gcodeproducer.core.fdm.wall_regions import region_rings, slice_region, wall
 def wall_task(cfg, contours):
     """Wall beads of one layer: ``(levels of (points, widths, closed), innermost centre rings)``."""
     if cfg["variable"]:
-        return variable_wall_levels(slice_region(contours), cfg["width"], cfg["count"], cfg["min_width"],
-                                    cfg["max_width"])
+        return variable_wall_levels(
+            slice_region(contours), cfg["width"], cfg["count"], cfg["min_width"], cfg["max_width"]
+        )
     levels, inner = wall_levels(contours, cfg["width"], cfg["count"])
     return [[(loop, None, True) for loop in level] for level in levels], inner
 
@@ -41,12 +43,13 @@ def infill_task(cfg, layer):
     min_length = cfg["min_length"]
     segs_all = []
     if cfg["density"] > 0:
-        block = layer.solid_mask            # RegionMask of solid cells, or None
+        block = layer.solid_mask  # RegionMask of solid cells, or None
         # scan the inset region itself: no line can then run along a wall
         inner = list(region_rings(slice_region(layer.contours).buffer(-cfg["inset"])))
-        for phi, period, off in infill_gen.pattern_families(cfg["pattern"], layer.index, layer.z,
-                                                            cfg["spacing"], cfg["angle"]):
-            s = infill_gen.scan_fill(inner, phi, period, off, 0., min_length)
+        for phi, period, off in infill_gen.pattern_families(
+            cfg["pattern"], layer.index, layer.z, cfg["spacing"], cfg["angle"]
+        ):
+            s = infill_gen.scan_fill(inner, phi, period, off, 0.0, min_length)
             if block is not None and len(s):
                 s = infill_gen.split_by_raster(s, block, min_length)
             s = exclude_bridges(s, layer.bridge_region, min_length)
@@ -55,15 +58,23 @@ def infill_task(cfg, layer):
     segs = np.concatenate(segs_all) if segs_all else np.zeros((0, 2, 2))
     solid, beads = None, []
     if cfg["gap_width"] > 0 or cfg["island_area"] > 0:
-        segs, solid, beads = gap_fill_layer(layer, segs, cfg["wall_width"], cfg["width"], cfg["gap_width"],
-                                            (cfg["min_width"], cfg["max_width"]), cfg["gap_overlap"],
-                                            min_length, cfg["island_area"])
+        segs, solid, beads = gap_fill_layer(
+            layer,
+            segs,
+            cfg["wall_width"],
+            cfg["width"],
+            cfg["gap_width"],
+            (cfg["min_width"], cfg["max_width"]),
+            cfg["gap_overlap"],
+            min_length,
+            cfg["island_area"],
+        )
     if len(segs) and cfg["connect"]:
         segs = infill_gen.order_segments(segs, start=(0.0, 0.0))
     return segs, solid, beads
 
 
-def gap_fill_layer(layer, segs, wall_lw, lw, gap_width, bead_range, overlap, min_length, island_area=0.):
+def gap_fill_layer(layer, segs, wall_lw, lw, gap_width, bead_range, overlap, min_length, island_area=0.0):
     """Gap-fill / small-island beads, the fill segments outside them and the trimmed solid lines.
 
     Returns ``(segs, solid paths or None, [(feature, bead), ...])``; reads the layer but does
@@ -88,8 +99,11 @@ def gap_fill_layer(layer, segs, wall_lw, lw, gap_width, bead_range, overlap, min
     trimmed = None
     solid = [p for p in layer.paths if p.feature in GAP_CLIPPED_FEATURES and len(p.points) == 2]
     if solid:
-        trimmed = [replace(path, points=part) for path in solid
-                   for part in clip_segments(np.asarray([path.points], float), clip, min_length)]
+        trimmed = [
+            replace(path, points=part)
+            for path in solid
+            for part in clip_segments(np.asarray([path.points], float), clip, min_length)
+        ]
     beads = [("gap_fill", b) for b in gap_beads(gaps, area, lw, *bead_range, overlap)]
     beads += [("solid_infill", b) for b in gap_beads(islands, area, lw, *bead_range, overlap)]
     return clip_segments(segs, clip, min_length), trimmed, beads
@@ -105,8 +119,14 @@ def top_bottom_task(cfg, task):
     lw = cfg["width"]
     bridges, region = [], None
     if task.supported is not None:
-        segments, region = bridge_fill(slice_region(task.contours), slice_region(task.supported), lw,
-                                       cfg["growth"], cfg["bridge_min"], task.support_material)
+        segments, region = bridge_fill(
+            slice_region(task.contours),
+            slice_region(task.supported),
+            lw,
+            cfg["growth"],
+            cfg["bridge_min"],
+            task.support_material,
+        )
         bridges = list(infill_gen.order_segments(np.asarray(segments)))
     top = _solid_lines(task, task.top, region, cfg)
     bottom = _solid_lines(task, task.bottom, region, cfg)
@@ -124,9 +144,8 @@ def _solid_lines(task, cell_grid, bridge_region, cfg):
     # scan the inset region itself: no line can then run along a wall
     inner = list(region_rings(slice_region(task.contours).buffer(-cfg["inset"])))
     out = []
-    for phi, period, off in infill_gen.pattern_families(cfg["pattern"], task.index, task.z, cfg["width"],
-                                                        cfg["angle"]):
-        segs = infill_gen.scan_fill(inner, phi, period, off, 0., min_length)
+    for phi, period, off in infill_gen.pattern_families(cfg["pattern"], task.index, task.z, cfg["width"], cfg["angle"]):
+        segs = infill_gen.scan_fill(inner, phi, period, off, 0.0, min_length)
         if not len(segs):
             continue
         segs = infill_gen.split_by_raster(segs, block, min_length)

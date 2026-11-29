@@ -1,4 +1,5 @@
 """Orbit camera (Z up) shared between viewers."""
+
 from __future__ import annotations
 from .rendering_constants import CAMERA_ANGLES
 import math
@@ -53,8 +54,8 @@ class Camera(QObject):
         super().__init__()
         self.target = np.array([100.0, 100.0, 0.0])
         self.distance = 300.0
-        self.yaw = -60.0      # degrees around Z
-        self.pitch = 35.0     # degrees above XY plane
+        self.yaw = -60.0  # degrees around Z
+        self.pitch = 35.0  # degrees above XY plane
         self.fov = 40.0
         self.ortho = False
 
@@ -95,7 +96,7 @@ class Camera(QObject):
         self.changed.emit()
 
     def zoom(self, steps: float) -> None:
-        self.distance = max(0.5, min(1e5, self.distance * (0.85 ** steps)))
+        self.distance = max(0.5, min(1e5, self.distance * (0.85**steps)))
         self.changed.emit()
 
     def fit(self, lo, hi) -> None:

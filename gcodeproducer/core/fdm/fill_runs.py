@@ -10,6 +10,7 @@ fork in the road around a hole) the runs on either side are separate, and the
 layer order takes the shorter branch first so the way back to the longer one
 is short and nothing is left behind to collect later.
 """
+
 from __future__ import annotations
 
 import math
@@ -17,14 +18,18 @@ from collections import defaultdict
 
 import numpy as np
 
-from gcodeproducer.core.fdm.fdm_constants import (FILL_RUN_ANGLE_DECIMALS, FILL_RUN_GAP_FACTOR,
-                                                   FILL_RUN_MAX_SPACING, FILL_RUN_OVERLAP)
+from gcodeproducer.core.fdm.fdm_constants import (
+    FILL_RUN_ANGLE_DECIMALS,
+    FILL_RUN_GAP_FACTOR,
+    FILL_RUN_MAX_SPACING,
+    FILL_RUN_OVERLAP,
+)
 
 
 def _family_key(path):
     a, b = np.asarray(path.points, float)[[0, -1], :2]
-    angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180.
-    return path.feature, round(angle, FILL_RUN_ANGLE_DECIMALS) % 180.
+    angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180.0
+    return path.feature, round(angle, FILL_RUN_ANGLE_DECIMALS) % 180.0
 
 
 def build_runs(paths):
@@ -45,7 +50,7 @@ def build_runs(paths):
     for (_, angle), members in families.items():
         found = _family_runs(members, math.radians(angle))
         if found is None:
-            singles.extend(members)        # sparse: crossing families interleave better line by line
+            singles.extend(members)  # sparse: crossing families interleave better line by line
         else:
             runs.extend(found)
     owner = {}
@@ -65,14 +70,14 @@ def _family_runs(members, angle):
     u = ends.mean(axis=1) @ normal
     v = np.sort(ends @ direction, axis=1)
     order = np.argsort(u, kind="stable")
-    levels = []                           # (u, [segment indices]) per scan line
+    levels = []  # (u, [segment indices]) per scan line
     for i in order.tolist():
         if levels and abs(u[i] - levels[-1][0]) < 1e-6:
             levels[-1][1].append(i)
         else:
             levels.append((u[i], [i]))
     gaps = np.diff([lv[0] for lv in levels])
-    spacing = float(np.median(gaps)) if len(gaps) else 0.
+    spacing = float(np.median(gaps)) if len(gaps) else 0.0
     if spacing > FILL_RUN_MAX_SPACING:
         return None
     forward = defaultdict(list)
@@ -97,10 +102,14 @@ def _family_runs(members, angle):
                 break
             chain.append(j)
             used.add(j)
-        runs.append({"paths": [members[k] for k in chain],
-                     "_next": [members[k] for k in forward[chain[-1]]],
-                     "_prev": [members[k] for k in backward[chain[0]]],
-                     "length": float(sum(v[k, 1] - v[k, 0] for k in chain))})
+        runs.append(
+            {
+                "paths": [members[k] for k in chain],
+                "_next": [members[k] for k in forward[chain[-1]]],
+                "_prev": [members[k] for k in backward[chain[0]]],
+                "length": float(sum(v[k, 1] - v[k, 0] for k in chain)),
+            }
+        )
     return runs
 
 
@@ -115,6 +124,6 @@ def run_entries(run):
             head = start
             for path in seq:
                 a, b = np.asarray(path.points, float)[[0, -1], :2]
-                head = b if ((a - head)**2).sum() <= ((b - head)**2).sum() else a
+                head = b if ((a - head) ** 2).sum() <= ((b - head) ** 2).sum() else a
             out.append((start, head, seq, forward))
     return out

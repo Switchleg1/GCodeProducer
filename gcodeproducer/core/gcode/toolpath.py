@@ -1,4 +1,5 @@
 """Tool path geometry built from a program (used by the viewer and statistics)."""
+
 from __future__ import annotations
 
 from gcodeproducer.core.gcode.gcode_constants import SOLID_KINDS, EPS_E
@@ -15,25 +16,25 @@ from .gcode_constants import EXTRUDE, TRAVEL, CUT, RAPID, RETRACT, UNRETRACT
 
 @dataclass
 class Toolpath:
-    p0: np.ndarray            # (N,3) float32 segment start
-    p1: np.ndarray            # (N,3) float32 segment end
-    line: np.ndarray          # (N,) int32 program line index
-    layer: np.ndarray         # (N,) int32
-    feature: np.ndarray       # (N,) int16 index into feature_names
-    kind: np.ndarray          # (N,) int8
-    feed: np.ndarray          # (N,) float32 mm/min
+    p0: np.ndarray  # (N,3) float32 segment start
+    p1: np.ndarray  # (N,3) float32 segment end
+    line: np.ndarray  # (N,) int32 program line index
+    layer: np.ndarray  # (N,) int32
+    feature: np.ndarray  # (N,) int16 index into feature_names
+    kind: np.ndarray  # (N,) int8
+    feed: np.ndarray  # (N,) float32 mm/min
     feature_names: list
-    ev_pos: np.ndarray        # (M,3) retract / unretract positions
-    ev_line: np.ndarray       # (M,)
+    ev_pos: np.ndarray  # (M,3) retract / unretract positions
+    ev_line: np.ndarray  # (M,)
     ev_layer: np.ndarray
     ev_kind: np.ndarray
-    line_pos: np.ndarray      # (L,3) tool position after each line
-    line_layer: np.ndarray    # (L,)
+    line_pos: np.ndarray  # (L,3) tool position after each line
+    line_layer: np.ndarray  # (L,)
     line_changed: np.ndarray  # (L,) bool
     machine: str = FDM
-    op: np.ndarray = None           # (N,) int16 index into op_names
+    op: np.ndarray = None  # (N,) int16 index into op_names
     op_names: list = field(default_factory=list)
-    engagement: np.ndarray = None   # (N,) float32 CAM radial engagement (nan = n/a)
+    engagement: np.ndarray = None  # (N,) float32 CAM radial engagement (nan = n/a)
     stats: dict = field(default_factory=dict)
     distance_ends: np.ndarray = None  # cumulative XYZ distance at each segment end (mm)
 
@@ -100,8 +101,8 @@ def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolp
     lines = program.lines
     fff = program.machine == FDM
     fnames: dict = {}
-    seg = []        # tuples: x0,y0,z0,x1,y1,z1,line,layer,feat,kind,feed
-    ev = []         # x,y,z,line,layer,kind
+    seg = []  # tuples: x0,y0,z0,x1,y1,z1,line,layer,feat,kind,feed
+    ev = []  # x,y,z,line,layer,kind
     X, Y, Z = sim.x, sim.y, sim.z
     PX, PY, PZ = sim.px, sim.py, sim.pz
     DE, F, MOVED, MOT = sim.de, sim.feed, sim.moved, sim.motion
@@ -187,6 +188,7 @@ def compute_stats(tp: Toolpath, program: GCodeProgram, length=None, sim: SimResu
     if program.machine == FDM:
         # FDM: acceleration, cornering and extruder-only moves (see time_estimate)
         from gcodeproducer.core.gcode.time_estimate import estimate_time
+
         t = estimate_time(program, sim or simulate(program))
     lo, hi = tp.bounds()
     return {

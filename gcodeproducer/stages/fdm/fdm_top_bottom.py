@@ -6,6 +6,7 @@ layers below; otherwise it is a solid surface and gets 100 % fill.  Detection
 uses shared-grid :class:`RegionMask` rasters, so it works on real geometry, not
 just the first/last N layers.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMTOPBOTTOM_PARAMS
@@ -33,12 +34,12 @@ class FDMTopBottom(SliceStage):
     def run(self, job, params, ctx):
         top_n = params["top_layers"]
         bot_n = params["bottom_layers"]
-        bridge_min = job.mat('bridge_min_area', 0.)
-        material = job.material.name if job.material is not None else 'no material selected'
+        bridge_min = job.mat("bridge_min_area", 0.0)
+        material = job.material.name if job.material is not None else "no material selected"
         if bridge_min > 0:
-            ctx.log(f'  Bridging: {material}, minimum unsupported area {bridge_min:g} mm²')
+            ctx.log(f"  Bridging: {material}, minimum unsupported area {bridge_min:g} mm²")
         else:
-            ctx.log(f'  Bridging: off for {material} (minimum unsupported area is 0 mm²)')
+            ctx.log(f"  Bridging: off for {material} (minimum unsupported area is 0 mm²)")
         if top_n <= 0 and bot_n <= 0 and not bridge_min:
             return "top/bottom shells off"
         if job.mesh is None or not job.layers:
@@ -68,10 +69,18 @@ class FDMTopBottom(SliceStage):
             return acc if acc is not None else np.ones_like(empty)
 
         inset = lw * 0.5 * (1.0 - params["overlap"] / 100.0)
-        growth = job.mat('bridge_growth', .8) if bridge_min else 0.
-        support_gap = job.settings.get('bridge_support_gap_layers', 0)
-        cfg = {"width": lw, "inset": inset, "growth": growth, "bridge_min": bridge_min, "base": base,
-               "pattern": params["pattern"], "angle": params["angle"], "min_length": params["min_length"]}
+        growth = job.mat("bridge_growth", 0.8) if bridge_min else 0.0
+        support_gap = job.settings.get("bridge_support_gap_layers", 0)
+        cfg = {
+            "width": lw,
+            "inset": inset,
+            "growth": growth,
+            "bridge_min": bridge_min,
+            "base": base,
+            "pattern": params["pattern"],
+            "angle": params["angle"],
+            "min_length": params["min_length"],
+        }
         # the masks need every layer; the bridges and solid lines of a layer need only these
         tasks = []
         for i, layer in enumerate(job.layers):
@@ -79,29 +88,42 @@ class FDMTopBottom(SliceStage):
             above = stack_and(range(i + 1, i + 1 + top_n)) if top_n > 0 else np.ones_like(g)
             below = stack_and(range(i - bot_n, i)) if bot_n > 0 else np.ones_like(g)
             top_solid = g & ~above
-            bottom_solid = g & ~below & above       # avoid double-classifying
+            bottom_solid = g & ~below & above  # avoid double-classifying
             layer.solid_mask = base.like(top_solid | bottom_solid)
             supported = support_material = None
             if bridge_min and i > 0 and layer.contours:
-                supported = job.layers[i-1].outline
-                regions = [previous.support_region for previous in job.layers[max(0, i-support_gap-1):i]
-                           if previous.support_region is not None]
+                supported = job.layers[i - 1].outline
+                regions = [
+                    previous.support_region
+                    for previous in job.layers[max(0, i - support_gap - 1) : i]
+                    if previous.support_region is not None
+                ]
                 support_material = union_all(regions) if regions else None
-            tasks.append(SimpleNamespace(index=layer.index, z=layer.z, contours=layer.contours, supported=supported,
-                                         support_material=support_material, top=top_solid, bottom=bottom_solid))
+            tasks.append(
+                SimpleNamespace(
+                    index=layer.index,
+                    z=layer.z,
+                    contours=layer.contours,
+                    supported=supported,
+                    support_material=support_material,
+                    top=top_solid,
+                    bottom=bottom_solid,
+                )
+            )
         total = bridge_count = 0
         for i, (layer, (bridges, region, top, bottom)) in enumerate(
-                zip(job.layers, layer_map(partial(top_bottom_task, cfg), tasks))):
+            zip(job.layers, layer_map(partial(top_bottom_task, cfg), tasks))
+        ):
             layer.bridge_region = region
             for segment in bridges:
-                layer.paths.append(Path('bridge', segment, width=lw))
+                layer.paths.append(Path("bridge", segment, width=lw))
             for feature, segs in (("top_infill", top), ("solid_infill", bottom)):
                 for p0, p1 in segs:
                     layer.paths.append(Path(feature, np.array([p0, p1]), closed=False, width=lw))
             bridge_count += len(bridges)
             total += len(top) + len(bottom)
             ctx.progress((i + 1) / nL)
-        detail = f', {bridge_count} bridge lines' if bridge_min else ''
+        detail = f", {bridge_count} bridge lines" if bridge_min else ""
         return f"{total} solid surface lines (top {top_n}, bottom {bot_n}){detail}"
 
 

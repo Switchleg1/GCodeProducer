@@ -1,8 +1,10 @@
 """GCodeModel — inspection subsystem."""
+
 from __future__ import annotations
 from PyQt6.QtCore import QAbstractListModel, QModelIndex, Qt
 from PyQt6.QtGui import QBrush, QColor
 from gcodeproducer.core.gcode.program import GCodeProgram
+
 
 class GCodeModel(QAbstractListModel):
     def __init__(self, parent=None):

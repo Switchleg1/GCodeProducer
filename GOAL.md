@@ -37,10 +37,10 @@ each commit that touches code paths; no function over 200 lines anywhere in
 
 ## Medium
 
-- [ ] **7. Re-export modules.** The package stops importing through them;
+- [x] **7. Re-export modules.** The package stops importing through them;
   those kept get `__all__`; those only tests use are deleted and the tests
   repointed. Update AGENTS.md's rule to say for whom facades are kept.
-- [ ] **8. One code style.** Format the whole package once, in its own commit.
+- [x] **8. One code style.** Format the whole package once, in its own commit.
 - [ ] **9. Types for data that crosses boundaries.** Dataclasses for the
   compute result, a material output and the wavefront report.
 - [ ] **10. Function-local imports.** Move to module level; fix the cycles

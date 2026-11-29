@@ -7,7 +7,7 @@ def test_profile_resolve_defaults():
     p = Profile("nozzle", "0.4", values={"diameter": 0.4})
     r = p.resolved()
     assert r["diameter"] == 0.4
-    assert r["line_width"] == 0.45          # default kept
+    assert r["line_width"] == 0.45  # default kept
 
 
 def test_machine_allows(libset):

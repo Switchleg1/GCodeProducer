@@ -13,6 +13,7 @@ Everything works on per-layer boolean rasters on one shared grid
 * :func:`blocks_from_columns` / :func:`generate_blocks` - turn automatic support
   into editable blocks (one box per support island)
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.fdm.support_block import SupportBlock
@@ -41,10 +42,10 @@ def support_polys(layer, fill_holes: float = 0.0) -> list:
     polys = [np.asarray(c, float) for c in (layer.outline or layer.contours) if len(c) >= 3]
     if fill_holes <= 0 or len(polys) < 2:
         return polys
-    inside = [[j for j, q in enumerate(polys) if j != i and geometry.point_in_polygon(p[0], q)]
-              for i, p in enumerate(polys)]
-    drop = {i for i, p in enumerate(polys)
-            if len(inside[i]) % 2 == 1 and abs(geometry.area(p)) <= fill_holes}
+    inside = [
+        [j for j, q in enumerate(polys) if j != i and geometry.point_in_polygon(p[0], q)] for i, p in enumerate(polys)
+    ]
+    drop = {i for i, p in enumerate(polys) if len(inside[i]) % 2 == 1 and abs(geometry.area(p)) <= fill_holes}
     if not drop:
         return polys
     # also drop anything nested inside a filled hole (it lies in solid area now)
@@ -80,7 +81,7 @@ def overhangs(masks, layers, res: float, angle_deg: float, min_area: float) -> l
     for i in range(1, len(masks)):
         reach = max(1, int(round(layers[i].height * tan_a / res)))
         o = masks[i] & ~geometry.dilate(masks[i - 1], reach)
-        o = geometry.dilate(geometry.erode(o, 1), 1)          # drop raster noise
+        o = geometry.dilate(geometry.erode(o, 1), 1)  # drop raster noise
         if o.sum() < min_cells:
             o[:] = False
         over.append(o)
@@ -118,8 +119,17 @@ def _bottom_gap(s, masks, i, bottom_gap, xy=0):
     return s
 
 
-def auto_columns(masks, over, res: float, xy_distance: float, gap: int, everywhere: bool,
-                 edge_margin: float = 0.0, line_width: float = 0.45, bottom_gap: int = 1) -> list:
+def auto_columns(
+    masks,
+    over,
+    res: float,
+    xy_distance: float,
+    gap: int,
+    everywhere: bool,
+    edge_margin: float = 0.0,
+    line_width: float = 0.45,
+    bottom_gap: int = 1,
+) -> list:
     """Columns grown down from the overhangs.  ``edge_margin`` (mm) widens the
     support past the overhang's edges so its perimeters sit fully on support."""
     n = len(masks)
@@ -134,12 +144,12 @@ def auto_columns(masks, over, res: float, xy_distance: float, gap: int, everywhe
         j = i + 1 + gap
         if j < n:
             acc |= over[j]
-        acc &= ~masks[i]                     # a column stops where it meets the model
+        acc &= ~masks[i]  # a column stops where it meets the model
         s = acc & ~geometry.dilate(masks[i], xy)
         if everywhere:
-            s = _bottom_gap(s, masks, i, bottom_gap, xy)    # gap on top of the model
+            s = _bottom_gap(s, masks, i, bottom_gap, xy)  # gap on top of the model
         else:
-            s &= ~below_any[i]               # build plate only: nothing of the model underneath
+            s &= ~below_any[i]  # build plate only: nothing of the model underneath
         if grow and s.any():
             s = _with_margin(s, acc, grow, masks, i, xy, gap)
             if everywhere:
@@ -165,9 +175,19 @@ def block_cells(base: geometry.RegionMask, blocks, z: float) -> np.ndarray:
     return g
 
 
-def block_columns(masks, layers, base, blocks, xy_distance: float, gap: int,
-                  edge_margin: float = 0.0, line_width: float = 0.45, bottom_gap: int = 1,
-                  *, source_masks=None) -> list:
+def block_columns(
+    masks,
+    layers,
+    base,
+    blocks,
+    xy_distance: float,
+    gap: int,
+    edge_margin: float = 0.0,
+    line_width: float = 0.45,
+    bottom_gap: int = 1,
+    *,
+    source_masks=None,
+) -> list:
     """Support inside the block volumes wherever there is model above (with a Z gap).
 
     ``edge_margin`` (mm) widens that support past the model's edges (also into
@@ -191,8 +211,7 @@ def block_columns(masks, layers, base, blocks, xy_distance: float, gap: int,
     return sup
 
 
-def block_at(mesh, x: float, y: float, z: float, size: float, facing_down: bool = False,
-             eps: float = 1e-3):
+def block_at(mesh, x: float, y: float, z: float, size: float, facing_down: bool = False, eps: float = 1e-3):
     """Pick-and-place: a ``size`` x ``size`` block filling the vertical gap at (x, y).
 
     * clicked on the bed or on a face pointing up (``facing_down`` False): the block
@@ -267,7 +286,7 @@ def blocks_from_columns(sup, layers, base, gap: int = 1, min_size: float = 1.0) 
             continue
         lo_l, hi_l = layers[idx[0]], layers[idx[-1]]
         z0 = max(0.0, lo_l.z - lo_l.height)
-        z1 = hi_l.z + (gap + 1) * hi_l.height             # reach up to the model surface
+        z1 = hi_l.z + (gap + 1) * hi_l.height  # reach up to the model surface
         blocks.append(SupportBlock(x0, y0, z0, x1, y1, z1))
     return blocks
 
@@ -304,7 +323,7 @@ def tiled_blocks_from_columns(sup, layers, base, tile: float, gap: int = 1) -> l
             first.setdefault(key, k)
             last[key] = k
     blocks = []
-    for (i, j) in sorted(first, key=lambda t: (t[1], t[0])):
+    for i, j in sorted(first, key=lambda t: (t[1], t[0])):
         lo_l, hi_l = layers[first[(i, j)]], layers[last[(i, j)]]
         x0 = x_start + i * tile
         y0 = y_start + j * tile
@@ -314,10 +333,12 @@ def tiled_blocks_from_columns(sup, layers, base, tile: float, gap: int = 1) -> l
     return blocks
 
 
-def slice_layers(mesh, layer_height: float, first_layer_height: float | None = None, *,
-                 merge_shells=False, overlap_layers=None) -> list:
+def slice_layers(
+    mesh, layer_height: float, first_layer_height: float | None = None, *, merge_shells=False, overlap_layers=None
+) -> list:
     """Every layer from the bed to the top of the mesh (empty ones included)."""
     from gcodeproducer.core.jobs.layer import Layer
+
     flh = first_layer_height or layer_height
     top = float(mesh.bounds[1][2])
     heights, planes = [], []
@@ -329,19 +350,34 @@ def slice_layers(mesh, layer_height: float, first_layer_height: float | None = N
         z += layer_height
     if merge_shells or overlap_layers is not None:
         from .shell_merge import slice_with_shell_check
-        contours_by_layer = slice_with_shell_check(mesh, planes, merge_shells,
-                                                  overlap_layers if overlap_layers is not None else [])
+
+        contours_by_layer = slice_with_shell_check(
+            mesh, planes, merge_shells, overlap_layers if overlap_layers is not None else []
+        )
     else:
         contours_by_layer = geometry.slice_planes(mesh, planes)
-    return [Layer(index=i, z=z, height=h, contours=list(contours), outline=list(contours))
-            for i, ((z, h), contours) in enumerate(zip(heights, contours_by_layer))]
+    return [
+        Layer(index=i, z=z, height=h, contours=list(contours), outline=list(contours))
+        for i, ((z, h), contours) in enumerate(zip(heights, contours_by_layer))
+    ]
 
 
-def generate_blocks(mesh, layer_height: float = 0.2, line_width: float = 0.45, angle: float = 50.0,
-                    everywhere: bool = False, xy_distance: float = 0.8, gap: int = 1, bottom_gap: int = 1,
-                    min_area: float = 1.0, first_layer_height: float | None = None,
-                    block_size: float | None = None, fill_holes: float = 0.0,
-                    edge_margin: float = 0.0, merge_shells: bool = False) -> list:
+def generate_blocks(
+    mesh,
+    layer_height: float = 0.2,
+    line_width: float = 0.45,
+    angle: float = 50.0,
+    everywhere: bool = False,
+    xy_distance: float = 0.8,
+    gap: int = 1,
+    bottom_gap: int = 1,
+    min_area: float = 1.0,
+    first_layer_height: float | None = None,
+    block_size: float | None = None,
+    fill_holes: float = 0.0,
+    edge_margin: float = 0.0,
+    merge_shells: bool = False,
+) -> list:
     """Automatic support for a placed mesh, returned as editable blocks.
 
     ``block_size`` tiles the support with blocks of that size; None gives one
@@ -354,8 +390,7 @@ def generate_blocks(mesh, layer_height: float = 0.2, line_width: float = 0.45, a
     base = make_grid(lo, hi, line_width, edge_margin)
     masks = model_masks(layers, base, fill_holes)
     over = overhangs(masks, layers, base.res, angle, min_area)
-    sup = auto_columns(masks, over, base.res, xy_distance, gap, everywhere, edge_margin, line_width,
-                       bottom_gap)
+    sup = auto_columns(masks, over, base.res, xy_distance, gap, everywhere, edge_margin, line_width, bottom_gap)
     if block_size:
         return tiled_blocks_from_columns(sup, layers, base, float(block_size), gap)
     return blocks_from_columns(sup, layers, base, gap)

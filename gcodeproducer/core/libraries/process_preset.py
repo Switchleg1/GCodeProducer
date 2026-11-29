@@ -1,4 +1,5 @@
 """ProcessPreset — libraries subsystem."""
+
 from __future__ import annotations
 import json
 import gcodeproducer.core.workflows as wf
@@ -6,16 +7,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 
+
 @dataclass
 class ProcessPreset:
     name: str
     workflow: str
-    pipeline: dict = field(default_factory=dict)      # SlicePipeline.to_dict()
+    pipeline: dict = field(default_factory=dict)  # SlicePipeline.to_dict()
     id: str = ""
     path: str | None = None
 
     def __post_init__(self):
         from gcodeproducer.core.libraries.processes import slugify
+
         self.workflow = wf.normalize(self.workflow)
         if not self.id:
             self.id = slugify(self.name)
@@ -30,7 +33,7 @@ class ProcessPreset:
         """Load a preset from any file (also accepts a bare pipeline JSON)."""
         with open(path, encoding="utf-8") as fh:
             d = json.load(fh)
-        if "pipeline" not in d and "steps" in d:          # bare SlicePipeline file
+        if "pipeline" not in d and "steps" in d:  # bare SlicePipeline file
             d = {"name": Path(path).stem, "workflow": d.get("workflow", wf.FDM), "pipeline": d}
         p = cls.from_dict(d)
         p.path = None
@@ -49,8 +52,13 @@ class ProcessPreset:
 
     @classmethod
     def from_dict(cls, d: dict, path: str | None = None) -> ProcessPreset:
-        return cls(name=d.get("name", d.get("id", "")), workflow=d.get("workflow", wf.FDM),
-                   pipeline=dict(d.get("pipeline", {})), id=d.get("id", ""), path=path)
+        return cls(
+            name=d.get("name", d.get("id", "")),
+            workflow=d.get("workflow", wf.FDM),
+            pipeline=dict(d.get("pipeline", {})),
+            id=d.get("id", ""),
+            path=path,
+        )
 
     def save(self, path: str) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)

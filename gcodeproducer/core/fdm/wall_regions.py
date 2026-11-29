@@ -1,4 +1,5 @@
 """Inset the complete slice, including holes, for FDM wall centre lines."""
+
 import numpy as np
 import shapely
 from shapely import make_valid
@@ -67,7 +68,7 @@ def _symmetric_region(rings):
 
 def region_rings(region):
     for poly in polygons(region):
-        poly = orient(poly, sign=1.)
+        poly = orient(poly, sign=1.0)
         for ring in (poly.exterior, *poly.interiors):
             yield np.asarray(ring.coords)[:-1].copy()
 
@@ -85,7 +86,7 @@ def wall_levels(contours, width, count):
     region = slice_region(contours)
     levels = []
     for k in range(count):
-        inset = region.buffer(-width*(k+.5), quad_segs=8)
+        inset = region.buffer(-width * (k + 0.5), quad_segs=8)
         levels.append(list(region_rings(inset)))
         if inset.is_empty:
             break

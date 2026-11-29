@@ -1,10 +1,13 @@
 """SupportBlock — fdm subsystem."""
+
 from __future__ import annotations
 from dataclasses import asdict, dataclass
+
 
 @dataclass
 class SupportBlock:
     """An axis-aligned support volume in world (bed) coordinates, mm."""
+
     x0: float
     y0: float
     z0: float

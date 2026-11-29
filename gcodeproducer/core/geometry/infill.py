@@ -8,6 +8,7 @@ scan-line algorithm and trimmed so they stay ``inset`` away from the
 boundary.  An optional :class:`Raster` mask removes parts that would overlap
 other extrusions (solid infill, bridges...).
 """
+
 from __future__ import annotations
 
 import math
@@ -49,8 +50,9 @@ def _edges(polys: list):
     return np.concatenate(a), np.concatenate(b)
 
 
-def scan_fill(polys: list, phi: float, period: float, offset: float, inset: float,
-              min_length: float = 0.0) -> np.ndarray:
+def scan_fill(
+    polys: list, phi: float, period: float, offset: float, inset: float, min_length: float = 0.0
+) -> np.ndarray:
     """Clip a family of parallel lines to ``polys`` (even-odd). Returns (n,2,2)."""
     ea, eb = _edges(polys)
     if len(ea) == 0 or period <= 0:
@@ -95,8 +97,7 @@ def scan_fill(polys: list, phi: float, period: float, offset: float, inset: floa
 
 def split_by_raster(segs: np.ndarray, raster, min_length: float) -> np.ndarray:
     """Remove the parts of each segment that fall on blocked cells of one or more rasters."""
-    rasters = [r for r in (raster if isinstance(raster, (list, tuple)) else [raster])
-               if r is not None and r.grid.any()]
+    rasters = [r for r in (raster if isinstance(raster, (list, tuple)) else [raster]) if r is not None and r.grid.any()]
     if not rasters or len(segs) == 0:
         return segs
     step = min(r.res for r in rasters) * 0.5
@@ -108,7 +109,7 @@ def split_by_raster(segs: np.ndarray, raster, min_length: float) -> np.ndarray:
             free &= ~r.blocked(points)
         offset = 0
         for p0, p1, d, t, pts in batch:
-            keep = free[offset:offset+len(t)]
+            keep = free[offset : offset + len(t)]
             offset += len(t)
             if keep.all():
                 out.append((p0, p1))
@@ -137,7 +138,7 @@ def _raster_sample_batches(segs, step):
             yield batch
             batch, size = [], 0
         t = np.linspace(0, 1, n)
-        batch.append((p0, p1, d, t, p0 + delta*t[:, None]))
+        batch.append((p0, p1, d, t, p0 + delta * t[:, None]))
         size += n
     if batch:
         yield batch
@@ -170,4 +171,3 @@ def order_segments(segs: np.ndarray, start=(0.0, 0.0)) -> np.ndarray:
             out[k, 0], out[k, 1] = a[i], b[i]
         cur = out[k, 1]
     return out
-

@@ -16,12 +16,14 @@ from gcodeproducer.gui.controls import NumberBox
 
 class StockEditor(QWidget):
     """Two collapsible panes: Material / stock and Holding tabs."""
+
     changed = pyqtSignal()
     autoRequested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         from .section import Section
+
         self.stock = None
         self.fields = {}
         outer = QVBoxLayout(self)
@@ -37,10 +39,12 @@ class StockEditor(QWidget):
         self.name.textEdited.connect(self._edit)
         form.addRow("Material description", self.name)
         from gcodeproducer.core.cam.cam_constants import MATERIALS
+
         self.category = QComboBox()
-        for key,label,_,_ in MATERIALS:self.category.addItem(label,key)
+        for key, label, _, _ in MATERIALS:
+            self.category.addItem(label, key)
         self.category.currentIndexChanged.connect(self._edit)
-        form.addRow("Machining material",self.category)
+        form.addRow("Machining material", self.category)
         for key, label, lo, hi, unit in STOCK_FIELDS:
             sb = NumberBox(lo, hi, suffix=unit, tracking=False)
             sb.valueChanged.connect(self._edit)
@@ -49,15 +53,18 @@ class StockEditor(QWidget):
         self.auto = QPushButton("Auto — fit material to part")
         self.auto.clicked.connect(self.autoRequested)
         form.addRow(self.auto)
-        self.info = QLabel("Auto keeps the stock surface at Z0 (or above a raised part), "
-                           "adds margin on each XY side and beneath the part. "
-                           "Density is descriptive; the machining category selects per-tool SFM, chip load and axial defaults.")
+        self.info = QLabel(
+            "Auto keeps the stock surface at Z0 (or above a raised part), "
+            "adds margin on each XY side and beneath the part. "
+            "Density is descriptive; the machining category selects per-tool SFM, chip load and axial defaults."
+        )
         self.info.setWordWrap(True)
         form.addRow(self.info)
         self.size_info = QLabel("")
         self.size_info.setWordWrap(True)
         form.addRow(self.size_info)
         from gcodeproducer.gui.editors.cam_tabs_editor import CAMTabsEditor
+
         self.tabs = CAMTabsEditor()
         outer.addWidget(self.tabs)
 
@@ -77,7 +84,7 @@ class StockEditor(QWidget):
         s = self.stock
         if s and s.allocated:
             volume = s.width * s.depth * s.height / 1000
-            self.size_info.setText(f"{volume:g} cm³ • {volume*s.density:g} g • bottom Z{s.top-s.height:g}")
+            self.size_info.setText(f"{volume:g} cm³ • {volume * s.density:g} g • bottom Z{s.top - s.height:g}")
         else:
             self.size_info.setText("No material allocated — use Auto or enter dimensions.")
 

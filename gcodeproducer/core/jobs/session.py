@@ -1,4 +1,5 @@
 """High-level driver that ties libraries, importer, job and pipeline together."""
+
 from __future__ import annotations
 
 
@@ -22,19 +23,42 @@ def load_mesh(path: str):
     return find_importer(path)().load(path)
 
 
-def build_job(workflow: str, machine: Profile, *, material: Profile | None = None,
-              nozzle: Profile | None = None, tools: list | None = None,
-              mesh=None, model_path: str | None = None, settings: dict | None = None,
-              placement=None, support_blocks=None, support=None, cam_setup=None,
-              preferences: dict | None = None, plate_models=None) -> Job:
+def build_job(
+    workflow: str,
+    machine: Profile,
+    *,
+    material: Profile | None = None,
+    nozzle: Profile | None = None,
+    tools: list | None = None,
+    mesh=None,
+    model_path: str | None = None,
+    settings: dict | None = None,
+    placement=None,
+    support_blocks=None,
+    support=None,
+    cam_setup=None,
+    preferences: dict | None = None,
+    plate_models=None,
+) -> Job:
     workflow = wf.normalize(workflow)
     if machine.workflow != workflow:
         raise ValueError(f"machine '{machine.name}' is a {machine.workflow} machine, not {workflow}")
-    return Job(workflow=workflow, machine=machine, material=material, nozzle=nozzle,
-               tools=list(tools or []), mesh=mesh, model_path=model_path,
-               settings=dict(settings or {}), placement=placement,
-               support_blocks=list(support_blocks or []), support=support, cam_setup=cam_setup,
-               preferences=dict(preferences or {}), plate_models=list(plate_models or []))
+    return Job(
+        workflow=workflow,
+        machine=machine,
+        material=material,
+        nozzle=nozzle,
+        tools=list(tools or []),
+        mesh=mesh,
+        model_path=model_path,
+        settings=dict(settings or {}),
+        placement=placement,
+        support_blocks=list(support_blocks or []),
+        support=support,
+        cam_setup=cam_setup,
+        preferences=dict(preferences or {}),
+        plate_models=list(plate_models or []),
+    )
 
 
 def _side(job, mesh):
@@ -42,6 +66,7 @@ def _side(job, mesh):
     if job.workflow != wf.CAM or job.cam_setup is None:
         return mesh
     from gcodeproducer.core.cam.two_sided import side_mesh
+
     return side_mesh(mesh, job.cam_setup)
 
 
@@ -50,8 +75,10 @@ def place_mesh(job: Job) -> None:
     original XY for CAM; FDM bottom at Z0, CAM top at Z0)."""
     from gcodeproducer.core.jobs.placement import Placement
     from gcodeproducer.core.jobs.placement import bed_xy
+
     if job.plate_models:
         from gcodeproducer.core.fdm.plate import combine_meshes
+
         auto = bed_xy(job.machine, job.workflow)
         job.placed_models = [model.placement.apply(model.mesh, auto_xy=auto) for model in job.plate_models]
         job.mesh = _side(job, combine_meshes(job.placed_models))
@@ -66,19 +93,29 @@ def place_mesh(job: Job) -> None:
     job.mesh = _side(job, pl.apply(job.mesh, auto_xy=auto))
 
 
-def slice_job(job: Job, pipeline: SlicePipeline | None = None,
-              log: Callable[[str], None] | None = None,
-              progress: Callable[[float], None] | None = None) -> PipelineResult:
+def slice_job(
+    job: Job,
+    pipeline: SlicePipeline | None = None,
+    log: Callable[[str], None] | None = None,
+    progress: Callable[[float], None] | None = None,
+) -> PipelineResult:
     pipeline = pipeline or SlicePipeline.default(job.workflow)
     if job.cam_setup is not None and job.cam_setup.fingerprint:
         from gcodeproducer.core.cam.planning import fingerprint
         from gcodeproducer.core.cam.assembly import assembly_fingerprint
-        current = (assembly_fingerprint(job.plate_models) if job.plate_models
-                   else fingerprint(job.mesh) if job.mesh is not None else '')
+
+        current = (
+            assembly_fingerprint(job.plate_models)
+            if job.plate_models
+            else fingerprint(job.mesh)
+            if job.mesh is not None
+            else ""
+        )
         if current != job.cam_setup.fingerprint:
             raise ValueError("CAM model geometry changed; reselect operation geometry")
     place_mesh(job)
     if job.workflow == wf.CAM:
         from gcodeproducer.core.cam.work_datum import apply_bed_datum
+
         apply_bed_datum(job)
     return pipeline.run(job, log=log, progress=progress)

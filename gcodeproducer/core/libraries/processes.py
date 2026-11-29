@@ -6,6 +6,7 @@ Standard", "0.30 mm Draft" or "Vase" and switch between them.  Presets live in
 their own library (``<root>/processes/*.json``), independent of machine /
 material / nozzle / tool profiles.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.libraries.libraries_constants import _SLUG_RE

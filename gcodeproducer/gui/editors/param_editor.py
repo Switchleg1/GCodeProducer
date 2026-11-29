@@ -1,4 +1,5 @@
 """ParamEditor — editors subsystem."""
+
 from __future__ import annotations
 from fnmatch import fnmatchcase
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -23,12 +24,13 @@ from .editors_constants import SECTION_BODY_MARGINS
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.gui.controls import ColorButton, IntegerBox, NumberBox
 
+
 class ParamEditor(QWidget):
     """Builds a form from a list of :class:`Param` and edits a value dict."""
+
     changed = pyqtSignal(dict)
 
-    def __init__(self, params: list, values: dict, parent=None, context: dict | None = None,
-                 section_level: int = 0):
+    def __init__(self, params: list, values: dict, parent=None, context: dict | None = None, section_level: int = 0):
         super().__init__(parent)
         self.params = params
         self.context = context or {}
@@ -44,7 +46,7 @@ class ParamEditor(QWidget):
         outer.setSpacing(3)
         for p in params:
             if getattr(p, "hidden", False):
-                continue                   # value kept in self.values, edited elsewhere
+                continue  # value kept in self.values, edited elsewhere
             if p.group not in groups:
                 body = QFrame()
                 form = QFormLayout(body)
@@ -52,11 +54,11 @@ class ParamEditor(QWidget):
                 form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
                 groups[p.group] = form
                 if p.group:
-                    section = Section(p.group, body, level=section_level)   # the title escapes Qt's '&' itself
+                    section = Section(p.group, body, level=section_level)  # the title escapes Qt's '&' itself
                     self.sections.append(section)
                     outer.addWidget(section)
                 else:
-                    outer.addWidget(body)        # no group: the fields sit in the parent section itself
+                    outer.addWidget(body)  # no group: the fields sit in the parent section itself
             form = groups[p.group]
             w = self._make(p)
             if p.row:
@@ -98,8 +100,14 @@ class ParamEditor(QWidget):
             lo = p.min if p.min is not None else -1e6
             hi = p.max if p.max is not None else 1e6
             if p.type == "float":
-                sb = NumberBox(lo, hi, decimals=p.decimals, step=p.step or (1.0 if p.decimals <= 1 else 0.1),
-                               tooltip=p.help, tracking=False)
+                sb = NumberBox(
+                    lo,
+                    hi,
+                    decimals=p.decimals,
+                    step=p.step or (1.0 if p.decimals <= 1 else 0.1),
+                    tooltip=p.help,
+                    tracking=False,
+                )
             else:
                 sb = IntegerBox(lo, hi, step=p.step or 1, tooltip=p.help, tracking=False)
             sb.setMinimumWidth(70)
@@ -119,10 +127,13 @@ class ParamEditor(QWidget):
             h.addWidget(sb, 1)
             h.addWidget(cb)
             real_min = sb.minimum()
-            sentinel = real_min - (1 if p.type == "int" else 10 ** -p.decimals)
-            sb.setSpecialValueText("auto")   # shown while the value sits on the sentinel
-            manual = [v if v not in (AUTO, None) else (p.hint if p.hint is not None else
-                                                        (p.default if p.default not in (AUTO, None) else real_min))]
+            sentinel = real_min - (1 if p.type == "int" else 10**-p.decimals)
+            sb.setSpecialValueText("auto")  # shown while the value sits on the sentinel
+            manual = [
+                v
+                if v not in (AUTO, None)
+                else (p.hint if p.hint is not None else (p.default if p.default not in (AUTO, None) else real_min))
+            ]
 
             def show(auto):
                 sb.blockSignals(True)
@@ -175,6 +186,7 @@ class ParamEditor(QWidget):
                     setter = self._setters.get(other)
                     if setter is not None:
                         setter(ov)
+
             co.currentIndexChanged.connect(on_choice)
             self._setters[p.name] = lambda val, co=co: co.setCurrentIndex(max(0, co.findData(val)))
             return co
@@ -188,9 +200,11 @@ class ParamEditor(QWidget):
             return button
         if p.type == "gcode":
             from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
+
             # an empty stored value means 'the default': show the default text to edit
-            ed = GCodeTemplateEdit(v if (v or "").strip() else (p.default or ""), p.default or "",
-                                   self.context.get("workflow", "fdm"))
+            ed = GCodeTemplateEdit(
+                v if (v or "").strip() else (p.default or ""), p.default or "", self.context.get("workflow", "fdm")
+            )
             ed.setToolTip(p.help)
             ed.changed.connect(lambda text, n=p.name: self._set(n, text))
             self._widgets[p.name] = ed
@@ -210,8 +224,11 @@ class ParamEditor(QWidget):
         lay = QVBoxLayout(box)
         lay.setContentsMargins(0, 0, 0, 0)
         if not items:
-            lab = QLabel("All (load a file to choose)" if v == ALL_ITEMS else
-                         "Selected: " + ", ".join(v if isinstance(v, list) else [str(v)]))
+            lab = QLabel(
+                "All (load a file to choose)"
+                if v == ALL_ITEMS
+                else "Selected: " + ", ".join(v if isinstance(v, list) else [str(v)])
+            )
             lab.setWordWrap(True)
             lab.setStyleSheet("color:#999;")
             lay.addWidget(lab)
@@ -236,8 +253,7 @@ class ParamEditor(QWidget):
         lay.addLayout(row)
 
         def collect(*_a, n=p.name):
-            checked = [lw.item(k).text() for k in range(lw.count())
-                       if lw.item(k).checkState() == Qt.CheckState.Checked]
+            checked = [lw.item(k).text() for k in range(lw.count()) if lw.item(k).checkState() == Qt.CheckState.Checked]
             self._set(n, ALL_ITEMS if len(checked) == lw.count() else checked)
 
         def set_all(state):
@@ -246,6 +262,7 @@ class ParamEditor(QWidget):
                 lw.item(k).setCheckState(state)
             lw.blockSignals(False)
             collect()
+
         lw.itemChanged.connect(collect)
         b_all.clicked.connect(lambda: set_all(Qt.CheckState.Checked))
         b_none.clicked.connect(lambda: set_all(Qt.CheckState.Unchecked))
@@ -260,6 +277,7 @@ class ParamEditor(QWidget):
         a dialog accepts or switches its profile. Do not rely on Qt focus order.
         """
         from PyQt6.QtWidgets import QAbstractSpinBox
+
         for spin in self.findChildren(QAbstractSpinBox):
             if spin.isEnabled():
                 spin.interpretText()
@@ -271,6 +289,7 @@ class ParamEditor(QWidget):
     def set_numeric_values(self, **values):
         """Set plain numeric fields as one editor change (e.g. a picked XY pair)."""
         from PyQt6.QtCore import QSignalBlocker
+
         updated = dict(self.values)
         for name, value in values.items():
             widget = self._widgets[name]

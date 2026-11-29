@@ -1,4 +1,5 @@
 """Canonical feature types plus shared annotation helpers used by readers."""
+
 from __future__ import annotations
 
 from gcodeproducer.core.gcode.gcode_constants import (

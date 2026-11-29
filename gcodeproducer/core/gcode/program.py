@@ -1,7 +1,9 @@
 """GCodeProgram — gcode subsystem."""
+
 from __future__ import annotations
 from collections.abc import Iterator
 from gcodeproducer.core.gcode.line import GCodeLine
+
 
 class GCodeProgram:
     """A complete G-code file."""
@@ -13,12 +15,12 @@ class GCodeProgram:
         self.trailing_newline = True
         self.reader_id: str | None = None
         self.reader_name: str = ""
-        self.machine: str = "fdm"           # core.machines.FDM (3D printing) or CAM (machining)
-        self.settings: dict = {}            # raw slicer/CAM settings
-        self.slicer: dict = {}              # normalised settings (see readers.base)
-        self.layer_z: list = []             # Z height per layer index
-        self.parts: list = []               # (first line, label) per separate output file; [] = one file
-        self.motion: dict = {}              # FDM firmware motion settings for the time estimate
+        self.machine: str = "fdm"  # core.machines.FDM (3D printing) or CAM (machining)
+        self.settings: dict = {}  # raw slicer/CAM settings
+        self.slicer: dict = {}  # normalised settings (see readers.base)
+        self.layer_z: list = []  # Z height per layer index
+        self.parts: list = []  # (first line, label) per separate output file; [] = one file
+        self.motion: dict = {}  # FDM firmware motion settings for the time estimate
 
     # ------------------------------------------------------------ creation
     @classmethod
@@ -69,6 +71,7 @@ class GCodeProgram:
                 fh.write(self.to_text())
             return [path]
         from gcodeproducer.core.gcode.program_parts import part_path
+
         written = []
         ends = [start for start, _ in self.parts[1:]] + [len(self.lines)]
         for index, ((start, label), end) in enumerate(zip(self.parts, ends), 1):

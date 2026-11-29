@@ -1,4 +1,5 @@
 """PocketGenerator — planar clearing of a closed region to a flat floor."""
+
 from __future__ import annotations
 import math
 import numpy as np
@@ -12,31 +13,41 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
     from gcodeproducer.core.cam.paths import contour_pocket, link_contours, boundary_paths
     from shapely.geometry import LineString
     from .operations_constants import RASTER_LINK_STEPS
+
     strategy = op.strategy
     paths = []
     if strategy == "contour":
-        contours = contour_pocket(loops, diameter/2, op.stock, op.stepover, direction, log, region=region)
-        linked = link_contours(contours, loops, diameter/2, op.stock, direction, op.stay_down, region=region)
-        paths = [Path("cut", p, closed=True, width=diameter, stay_down=link,
-                      stay_down_from=tuple(linked[i-1][0][0]) if link else None)
-                 for i, (p, link) in enumerate(linked)]
+        contours = contour_pocket(loops, diameter / 2, op.stock, op.stepover, direction, log, region=region)
+        linked = link_contours(contours, loops, diameter / 2, op.stock, direction, op.stay_down, region=region)
+        paths = [
+            Path(
+                "cut",
+                p,
+                closed=True,
+                width=diameter,
+                stay_down=link,
+                stay_down_from=tuple(linked[i - 1][0][0]) if link else None,
+            )
+            for i, (p, link) in enumerate(linked)
+        ]
     elif strategy == "adaptive":
         from gcodeproducer.core.cam.wavefront import wavefront_paths
+
         return wavefront_paths(op, region, diameter, direction, log, **adaptive_options)
     elif strategy in ("raster_x", "raster_y"):
-        centre_region = region.buffer(-(diameter/2+op.stock))
+        centre_region = region.buffer(-(diameter / 2 + op.stock))
         regions = [p for p, _ in boundary_paths(centre_region, direction)]
         if not regions:
             raise ValueError(f"{op.name}: pocket is too small for this tool")
         # scan_fill's angle is the line NORMAL, not its travel direction. Its lines step along the
         # normal and run from a to b with the next (uncut) line on their right: climb with M3.
-        normal = math.pi/2 if strategy == "raster_x" else 0.
+        normal = math.pi / 2 if strategy == "raster_x" else 0.0
         spacing = diameter * op.stepover / 100
         lines = scan_fill(regions, normal, spacing, 0, 0, 0.01)
         n = np.array([math.cos(normal), math.sin(normal)])
         rows = {}
         for a, b in lines:
-            rows.setdefault(round(float(np.dot(a, n))/spacing), []).append(np.array([a, b]))
+            rows.setdefault(round(float(np.dot(a, n)) / spacing), []).append(np.array([a, b]))
         room = centre_region.buffer(1e-6)
         for k, row in enumerate(rows[key] for key in sorted(rows)):
             backwards = direction == "conventional" or (direction == "meander" and k % 2)
@@ -48,7 +59,7 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
                     # Meander: carry on to the next line along the area's edge without lifting.
                     end = tuple(paths[-1].points[-1])
                     link = LineString([end, tuple(pts[0])])
-                    if link.length <= RASTER_LINK_STEPS*spacing+1e-9 and room.covers(link):
+                    if link.length <= RASTER_LINK_STEPS * spacing + 1e-9 and room.covers(link):
                         path.stay_down, path.stay_down_from = True, end
                 paths.append(path)
         paths.extend(Path("cut", p, closed=True, width=diameter) for p in regions)
@@ -68,6 +79,7 @@ class PocketGenerator(OperationGenerator):
         from shapely.ops import unary_union
         from gcodeproducer.core.cam.paths import pocket_region
         from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
+
         op, setup, ctx = run.op, planning.setup, planning.ctx
         if not 0 < op.stepover <= 100:
             raise ValueError("Pocket stepover must be between 0 and 100 percent")
@@ -113,6 +125,16 @@ class PocketGenerator(OperationGenerator):
             region = region.intersection(limit).buffer(0)
             if region.is_empty:
                 raise ValueError(f"{op.name}: material boundary limit removes the whole pocket")
-        return pocket_paths(op, loops, region, run.diameter, run.direction, ctx.log,
-                            cutting=run.cutting, tool_type=run.tool.get('type', 'endmill'),
-                            tabs=bool(planning.tabs), depth_step=run.step, warn=planning.mark_partial), region
+        return pocket_paths(
+            op,
+            loops,
+            region,
+            run.diameter,
+            run.direction,
+            ctx.log,
+            cutting=run.cutting,
+            tool_type=run.tool.get("type", "endmill"),
+            tabs=bool(planning.tabs),
+            depth_step=run.step,
+            warn=planning.mark_partial,
+        ), region

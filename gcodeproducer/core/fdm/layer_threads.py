@@ -12,6 +12,7 @@ created once per process and reused. Each worker watches its parent and exits
 when the parent goes away (a cancelled slice terminates the compute process),
 so no orphans are left behind.
 """
+
 from __future__ import annotations
 
 import atexit
@@ -30,12 +31,14 @@ _pool_lock = threading.Lock()
 def watch_parent():
     """Worker initializer: exit as soon as the parent process ends."""
     import multiprocessing as mp
+
     parent = mp.parent_process()
     if parent is None:
         return
 
     def wait_and_exit():
         from multiprocessing.connection import wait
+
         wait([parent.sentinel])
         os._exit(0)
 
@@ -57,6 +60,7 @@ def process_pool():
     """The shared worker pool, or None when processes can't or shouldn't be used."""
     global _pool
     import multiprocessing as mp
+
     if mp.current_process().daemon or worker_count() < 2:
         return None
     with _pool_lock:
@@ -112,7 +116,7 @@ def _process_map(pool, fn, items):
                 return
             yield result
     finally:
-        for future in futures:                   # a cancelled slice must not leave queued work
+        for future in futures:  # a cancelled slice must not leave queued work
             future.cancel()
 
 

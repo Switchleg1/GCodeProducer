@@ -1,4 +1,5 @@
 """MessagesPanel — messages subsystem."""
+
 from __future__ import annotations
 import time
 from PyQt6.QtCore import pyqtSignal
@@ -14,11 +15,13 @@ from PyQt6.QtWidgets import (
 )
 from gcodeproducer.gui.messages.messages_constants import LEVEL_COLORS
 
+
 class MessagesPanel(QWidget):
     """Every warning/error the application reports, including ones whose pop-up is disabled.
 
     Counts go to the dock title; main-window progress/Clear share its status row.
     """
+
     MAX = 2000
     summaryChanged = pyqtSignal(str)
 
@@ -49,7 +52,7 @@ class MessagesPanel(QWidget):
         self.clear_button.clicked.connect(self.clear)
         actions.addWidget(self.clear_button)
         self.summary = QLabel("No messages")
-        self.summary.setVisible(False)              # shown in the dock title instead
+        self.summary.setVisible(False)  # shown in the dock title instead
         layout.addWidget(self.summary)
         layout.addLayout(actions)
         self.counts = {"error": 0, "warning": 0, "info": 0}
@@ -64,8 +67,13 @@ class MessagesPanel(QWidget):
     def add(self, level: str, text: str, source: str = ""):
         level = level if level in LEVEL_COLORS else "info"
         first, *rest = str(text).strip().splitlines() or [""]
-        item = QTreeWidgetItem([time.strftime("%H:%M:%S"), level.title(),
-                                (f"{source}: " if source else "") + first + (" \u2026" if rest else "")])
+        item = QTreeWidgetItem(
+            [
+                time.strftime("%H:%M:%S"),
+                level.title(),
+                (f"{source}: " if source else "") + first + (" \u2026" if rest else ""),
+            ]
+        )
         item.setToolTip(2, str(text))
         item.setForeground(1, LEVEL_COLORS[level])
         item.setForeground(2, LEVEL_COLORS[level])
@@ -87,22 +95,26 @@ class MessagesPanel(QWidget):
         self.summaryChanged.emit(self.summary.text())
 
     def snapshot(self):
-        return {'counts': dict(self.counts), 'rows': [
-            ([item.text(c) for c in range(3)], item.toolTip(2))
-            for item in (self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount()))]}
+        return {
+            "counts": dict(self.counts),
+            "rows": [
+                ([item.text(c) for c in range(3)], item.toolTip(2))
+                for item in (self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount()))
+            ],
+        }
 
     def restore(self, state):
         if self.snapshot() == state:
             return
         self.tree.clear()
-        for columns, tooltip in state['rows']:
+        for columns, tooltip in state["rows"]:
             item = QTreeWidgetItem(columns)
             item.setToolTip(2, tooltip)
-            color = LEVEL_COLORS.get(columns[1].lower(), LEVEL_COLORS['info'])
+            color = LEVEL_COLORS.get(columns[1].lower(), LEVEL_COLORS["info"])
             item.setForeground(1, color)
             item.setForeground(2, color)
             self.tree.addTopLevelItem(item)
-        self.counts = dict(state['counts'])
+        self.counts = dict(state["counts"])
         self._summary()
 
     def texts(self):

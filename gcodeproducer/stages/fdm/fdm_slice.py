@@ -1,4 +1,5 @@
 """FDM stage: slice the mesh into per-layer contours (the *Layers* settings)."""
+
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMSLICE_PARAMS
@@ -33,19 +34,24 @@ class FDMSlice(SliceStage):
         # every layer from the bed up - empty layers under a model lifted off the bed
         # are kept so support can be built underneath it
         from gcodeproducer.core.fdm.support import slice_layers
+
         overlaps = []
         merge = params.get("merge_shells", False)
         layers = slice_layers(mesh, lh, flh, merge_shells=merge, overlap_layers=overlaps)
         if overlaps:
             first, last = (layers[i] for i in (overlaps[0], overlaps[-1]))
-            msg = (f"Overlapping closed solid shells on {len(overlaps)} sliced layers "
-                   f"(first at Z{first.z:g} mm, last at Z{last.z:g} mm).")
+            msg = (
+                f"Overlapping closed solid shells on {len(overlaps)} sliced layers "
+                f"(first at Z{first.z:g} mm, last at Z{last.z:g} mm)."
+            )
             if merge:
                 ctx.log(f"  {msg} Merged the overlap for slicing; source STL unchanged.")
             else:
-                warning = (f"{msg} The overlap may slice as a hole. To merge the solids, turn on "
-                           "Layers → Mesh repair → Merge overlapping shells and slice again. "
-                           "Inspect the affected layers in Preview.")
+                warning = (
+                    f"{msg} The overlap may slice as a hole. To merge the solids, turn on "
+                    "Layers → Mesh repair → Merge overlapping shells and slice again. "
+                    "Inspect the affected layers in Preview."
+                )
                 job.warnings.append(warning)
                 ctx.log(f"FDM MESH WARNING: {warning}")
         min_length = pref(job, "fdm_min_segment_length")
@@ -57,8 +63,10 @@ class FDMSlice(SliceStage):
             layer.outline = list(layer.contours)
             after += sum(len(c) for c in layer.contours)
         if before > after:
-            ctx.log(f"  contour simplification: {before} \u2192 {after} points "
-                    f"(min segment {min_length:g} mm, deviation {deviation:g} mm)")
+            ctx.log(
+                f"  contour simplification: {before} \u2192 {after} points "
+                f"(min segment {min_length:g} mm, deviation {deviation:g} mm)"
+            )
         ctx.progress(1.0)
         job.layers = layers
         empty = sum(1 for layer in layers if not layer.outline)

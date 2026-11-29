@@ -1,4 +1,5 @@
 """Local FDM print ordering without changing feature geometry or stage dependencies."""
+
 from itertools import groupby
 
 import numpy as np
@@ -11,7 +12,7 @@ def _fill(path):
 
 
 def _ends(points, position):
-    return ((points - position)**2).sum(axis=-1)
+    return ((points - position) ** 2).sum(axis=-1)
 
 
 def _order(block, start):
@@ -23,10 +24,13 @@ def _order(block, start):
     heads = [0] * len(pending)
     chosen = []
     current = start
-    distance = 0.
+    distance = 0.0
     for _ in block:
-        candidates = [(i, g, k) for g, group in enumerate(pending)
-                      for k, i in enumerate(group[heads[g]:heads[g]+FILL_LOOKAHEAD], heads[g])]
+        candidates = [
+            (i, g, k)
+            for g, group in enumerate(pending)
+            for k, i in enumerate(group[heads[g] : heads[g] + FILL_LOOKAHEAD], heads[g])
+        ]
         ds = _ends(ends[[i for i, _, _ in candidates]], current)
         best, end = divmod(int(ds.argmin()), 2)
         i, g, k = candidates[best]
@@ -35,16 +39,16 @@ def _order(block, start):
         heads[g] += 1
         chosen.append(block[i])
         distance += float(np.sqrt(ds[best, end]))
-        current = ends[i, 1-end]
+        current = ends[i, 1 - end]
 
     # Keep the existing ordering if the heuristic doesn't improve XY travel.
-    original = 0.
+    original = 0.0
     current = start
     for pair in ends:
         ds = _ends(pair, current)
         end = int(ds.argmin())
         original += float(np.sqrt(ds[end]))
-        current = pair[1-end]
+        current = pair[1 - end]
     return chosen if distance < original - 1e-9 else block
 
 
@@ -66,12 +70,12 @@ def closed_loop(points, target, values=None):
     nxt = np.roll(points, -1, axis=0)
     edges = nxt - points
     squared = (edges**2).sum(axis=1)
-    t = np.clip(((target - points)*edges).sum(axis=1)/np.maximum(squared, 1e-30), 0, 1)
-    closest = points + t[:, None]*edges
+    t = np.clip(((target - points) * edges).sum(axis=1) / np.maximum(squared, 1e-30), 0, 1)
+    closest = points + t[:, None] * edges
     i = int(_ends(closest, target).argmin())
     if t[i] <= 1e-9:
         shift, start = i, None
-    elif t[i] >= 1-1e-9:
+    elif t[i] >= 1 - 1e-9:
         shift, start = i + 1, None
     else:
         shift, start = i + 1, closest[i]
@@ -82,5 +86,5 @@ def closed_loop(points, target, values=None):
         return pts
     vals = np.roll(np.asarray(values, float), -shift)
     if start is not None:
-        vals = np.concatenate(([values[i] + t[i]*(values[(i+1) % len(values)] - values[i])], vals))
+        vals = np.concatenate(([values[i] + t[i] * (values[(i + 1) % len(values)] - values[i])], vals))
     return pts, vals

@@ -1,4 +1,5 @@
 """Shared scalar conversions for forms, CLI values and preferences."""
+
 from .parameters_constants import TRUE_STRINGS
 
 

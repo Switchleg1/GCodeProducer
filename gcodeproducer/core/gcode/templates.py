@@ -22,6 +22,7 @@ allowed, nothing can be imported or called otherwise.  Problems (unknown
 variables, syntax errors, unbalanced ``{if}``) are collected, not raised:
 :func:`render` returns them with the text so the GUI / log can show them.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.gcode.template_error import TemplateError
@@ -66,8 +67,7 @@ def _eval(node, variables: dict):
         return True
     if isinstance(node, ast.IfExp):
         return _eval(node.body if _eval(node.test, variables) else node.orelse, variables)
-    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCS \
-            and not node.keywords:
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _FUNCS and not node.keywords:
         return _FUNCS[node.func.id](*[_eval(a, variables) for a in node.args])
     raise TemplateError(f"not allowed in a template: {ast.dump(node)[:40]}")
 
@@ -107,7 +107,7 @@ def _split_spec(body: str):
         elif ch in ")]":
             depth -= 1
         elif ch == ":" and depth == 0:
-            return body[:i], body[i + 1:]
+            return body[:i], body[i + 1 :]
     return body, ""
 
 
@@ -116,7 +116,7 @@ def _tokens(text: str):
     pos = 0
     for m in _TAG.finditer(text):
         if m.start() > pos:
-            yield ("text", text[pos:m.start()])
+            yield ("text", text[pos : m.start()])
         line = text.count("\n", 0, m.start()) + 1
         tok = m.group(0)
         if tok == "{{":
@@ -127,7 +127,7 @@ def _tokens(text: str):
             body = m.group(1).strip()
             word = body.split(None, 1)[0] if body else ""
             if word in ("if", "elif"):
-                yield ("tag", word, body[len(word):].strip(), line)
+                yield ("tag", word, body[len(word) :].strip(), line)
             elif body in ("else", "endif"):
                 yield ("tag", body, "", line)
             else:
@@ -185,7 +185,7 @@ def render(text: str, variables: dict) -> tuple:
                 out.append(format_value(evaluate(expr, variables), spec.strip()))
             except (TemplateError, ValueError, TypeError, ZeroDivisionError) as exc:
                 problems.append(f"line {line}: {exc}")
-                out.append("{" + arg + "}")          # keep it visible in the output
+                out.append("{" + arg + "}")  # keep it visible in the output
     for frame in stack:
         problems.append(f"line {frame[3]}: '{{if}}' without '{{endif}}'")
     return "".join(out), problems
@@ -219,8 +219,12 @@ def check(text: str, names: Iterable[str]) -> list:
                 problems.append(f"line {line}: syntax error in '{expr.strip()}'")
                 continue
             for node in ast.walk(tree):
-                if isinstance(node, ast.Name) and node.id not in names and node.id not in _FUNCS \
-                        and node.id not in ("True", "False"):
+                if (
+                    isinstance(node, ast.Name)
+                    and node.id not in names
+                    and node.id not in _FUNCS
+                    and node.id not in ("True", "False")
+                ):
                     problems.append(f"line {line}: unknown variable '{node.id}'")
     for line in depth_lines:
         problems.append(f"line {line}: '{{if}}' without '{{endif}}'")

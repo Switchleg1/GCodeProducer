@@ -3,6 +3,7 @@
 Operations ask the context for current material, the model shadow, holding
 tabs, stock limits, warnings and logging instead of reaching into the job.
 """
+
 from __future__ import annotations
 
 
@@ -12,8 +13,8 @@ class PlanningContext:
         self.ctx = ctx
         self.setup = job.cam_setup
         self.topo = topo
-        self.material = material         # MaterialModel (planar history used here)
-        self.tabs = tabs                 # resolved holding-tab bounds
+        self.material = material  # MaterialModel (planar history used here)
+        self.tabs = tabs  # resolved holding-tab bounds
         self.skip_air = skip_air
         self.layers = []
         self.debug_partial = False
@@ -24,6 +25,7 @@ class PlanningContext:
         """XY shadow of all model material above a level (built once, on demand)."""
         if self._shadow is None:
             from gcodeproducer.core.cam.model_shadow import ModelShadow
+
             self._shadow = ModelShadow(self.job.mesh)
         return self._shadow
 
@@ -37,7 +39,7 @@ class PlanningContext:
 
     def mark_partial(self, message):
         self.debug_partial = True
-        self.warn(message, 'ADAPTIVE')
+        self.warn(message, "ADAPTIVE")
 
     def add_warnings(self, warnings):
         for warning in warnings:
@@ -47,6 +49,7 @@ class PlanningContext:
     def reach(self, run, surface):
         """Refuse an operation that cuts deeper below the material at ``surface`` than the tool's flutes."""
         from gcodeproducer.core.cam.tool_reach import reach_problems
-        too_long, _ = reach_problems(run.tool, run.op.name, surface-run.end, 0.)
+
+        too_long, _ = reach_problems(run.tool, run.op.name, surface - run.end, 0.0)
         if too_long:
             raise ValueError(too_long)

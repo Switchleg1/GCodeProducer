@@ -7,11 +7,15 @@ from gcodeproducer.stages.base import IncompatibleWorkflowError
 
 
 def _fdm_job(libset, cube_stl):
-    return build_job(wf.FDM, libset.machines.get("generic-220-fdm"),
-                     material=libset["material"].get("pla"),
-                     nozzle=libset["nozzle"].get("0-4-mm"),
-                     mesh=load_mesh(cube_stl), model_path=cube_stl,
-                     settings={"layer_height": 0.4})
+    return build_job(
+        wf.FDM,
+        libset.machines.get("generic-220-fdm"),
+        material=libset["material"].get("pla"),
+        nozzle=libset["nozzle"].get("0-4-mm"),
+        mesh=load_mesh(cube_stl),
+        model_path=cube_stl,
+        settings={"layer_height": 0.4},
+    )
 
 
 def test_fdm_slice_produces_gcode(libset, cube_stl):
@@ -27,6 +31,7 @@ def test_fdm_slice_produces_gcode(libset, cube_stl):
 
 def test_fdm_simulates(libset, cube_stl):
     import gcodeproducer.core.gcode.simulation as sim
+
     prog = slice_job(_fdm_job(libset, cube_stl)).program
     s = sim.simulate(prog)
     assert int(s.extruding.sum()) > 100
@@ -35,9 +40,13 @@ def test_fdm_simulates(libset, cube_stl):
 
 
 def test_cam_slice_produces_gcode(libset, cube_stl):
-    job = build_job(wf.CAM, libset.machines.get("generic-300-router"),
-                    tools=[libset["tool"].get("6-mm-flat-endmill")],
-                    mesh=load_mesh(cube_stl), model_path=cube_stl)
+    job = build_job(
+        wf.CAM,
+        libset.machines.get("generic-300-router"),
+        tools=[libset["tool"].get("6-mm-flat-endmill")],
+        mesh=load_mesh(cube_stl),
+        model_path=cube_stl,
+    )
     prog = slice_job(job).program
     assert prog is not None
     text = prog.to_text()
@@ -52,8 +61,13 @@ def test_wrong_workflow_machine_rejected(libset, cube_stl):
 def test_stage_workflow_isolation(libset, cube_stl):
     from gcodeproducer.stages.fdm.fdm_infill import FDMInfill
     from gcodeproducer.stages.base import StageContext
-    job = build_job(wf.CAM, libset.machines.get("generic-300-router"),
-                    tools=[libset["tool"].get("6-mm-flat-endmill")], mesh=load_mesh(cube_stl))
+
+    job = build_job(
+        wf.CAM,
+        libset.machines.get("generic-300-router"),
+        tools=[libset["tool"].get("6-mm-flat-endmill")],
+        mesh=load_mesh(cube_stl),
+    )
     with pytest.raises(IncompatibleWorkflowError):
         FDMInfill().execute(job, FDMInfill.resolve({}), StageContext())
 

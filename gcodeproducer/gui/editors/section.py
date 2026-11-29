@@ -1,4 +1,5 @@
 """Section — the one collapsible pane used by every panel (process, model, CAM, view, dialogs)."""
+
 from __future__ import annotations
 import os
 from PyQt6.QtCore import QSettings, Qt, pyqtSignal
@@ -19,14 +20,23 @@ class Section(QWidget):
     application's Qt settings (the namespace honours ``GCODEPRODUCER_SETTINGS``),
     so a pane reopens the way the user left it.
     """
+
     toggled = pyqtSignal(bool)
 
-    def __init__(self, title: str, content: QWidget | None = None, expanded: bool = True,
-                 parent=None, key: str | None = None, info: str = "", level: int = 0):
+    def __init__(
+        self,
+        title: str,
+        content: QWidget | None = None,
+        expanded: bool = True,
+        parent=None,
+        key: str | None = None,
+        info: str = "",
+        level: int = 0,
+    ):
         super().__init__(parent)
         self.key = key
         if key:
-            saved = _settings().value(SECTION_STATE_PREFIX+key)
+            saved = _settings().value(SECTION_STATE_PREFIX + key)
             if saved is not None:
                 expanded = str(saved).lower() in ("true", "1")
         self.header = QToolButton()
@@ -75,7 +85,7 @@ class Section(QWidget):
         self.content.setVisible(on)
         if emit:
             if self.key:
-                _settings().setValue(SECTION_STATE_PREFIX+self.key, bool(on))
+                _settings().setValue(SECTION_STATE_PREFIX + self.key, bool(on))
             self.toggled.emit(on)
 
     def set_expanded(self, on: bool) -> None:

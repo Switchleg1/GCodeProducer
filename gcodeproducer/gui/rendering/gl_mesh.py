@@ -1,8 +1,10 @@
 """_Mesh — rendering subsystem."""
+
 from __future__ import annotations
 import ctypes
 import numpy as np
 from OpenGL import GL
+
 
 class _Mesh:
     """VAO with position(3) [+ info(2) + colour(4)] float attributes."""
@@ -30,8 +32,7 @@ class _Mesh:
                 continue
             arr = np.ascontiguousarray(arr, np.float32)
             GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
-            GL.glBufferData(GL.GL_ARRAY_BUFFER, max(arr.nbytes, 16), arr if arr.nbytes else None,
-                            GL.GL_DYNAMIC_DRAW)
+            GL.glBufferData(GL.GL_ARRAY_BUFFER, max(arr.nbytes, 16), arr if arr.nbytes else None, GL.GL_DYNAMIC_DRAW)
 
     def upload_color(self, color):
         arr = np.ascontiguousarray(color, np.float32)

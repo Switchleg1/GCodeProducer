@@ -3,6 +3,7 @@
 Fills the region inside the innermost perimeter, skipping any cells already
 claimed by the top / bottom solid shells (so sparse and solid never overlap).
 """
+
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMINFILL_PARAMS
@@ -29,7 +30,7 @@ class FDMInfill(SliceStage):
     def run(self, job, params, ctx):
         job.settings["optimize_mixed_infill"] = params["optimize_mixed_infill"]
         density = params["density"] / 100.0
-        solid_islands = params["solid_island_area"] if params["solid_islands"] else 0.
+        solid_islands = params["solid_island_area"] if params["solid_islands"] else 0.0
         if density <= 0 and not params["gap_fill"] and solid_islands <= 0:
             return "infill off"
         lw = params["line_width"]
@@ -47,27 +48,47 @@ class FDMInfill(SliceStage):
         max_width = job.settings.get("max_bead_width", lw * 1.5)
         gap_overlap = lw * 0.5 * params["overlap"] / 100.0
 
-        cfg = {"density": density, "inset": inset, "pattern": pattern, "spacing": spacing, "angle": angle,
-               "min_length": params["min_length"], "connect": params["connect"],
-               "gap_width": gap_width if gap_fill else 0., "island_area": solid_islands,
-               "wall_width": wall_lw, "width": lw, "min_width": min_width, "max_width": max_width,
-               "gap_overlap": gap_overlap}
+        cfg = {
+            "density": density,
+            "inset": inset,
+            "pattern": pattern,
+            "spacing": spacing,
+            "angle": angle,
+            "min_length": params["min_length"],
+            "connect": params["connect"],
+            "gap_width": gap_width if gap_fill else 0.0,
+            "island_area": solid_islands,
+            "wall_width": wall_lw,
+            "width": lw,
+            "min_width": min_width,
+            "max_width": max_width,
+            "gap_overlap": gap_overlap,
+        }
 
         total = gaps_total = island_total = 0
         n = max(1, len(job.layers))
         # workers get only what they read: outlines, masks and the solid lines to trim
-        slim = [SimpleNamespace(index=l.index, z=l.z, contours=l.contours, outline=l.outline,
-                                solid_mask=l.solid_mask, bridge_region=l.bridge_region,
-                                paths=[p for p in l.paths if p.feature in GAP_CLIPPED_FEATURES and len(p.points) == 2])
-                for l in job.layers]
+        slim = [
+            SimpleNamespace(
+                index=l.index,
+                z=l.z,
+                contours=l.contours,
+                outline=l.outline,
+                solid_mask=l.solid_mask,
+                bridge_region=l.bridge_region,
+                paths=[p for p in l.paths if p.feature in GAP_CLIPPED_FEATURES and len(p.points) == 2],
+            )
+            for l in job.layers
+        ]
         results = layer_map(partial(infill_task, cfg), slim)
         for i, (layer, result) in enumerate(zip(job.layers, results)):
             if result is not None:
                 segs, solid, beads = result
                 if solid is not None:
                     # solid lines come after walls and bridges, so their relative order is unchanged
-                    layer.paths[:] = [p for p in layer.paths
-                                      if not (p.feature in GAP_CLIPPED_FEATURES and len(p.points) == 2)] + solid
+                    layer.paths[:] = [
+                        p for p in layer.paths if not (p.feature in GAP_CLIPPED_FEATURES and len(p.points) == 2)
+                    ] + solid
                 for feature, (points, widths, closed) in beads:
                     layer.paths.append(Path(feature, points, closed=closed, width=lw, widths=widths))
                     gaps_total += feature == "gap_fill"

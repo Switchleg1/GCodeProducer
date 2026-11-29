@@ -1,4 +1,5 @@
 """Rectilinear fill for unsupported patches of an FDM layer."""
+
 import numpy as np
 from shapely import box, covers, length, intersection, linestrings, points, prepare, union_all
 
@@ -15,7 +16,7 @@ def support_footprint(base, mask):
     _, end = np.where(edges == -1)
     x, y = base.lo
     res = base.res
-    return union_all(box(x+start*res, y+rows*res, x+end*res, y+(rows+1)*res))
+    return union_all(box(x + start * res, y + rows * res, x + end * res, y + (rows + 1) * res))
 
 
 def bridge_fill(fill, supported, width, growth, min_area, support_material=None):
@@ -35,9 +36,9 @@ def bridge_fill(fill, supported, width, growth, min_area, support_material=None)
         if sweeps:
             region = region.difference(union_all(sweeps))
         rings = list(region_rings(region))
-        best, score = None, (0, 0., 0.)
+        best, score = None, (0, 0.0, 0.0)
         for phi in BRIDGE_ANGLES:
-            segs = scan_fill(rings, phi, width, width/2, 0.)
+            segs = scan_fill(rings, phi, width, width / 2, 0.0)
             if not len(segs):
                 continue
             spans = length(intersection(linestrings(segs), patch))
@@ -48,13 +49,16 @@ def bridge_fill(fill, supported, width, growth, min_area, support_material=None)
             ends = covers(anchors, points(segs.reshape(-1, 2))).reshape(-1, 2)
             # Prefer good coverage, then backed endpoints and shorter spans.
             # Quantize coverage to avoid choosing a diagonal due to scan phase.
-            rank = (max(1, round(20*width*float(spans.sum())/patch.area)),
-                    float(ends.mean()), -float(spans.max()))
+            rank = (
+                max(1, round(20 * width * float(spans.sum()) / patch.area)),
+                float(ends.mean()),
+                -float(spans.max()),
+            )
             if rank > score:
                 best, score = segs, rank
         if best is not None:
             paths.extend(best)
-            sweeps.append(union_all([line.buffer(width/2, cap_style=1) for line in linestrings(best)]))
+            sweeps.append(union_all([line.buffer(width / 2, cap_style=1) for line in linestrings(best)]))
     return paths, union_all(sweeps) if sweeps else None
 
 
@@ -67,7 +71,7 @@ def exclude_bridges(segs, region, minimum):
             out.append(original)
             continue
         remainder = line.difference(region)
-        for part in getattr(remainder, 'geoms', (remainder,)):
-            if part.geom_type == 'LineString' and part.length > minimum:
+        for part in getattr(remainder, "geoms", (remainder,)):
+            if part.geom_type == "LineString" and part.length > minimum:
                 out.append(np.array([part.coords[0], part.coords[-1]]))
     return np.asarray(out, float).reshape(-1, 2, 2)

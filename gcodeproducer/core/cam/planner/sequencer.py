@@ -5,6 +5,7 @@ tool, cutting data, depths and selection, then calls the operation-kind
 generator with a :class:`PlanningContext`. Material history flows through the
 one :class:`MaterialModel` across operations and tool changes.
 """
+
 from __future__ import annotations
 import math
 
@@ -16,15 +17,22 @@ class Sequencer:
         from gcodeproducer.core.settings.preferences import pref
         from .material_model import MaterialModel
         from .planning_context import PlanningContext
+
         setup = job.cam_setup
         tabs = resolve_tabs(job.mesh, setup)
         if tabs:
             ctx.log(f"  {len(tabs)} holding tabs protected across all operations")
-        planning = PlanningContext(job, ctx, cached_topology(job.mesh, setup.reference_shapes),
-                                   MaterialModel(job), tabs, bool(pref(job, "skip_air_cuts")))
+        planning = PlanningContext(
+            job,
+            ctx,
+            cached_topology(job.mesh, setup.reference_shapes),
+            MaterialModel(job),
+            tabs,
+            bool(pref(job, "skip_air_cuts")),
+        )
         job.warnings = []
         tools = {t.id: t for t in job.tools}
-        if job.m("auto_tool_change", True):   # manual changes are per file, not by T number
+        if job.m("auto_tool_change", True):  # manual changes are per file, not by T number
             self.check_tool_numbers(setup, tools, planning, int(job.m("max_tool_number", 0) or 0))
         for gi, group in enumerate(setup.groups):
             if group.tool_id not in tools:
@@ -36,7 +44,7 @@ class Sequencer:
                 if op.enabled:
                     self.operation(job, planning, tool, gi, oi, op)
                     if planning.debug_partial:
-                        ctx.log('DEBUG ONLY: remaining CAM depths and operations omitted after incomplete clearing.')
+                        ctx.log("DEBUG ONLY: remaining CAM depths and operations omitted after incomplete clearing.")
                         break
             if planning.debug_partial:
                 break
@@ -54,11 +62,16 @@ class Sequencer:
             if tool is not None:
                 number = int(tool.get("tool_number", 1))
                 if highest and not 1 <= number <= highest:
-                    planning.warn(f"Tool number T{number} ({tool.name}) is outside the tool changer's range "
-                                  f"T1-T{highest}; the machine cannot load it.", "TOOL")
+                    planning.warn(
+                        f"Tool number T{number} ({tool.name}) is outside the tool changer's range "
+                        f"T1-T{highest}; the machine cannot load it.",
+                        "TOOL",
+                    )
                 if number in numbers and numbers[number] != tool.id:
-                    planning.warn(f"Tool number T{number} is shared by different tool profiles; "
-                                  "verify the physical tool change.", "TOOL")
+                    planning.warn(
+                        f"Tool number T{number} is shared by different tool profiles; verify the physical tool change.",
+                        "TOOL",
+                    )
                 numbers[number] = tool.id
 
     def operation(self, job, planning, tool, gi, oi, op):
@@ -69,13 +82,19 @@ class Sequencer:
         from gcodeproducer.core.cam.operations import generator_for
         from .operation_run import OperationRun
         from .selection import Selection
+
         setup, topo, ctx = planning.setup, planning.topo, planning.ctx
         if op.kind not in KINDS or not op.geometry:
             raise ValueError(f"{op.name}: select machining geometry first")
         start = op.start.resolve(job.mesh, topo, op.geometry, setup.stock)
         end = op.end.resolve(job.mesh, topo, op.geometry, setup.stock)
-        if (op.kind in AREA_KINDS and op.start.source == "selection"
-                and math.isfinite(start) and math.isfinite(end) and start <= end + 1e-6):
+        if (
+            op.kind in AREA_KINDS
+            and op.start.source == "selection"
+            and math.isfinite(start)
+            and math.isfinite(end)
+            and start <= end + 1e-6
+        ):
             # A single flat floor selection has no higher edge: begin at the material
             # surface (air-cut removal then drops to the current material top).
             start = Depth("stock_top", op.start.value).resolve(job.mesh, topo, op.geometry, setup.stock)
@@ -92,6 +111,7 @@ class Sequencer:
         if count > 10000:
             raise ValueError(f"{op.name}: too many depth passes")
         from ..work_datum import safe_height
+
         safe = safe_height(job)
         if safe <= max(float(job.mesh.bounds[1][2]), start, setup.stock.top if setup.stock.allocated else -math.inf):
             raise ValueError("Safe Z must be above the model and all operation start heights")
@@ -100,8 +120,9 @@ class Sequencer:
         if op.area_order not in ("area", "depth"):
             raise ValueError(f"{op.name}: unknown area order '{op.area_order}'")
         from gcodeproducer.core.cam.tool_reach import reach_problems
+
         top = setup.stock.top if setup.stock.allocated else float(job.mesh.bounds[1][2])
-        _, too_deep = reach_problems(tool, op.name, 0., max(top, start)-end, job.machine)
+        _, too_deep = reach_problems(tool, op.name, 0.0, max(top, start) - end, job.machine)
         if too_deep:
             raise ValueError(too_deep)
         run = OperationRun(op, tool, gi, oi, cutting, start, end, step, count, direction_for(job, op))

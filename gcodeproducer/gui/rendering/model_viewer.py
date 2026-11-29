@@ -12,11 +12,20 @@
   (the GUI fills the vertical gap to the next face of the model)
 * *remove blocks* mode: the block under the cursor turns red, clicking deletes it
 """
+
 from __future__ import annotations
 
-from .rendering_constants import (HIGHLIGHT_PASSES, MATERIAL_SELECTION_COLOR, MATERIAL_SELECTION_FILL,
-                                  REFERENCE_COLOR, REFERENCE_SELECTION_COLOR, REFERENCE_FOCUS_COLOR, REFERENCE_ANCHOR_OFFSETS,
-                                  REFERENCE_SELECTION_FILL, REFERENCE_FOCUS_FILL)
+from .rendering_constants import (
+    HIGHLIGHT_PASSES,
+    MATERIAL_SELECTION_COLOR,
+    MATERIAL_SELECTION_FILL,
+    REFERENCE_COLOR,
+    REFERENCE_SELECTION_COLOR,
+    REFERENCE_FOCUS_COLOR,
+    REFERENCE_ANCHOR_OFFSETS,
+    REFERENCE_SELECTION_FILL,
+    REFERENCE_FOCUS_FILL,
+)
 from gcodeproducer.gui.rendering.model_mesh import _TriMesh
 from gcodeproducer.gui.rendering.rendering_constants import (
     MODEL_COLOR,
@@ -44,8 +53,19 @@ from gcodeproducer.gui.rendering.gl_mesh import _Mesh
 
 
 def box_corners(b):
-    return np.array([[b.x0, b.y0, b.z0], [b.x1, b.y0, b.z0], [b.x1, b.y1, b.z0], [b.x0, b.y1, b.z0],
-                     [b.x0, b.y0, b.z1], [b.x1, b.y0, b.z1], [b.x1, b.y1, b.z1], [b.x0, b.y1, b.z1]], np.float32)
+    return np.array(
+        [
+            [b.x0, b.y0, b.z0],
+            [b.x1, b.y0, b.z0],
+            [b.x1, b.y1, b.z0],
+            [b.x0, b.y1, b.z0],
+            [b.x0, b.y0, b.z1],
+            [b.x1, b.y0, b.z1],
+            [b.x1, b.y1, b.z1],
+            [b.x0, b.y1, b.z1],
+        ],
+        np.float32,
+    )
 
 
 def ray_box(o, d, b):
@@ -64,17 +84,17 @@ def ray_box(o, d, b):
 
 class ModelViewer(QOpenGLWidget):
     camPickRequested = pyqtSignal(object)
-    camHovered = pyqtSignal(object)       # (mode, ray origin, ray direction) while a sketch tool is active
+    camHovered = pyqtSignal(object)  # (mode, ray origin, ray direction) while a sketch tool is active
     camSelectionExited = pyqtSignal()
-    moved = pyqtSignal(float, float)          # new model centre X, Y while dragging
+    moved = pyqtSignal(float, float)  # new model centre X, Y while dragging
     moveFinished = pyqtSignal()
-    facePickRequested = pyqtSignal(object)    # ray; triangle work runs in compute process
-    faceClicked = pyqtSignal(object)          # world-space normal, or None to cancel
-    blockPressed = pyqtSignal(int)            # a support block was clicked (selected)
-    blockDragged = pyqtSignal(int, float, float)   # block index, total dX, dY since the press
+    facePickRequested = pyqtSignal(object)  # ray; triangle work runs in compute process
+    faceClicked = pyqtSignal(object)  # world-space normal, or None to cancel
+    blockPressed = pyqtSignal(int)  # a support block was clicked (selected)
+    blockDragged = pyqtSignal(int, float, float)  # block index, total dX, dY since the press
     blockReleased = pyqtSignal(int)
     blockDeleteRequested = pyqtSignal(int)
-    placeBlockClicked = pyqtSignal(float, float, float, bool)   # x, y, z, clicked face points down
+    placeBlockClicked = pyqtSignal(float, float, float, bool)  # x, y, z, clicked face points down
     placeModeExited = pyqtSignal()
     seamPicked = pyqtSignal(float, float)
     modelPicked = pyqtSignal(int)
@@ -84,14 +104,14 @@ class ModelViewer(QOpenGLWidget):
         super().__init__(parent)
         self.setFormat(default_surface_format())
         self.camera = camera
-        self.vertices = None                  # placed mesh
+        self.vertices = None  # placed mesh
         self.triangles = None
-        self.tris = None                      # (m,3,3) for picking
+        self.tris = None  # (m,3,3) for picking
         self.rect = (0.0, 0.0, 220.0, 220.0, 250.0)
         self.stock = None
         self.tab_bounds = []
         self.show_material = True
-        self.overhang_angle = None            # None = do not show overhangs
+        self.overhang_angle = None  # None = do not show overhangs
         self.inside = True
         self.center_xy = (0.0, 0.0)
         self.model_ends = ()
@@ -104,8 +124,8 @@ class ModelViewer(QOpenGLWidget):
         self.reference_geometry = np.empty((0, 3))
         self.reference_selection = np.empty((0, 3))
         self.reference_anchor = np.empty((0, 3))
-        self.reference_preview = np.empty((0, 3))   # outline of the shape being drawn, following the mouse
-        self.tool_readout = ""                      # its position and size, shown with the tool hint
+        self.reference_preview = np.empty((0, 3))  # outline of the shape being drawn, following the mouse
+        self.tool_readout = ""  # its position and size, shown with the tool hint
         self.reference_focus = np.empty((0, 3))
         self.reference_selection_fill = np.empty((0, 3))
         self.reference_focus_fill = np.empty((0, 3))
@@ -114,16 +134,16 @@ class ModelViewer(QOpenGLWidget):
         self.place_on_face = False
         self.pick_seam = False
         self.seam_target = None
-        self.blocks = []                      # core.support.SupportBlock
+        self.blocks = []  # core.support.SupportBlock
         self.sel_block = -1
         self.show_blocks = False
         self.place_block = False
         self.remove_block = False
         self.hover_block = -1
-        self._bdrag = None                    # (index, plane z, start point)
+        self._bdrag = None  # (index, plane z, start point)
         self._ready = False
         self._dirty = True
-        self._drag = None                     # (plane z, start point, start centre)
+        self._drag = None  # (plane z, start point, start centre)
         self._last = QPoint()
         self._buttons = Qt.MouseButton.NoButton
         self._highlight = False
@@ -138,10 +158,12 @@ class ModelViewer(QOpenGLWidget):
         self.warn.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.warn.setStyleSheet("color:#111;background:rgba(245,160,50,230);padding:3px 8px;border-radius:3px;")
         self.warn.setVisible(False)
-        self.seam_marker = QLabel('⊕', self)
+        self.seam_marker = QLabel("⊕", self)
         self.seam_marker.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.seam_marker.setStyleSheet('color:#5ff4ff;background:#192631;border:1px solid #5ff4ff;'
-                                       'border-radius:11px;font-size:18px;font-weight:bold;')
+        self.seam_marker.setStyleSheet(
+            "color:#5ff4ff;background:#192631;border:1px solid #5ff4ff;"
+            "border-radius:11px;font-size:18px;font-weight:bold;"
+        )
         self.seam_marker.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.seam_marker.setFixedSize(22, 22)
         self.seam_marker.hide()
@@ -182,10 +204,10 @@ class ModelViewer(QOpenGLWidget):
         self._update_info()
 
     def set_reference_geometry(self, edges=(), focus=(), selection_fill=(), focus_fill=()):
-        self.reference_geometry = np.asarray(edges,float).reshape(-1,3)
-        self.reference_focus = np.asarray(focus,float).reshape(-1,3)
-        self.reference_selection_fill = np.asarray(selection_fill,float).reshape(-1,3)
-        self.reference_focus_fill = np.asarray(focus_fill,float).reshape(-1,3)
+        self.reference_geometry = np.asarray(edges, float).reshape(-1, 3)
+        self.reference_focus = np.asarray(focus, float).reshape(-1, 3)
+        self.reference_selection_fill = np.asarray(selection_fill, float).reshape(-1, 3)
+        self.reference_focus_fill = np.asarray(focus_fill, float).reshape(-1, 3)
         self._reference_dirty = True
         self.update()
 
@@ -201,8 +223,9 @@ class ModelViewer(QOpenGLWidget):
             self._update_info()
 
     def set_reference_anchor(self, point):
-        self.reference_anchor = (np.asarray(REFERENCE_ANCHOR_OFFSETS)+np.asarray(point) if point is not None
-                                 else np.empty((0,3)))
+        self.reference_anchor = (
+            np.asarray(REFERENCE_ANCHOR_OFFSETS) + np.asarray(point) if point is not None else np.empty((0, 3))
+        )
         self._reference_dirty = True
         self.update()
 
@@ -211,7 +234,7 @@ class ModelViewer(QOpenGLWidget):
         self.cam_edges = np.asarray(edges, dtype=float).reshape(-1, 3)
         self.cam_stock_faces = np.asarray(stock_faces, dtype=float).reshape(-1, 3)
         self.cam_stock_edges = np.asarray(stock_edges, dtype=float).reshape(-1, 3)
-        self.reference_selection = np.asarray(reference_edges,float).reshape(-1,3)
+        self.reference_selection = np.asarray(reference_edges, float).reshape(-1, 3)
         self._reference_dirty = True
         self._cam_dirty = True
         self._dirty = True
@@ -253,12 +276,12 @@ class ModelViewer(QOpenGLWidget):
         w, h = self.width(), self.height()
         if mvp is None:
             mvp = self.camera.proj_matrix(w / max(h, 1)) @ self.camera.view_matrix()
-        clip = mvp @ np.array([*self.seam_target, 0., 1.])
+        clip = mvp @ np.array([*self.seam_target, 0.0, 1.0])
         if clip[3] <= 0 or np.any(np.abs(clip[:3]) > clip[3]):
             self.seam_marker.hide()
             return
         x, y = clip[:2] / clip[3]
-        self.seam_marker.move(round((x+1)*w/2)-11, round((1-y)*h/2)-11)
+        self.seam_marker.move(round((x + 1) * w / 2) - 11, round((1 - y) * h / 2) - 11)
         self.seam_marker.show()
 
     def _tool_cursor(self):
@@ -371,10 +394,10 @@ class ModelViewer(QOpenGLWidget):
         col[:, :3] = MODEL_COLOR if self.inside else OUTSIDE_COLOR
         col[:, 3] = 1.0
         if self.active_model >= 0:
-            start = self.model_ends[self.active_model-1] if self.active_model else 0
+            start = self.model_ends[self.active_model - 1] if self.active_model else 0
             end = self.model_ends[self.active_model]
-            col[:start, :3] *= .62
-            col[end:, :3] *= .62
+            col[:start, :3] *= 0.62
+            col[end:, :3] *= 0.62
         if self.overhang_angle is not None:
             col[overhang_faces(self.vertices, self.triangles, self.overhang_angle), :3] = OVERHANG_COLOR
         if self.cam_faces:
@@ -396,7 +419,7 @@ class ModelViewer(QOpenGLWidget):
         mvp = (cam.proj_matrix(w / max(h, 1)) @ cam.view_matrix()).astype(np.float32)
         self._position_seam_marker(mvp)
 
-        below = cam.eye()[2] < 0.0          # looking from under the bed: make it see-through
+        below = cam.eye()[2] < 0.0  # looking from under the bed: make it see-through
         if not below:
             self._draw_bed(mvp, 1.0)
         self._draw_lines(mvp)
@@ -410,7 +433,7 @@ class ModelViewer(QOpenGLWidget):
             GL.glUniform1f(GL.glGetUniformLocation(p, "uHighlight"), 0.12 if self._highlight else 0.0)
             vm = cam.view_matrix()
             right, up, back = vm[0, :3], vm[1, :3], vm[2, :3]
-            key = -0.45 * right + 0.75 * up + 0.50 * back      # upper left, in front
+            key = -0.45 * right + 0.75 * up + 0.50 * back  # upper left, in front
             key = (key / np.linalg.norm(key)).astype(np.float32)
             GL.glUniform3fv(GL.glGetUniformLocation(p, "uKey"), 1, key)
             self.m_model.draw()
@@ -431,9 +454,9 @@ class ModelViewer(QOpenGLWidget):
             self.m_cam_edges.draw(GL.GL_LINES)
             GL.glEnable(GL.GL_DEPTH_TEST)
         if self.show_material:
-            self.bed.draw_stock(self.p_flat,mvp)
-            self.bed.draw_material(self.p_flat,mvp)
-            self.bed.draw_tabs(self.p_flat,mvp)
+            self.bed.draw_stock(self.p_flat, mvp)
+            self.bed.draw_material(self.p_flat, mvp)
+            self.bed.draw_tabs(self.p_flat, mvp)
         if len(self.cam_stock_faces):
             GL.glUseProgram(self.p_flat)
             GL.glUniformMatrix4fv(GL.glGetUniformLocation(self.p_flat, "uMVP"), 1, GL.GL_TRUE, mvp)
@@ -454,8 +477,9 @@ class ModelViewer(QOpenGLWidget):
             GL.glEnable(GL.GL_DEPTH_TEST)
         if self._reference_dirty:
             self.m_reference.upload(self.reference_geometry)
-            self.m_reference_selection.upload(np.vstack((self.reference_selection, self.reference_anchor,
-                                                         self.reference_preview)))
+            self.m_reference_selection.upload(
+                np.vstack((self.reference_selection, self.reference_anchor, self.reference_preview))
+            )
             self.m_reference_focus.upload(self.reference_focus)
             self.m_reference_selection_fill.upload(self.reference_selection_fill)
             self.m_reference_focus_fill.upload(self.reference_focus_fill)
@@ -504,7 +528,7 @@ class ModelViewer(QOpenGLWidget):
             GL.glBindVertexArray(self.m_bfaces.vao)
             GL.glDrawArrays(GL.GL_TRIANGLES, k * nf, nf)
         GL.glBindVertexArray(self.m_bedges.vao)
-        for depth, alpha in HIGHLIGHT_PASSES:     # hidden edges faint, visible edges solid
+        for depth, alpha in HIGHLIGHT_PASSES:  # hidden edges faint, visible edges solid
             (GL.glEnable if depth else GL.glDisable)(GL.GL_DEPTH_TEST)
             for k in range(len(self.blocks)):
                 GL.glUniform4f(ucol, *self._block_color(k), alpha)
@@ -598,14 +622,14 @@ class ModelViewer(QOpenGLWidget):
             if bi >= 0:
                 self.hover_block = -1
                 self.blockDeleteRequested.emit(bi)
-            return                                   # a miss just orbits
+            return  # a miss just orbits
         if self.place_on_face:
             self.facePickRequested.emit(self.ray(mx, my))
             return
         pt, tri = self.pick(mx, my)
         if self.place_block:
             if tri >= 0:
-                n, _ = face_normals(self.vertices, self.triangles[tri:tri + 1])
+                n, _ = face_normals(self.vertices, self.triangles[tri : tri + 1])
                 self.placeBlockClicked.emit(float(pt[0]), float(pt[1]), float(pt[2]), bool(n[0][2] < -0.1))
                 return
             o, _d = self.ray(mx, my)
@@ -613,7 +637,7 @@ class ModelViewer(QOpenGLWidget):
             if p is not None:
                 self.placeBlockClicked.emit(float(p[0]), float(p[1]), 0.0, False)
                 return
-            return                                   # missed everything: plain orbit
+            return  # missed everything: plain orbit
         if not self.place_on_face:
             bi, bt, bpt = self.pick_block(mx, my)
             mt = np.linalg.norm(pt - self.ray(mx, my)[0]) if pt is not None else math.inf
@@ -625,9 +649,9 @@ class ModelViewer(QOpenGLWidget):
         if tri < 0:
             return
         if len(self.model_ends):
-            self.modelPicked.emit(int(np.searchsorted(self.model_ends, tri, side='right')))
+            self.modelPicked.emit(int(np.searchsorted(self.model_ends, tri, side="right")))
         if not ev.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            return                                   # plain left drag orbits, even over a model
+            return  # plain left drag orbits, even over a model
         self._drag = (float(pt[2]), pt, tuple(self.center_xy))
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
@@ -651,17 +675,22 @@ class ModelViewer(QOpenGLWidget):
             if np.linalg.norm(np.subtract((pos.x(), pos.y()), self._seam_press)) < 4:
                 return
             self._seam_press = None
-        if self.cam_pick_mode and getattr(self, "_cam_press", None) is not None and ev.buttons() & Qt.MouseButton.LeftButton:
+        if (
+            self.cam_pick_mode
+            and getattr(self, "_cam_press", None) is not None
+            and ev.buttons() & Qt.MouseButton.LeftButton
+        ):
             if np.linalg.norm(np.subtract((pos.x(), pos.y()), self._cam_press)) < 4:
-                return   # Do not orbit on ordinary click jitter before hit testing.
+                return  # Do not orbit on ordinary click jitter before hit testing.
             self._cam_press = None
         dx, dy = pos.x() - self._last.x(), pos.y() - self._last.y()
         self._last = pos
         b = ev.buttons()
         if b & Qt.MouseButton.LeftButton and not (ev.modifiers() & Qt.KeyboardModifier.ShiftModifier):
             self.camera.orbit(dx, dy)
-        elif b & (Qt.MouseButton.RightButton | Qt.MouseButton.MiddleButton) or \
-                (b & Qt.MouseButton.LeftButton and ev.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+        elif b & (Qt.MouseButton.RightButton | Qt.MouseButton.MiddleButton) or (
+            b & Qt.MouseButton.LeftButton and ev.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
             self.camera.pan(dx, dy, self.height())
         elif not b and self.cam_pick_mode.startswith("sketch_"):
             self.camHovered.emit((self.cam_pick_mode, *self.ray(ev.position().x(), ev.position().y())))
@@ -684,7 +713,7 @@ class ModelViewer(QOpenGLWidget):
             xy = (ev.position().x(), ev.position().y())
             start, self._seam_press = self._seam_press, None
             if start is not None and np.linalg.norm(np.subtract(xy, start)) < 4:
-                p = self._plane_point(*xy, 0.)
+                p = self._plane_point(*xy, 0.0)
                 x0, y0, x1, y1, _ = self.rect
                 if p is not None and x0 <= p[0] <= x1 and y0 <= p[1] <= y1:
                     self.set_seam_pick(False)
@@ -697,8 +726,9 @@ class ModelViewer(QOpenGLWidget):
             if start is not None and np.linalg.norm(np.subtract(xy, start)) < 4:
                 origin, direction = self.ray(*xy)
                 mvp = self.camera.proj_matrix(self.width() / max(1, self.height())) @ self.camera.view_matrix()
-                self.camPickRequested.emit((self.cam_pick_mode, origin, direction, mvp,
-                                            (self.width(), self.height()), xy))
+                self.camPickRequested.emit(
+                    (self.cam_pick_mode, origin, direction, mvp, (self.width(), self.height()), xy)
+                )
             return
         if self._bdrag is not None:
             bi = self._bdrag[0]

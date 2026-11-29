@@ -1,7 +1,9 @@
 """CuttingData — cam subsystem."""
+
 from __future__ import annotations
 from dataclasses import dataclass
 from gcodeproducer.core.cam.cam_constants import MATERIALS
+
 
 @dataclass
 class CuttingData:
@@ -12,9 +14,9 @@ class CuttingData:
     material: str
     depth_source: str = ""
     requested_stepdown: float = 0.0
-    plunge_feed: float = 0.0          # 0: same as the lead-in feed (older saved data)
-    requested_rpm: float = 0.0        # before the machine/tool spindle ceilings
-    rpm_limit_source: str = ""        # which ceiling capped it
+    plunge_feed: float = 0.0  # 0: same as the lead-in feed (older saved data)
+    requested_rpm: float = 0.0  # before the machine/tool spindle ceilings
+    rpm_limit_source: str = ""  # which ceiling capped it
 
     @property
     def plunge(self):
@@ -23,6 +25,8 @@ class CuttingData:
     def summary(self):
         label = next((m[1] for m in MATERIALS if m[0] == self.material), self.material)
         source = f" • {self.depth_source}" if self.depth_source else ""
-        cap = f" (capped from {self.requested_stepdown:.3f})" if self.requested_stepdown > self.stepdown+1e-9 else ""
-        return (f"{label}{source} • {self.rpm:.0f} rpm • requested cut {self.feed:g} • lead-in {self.lead_feed:g} • plunge {self.plunge:g} mm/min "
-                f"• depth/pass {self.stepdown:.3f} mm{cap}")
+        cap = f" (capped from {self.requested_stepdown:.3f})" if self.requested_stepdown > self.stepdown + 1e-9 else ""
+        return (
+            f"{label}{source} • {self.rpm:.0f} rpm • requested cut {self.feed:g} • lead-in {self.lead_feed:g} • plunge {self.plunge:g} mm/min "
+            f"• depth/pass {self.stepdown:.3f} mm{cap}"
+        )

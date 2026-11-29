@@ -11,14 +11,24 @@ Window layout:
 * right docks         View (colours, visibility, features, camera) and tabbed
                       G-code / Statistics / Log
 """
+
 from __future__ import annotations
 
-from .application_constants import (SHOW_OPTIONS, ROTATION_BUTTONS, ACTION_BUTTON_HEIGHT, ACTION_BUTTON_STRETCH,
-                                    LIVE_MATERIAL_INTERVAL_MS)
+from .application_constants import (
+    SHOW_OPTIONS,
+    ROTATION_BUTTONS,
+    ACTION_BUTTON_HEIGHT,
+    ACTION_BUTTON_STRETCH,
+    LIVE_MATERIAL_INTERVAL_MS,
+)
 from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY
 from gcodeproducer.gui.application.application_constants import MODEL_FILTER, WORK_SESSION_FILTER, WORK_SESSION_KEY
-from gcodeproducer.gui.application.application_constants import (WORKFLOW_CHOICES, TWO_SIDED_CHOICE, SIDE_CHOICES,
-                                                                 FLIP_CHOICES)
+from gcodeproducer.gui.application.application_constants import (
+    WORKFLOW_CHOICES,
+    TWO_SIDED_CHOICE,
+    SIDE_CHOICES,
+    FLIP_CHOICES,
+)
 import copy
 import hashlib
 import json
@@ -116,29 +126,29 @@ class MainWindow(QMainWindow):
         self.plate_models = []
         self.plate_row = -1
         self.placement = Placement()
-        self.placed = None              # placement applied to the mesh (what gets sliced)
-        self._pl_prev = None            # last placement (to move support blocks with the model)
-        self.blocks: list = []          # manual support blocks (belong to the model, like placement)
-        self.model_support = ModelSupport()   # Model > Support (belongs to the model, not the process)
+        self.placed = None  # placement applied to the mesh (what gets sliced)
+        self._pl_prev = None  # last placement (to move support blocks with the model)
+        self.blocks: list = []  # manual support blocks (belong to the model, like placement)
+        self.model_support = ModelSupport()  # Model > Support (belongs to the model, not the process)
         self.sel_block = -1
         self._block_origin = None
         self.mode = "prepare"
-        self.stale = False              # preview no longer matches model / settings
+        self.stale = False  # preview no longer matches model / settings
         self.program = None
         self.tp = None
         self._fitted_for = None
         self._loading = False
-        self._worker = None             # id of the running slice task (None = idle)
+        self._worker = None  # id of the running slice task (None = idle)
         self._cam_pick_task = None
         self._cam_highlight_task = None
         self._cam_pick_operation = None
         self._face_task = None
-        self._blocks_task = None        # id of the running Auto-generate task
+        self._blocks_task = None  # id of the running Auto-generate task
         self._filament_mm = 0.0
         self.cam_warnings = []
         self.material_results = []
-        self.material_live = None        # LiveMaterial of the last slice: the material at any program line
-        self.preview_tools = None        # tools by layer for the tool drawn at the playback position
+        self.material_live = None  # LiveMaterial of the last slice: the material at any program line
+        self.preview_tools = None  # tools by layer for the tool drawn at the playback position
         self._tool_shown = None
         self._live_head = None
         self._live_timer = QTimer(self)
@@ -167,15 +177,23 @@ class MainWindow(QMainWindow):
         self.progress = self.messages.progress
         self.statusBar().addWidget(self.status_line, 1)
         self.messages.attach_status_bar(self.statusBar())
-        for key, fn in (("PgUp", lambda: self.step_layer(1)), ("PgDown", lambda: self.step_layer(-1)),
-                        ("Home", lambda: self.step_layer(-10 ** 6)), ("End", lambda: self.step_layer(10 ** 6))):
+        for key, fn in (
+            ("PgUp", lambda: self.step_layer(1)),
+            ("PgDown", lambda: self.step_layer(-1)),
+            ("Home", lambda: self.step_layer(-(10**6))),
+            ("End", lambda: self.step_layer(10**6)),
+        ):
             QShortcut(QKeySequence(key), self, activated=fn)
         # Playback keys act in the Preview view and its playback bar only (not in text fields elsewhere).
         for widget in (self.viewer, self.playback):
-            for key, fn in (("Space", self.playback.toggle_play), ("Left", lambda: self.playback.step_line(-1)),
-                            ("Right", lambda: self.playback.step_line(1))):
-                QShortcut(QKeySequence(key), widget, activated=fn,
-                          context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            for key, fn in (
+                ("Space", self.playback.toggle_play),
+                ("Left", lambda: self.playback.step_line(-1)),
+                ("Right", lambda: self.playback.step_line(1)),
+            ):
+                QShortcut(
+                    QKeySequence(key), widget, activated=fn, context=Qt.ShortcutContext.WidgetWithChildrenShortcut
+                )
 
         self._restore(resume_session=resume_session)
         for e in plugins.load_errors():
@@ -183,9 +201,11 @@ class MainWindow(QMainWindow):
         self._update_enabled()
         from gcodeproducer.gui.history.edit_history import EditHistory
         from gcodeproducer.gui.history.window_state import WindowState
+
         self._history_state = WindowState(self)
-        self.history = EditHistory(self, self._history_state.capture, self._history_state.restore,
-                                   restore_widgets=False)
+        self.history = EditHistory(
+            self, self._history_state.capture, self._history_state.restore, restore_widgets=False
+        )
         self.edit_menu.addAction(self.history.undo_action)
         self.edit_menu.addAction(self.history.redo_action)
         self.edit_menu.addSeparator()
@@ -252,18 +272,19 @@ class MainWindow(QMainWindow):
         self.layer_slider.valueChanged.connect(self._on_layer_slider)
         self.layer_lbl = QLabel("-")
         self.layer_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.layer_lbl.setFixedWidth(84)        # fixed: the view area must not change width
+        self.layer_lbl.setFixedWidth(84)  # fixed: the view area must not change width
         lv = QVBoxLayout()
         lv.addWidget(self.layer_lbl)
         lv.addWidget(self.layer_slider, 1, Qt.AlignmentFlag.AlignHCenter)
 
         # Preview playback (shared by FDM and CAM): cursor, layer range, transport
         from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
+
         self.playback = PlaybackBar()
         self.playback.cursorChanged.connect(self._on_cursor)
         self.playback.headChanged.connect(self._on_head)
         self.playback.layersChanged.connect(self._on_layers)
-        self.line_slider = self.playback.layer_line_slider       # position within the top layer
+        self.line_slider = self.playback.layer_line_slider  # position within the top layer
         self.single_layer = self.playback.single_layer
         self.lbl_in_layer = self.playback.lbl_in_layer
         bottom = QHBoxLayout()
@@ -313,22 +334,26 @@ class MainWindow(QMainWindow):
         self.cb_side = QComboBox()
         for label, side in SIDE_CHOICES:
             self.cb_side.addItem(label, side)
-        self.cb_side.setToolTip("Two-sided machining: the side shown, planned, sliced and exported. Each side has its "
-                                "own tool groups and operations; the stock, holding tabs and reference shapes are "
-                                "shared. Side B shows the model as it lies once the stock is turned over.")
+        self.cb_side.setToolTip(
+            "Two-sided machining: the side shown, planned, sliced and exported. Each side has its "
+            "own tool groups and operations; the stock, holding tabs and reference shapes are "
+            "shared. Side B shows the model as it lies once the stock is turned over."
+        )
         self.cb_side.currentIndexChanged.connect(self._on_side)
         self.setup_form.addRow("Side", self.cb_side)
         self.cb_flip = QComboBox()
         for label, axis in FLIP_CHOICES:
             self.cb_flip.addItem(label, axis)
-        self.cb_flip.setToolTip("How the stock is turned over for Side B. It goes back in the same place on the table, "
-                                "its old top face on the bed, turned about this axis through its centre.")
+        self.cb_flip.setToolTip(
+            "How the stock is turned over for Side B. It goes back in the same place on the table, "
+            "its old top face on the bed, turned about this axis through its centre."
+        )
         self.cb_flip.currentIndexChanged.connect(self._on_side)
         self.setup_form.addRow("Turn the stock about", self.cb_flip)
         self.cb_machine = QComboBox()
         self.cb_machine.currentIndexChanged.connect(self._on_machine)
         self.setup_form.addRow("Machine", self._with_edit(self.cb_machine, "machine"))
-        self.cons_rows: dict = {}      # kind -> (label, row widget, combo)
+        self.cons_rows: dict = {}  # kind -> (label, row widget, combo)
         for kind in ("material", "nozzle", "tool"):
             cb = QComboBox()
             cb.currentIndexChanged.connect(lambda _i: (self._save_selection(), self._set_stale()))
@@ -343,6 +368,7 @@ class MainWindow(QMainWindow):
         self.model_options = QStackedWidget()
         self.model_options.addWidget(self._build_support_box())
         from gcodeproducer.gui.editors.stock_editor import StockEditor
+
         self.stock_editor = StockEditor()
         self.stock_editor.changed.connect(self._stock_changed)
         self.stock_editor.autoRequested.connect(self._auto_stock)
@@ -351,10 +377,17 @@ class MainWindow(QMainWindow):
         pl.addWidget(self.model_options)
         # CAM construction geometry: model-owned, below the support / material panes.
         from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
+
         self.reference_editor = ReferenceGeometryEditor(CAMSetup())
         self.reference_editor.confirm = lambda _parent, text: self.notify(
-            "delete_reference", "warning", "Delete reference geometry", text,
-            question=True, record=False, default_no=True)
+            "delete_reference",
+            "warning",
+            "Delete reference geometry",
+            text,
+            question=True,
+            record=False,
+            default_no=True,
+        )
         pl.addWidget(self.reference_editor)
         pl.addStretch(1)
         pl.setSpacing(3)
@@ -414,6 +447,7 @@ class MainWindow(QMainWindow):
         prl.addWidget(self.process_editor, 1)
         pl.addWidget(proc, 1)
         from gcodeproducer.gui.editors.cam_editor import CAMEditor
+
         self.cam_editor = CAMEditor()
         self.cam_editor.defaults = self.preferences
         self.stock_editor.set_stock(self.cam_editor.setup.stock)
@@ -429,17 +463,18 @@ class MainWindow(QMainWindow):
         refs.anchorChanged.connect(self.model_viewer.set_reference_anchor)
         refs.previewChanged.connect(self.model_viewer.set_reference_preview)
         self.model_viewer.camHovered.connect(
-            lambda payload: refs.hover_ray(payload[1], payload[2]) if self.placed is not None else None)
+            lambda payload: refs.hover_ray(payload[1], payload[2]) if self.placed is not None else None
+        )
         refs.modeRequested.connect(self._cam_pick_mode)
         # Ignore picks computed from an older outline list (especially deleted/moved shapes).
         refs.changed.connect(lambda: setattr(self, "_cam_pick_task", None))
         refs.changed.connect(self._cam_changed)
-        refs.selectionChanged.connect(self._cam_highlight)     # show the shape being edited
+        refs.selectionChanged.connect(self._cam_highlight)  # show the shape being edited
         self.model_viewer.camPickRequested.connect(self._cam_pick)
         self.model_viewer.camSelectionExited.connect(self._cam_selection_exited)
         self.cam_scroll = QScrollArea()
         self.cam_scroll.setWidgetResizable(True)
-        self.cam_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)   # fit the dock width
+        self.cam_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # fit the dock width
         self.cam_scroll.setWidget(self.cam_editor)
         self.cam_scroll.setVisible(False)
         pl.addWidget(self.cam_scroll, 1)
@@ -451,7 +486,7 @@ class MainWindow(QMainWindow):
         self.save_btn.clicked.connect(self.save_gcode)
         rb = QHBoxLayout()
         for button, stretch in ((self.slice_btn, ACTION_BUTTON_STRETCH[0]), (self.save_btn, ACTION_BUTTON_STRETCH[1])):
-            button.setFixedHeight(ACTION_BUTTON_HEIGHT)            # the same height, 70 / 30 width
+            button.setFixedHeight(ACTION_BUTTON_HEIGHT)  # the same height, 70 / 30 width
             button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             rb.addWidget(button, stretch)
         pl.addLayout(rb)
@@ -480,7 +515,8 @@ class MainWindow(QMainWindow):
             cb.setChecked(getattr(self.state, attr))
             cb.toggled.connect(lambda val, a=attr, w=what: self.state.set(w, **{a: val}))
             sg.addWidget(cb)
-            if attr=="show_material":self.show_material_cb=cb
+            if attr == "show_material":
+                self.show_material_cb = cb
         self.material_output = QComboBox()
         self.material_output.addItem("No calculated material output")
         self.material_output.setEnabled(False)
@@ -529,15 +565,22 @@ class MainWindow(QMainWindow):
         self.tabifyDockWidget(self.dock_info, self.dock_log)
         self.dock_text.raise_()
         self.messages = MessagesPanel()
-        self.dock_messages = self._dock("Messages", self.messages, Qt.DockWidgetArea.BottomDockWidgetArea, "dock_messages")
+        self.dock_messages = self._dock(
+            "Messages", self.messages, Qt.DockWidgetArea.BottomDockWidgetArea, "dock_messages"
+        )
         self.messages.summaryChanged.connect(
-            lambda text: self.dock_messages.setWindowTitle("Messages" + ("" if text == "No messages" else f" \u2014 {text}")))
+            lambda text: self.dock_messages.setWindowTitle(
+                "Messages" + ("" if text == "No messages" else f" \u2014 {text}")
+            )
+        )
 
     def _fit_model_options(self, index=None):
         """The shared Support / Material slot sizes to the visible page only."""
         for i in range(self.model_options.count()):
             page = self.model_options.widget(i)
-            policy = QSizePolicy.Policy.Preferred if i == self.model_options.currentIndex() else QSizePolicy.Policy.Ignored
+            policy = (
+                QSizePolicy.Policy.Preferred if i == self.model_options.currentIndex() else QSizePolicy.Policy.Ignored
+            )
             page.setSizePolicy(QSizePolicy.Policy.Preferred, policy)
         self.model_options.adjustSize()
 
@@ -547,21 +590,23 @@ class MainWindow(QMainWindow):
         ml = model.body
         self.model_list = QListWidget()
         self.model_list.setMaximumHeight(120)
-        self.model_list.setToolTip('Select a model to edit its placement and supports')
+        self.model_list.setToolTip("Select a model to edit its placement and supports")
         self.model_list.currentRowChanged.connect(self._select_plate_model)
         ml.addWidget(self.model_list)
         actions = QHBoxLayout()
-        self.add_model_button = QPushButton('Add…')
-        self.delete_model_button = QPushButton('Delete')
-        self.copy_model_button = QPushButton('Copy')
-        for button, callback in ((self.add_model_button, self.import_dialog),
-                                 (self.delete_model_button, self.delete_plate_model),
-                                 (self.copy_model_button, self.copy_plate_model)):
+        self.add_model_button = QPushButton("Add…")
+        self.delete_model_button = QPushButton("Delete")
+        self.copy_model_button = QPushButton("Copy")
+        for button, callback in (
+            (self.add_model_button, self.import_dialog),
+            (self.delete_model_button, self.delete_plate_model),
+            (self.copy_model_button, self.copy_plate_model),
+        ):
             button.clicked.connect(callback)
             button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             actions.addWidget(button, 1)
         ml.addLayout(actions)
-        self.copy_model_shortcut = QShortcut(QKeySequence('Ctrl+D'), self)
+        self.copy_model_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
         self.copy_model_shortcut.activated.connect(self.copy_plate_model)
         self._refresh_model_list()
 
@@ -594,11 +639,20 @@ class MainWindow(QMainWindow):
         self.sp_x = spin(-5000, 5000, 2, "")
         self.sp_y = spin(-5000, 5000, 2, "")
         self.sp_z = spin(0, 5000, 2, "")
-        for c, (sb, a, tip) in enumerate(((self.sp_x, "X", "Model centre X (mm)"),
-                                          (self.sp_y, "Y", "Model centre Y (mm)"),
-                                          (self.sp_z, "Z", "Height of the model's lowest point above the bed "
-                                                           "(mm); above 0 the model floats and needs support "
-                                                           "underneath")), start=1):
+        for c, (sb, a, tip) in enumerate(
+            (
+                (self.sp_x, "X", "Model centre X (mm)"),
+                (self.sp_y, "Y", "Model centre Y (mm)"),
+                (
+                    self.sp_z,
+                    "Z",
+                    "Height of the model's lowest point above the bed "
+                    "(mm); above 0 the model floats and needs support "
+                    "underneath",
+                ),
+            ),
+            start=1,
+        ):
             sb.setPrefix(f"{a} ")
             sb.setToolTip(tip)
             sb.setMinimumWidth(60)
@@ -616,8 +670,15 @@ class MainWindow(QMainWindow):
             g.addWidget(sb, r, 1)
             for c, d in ROTATION_BUTTONS:
                 arrow = "\u21ba" if d < 0 else "\u21bb"
-                g.addWidget(button(f"{arrow} 90\u00b0", f"Rotate {d:+d}\u00b0 about the {axis.upper()} axis",
-                                   lambda _=False, a=axis, dd=d: self.rotate_model(a, dd)), r, c)
+                g.addWidget(
+                    button(
+                        f"{arrow} 90\u00b0",
+                        f"Rotate {d:+d}\u00b0 about the {axis.upper()} axis",
+                        lambda _=False, a=axis, dd=d: self.rotate_model(a, dd),
+                    ),
+                    r,
+                    c,
+                )
         # scale
         g.addWidget(QLabel("Scale"), 5, 0)
         self.sp_scale = spin(0.1, 100000, 1, " %", 5.0)
@@ -627,12 +688,21 @@ class MainWindow(QMainWindow):
         g.addWidget(self.lbl_size, 5, 2, 1, 2)
         # orientation helpers
         g.addWidget(button("Lay flat", "Rest the largest flat face on the bed", self.lay_flat), 6, 1)
-        self.b_face = button("Place on face", "Ctrl+L, then click a face: down on the FDM bed / up at the CAM surface",
-                             self._on_place_on_face, checkable=True)
+        self.b_face = button(
+            "Place on face",
+            "Ctrl+L, then click a face: down on the FDM bed / up at the CAM surface",
+            self._on_place_on_face,
+            checkable=True,
+        )
         g.addWidget(self.b_face, 6, 2)
         g.addWidget(button("Reset", "Reset rotation, scale and Z and centre the model", self.reset_placement), 6, 3)
-        fields = ((self.sp_x, 'x'), (self.sp_y, 'y'), (self.sp_z, 'z'), (self.sp_scale, 'scale'),
-                  *((spinbox, 'r'+axis) for axis, spinbox in self.sp_rot.items()))
+        fields = (
+            (self.sp_x, "x"),
+            (self.sp_y, "y"),
+            (self.sp_z, "z"),
+            (self.sp_scale, "scale"),
+            *((spinbox, "r" + axis) for axis, spinbox in self.sp_rot.items()),
+        )
         for spinbox, field in fields:
             spinbox.valueChanged.connect(lambda value, field=field: self._on_placement_spin(field, value))
         ml.addWidget(self.place_box)
@@ -651,12 +721,19 @@ class MainWindow(QMainWindow):
         self.cb_support.addItem("Touching build plate", "buildplate")
         self.cb_support.addItem("Everywhere", "everywhere")
         self.cb_support.addItem("Manual blocks", "blocks")
-        self.cb_support.setToolTip("Process setting (Support section). Manual blocks: support only inside "
-                                   "the support blocks below")
+        self.cb_support.setToolTip(
+            "Process setting (Support section). Manual blocks: support only inside the support blocks below"
+        )
         self.cb_support.currentIndexChanged.connect(self._on_support_combo)
         row.addWidget(self.cb_support, 1)
-        self.sp_overhang = NumberBox(0, 89, decimals=0, suffix="\u00b0", tracking=False,
-                                     tooltip="Overhang angle (from vertical) that needs support")
+        self.sp_overhang = NumberBox(
+            0,
+            89,
+            decimals=0,
+            suffix="\u00b0",
+            tracking=False,
+            tooltip="Overhang angle (from vertical) that needs support",
+        )
         self.sp_overhang.valueChanged.connect(self._on_overhang_spin)
         row.addWidget(self.sp_overhang)
         self.cb_show_over = QCheckBox("Show")
@@ -668,18 +745,23 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         row.addWidget(QLabel("Extend past edge"))
         self.sp_extend = NumberBox(0, 20, decimals=2, step=0.1, suffix=" mm", tracking=False)
-        self.sp_extend.setToolTip("How far the support reaches past the model's edges (and into holes too large "
-                                  "to fill) so the perimeters along every edge sit on support. 0 = stop at the "
-                                  "edge. Process setting (Support section).")
+        self.sp_extend.setToolTip(
+            "How far the support reaches past the model's edges (and into holes too large "
+            "to fill) so the perimeters along every edge sit on support. 0 = stop at the "
+            "edge. Process setting (Support section)."
+        )
         self.sp_extend.valueChanged.connect(self._on_extend_spin)
         row.addWidget(self.sp_extend)
         row.addSpacing(8)
         row.addWidget(QLabel("Fill holes \u2264"))
-        self.sp_fill_holes = NumberBox(0, 100000, decimals=0, step=10, suffix=" mm\u00b2", special="off",
-                                       tracking=False)
-        self.sp_fill_holes.setToolTip("Off: holes are edges like the outside of the model (support stops "
-                                      "'Extend past edge' into them). Otherwise holes up to this area are "
-                                      "treated as solid and supported right across. Process setting.")
+        self.sp_fill_holes = NumberBox(
+            0, 100000, decimals=0, step=10, suffix=" mm\u00b2", special="off", tracking=False
+        )
+        self.sp_fill_holes.setToolTip(
+            "Off: holes are edges like the outside of the model (support stops "
+            "'Extend past edge' into them). Otherwise holes up to this area are "
+            "treated as solid and supported right across. Process setting."
+        )
         self.sp_fill_holes.valueChanged.connect(self._on_fill_holes_spin)
         row.addWidget(self.sp_fill_holes)
         row.addStretch(1)
@@ -695,8 +777,9 @@ class MainWindow(QMainWindow):
         b_gen.setToolTip("Replace the blocks with automatic support, tiled with blocks of the Block size")
         b_gen.clicked.connect(lambda: self.generate_blocks())
         self.cb_gen_everywhere = QCheckBox("Allow on model")
-        self.cb_gen_everywhere.setToolTip("Auto-generate support that may stand on the model "
-                                          "(otherwise only from the build plate)")
+        self.cb_gen_everywhere.setToolTip(
+            "Auto-generate support that may stand on the model (otherwise only from the build plate)"
+        )
         r1.addWidget(b_gen)
         r1.addWidget(self.cb_gen_everywhere)
         r1.addStretch(1)
@@ -705,8 +788,10 @@ class MainWindow(QMainWindow):
         rp = QHBoxLayout()
         self.b_place_block = QPushButton("Place blocks")
         self.b_place_block.setCheckable(True)
-        self.b_place_block.setToolTip("Click the bed or a surface of the model in the Prepare view to place a "
-                                      "block that fills the gap up to the model above (Esc = done)")
+        self.b_place_block.setToolTip(
+            "Click the bed or a surface of the model in the Prepare view to place a "
+            "block that fills the gap up to the model above (Esc = done)"
+        )
         self.b_place_block.toggled.connect(self._on_place_block_mode)
         rp.addWidget(self.b_place_block, 1)
         self.b_remove_block = QPushButton("Remove blocks")
@@ -718,8 +803,9 @@ class MainWindow(QMainWindow):
         rp = QHBoxLayout()
         rp.addWidget(QLabel("Block size"))
         self.sp_place_size = NumberBox(0.5, 500, decimals=1, step=1.0, suffix=" mm")
-        self.sp_place_size.setToolTip("Width and depth of the blocks placed by clicking and of the tiles "
-                                      "Auto-generate covers the support with")
+        self.sp_place_size.setToolTip(
+            "Width and depth of the blocks placed by clicking and of the tiles Auto-generate covers the support with"
+        )
         self.sp_place_size.setValue(float(self.settings.value("place_block_size", 5.0)))
         self.sp_place_size.valueChanged.connect(lambda v: self.settings.setValue("place_block_size", v))
         rp.addWidget(self.sp_place_size)
@@ -728,11 +814,13 @@ class MainWindow(QMainWindow):
         self.lst_blocks = QListWidget()
         self.lst_blocks.setMaximumHeight(90)
         self.lst_blocks.currentRowChanged.connect(self._on_block_row)
-        bl.insertWidget(0, self.lst_blocks)     # list first, its actions directly under it (as in every pane)
+        bl.insertWidget(0, self.lst_blocks)  # list first, its actions directly under it (as in every pane)
         r2 = QHBoxLayout()
-        for text, tip, fn in (("+ Add", "Add a block under the model", self.add_block),
-                              ("Delete selected", "Delete the selected block (Delete key)", self.remove_block),
-                              ("Clear", "Remove all blocks", self.clear_blocks)):
+        for text, tip, fn in (
+            ("+ Add", "Add a block under the model", self.add_block),
+            ("Delete selected", "Delete the selected block (Delete key)", self.remove_block),
+            ("Clear", "Remove all blocks", self.clear_blocks),
+        ):
             b = QPushButton(text)
             b.setToolTip(tip)
             b.clicked.connect(fn)
@@ -745,10 +833,17 @@ class MainWindow(QMainWindow):
         ge.addWidget(QLabel("Position"), 0, 0)
         ge.addWidget(QLabel("Size"), 1, 0)
         self.sp_block = {}
-        tips = {"cx": "Block centre X", "cy": "Block centre Y", "z0": "Block bottom Z",
-                "w": "Width (X)", "d": "Depth (Y)", "h": "Height (Z)"}
-        for k, (key, label, lo) in enumerate((("cx", "X", -5000), ("cy", "Y", -5000), ("z0", "Z", 0),
-                                              ("w", "W", 0.1), ("d", "D", 0.1), ("h", "H", 0.1))):
+        tips = {
+            "cx": "Block centre X",
+            "cy": "Block centre Y",
+            "z0": "Block bottom Z",
+            "w": "Width (X)",
+            "d": "Depth (Y)",
+            "h": "Height (Z)",
+        }
+        for k, (key, label, lo) in enumerate(
+            (("cx", "X", -5000), ("cy", "Y", -5000), ("z0", "Z", 0), ("w", "W", 0.1), ("d", "D", 0.1), ("h", "H", 0.1))
+        ):
             sb = NumberBox(lo, 5000, decimals=2, prefix=f"{label} ", tracking=False, tooltip=tips[key] + " (mm)")
             sb.valueChanged.connect(self._on_block_spin)
             self.sp_block[key] = sb
@@ -789,14 +884,14 @@ class MainWindow(QMainWindow):
         tb.addAction(self.act_libs)
         tb.addSeparator()
         views = QToolButton(tb)
-        views.setText('Camera views')
-        views.setToolTip('Choose a camera orientation or fit the current view')
+        views.setText("Camera views")
+        views.setToolTip("Choose a camera orientation or fit the current view")
         views.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(views)
         for name, key in CAMERA_VIEWS:
             menu.addAction(self._act(name, lambda _=False, k=key: self.camera.set_view(k)))
         menu.addSeparator()
-        menu.addAction(self._act('Fit', self.fit_view))
+        menu.addAction(self._act("Fit", self.fit_view))
         views.setMenu(menu)
         tb.addWidget(views)
 
@@ -811,10 +906,15 @@ class MainWindow(QMainWindow):
         dlg = SettingsDialog(self.preferences, self)
         if dlg.exec():
             new = dlg.result_values()
-            changed = any(new.get(key) != self.preferences.get(key) for key in new
-                          if key not in DISPLAY_ONLY and key != "messages")
-            fdm_changed = any(new.get(key) != self.preferences.get(key) for key in
-                              ('fdm_travel_simplification', 'fdm_min_segment_length', 'fdm_max_deviation'))
+            changed = any(
+                new.get(key) != self.preferences.get(key)
+                for key in new
+                if key not in DISPLAY_ONLY and key != "messages"
+            )
+            fdm_changed = any(
+                new.get(key) != self.preferences.get(key)
+                for key in ("fdm_travel_simplification", "fdm_min_segment_length", "fdm_max_deviation")
+            )
             self.preferences = new
             self.cam_editor.defaults = new
             self.viewer.set_tool_style(new)
@@ -837,8 +937,8 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_process_import)
         m.addAction(self.act_process_export)
         m.addSeparator()
-        m.addAction(self._act('Import work session…', self.import_work_session))
-        m.addAction(self._act('Export work session…', self.export_work_session))
+        m.addAction(self._act("Import work session…", self.import_work_session))
+        m.addAction(self._act("Export work session…", self.export_work_session))
         m.addSeparator()
         m.addAction(self.act_libs)
         m.addAction(self.act_settings)
@@ -859,14 +959,29 @@ class MainWindow(QMainWindow):
         v.addAction(self.act_prepare)
         v.addAction(self.act_preview)
         v.addSeparator()
-        for d in (self.dock_prepare, self.dock_process, self.dock_view, self.dock_text, self.dock_info,
-                  self.dock_log, self.dock_messages):
+        for d in (
+            self.dock_prepare,
+            self.dock_process,
+            self.dock_view,
+            self.dock_text,
+            self.dock_info,
+            self.dock_log,
+            self.dock_messages,
+        ):
             v.addAction(d.toggleViewAction())
         h = self.menuBar().addMenu("&Help")
         h.addAction(self._act("Controls", self._show_help))
-        h.addAction(self._act("About", lambda: QMessageBox.about(
-            self, "GCodeProducer", f"GCodeProducer {__version__}\nSlicer / CAM: produces G-code from models.\n"
-                                   "Licensed under the GNU GPL v3.")))
+        h.addAction(
+            self._act(
+                "About",
+                lambda: QMessageBox.about(
+                    self,
+                    "GCodeProducer",
+                    f"GCodeProducer {__version__}\nSlicer / CAM: produces G-code from models.\n"
+                    "Licensed under the GNU GPL v3.",
+                ),
+            )
+        )
 
     # persistence
     def _restore(self, *, resume_session=True):
@@ -887,7 +1002,7 @@ class MainWindow(QMainWindow):
             elif self.libset.processes.all(w):
                 self.process_id[w] = self.libset.processes.all(w)[0].id
             self.pipelines[w] = self._preset_pipeline(w)
-            work = s.value(f"working/{w}")          # unsaved edits survive a restart
+            work = s.value(f"working/{w}")  # unsaved edits survive a restart
             if work:
                 try:
                     self.pipelines[w] = SlicePipeline.from_dict(json.loads(work)).ensure_defaults()
@@ -908,56 +1023,59 @@ class MainWindow(QMainWindow):
                 self._restore_work_session(json.loads(default), skip_missing=True)
                 self._restored_work_session = True
             except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
-                self.log(f'Could not restore last work session: {exc}')
+                self.log(f"Could not restore last work session: {exc}")
 
     def _restore_work_session(self, data, **options):
         from .work_session import restore
+
         for warning in restore(self, data, **options):
             self.log(warning)
 
     def import_work_session(self):
         if self._worker is not None:
-            self.statusBar().showMessage('Wait for slicing to finish or cancel it before importing a session.', 5000)
+            self.statusBar().showMessage("Wait for slicing to finish or cancel it before importing a session.", 5000)
             return
-        path, _ = QFileDialog.getOpenFileName(self, 'Import work session', '', WORK_SESSION_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, "Import work session", "", WORK_SESSION_FILTER)
         if path:
             try:
                 source = Path(path)
-                self._restore_work_session(json.loads(source.read_text(encoding='utf-8')), base=source.parent)
-                self.statusBar().showMessage(f'Imported work session {source.name}', 5000)
+                self._restore_work_session(json.loads(source.read_text(encoding="utf-8")), base=source.parent)
+                self.statusBar().showMessage(f"Imported work session {source.name}", 5000)
             except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
-                self.notify('session_import_failed', 'error', 'Work session import failed', str(exc))
+                self.notify("session_import_failed", "error", "Work session import failed", str(exc))
 
     def export_work_session(self):
         from PyQt6.QtCore import QIODevice, QSaveFile
         from .work_session import capture
-        path, _ = QFileDialog.getSaveFileName(self, 'Export work session', 'workspace.gcpsession', WORK_SESSION_FILTER)
+
+        path, _ = QFileDialog.getSaveFileName(self, "Export work session", "workspace.gcpsession", WORK_SESSION_FILTER)
         if not path:
             return
         if not Path(path).suffix:
-            path += '.gcpsession'
-        data = json.dumps(capture(self), indent=2).encode('utf-8')
+            path += ".gcpsession"
+        data = json.dumps(capture(self), indent=2).encode("utf-8")
         output = QSaveFile(path)
-        if (not output.open(QIODevice.OpenModeFlag.WriteOnly) or output.write(data) != len(data)
-                or not output.commit()):
-            self.notify('session_export_failed', 'error', 'Work session export failed', output.errorString())
+        if not output.open(QIODevice.OpenModeFlag.WriteOnly) or output.write(data) != len(data) or not output.commit():
+            self.notify("session_export_failed", "error", "Work session export failed", output.errorString())
             return
-        self.statusBar().showMessage(f'Exported work session {Path(path).name}', 5000)
+        self.statusBar().showMessage(f"Exported work session {Path(path).name}", 5000)
 
     def _default_dock_sizes(self):
-        if getattr(self, '_restored_work_session', False):
+        if getattr(self, "_restored_work_session", False):
             return
-        self.resizeDocks([self.dock_messages], [110], Qt.Orientation.Vertical)   # a few lines only
+        self.resizeDocks([self.dock_messages], [110], Qt.Orientation.Vertical)  # a few lines only
         self.resizeDocks([self.dock_prepare, self.dock_view], [430, 330], Qt.Orientation.Horizontal)
         self.resizeDocks([self.dock_prepare, self.dock_process], [430, 520], Qt.Orientation.Vertical)
 
     def closeEvent(self, ev):
         from gcodeproducer.gui.history.edit_history import EditHistory
+
         for history in self.findChildren(EditHistory):
             history.dispose()
         self._cam_highlight_timer.stop()
         s = self.settings
         from .work_session import capture
+
         s.setValue(WORK_SESSION_KEY, json.dumps(capture(self)))
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
@@ -1010,9 +1128,11 @@ class MainWindow(QMainWindow):
         workflow = wf.CAM if choice == TWO_SIDED_CHOICE else choice
         if workflow != self.workflow and self.plate_models:
             from gcodeproducer.core.fdm.plate import reanchor_models
-            reanchor_models(self.plate_models, 'top' if workflow == wf.CAM else 'bottom', self._auto_xy())
+
+            reanchor_models(self.plate_models, "top" if workflow == wf.CAM else "bottom", self._auto_xy())
         self.workflow = workflow
-        if self.material_results:self._reset_material_outputs()
+        if self.material_results:
+            self._reset_material_outputs()
         self.fdm_process_box.setVisible(self.workflow == wf.FDM)
         self.cam_editor.setVisible(self.workflow == wf.CAM)
         self.cam_scroll.setVisible(self.workflow == wf.CAM)
@@ -1067,7 +1187,7 @@ class MainWindow(QMainWindow):
         kinds = [k for k in wf.LIBRARIES[self.workflow] if k != "machine"]
         self._loading = True
         for kind, (lab, row, cb) in self.cons_rows.items():
-            show = kind in kinds and kind != "tool"   # CAM tools belong to the tool-change tree
+            show = kind in kinds and kind != "tool"  # CAM tools belong to the tool-change tree
             self.setup_form.setRowVisible(row, show)
             cb.clear()
             if not show or machine is None:
@@ -1080,8 +1200,9 @@ class MainWindow(QMainWindow):
             i = cb.findData(last) if last else -1
             cb.setCurrentIndex(max(0, i))
         self._loading = False
-        self.cam_editor.set_tools(self.libset.consumables_for(machine, "tool")
-                                  if machine is not None and self.workflow == wf.CAM else [])
+        self.cam_editor.set_tools(
+            self.libset.consumables_for(machine, "tool") if machine is not None and self.workflow == wf.CAM else []
+        )
         self._save_selection()
         self._update_scene()
         self._set_stale()
@@ -1091,15 +1212,17 @@ class MainWindow(QMainWindow):
     def _show_process_overrides(self):
         """Orange process settings the selected machine caps (FDM speeds, acceleration)."""
         from gcodeproducer.core.fdm.value_overrides import process_overrides
-        editor = getattr(self, 'process_editor', None)
+
+        editor = getattr(self, "process_editor", None)
         if editor is None:
             return
         machine = self._machine()
-        step = editor.pipeline.step('fdm_emit') if editor.pipeline is not None else None
+        step = editor.pipeline.step("fdm_emit") if editor.pipeline is not None else None
         if step is None or machine is None or self.workflow != wf.FDM:
             editor.show_overrides({})
             return
         from gcodeproducer.stages.fdm.fdm_emit import FDMEmit
+
         editor.show_overrides(process_overrides(FDMEmit.resolve(step.params), machine))
 
     def _machine(self):
@@ -1121,7 +1244,7 @@ class MainWindow(QMainWindow):
         dlg = LibraryDialog(self.libset, self, kind, profile_id)
         if dlg.exec():
             self.libset.save()
-        else:                                    # discard in-memory edits
+        else:  # discard in-memory edits
             procs = self.libset.processes
             self.libset = LibrarySet(self.libset.root).load()
             self.libset.processes = procs
@@ -1144,7 +1267,7 @@ class MainWindow(QMainWindow):
             self.cb_process.addItem(p.name, p.id)
         session_name = self.session_process_names.get(self.workflow)
         if session_name:
-            self.cb_process.insertItem(0, f'{session_name} (session)', None)
+            self.cb_process.insertItem(0, f"{session_name} (session)", None)
         if self.cb_process.count() == 0:
             self.cb_process.addItem("(default \u2014 not saved)", None)
         i = self.cb_process.findData(self.process_id[self.workflow])
@@ -1182,8 +1305,11 @@ class MainWindow(QMainWindow):
         if not self.dirty[self.workflow]:
             return True
         r = QMessageBox.question(
-            self, "Unsaved process changes", "The current process has unsaved changes. Save them first?",
-            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+            self,
+            "Unsaved process changes",
+            "The current process has unsaved changes. Save them first?",
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+        )
         if r == QMessageBox.StandardButton.Save:
             return self.process_save()
         return r == QMessageBox.StandardButton.Discard
@@ -1194,7 +1320,7 @@ class MainWindow(QMainWindow):
     def _pick_seam_target(self):
         if self.workflow != wf.FDM or self.model_viewer.seam_target is None:
             return
-        self.set_mode('prepare')
+        self.set_mode("prepare")
         self.b_face.setChecked(False)
         self._end_block_tools()
         self.model_viewer.set_seam_pick(True)
@@ -1231,8 +1357,7 @@ class MainWindow(QMainWindow):
     def process_save_as(self, *, name: str | None = None) -> bool:
         if name is None:
             cur = self._current_preset()
-            name, ok = QInputDialog.getText(self, "Save process as", "Name:",
-                                            text=(cur.name + " copy") if cur else "")
+            name, ok = QInputDialog.getText(self, "Save process as", "Name:", text=(cur.name + " copy") if cur else "")
             if not ok or not name.strip():
                 return False
         preset = ProcessPreset(name.strip(), self.workflow, pipeline=self.pipelines[self.workflow].to_dict())
@@ -1269,8 +1394,10 @@ class MainWindow(QMainWindow):
         preset = self._current_preset()
         if preset is None:
             return
-        if QMessageBox.question(self, "Delete process", f"Delete process '{preset.name}'?") != \
-                QMessageBox.StandardButton.Yes:
+        if (
+            QMessageBox.question(self, "Delete process", f"Delete process '{preset.name}'?")
+            != QMessageBox.StandardButton.Yes
+        ):
             return
         self.libset.processes.remove(preset.id)
         rest = self.libset.processes.all(self.workflow)
@@ -1339,28 +1466,38 @@ class MainWindow(QMainWindow):
         self._face_task = None
         self._reset_material_outputs()
         from gcodeproducer.core.fdm.plate_model import PlateModel
+
         self._save_placement()
         if replace:
             self.plate_models.clear()
             self.plate_row = -1
         pose, blocks, support = self._load_model_state(path)
-        model = PlateModel(path, mesh, pose, blocks, support,
-                           not any(self._model_key('placement', m.path) == self._model_key('placement', path)
-                                   for m in self.plate_models))
+        model = PlateModel(
+            path,
+            mesh,
+            pose,
+            blocks,
+            support,
+            not any(
+                self._model_key("placement", m.path) == self._model_key("placement", path) for m in self.plate_models
+            ),
+        )
         self._insert_plate_model(model)
 
     def _load_cam_model(self, path, mesh):
         from gcodeproducer.core.cam.cam_setup import CAMSetup
         from gcodeproducer.core.cam.planning import fingerprint
+
         raw = self.settings.value(self._model_key("cam", path))
         try:
             setup = CAMSetup.from_dict(json.loads(raw)) if raw else CAMSetup()
         except (ValueError, KeyError, TypeError):
             setup = CAMSetup()
         if setup.unread:
-            self.log('Operations this version does not have were left out of the saved CAM setup: '
-                     + ', '.join(setup.unread))
-        if not raw:      # a model without a saved setup starts in the mode chosen in the Workflow box
+            self.log(
+                "Operations this version does not have were left out of the saved CAM setup: " + ", ".join(setup.unread)
+            )
+        if not raw:  # a model without a saved setup starts in the mode chosen in the Workflow box
             setup.set_two_sided(self.cb_workflow.currentData() == TWO_SIDED_CHOICE)
         current = fingerprint(mesh)
         if setup.fingerprint and setup.fingerprint != current:
@@ -1434,8 +1571,8 @@ class MainWindow(QMainWindow):
         with QSignalBlocker(self.model_list):
             self.model_list.clear()
             for model in self.plate_models:
-                item = QListWidgetItem(Path(model.path).name + ('' if model.persistent else ' (copy)'))
-                item.setToolTip(f'{model.path}\n{len(model.mesh.triangles):,} triangles')
+                item = QListWidgetItem(Path(model.path).name + ("" if model.persistent else " (copy)"))
+                item.setToolTip(f"{model.path}\n{len(model.mesh.triangles):,} triangles")
                 self.model_list.addItem(item)
             self.model_list.setCurrentRow(self.plate_row)
         self._update_model_buttons()
@@ -1446,7 +1583,7 @@ class MainWindow(QMainWindow):
         self.add_model_button.setEnabled(idle)
         self.delete_model_button.setEnabled(selected)
         self.copy_model_button.setEnabled(selected)
-        self.copy_model_shortcut.setEnabled(selected and self.mode == 'prepare')
+        self.copy_model_shortcut.setEnabled(selected and self.mode == "prepare")
 
     def _remember_plate_model(self):
         if self.mesh is not None and 0 <= self.plate_row < len(self.plate_models):
@@ -1485,6 +1622,7 @@ class MainWindow(QMainWindow):
 
     def _insert_plate_model(self, model):
         from gcodeproducer.core.fdm.plate import free_position
+
         first = not self.plate_models
         if not first:
             auto = self._auto_xy()
@@ -1495,14 +1633,18 @@ class MainWindow(QMainWindow):
             rect = bed_rect(machine, wf.FDM) if machine else self.model_viewer.rect
             xy = free_position(pose.apply(model.mesh, auto), center, rect, occupied)
             if xy is None:
-                self.notify('plate_full', 'warning', 'No free plate space',
-                            'Move or delete a model to make room, then try again.')
+                self.notify(
+                    "plate_full",
+                    "warning",
+                    "No free plate space",
+                    "Move or delete a model to make room, then try again.",
+                )
                 return False
             pose.x, pose.y = xy
             for block in model.blocks:
-                block.translate(xy[0]-center[0], xy[1]-center[1], 0.)
+                block.translate(xy[0] - center[0], xy[1] - center[1], 0.0)
         self.plate_models.append(model)
-        self._activate_plate_model(len(self.plate_models)-1)
+        self._activate_plate_model(len(self.plate_models) - 1)
         self._refresh_model_list()
         if first:
             self._load_cam_model(model.path, model.mesh)
@@ -1516,10 +1658,19 @@ class MainWindow(QMainWindow):
         if self.plate_row < 0 or self._worker is not None:
             return
         from gcodeproducer.core.fdm.plate_model import PlateModel
+
         self._remember_plate_model()
         model = self.plate_models[self.plate_row]
-        self._insert_plate_model(PlateModel(model.path, model.mesh, copy.deepcopy(model.placement),
-                                          copy.deepcopy(model.blocks), copy.deepcopy(model.support), False))
+        self._insert_plate_model(
+            PlateModel(
+                model.path,
+                model.mesh,
+                copy.deepcopy(model.placement),
+                copy.deepcopy(model.blocks),
+                copy.deepcopy(model.support),
+                False,
+            )
+        )
 
     def delete_plate_model(self):
         if self.plate_row < 0 or self._worker is not None:
@@ -1527,27 +1678,34 @@ class MainWindow(QMainWindow):
         self._save_placement()
         row = self.plate_row
         from gcodeproducer.core.cam.assembly import remove_model_references
+
         if not remove_model_references(self.cam_editor.setup, self.plate_models, row):
-            self.notify('model_in_use', 'warning', 'Model is in use',
-                        'Remove the CAM selections, linked depths or holding tabs that use this model first.')
+            self.notify(
+                "model_in_use",
+                "warning",
+                "Model is in use",
+                "Remove the CAM selections, linked depths or holding tabs that use this model first.",
+            )
             return
         del self.plate_models[row]
-        self._activate_plate_model(min(row, len(self.plate_models)-1))
+        self._activate_plate_model(min(row, len(self.plate_models) - 1))
         self._refresh_model_list()
         self._plate_changed()
 
     def _plate_changed(self, fit=False):
         from gcodeproducer.core.cam.assembly import assembly_fingerprint
+
         if self.plate_models:
             self.cam_editor.setup.fingerprint = assembly_fingerprint(self.plate_models)
             self.cam_editor.rebuild(self.cam_editor.indices())
             self._cam_changed()
         else:
             from gcodeproducer.core.cam.cam_setup import CAMSetup
+
             self._show_cam_setup(CAMSetup())
         self._set_stale()
         self._update_scene()
-        self.set_mode('prepare')
+        self.set_mode("prepare")
         if fit:
             self.model_viewer.fit()
         self._update_enabled()
@@ -1594,26 +1752,37 @@ class MainWindow(QMainWindow):
             if not self.plate_models[self.plate_row].persistent:
                 return
         if self.model_path:
-            self.settings.setValue(self._model_key("placement_cam" if self.workflow == wf.CAM else "placement", self.model_path),
-                                   json.dumps(self.placement.to_dict()))
-            self.settings.setValue(self._model_key("blocks", self.model_path),
-                                   json.dumps([b.to_dict() for b in self.blocks]))
-            self.settings.setValue(self._model_key("support", self.model_path),
-                                   json.dumps(self.model_support.to_dict()))
+            self.settings.setValue(
+                self._model_key("placement_cam" if self.workflow == wf.CAM else "placement", self.model_path),
+                json.dumps(self.placement.to_dict()),
+            )
+            self.settings.setValue(
+                self._model_key("blocks", self.model_path), json.dumps([b.to_dict() for b in self.blocks])
+            )
+            self.settings.setValue(
+                self._model_key("support", self.model_path), json.dumps(self.model_support.to_dict())
+            )
 
     def _sync_placement_controls(self):
         self.sp_z.blockSignals(True)
         self.sp_z.setMinimum(-5000 if self.workflow == wf.CAM else 0)
-        self.sp_z.setToolTip("Model TOP Z; normally 0, with the part below the material surface" if self.workflow == wf.CAM
-                             else "Height of the model's lowest point above the bed (mm)")
+        self.sp_z.setToolTip(
+            "Model TOP Z; normally 0, with the part below the material surface"
+            if self.workflow == wf.CAM
+            else "Height of the model's lowest point above the bed (mm)"
+        )
         self.sp_z.blockSignals(False)
         self.b_drop.setText("Top to Z0" if self.workflow == wf.CAM else "Drop to bed")
         pl = self.placement
-        vals = ((self.sp_x, pl.x if pl.x is not None else self._auto_xy()[0]),
-                (self.sp_y, pl.y if pl.y is not None else self._auto_xy()[1]),
-                (self.sp_z, pl.z),
-                (self.sp_rot["x"], pl.rx), (self.sp_rot["y"], pl.ry), (self.sp_rot["z"], pl.rz),
-                (self.sp_scale, pl.scale))
+        vals = (
+            (self.sp_x, pl.x if pl.x is not None else self._auto_xy()[0]),
+            (self.sp_y, pl.y if pl.y is not None else self._auto_xy()[1]),
+            (self.sp_z, pl.z),
+            (self.sp_rot["x"], pl.rx),
+            (self.sp_rot["y"], pl.ry),
+            (self.sp_rot["z"], pl.rz),
+            (self.sp_scale, pl.scale),
+        )
         for sb, v in vals:
             sb.blockSignals(True)
             sb.setValue(v)
@@ -1638,7 +1807,9 @@ class MainWindow(QMainWindow):
                 self._refresh_block_list()
                 self.statusBar().showMessage(
                     f"{n} support block(s) removed because the model was rotated / scaled "
-                    f"\u2014 use Auto-generate to recreate them", 8000)
+                    f"\u2014 use Auto-generate to recreate them",
+                    8000,
+                )
             else:
                 dx = (new.x or 0.0) - (old.x or 0.0)
                 dy = (new.y or 0.0) - (old.y or 0.0)
@@ -1740,7 +1911,7 @@ class MainWindow(QMainWindow):
         self.model_viewer.set_blocks(self.blocks, self.sel_block, show_blocks)
         stock = self.cam_editor.setup.stock if self.workflow == wf.CAM else None
         self.model_viewer.set_stock(stock)
-        bed_zero = stock is not None and machine is not None and machine.get('cam_z0_at_bed', False)
+        bed_zero = stock is not None and machine is not None and machine.get("cam_z0_at_bed", False)
         self.viewer.set_bed((*rect[:4], abs(rect[4])) if bed_zero else rect)
         preview_stock = copy.copy(stock) if bed_zero else stock
         if bed_zero:
@@ -1752,10 +1923,11 @@ class MainWindow(QMainWindow):
             self.model_viewer.set_scene(None, rect, (0, 0))
             return
         from gcodeproducer.core.cam.two_sided import side_mesh
+
         turn = (lambda mesh: side_mesh(mesh, self.cam_editor.setup)) if self.workflow == wf.CAM else (lambda mesh: mesh)
         upright = self.placement.apply(self.mesh, self._auto_xy())
-        self.placed = turn(upright)          # Side B of a two-sided setup: as it lies turned over
-        self._upright = upright              # the stock is fitted to the model as it lies for Side A
+        self.placed = turn(upright)  # Side B of a two-sided setup: as it lies turned over
+        self._upright = upright  # the stock is fitted to the model as it lies for Side A
         lo, hi = self.placed.bounds
         sz = hi - lo
         inside = fits(self.placed, rect)
@@ -1768,15 +1940,24 @@ class MainWindow(QMainWindow):
         self.assembly = self.placed
         if len(self.plate_models) > 1:
             from gcodeproducer.core.fdm.plate import combine_meshes
-            uprights = [upright if i == self.plate_row else model.placement.apply(model.mesh, self._auto_xy())
-                        for i, model in enumerate(self.plate_models)]
+
+            uprights = [
+                upright if i == self.plate_row else model.placement.apply(model.mesh, self._auto_xy())
+                for i, model in enumerate(self.plate_models)
+            ]
             meshes = [turn(mesh) for mesh in uprights]
             ends = np.cumsum([len(mesh.triangles) for mesh in meshes])
             self.assembly = combine_meshes(meshes)
             self._upright = combine_meshes(uprights)
-            self.model_viewer.set_scene(self.assembly, rect, center,
-                                        angle, all(fits(m, rect) for m in meshes),
-                                        model_ends=ends, active_model=self.plate_row)
+            self.model_viewer.set_scene(
+                self.assembly,
+                rect,
+                center,
+                angle,
+                all(fits(m, rect) for m in meshes),
+                model_ends=ends,
+                active_model=self.plate_row,
+            )
         else:
             self.model_viewer.set_scene(self.placed, rect, center, angle, inside)
         self._cam_pick_task = None
@@ -1785,7 +1966,8 @@ class MainWindow(QMainWindow):
     # --------------------------------------------------------------- CAM
     def _stock_changed(self):
         from gcodeproducer.core.cam.registration_pins import recentre
-        if recentre(self.cam_editor.setup):      # registration pins stay centred on the stock
+
+        if recentre(self.cam_editor.setup):  # registration pins stay centred on the stock
             self.reference_editor.refresh()
         self._cam_changed()
         self._update_scene()
@@ -1793,15 +1975,14 @@ class MainWindow(QMainWindow):
     def _auto_stock(self):
         if self.placed is None:
             return
-        self.cam_editor.setup.stock.auto(self._upright)   # (Side B shows the model turned over inside it)
+        self.cam_editor.setup.stock.auto(self._upright)  # (Side B shows the model turned over inside it)
         self.stock_editor.set_stock(self.cam_editor.setup.stock)
         self._stock_changed()
 
     def _cam_changed(self):
         self._cam_highlight()
         if self.workflow == wf.CAM and self.model_path and len(self.plate_models) == 1:
-            self.settings.setValue(self._model_key("cam", self.model_path),
-                                   json.dumps(self.cam_editor.setup.to_dict()))
+            self.settings.setValue(self._model_key("cam", self.model_path), json.dumps(self.cam_editor.setup.to_dict()))
         self._set_stale()
 
     def _cam_selection_exited(self):
@@ -1825,7 +2006,9 @@ class MainWindow(QMainWindow):
             self.cam_editor.pick.setCurrentIndex(0)
             self.cam_editor.pick.blockSignals(False)
         if mode and self.workflow == wf.CAM:
-            if mode.startswith("stock_") or (mode in ("face", "edge") and self.cam_editor.pick_source.currentData() == "both"):
+            if mode.startswith("stock_") or (
+                mode in ("face", "edge") and self.cam_editor.pick_source.currentData() == "both"
+            ):
                 self.show_material_cb.setChecked(True)
             self.b_face.setChecked(False)
             self.b_place_block.setChecked(False)
@@ -1840,20 +2023,28 @@ class MainWindow(QMainWindow):
             if self.placed is None:
                 self.reference_editor.status.setText("Import a model before drawing reference geometry.")
             else:
-                self.reference_editor.accept_ray(payload[1],payload[2])
+                self.reference_editor.accept_ray(payload[1], payload[2])
             return
         if self.placed is None:
             return
         self._cam_pick_operation = self.cam_editor.operation()
         self._cam_pick_kind = payload[0]
         if payload[0].startswith("tab"):
-            self._cam_pick_task = self.compute.submit("cam_tab_pick", (self.assembly, copy.deepcopy(self.cam_editor.setup), *payload))
+            self._cam_pick_task = self.compute.submit(
+                "cam_tab_pick", (self.assembly, copy.deepcopy(self.cam_editor.setup), *payload)
+            )
         else:
             if self.cam_editor.pick_source.currentData() == "both" and payload[0] in ("face", "edge"):
-                payload = ("mixed_"+payload[0], *payload[1:])
-            self._cam_pick_task = self.compute.submit("cam_pick", (self.assembly, *payload,
-                                                       copy.deepcopy(self.cam_editor.setup.stock),
-                                                       copy.deepcopy(self.cam_editor.setup.reference_shapes)))
+                payload = ("mixed_" + payload[0], *payload[1:])
+            self._cam_pick_task = self.compute.submit(
+                "cam_pick",
+                (
+                    self.assembly,
+                    *payload,
+                    copy.deepcopy(self.cam_editor.setup.stock),
+                    copy.deepcopy(self.cam_editor.setup.reference_shapes),
+                ),
+            )
 
     def _cam_highlight(self):
         self.stock_editor.tabs.set_setup(self.cam_editor.setup)
@@ -1864,22 +2055,29 @@ class MainWindow(QMainWindow):
             self.viewer.set_tab_bounds([])
         # Scalar rate calculation is cheap; do not leave locked rate fields stale
         # while a large topology task is running in the compute process.
-        if self.workflow==wf.CAM:
-            op=self.cam_editor.operation()
-            gi,_=self.cam_editor.indices()
-            tool=(next((t for t in self.cam_editor.tools if t.id==self.cam_editor.setup.groups[gi].tool_id),None)
-                  if gi is not None else None)
+        if self.workflow == wf.CAM:
+            op = self.cam_editor.operation()
+            gi, _ = self.cam_editor.indices()
+            tool = (
+                next((t for t in self.cam_editor.tools if t.id == self.cam_editor.setup.groups[gi].tool_id), None)
+                if gi is not None
+                else None
+            )
             if op and tool and self._machine():
                 from gcodeproducer.core.cam.cutting import resolve_cutting
                 from dataclasses import asdict
+
                 try:
-                    data=resolve_cutting(self._machine(),tool,self.cam_editor.setup.stock,op)
+                    data = resolve_cutting(self._machine(), tool, self.cam_editor.setup.stock, op)
                     self.cam_editor.cutting_summary.setText(data.summary())
                     self.cam_editor.set_calculated(asdict(data))
                     from gcodeproducer.core.cam.value_overrides import operation_overrides
-                    self.cam_editor.show_overrides(operation_overrides(self._machine(),tool,self.cam_editor.setup.stock,op),
-                                                   skip=("end",))
-                except ValueError as exc:self.cam_editor.cutting_summary.setText(str(exc))
+
+                    self.cam_editor.show_overrides(
+                        operation_overrides(self._machine(), tool, self.cam_editor.setup.stock, op), skip=("end",)
+                    )
+                except ValueError as exc:
+                    self.cam_editor.cutting_summary.setText(str(exc))
         self._cam_highlight_task = None
         self._cam_highlight_timer.stop()
         self.model_viewer.set_cam_selection()
@@ -1892,13 +2090,21 @@ class MainWindow(QMainWindow):
         op = self.cam_editor.operation()
         context = None
         if op:
-            gi,_=self.cam_editor.indices()
-            tool=next((t for t in self.cam_editor.tools if t.id==self.cam_editor.setup.groups[gi].tool_id),None)
-            context={"tool":tool,"machine":self._machine()} if tool and self._machine() else None
-        self._cam_highlight_task = self.compute.submit("cam_highlight", (self.assembly, copy.deepcopy(op),
-            copy.deepcopy(self.cam_editor.setup.stock), copy.deepcopy(context), copy.deepcopy(self.cam_editor.setup.tabs),
-            copy.deepcopy(self.cam_editor.setup.reference_shapes),
-            self.reference_editor.current().id if self.reference_editor.current() else None))
+            gi, _ = self.cam_editor.indices()
+            tool = next((t for t in self.cam_editor.tools if t.id == self.cam_editor.setup.groups[gi].tool_id), None)
+            context = {"tool": tool, "machine": self._machine()} if tool and self._machine() else None
+        self._cam_highlight_task = self.compute.submit(
+            "cam_highlight",
+            (
+                self.assembly,
+                copy.deepcopy(op),
+                copy.deepcopy(self.cam_editor.setup.stock),
+                copy.deepcopy(context),
+                copy.deepcopy(self.cam_editor.setup.tabs),
+                copy.deepcopy(self.cam_editor.setup.reference_shapes),
+                self.reference_editor.current().id if self.reference_editor.current() else None,
+            ),
+        )
 
     # --------------------------------------------------------------- support
     def _sync_support_controls(self):
@@ -1963,8 +2169,9 @@ class MainWindow(QMainWindow):
         for k, blk in enumerate(self.blocks):
             w, d, h = blk.size
             cx, cy = blk.center
-            self.lst_blocks.addItem(f"Block {k + 1}:  {w:.1f} \u00d7 {d:.1f} \u00d7 {h:.1f} mm  "
-                                    f"at ({cx:.1f}, {cy:.1f}, Z{blk.z0:.1f})")
+            self.lst_blocks.addItem(
+                f"Block {k + 1}:  {w:.1f} \u00d7 {d:.1f} \u00d7 {h:.1f} mm  at ({cx:.1f}, {cy:.1f}, Z{blk.z0:.1f})"
+            )
         self.sel_block = row if 0 <= row < len(self.blocks) else -1
         self.lst_blocks.setCurrentRow(self.sel_block)
         self.lst_blocks.blockSignals(False)
@@ -1975,10 +2182,12 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "lbl_blocks_hint"):
             return
         if not self.blocks:
-            txt = "No blocks \u2014 click Auto-generate, or Place blocks and click under the model. " \
-                  "Support is only generated inside blocks, where the model is above."
+            txt = (
+                "No blocks \u2014 click Auto-generate, or Place blocks and click under the model. "
+                "Support is only generated inside blocks, where the model is above."
+            )
         else:
-            txt = "Click a block in the view to select it, drag to move it, Delete or Remove blocks "                   "removes it."
+            txt = "Click a block in the view to select it, drag to move it, Delete or Remove blocks removes it."
         self.lbl_blocks_hint.setText(txt)
 
     def _sync_block_spins(self):
@@ -2030,8 +2239,7 @@ class MainWindow(QMainWindow):
             self.notify("no_model", "warning", "No model", "Import a model first.")
             return
         pipe = self.pipelines[self.workflow]
-        sl = plugins.stages.get("fdm_slice").resolve(pipe.step("fdm_slice").params if pipe.step("fdm_slice")
-                                                     else {})
+        sl = plugins.stages.get("fdm_slice").resolve(pipe.step("fdm_slice").params if pipe.step("fdm_slice") else {})
         sp = plugins.stages.get("fdm_support").resolve(self._support_step().params)
         lh = float(sl["layer_height"])
         flh = lh if sl["first_layer_height"] == "auto" else float(sl["first_layer_height"])
@@ -2040,12 +2248,23 @@ class MainWindow(QMainWindow):
         if sp["line_width"] != "auto":
             lw = float(sp["line_width"])
         ms = self.model_support
-        kwargs = dict(mesh=self.placed, layer_height=lh, line_width=lw, angle=ms.overhang_angle,
-                      everywhere=self.cb_gen_everywhere.isChecked(), xy_distance=sp["xy_distance"],
-                      gap=sp["z_gap_layers"], bottom_gap=sp["bottom_z_gap_layers"], min_area=sp["min_area"],
-                      first_layer_height=flh, block_size=self.sp_place_size.value(),
-                      fill_holes=ms.fill_holes, edge_margin=ms.extend, merge_shells=sl['merge_shells'])
-        if wait:                                      # synchronous (tests / scripting)
+        kwargs = dict(
+            mesh=self.placed,
+            layer_height=lh,
+            line_width=lw,
+            angle=ms.overhang_angle,
+            everywhere=self.cb_gen_everywhere.isChecked(),
+            xy_distance=sp["xy_distance"],
+            gap=sp["z_gap_layers"],
+            bottom_gap=sp["bottom_z_gap_layers"],
+            min_area=sp["min_area"],
+            first_layer_height=flh,
+            block_size=self.sp_place_size.value(),
+            fill_holes=ms.fill_holes,
+            edge_margin=ms.extend,
+            merge_shells=sl["merge_shells"],
+        )
+        if wait:  # synchronous (tests / scripting)
             self._blocks_done(support_generate(**kwargs))
             return
         if self._blocks_task is not None:
@@ -2065,8 +2284,11 @@ class MainWindow(QMainWindow):
         self.blocks = blocks
         self.sel_block = 0 if blocks else -1
         self._blocks_changed(keep_row=True)
-        msg = (f"Generated {len(blocks)} support block(s) of {self.sp_place_size.value():g} mm"
-               if blocks else "No support needed \u2014 no blocks")
+        msg = (
+            f"Generated {len(blocks)} support block(s) of {self.sp_place_size.value():g} mm"
+            if blocks
+            else "No support needed \u2014 no blocks"
+        )
         self.statusBar().showMessage(msg, 6000)
         self.log(msg)
 
@@ -2075,7 +2297,7 @@ class MainWindow(QMainWindow):
             if self.mode != "prepare":
                 self.set_mode("prepare")
             self.b_face.setChecked(False)
-            self.b_remove_block.setChecked(False)       # the two block tools are exclusive
+            self.b_remove_block.setChecked(False)  # the two block tools are exclusive
         self.model_viewer.set_place_block(on)
 
     def _on_remove_block_mode(self, on):
@@ -2147,10 +2369,10 @@ class MainWindow(QMainWindow):
         (self.model_viewer if self.mode == "prepare" else self.viewer).fit()
 
     def _reset_material_outputs(self):
-        self.material_results=[]
-        self.material_live=None
-        self.preview_tools=None
-        self._tool_shown=None
+        self.material_results = []
+        self.material_live = None
+        self.preview_tools = None
+        self._tool_shown = None
         self.viewer.set_tool_solids(None)
         self.material_output.blockSignals(True)
         self.material_output.clear()
@@ -2159,37 +2381,41 @@ class MainWindow(QMainWindow):
         self.material_output.blockSignals(False)
         self.viewer.set_material_surface(None)
         self.viewer.set_info("")
-        self.layer_slider.setEnabled(True);self.playback.setEnabled(True)
+        self.layer_slider.setEnabled(True)
+        self.playback.setEnabled(True)
 
-    def _on_view_state(self,_what):
-        self.model_viewer.show_material=self.state.show_material
+    def _on_view_state(self, _what):
+        self.model_viewer.show_material = self.state.show_material
         self.model_viewer.update()
 
-    def _on_material_output(self,index):
-        if not 0<=index<len(self.material_results):
+    def _on_material_output(self, index):
+        if not 0 <= index < len(self.material_results):
             self.viewer.set_material_surface(None)
             return
-        result=self.material_results[index]
+        result = self.material_results[index]
         if result.get("live"):
             # The material as it stands where the playback is: follows the cursor from here on.
-            self.layer_slider.setEnabled(True);self.playback.setEnabled(True)
+            self.layer_slider.setEnabled(True)
+            self.playback.setEnabled(True)
             self._update_live_material()
             self.viewer.set_info(f"{result['label']} \u2022 material grid {result['resolution']:.3f} mm")
             return
         self.viewer.set_material_surface(result["positions"])
-        last=result["last_layer"]
+        last = result["last_layer"]
         if self.program is not None:
             self.set_mode("preview")
-            if last<0:
+            if last < 0:
                 # -1 means unlimited to the GL shader, not an empty range.
-                self.state.set("view",layer_min=1,layer_max=0)
+                self.state.set("view", layer_min=1, layer_max=0)
                 self.playback.stop_play()
-                self.layer_slider.setEnabled(False);self.playback.setEnabled(False)
+                self.layer_slider.setEnabled(False)
+                self.playback.setEnabled(False)
                 self.layer_lbl.setText("Initial stock")
                 self.viewer.set_cursor(-1)
                 self.viewer.set_selected(-1)
             else:
-                self.layer_slider.setEnabled(True);self.playback.setEnabled(True)
+                self.layer_slider.setEnabled(True)
+                self.playback.setEnabled(True)
                 self.layer_slider.setValue(last)
                 self._on_layer_slider(last)
         self.viewer.set_info(f"{result['label']} • calculated material grid {result['resolution']:.3f} mm")
@@ -2198,7 +2424,8 @@ class MainWindow(QMainWindow):
         self._face_task = None
         if hasattr(self, "history"):
             self.history.schedule()
-        if self.workflow==wf.CAM and self.material_results:self._reset_material_outputs()
+        if self.workflow == wf.CAM and self.material_results:
+            self._reset_material_outputs()
         if self.program is not None and not self.stale:
             self.stale = True
             self._update_stale_label()
@@ -2218,8 +2445,9 @@ class MainWindow(QMainWindow):
         ok = self.mesh is not None and self._machine() is not None
         # while slicing the Slice button cancels
         self.slice_btn.setEnabled(ok or busy)
-        self.slice_btn.setText("\u25a0  Cancel" if busy else
-                               ("\u25b6  Generate paths" if self.workflow == wf.CAM else "\u25b6  Slice"))
+        self.slice_btn.setText(
+            "\u25a0  Cancel" if busy else ("\u25b6  Generate paths" if self.workflow == wf.CAM else "\u25b6  Slice")
+        )
         self.slice_btn.setToolTip("Stop generation" if busy else "Generate toolpaths (Ctrl+R)")
         self.act_slice.setEnabled(ok and not busy)
         self.cam_editor.setEnabled(not busy)
@@ -2233,7 +2461,7 @@ class MainWindow(QMainWindow):
         self._update_stale_label()
 
     def run_slice(self):
-        if self._worker is not None:             # the button reads 'Cancel' while slicing
+        if self._worker is not None:  # the button reads 'Cancel' while slicing
             self.cancel_slice()
             return
         self.playback.stop_play()
@@ -2251,46 +2479,75 @@ class MainWindow(QMainWindow):
             self._remember_plate_model()
             if len(self.plate_models) > 1:
                 from gcodeproducer.core.fdm.plate import overlapping_bounds
+
                 placed_models = [m.placement.apply(m.mesh, self._auto_xy()) for m in self.plate_models]
                 if overlapping_bounds(placed_models) and not self.notify(
-                        'plate_overlap', 'warning', 'Models may overlap',
-                        'Model bounds overlap. Intersecting models are not merged. Slice anyway?', question=True,
-                        default_no=True):
+                    "plate_overlap",
+                    "warning",
+                    "Models may overlap",
+                    "Model bounds overlap. Intersecting models are not merged. Slice anyway?",
+                    question=True,
+                    default_no=True,
+                ):
                     return
                 from gcodeproducer.core.fdm.plate_model import PlateModel
-                kw['plate_models'] = [PlateModel(m.path, m.mesh, copy.deepcopy(m.placement),
-                                                 copy.deepcopy(m.blocks), copy.deepcopy(m.support), m.persistent)
-                                      for m in self.plate_models]
+
+                kw["plate_models"] = [
+                    PlateModel(
+                        m.path,
+                        m.mesh,
+                        copy.deepcopy(m.placement),
+                        copy.deepcopy(m.blocks),
+                        copy.deepcopy(m.support),
+                        m.persistent,
+                    )
+                    for m in self.plate_models
+                ]
         else:
             kw["tools"] = self.libset.consumables_for(machine, "tool")
             kw["cam_setup"] = copy.deepcopy(self.cam_editor.setup)
         if self.workflow == wf.CAM and len(self.plate_models) > 1:
             self._remember_plate_model()
             placed_models = [m.placement.apply(m.mesh, self._auto_xy()) for m in self.plate_models]
-            kw['plate_models'] = [copy.copy(m) for m in self.plate_models]
-            for model in kw['plate_models']:
+            kw["plate_models"] = [copy.copy(m) for m in self.plate_models]
+            for model in kw["plate_models"]:
                 model.placement = copy.deepcopy(model.placement)
-        mesh = Mesh(self.mesh.vertices.copy(), self.mesh.triangles)   # stages may move the mesh
+        mesh = Mesh(self.mesh.vertices.copy(), self.mesh.triangles)  # stages may move the mesh
         placed = self.placement.apply(mesh, self._auto_xy())
-        if not all(fits(m, bed_rect(machine, self.workflow))
-                   for m in (placed_models if 'plate_models' in kw else [placed])):
-            if not self.notify("outside_volume", "warning", "Outside the build volume",
-                               "The model does not fit inside the machine's build volume.\nSlice anyway?",
-                               question=True):
+        if not all(
+            fits(m, bed_rect(machine, self.workflow)) for m in (placed_models if "plate_models" in kw else [placed])
+        ):
+            if not self.notify(
+                "outside_volume",
+                "warning",
+                "Outside the build volume",
+                "The model does not fit inside the machine's build volume.\nSlice anyway?",
+                question=True,
+            ):
                 return
         try:
-            job = build_job(self.workflow, machine, mesh=mesh, model_path=self.model_path,
-                            placement=copy.deepcopy(self.placement),
-                            support_blocks=copy.deepcopy(self.blocks),
-                            support=copy.deepcopy(self.model_support) if self.workflow == wf.FDM else None,
-                            preferences=dict(self.preferences), **kw)
+            job = build_job(
+                self.workflow,
+                machine,
+                mesh=mesh,
+                model_path=self.model_path,
+                placement=copy.deepcopy(self.placement),
+                support_blocks=copy.deepcopy(self.blocks),
+                support=copy.deepcopy(self.model_support) if self.workflow == wf.FDM else None,
+                preferences=dict(self.preferences),
+                **kw,
+            )
         except ValueError as exc:
             self.notify("cannot_slice", "error", "Cannot slice", str(exc))
             return
-        pipe = (SlicePipeline.default(wf.CAM) if self.workflow == wf.CAM
-                else copy.deepcopy(self.pipelines[self.workflow]))
-        detail = (f"{len(self.cam_editor.setup.groups)} tool-change groups" if self.workflow == wf.CAM
-                  else f"process '{self.cb_process.currentText()}'{' *modified*' if self.dirty[self.workflow] else ''}")
+        pipe = (
+            SlicePipeline.default(wf.CAM) if self.workflow == wf.CAM else copy.deepcopy(self.pipelines[self.workflow])
+        )
+        detail = (
+            f"{len(self.cam_editor.setup.groups)} tool-change groups"
+            if self.workflow == wf.CAM
+            else f"process '{self.cb_process.currentText()}'{' *modified*' if self.dirty[self.workflow] else ''}"
+        )
         self.log(f"Slicing {Path(self.model_path).name} ({wf.short(self.workflow)}, {machine.name}, {detail})")
         self._t0 = time.perf_counter()
         self._worker = self.compute.submit("slice", (job, pipe))
@@ -2337,29 +2594,38 @@ class MainWindow(QMainWindow):
         if tid == self._cam_highlight_task:
             self._cam_highlight_task = None
             if self.workflow == wf.CAM:
-                self.model_viewer.set_cam_selection(result['faces'], result['edges'], result.get('stock_faces', []),
-                                                    result.get('stock_edges', []), result.get('reference_edges', []))
-                self.model_viewer.set_reference_geometry(result.get('reference_geometry', []),
-                                                         result.get('reference_focus', []),
-                                                         result.get('reference_selection_fill', []),
-                                                         result.get('reference_focus_fill', []))
-                self.model_viewer.set_tab_bounds(result.get('tabs', []))
-                bounds = result.get('tabs', [])
+                self.model_viewer.set_cam_selection(
+                    result["faces"],
+                    result["edges"],
+                    result.get("stock_faces", []),
+                    result.get("stock_edges", []),
+                    result.get("reference_edges", []),
+                )
+                self.model_viewer.set_reference_geometry(
+                    result.get("reference_geometry", []),
+                    result.get("reference_focus", []),
+                    result.get("reference_selection_fill", []),
+                    result.get("reference_focus_fill", []),
+                )
+                self.model_viewer.set_tab_bounds(result.get("tabs", []))
+                bounds = result.get("tabs", [])
                 stock = self.cam_editor.setup.stock
-                if stock.allocated and self._machine() and self._machine().get('cam_z0_at_bed',False):
-                    shift = np.array([0.,0.,stock.height-stock.top])
-                    bounds = [(lo+shift,hi+shift) for lo,hi in bounds]
+                if stock.allocated and self._machine() and self._machine().get("cam_z0_at_bed", False):
+                    shift = np.array([0.0, 0.0, stock.height - stock.top])
+                    bounds = [(lo + shift, hi + shift) for lo, hi in bounds]
                 self.viewer.set_tab_bounds(bounds)
-                if result.get('tab_error'):
-                    self.stock_editor.tabs.status.setText(result['tab_error'])
+                if result.get("tab_error"):
+                    self.stock_editor.tabs.status.setText(result["tab_error"])
                 else:
-                    self.stock_editor.tabs.status.setText(f"{len(result.get('tabs', []))} enabled holding tabs. "
-                        "Height is measured from stock bottom; use Place tabs and click side walls to add more.")
-                self.cam_editor.depth_summary.setText(result['depths'])
-                self.cam_editor.cutting_summary.setText(result.get('cutting',''))
-                self.cam_editor.set_calculated(result.get('cutting_values',{}))
-                if 'overrides' in result:
-                    self.cam_editor.show_overrides(result['overrides'])
+                    self.stock_editor.tabs.status.setText(
+                        f"{len(result.get('tabs', []))} enabled holding tabs. "
+                        "Height is measured from stock bottom; use Place tabs and click side walls to add more."
+                    )
+                self.cam_editor.depth_summary.setText(result["depths"])
+                self.cam_editor.cutting_summary.setText(result.get("cutting", ""))
+                self.cam_editor.set_calculated(result.get("cutting_values", {}))
+                if "overrides" in result:
+                    self.cam_editor.show_overrides(result["overrides"])
             return
         if tid == self._worker:
             self._slice_done(result)
@@ -2402,25 +2668,37 @@ class MainWindow(QMainWindow):
         # would scan them all (~0.2 s UI pauses). Freeze them out of the collector - they
         # hold no reference cycles, so they are still freed when the next slice replaces them.
         import gc
+
         gc.freeze()
         tp = self.tp
-        self.viewer.set_toolpath(tp)            # camera unchanged: same view as Prepare
+        self.viewer.set_toolpath(tp)  # camera unchanged: same view as Prepare
         self.text_panel.set_program(self.program)
         self.stale = False
         self.set_mode("preview")
         self._setup_layers()
-        self.material_results=list(out.get("material_results") or [])
-        self.material_live=out.get("material_live")
-        self.preview_tools=out.get("preview_tools")
-        self._tool_shown=None
+        self.material_results = list(out.get("material_results") or [])
+        self.material_live = out.get("material_live")
+        self.preview_tools = out.get("preview_tools")
+        self._tool_shown = None
         if self.material_live is not None and self.material_results:
-            self.material_results.insert(0,{"label":"At the playback position","live":True,"last_layer":-1,
-                                            "resolution":self.material_results[0]["resolution"]})
+            self.material_results.insert(
+                0,
+                {
+                    "label": "At the playback position",
+                    "live": True,
+                    "last_layer": -1,
+                    "resolution": self.material_results[0]["resolution"],
+                },
+            )
         self.material_output.blockSignals(True)
         self.material_output.clear()
-        for result in self.material_results:self.material_output.addItem(result["label"])
-        if not self.material_results:self.material_output.addItem("No calculated material output")
-        self.material_output.setCurrentIndex(0 if self.material_live is not None else max(0,len(self.material_results)-1))
+        for result in self.material_results:
+            self.material_output.addItem(result["label"])
+        if not self.material_results:
+            self.material_output.addItem("No calculated material output")
+        self.material_output.setCurrentIndex(
+            0 if self.material_live is not None else max(0, len(self.material_results) - 1)
+        )
         self.material_output.setEnabled(bool(self.material_results))
         self.material_output.blockSignals(False)
         self._show_tool_at(self.playback.cursor if self.program is not None else -1)
@@ -2430,17 +2708,24 @@ class MainWindow(QMainWindow):
         self._update_legend()
         self._update_enabled()
         dt = time.perf_counter() - self._t0
-        self.statusBar().showMessage(f"Sliced in {dt:.1f}s \u2014 {self.program.num_layers} layers, "
-                                     f"{len(self.program.lines):,} lines, "
-                                     f"est. {format_duration(tp.stats.get('est_time_s', 0))}", 8000)
+        self.statusBar().showMessage(
+            f"Sliced in {dt:.1f}s \u2014 {self.program.num_layers} layers, "
+            f"{len(self.program.lines):,} lines, "
+            f"est. {format_duration(tp.stats.get('est_time_s', 0))}",
+            8000,
+        )
 
         for warning in self.cam_warnings:
             self.messages.add("warning", warning, "CAM")
         if self.cam_warnings:
-            self.notify("cam_warnings", "warning", "CAM material / engagement warnings",
-                                "\n".join(self.cam_warnings[:15]) +
-                                "\n\nFlagged moves are coloured Conflict / Collision in Feature colour mode. Review the toolpath and full log before machining; these checks are approximate 2.5D, not a full collision simulation.",
-                        record=False)
+            self.notify(
+                "cam_warnings",
+                "warning",
+                "CAM material / engagement warnings",
+                "\n".join(self.cam_warnings[:15])
+                + "\n\nFlagged moves are coloured Conflict / Collision in Feature colour mode. Review the toolpath and full log before machining; these checks are approximate 2.5D, not a full collision simulation.",
+                record=False,
+            )
 
         if warnings and self.program.machine == wf.FDM:
             self.notify("fdm_mesh_warnings", "warning", "FDM mesh warning", "\n".join(warnings), record=False)
@@ -2459,15 +2744,27 @@ class MainWindow(QMainWindow):
             return
         is_cam = program.machine == wf.CAM
         if self.stale and not self.notify(
-                "cam_stale_export", "warning", "Save out-of-date G-code?",
-                "The preview was generated before your latest changes. Saving now writes the previous G-code unchanged. "
-                "To use or check the current setup, regenerate first. Save the previous G-code anyway?",
-                question=True, default_no=True):
+            "cam_stale_export",
+            "warning",
+            "Save out-of-date G-code?",
+            "The preview was generated before your latest changes. Saving now writes the previous G-code unchanged. "
+            "To use or check the current setup, regenerate first. Save the previous G-code anyway?",
+            question=True,
+            default_no=True,
+        ):
             return
-        if is_cam and self.cam_warnings and not self.notify(
-                "cam_warnings_export", "warning", "Export with CAM warnings?",
+        if (
+            is_cam
+            and self.cam_warnings
+            and not self.notify(
+                "cam_warnings_export",
+                "warning",
+                "Export with CAM warnings?",
                 "The generated G-code has CAM warnings. Review the details in Messages. Save it anyway?",
-                question=True, default_no=True):
+                question=True,
+                default_no=True,
+            )
+        ):
             return
         ext = ".nc" if is_cam else ".gcode"
         base = Path(self.model_path).with_suffix(ext) if self.model_path else Path("out" + ext)
@@ -2511,13 +2808,18 @@ class MainWindow(QMainWindow):
             self.layer_slider.setValue(high)
         if self.program is not None:
             z = self.program.layer_z[high] if 0 <= high < len(self.program.layer_z) else None
-            self.layer_lbl.setText(f"{high + 1} / {self.program.num_layers}" + (f"\nZ {z:.2f}" if z is not None else ""))
+            self.layer_lbl.setText(
+                f"{high + 1} / {self.program.num_layers}" + (f"\nZ {z:.2f}" if z is not None else "")
+            )
         st.changed.emit("view")
 
     def _live_material_shown(self):
         index = self.material_output.currentIndex()
-        return (self.material_live is not None and 0 <= index < len(self.material_results)
-                and bool(self.material_results[index].get("live")))
+        return (
+            self.material_live is not None
+            and 0 <= index < len(self.material_results)
+            and bool(self.material_results[index].get("live"))
+        )
 
     def _update_live_material(self):
         """Show the material as it stands at the playback cursor (and as far along the next move as the tool is)."""
@@ -2542,6 +2844,7 @@ class MainWindow(QMainWindow):
             return
         self._tool_shown = key
         from gcodeproducer.core.cam.preview_tool import tool_solids
+
         self.viewer.set_tool_solids(None if tool is None else tool_solids(tool, self.preview_tools["chuck"]))
 
     def _on_cursor(self, line):
@@ -2572,8 +2875,12 @@ class MainWindow(QMainWindow):
             return
         ln = self.program.lines[line]
         x, y, z = self.tp.line_pos[line] if len(self.tp.line_pos) else (0, 0, 0)
-        parts = [f"Line {line + 1}: {ln.text[:70]}", f"layer {ln.layer + 1}", feature_label(ln.feature),
-                 f"X{x:.2f} Y{y:.2f} Z{z:.2f}"]
+        parts = [
+            f"Line {line + 1}: {ln.text[:70]}",
+            f"layer {ln.layer + 1}",
+            feature_label(ln.feature),
+            f"X{x:.2f} Y{y:.2f} Z{z:.2f}",
+        ]
         f = ln.get("F")
         if f is not None:
             parts.append(f"F{f:g} ({f / 60:.1f} mm/s)")
@@ -2613,10 +2920,12 @@ class MainWindow(QMainWindow):
             solid = np.isin(tp.kind, SOLID_KINDS)
             present = set(np.unique(tp.feature[solid]).tolist())
             features = [f for k, f in enumerate(tp.feature_names) if k in present]
-            if tp.machine == wf.FDM and 'bridge' not in features:
-                item = QListWidgetItem('Bridge (none in this slice)')
+            if tp.machine == wf.FDM and "bridge" not in features:
+                item = QListWidgetItem("Bridge (none in this slice)")
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
-                item.setToolTip('No bridge paths were generated. Check Bridging on the selected FDM material and re-slice.')
+                item.setToolTip(
+                    "No bridge paths were generated. Check Bridging on the selected FDM material and re-slice."
+                )
                 self.feature_list.addItem(item)
             for f in features:
                 it = QListWidgetItem(feature_label(f))
@@ -2628,8 +2937,7 @@ class MainWindow(QMainWindow):
                 it.setIcon(QIcon(pm))
                 it.setData(Qt.ItemDataRole.UserRole, f)
                 it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                it.setCheckState(Qt.CheckState.Unchecked if f in self.state.hidden_features
-                                 else Qt.CheckState.Checked)
+                it.setCheckState(Qt.CheckState.Unchecked if f in self.state.hidden_features else Qt.CheckState.Checked)
                 self.feature_list.addItem(it)
         self.feature_list.blockSignals(False)
 
@@ -2645,16 +2953,25 @@ class MainWindow(QMainWindow):
     def _update_stats(self):
         prog, tp = self.program, self.tp
         st = tp.stats
-        rows = [("Workflow", wf.label(self.workflow)),
-                ("Machine", self.cb_machine.currentText()),
-                (("CAM setup", f"{len(self.cam_editor.setup.groups)} tool changes, "
-                  f"{sum(len(g.operations) for g in self.cam_editor.setup.groups)} operations")
-                 if self.workflow == wf.CAM else
-                 ("Process", self.cb_process.currentText() + (" (modified)" if self.dirty[self.workflow] else ""))),
-                ("Layers", str(st.get("layers", prog.num_layers))),
-                ("Lines", f"{st.get('lines', len(prog.lines)):,}"),
-                ("Est. time" if self.workflow == wf.FDM else "Est. time (no accel.)",
-                 format_duration(st.get("est_time_s", 0)))]
+        rows = [
+            ("Workflow", wf.label(self.workflow)),
+            ("Machine", self.cb_machine.currentText()),
+            (
+                (
+                    "CAM setup",
+                    f"{len(self.cam_editor.setup.groups)} tool changes, "
+                    f"{sum(len(g.operations) for g in self.cam_editor.setup.groups)} operations",
+                )
+                if self.workflow == wf.CAM
+                else ("Process", self.cb_process.currentText() + (" (modified)" if self.dirty[self.workflow] else ""))
+            ),
+            ("Layers", str(st.get("layers", prog.num_layers))),
+            ("Lines", f"{st.get('lines', len(prog.lines)):,}"),
+            (
+                "Est. time" if self.workflow == wf.FDM else "Est. time (no accel.)",
+                format_duration(st.get("est_time_s", 0)),
+            ),
+        ]
         if self.workflow == wf.FDM:
             mat = self._consumable("material")
             fil = self._filament_mm
@@ -2664,10 +2981,12 @@ class MainWindow(QMainWindow):
                 grams = fil * np.pi * (d / 2) ** 2 / 1000.0 * mat.get("density", 1.24)
                 rows.append(("Filament weight", f"{grams:.1f} g"))
             rows.append(("Retractions", f"{st.get('retractions', 0):,}"))
-        rows += [("Print / cut length", f"{st.get('print_length_mm', 0) / 1000:.2f} m"),
-                 ("Travel length", f"{st.get('travel_length_mm', 0) / 1000:.2f} m"),
-                 ("Bounds min", ", ".join(f"{v:g}" for v in st.get("bounds_min", []))),
-                 ("Bounds max", ", ".join(f"{v:g}" for v in st.get("bounds_max", [])))]
+        rows += [
+            ("Print / cut length", f"{st.get('print_length_mm', 0) / 1000:.2f} m"),
+            ("Travel length", f"{st.get('travel_length_mm', 0) / 1000:.2f} m"),
+            ("Bounds min", ", ".join(f"{v:g}" for v in st.get("bounds_min", []))),
+            ("Bounds max", ", ".join(f"{v:g}" for v in st.get("bounds_max", []))),
+        ]
         self.info_table.setRowCount(len(rows))
         for r, (k, val) in enumerate(rows):
             self.info_table.setItem(r, 0, QTableWidgetItem(k))
@@ -2704,8 +3023,14 @@ class MainWindow(QMainWindow):
 
     def _show_help(self):
         from gcodeproducer.gui.history.history_constants import SHORTCUTS
-        QMessageBox.information(self, "Controls", (
-            "Mouse\nLeft drag: orbit    Ctrl+left drag on a model in Prepare: move it\n"
-            "Right / middle / Shift+left drag: pan    Wheel: zoom\n"
-            "Double-click in Preview: select G-code line\n\nKeyboard shortcuts\n" +
-            "\n".join(f"{key}: {description}" for key, description in SHORTCUTS)))
+
+        QMessageBox.information(
+            self,
+            "Controls",
+            (
+                "Mouse\nLeft drag: orbit    Ctrl+left drag on a model in Prepare: move it\n"
+                "Right / middle / Shift+left drag: pan    Wheel: zoom\n"
+                "Double-click in Preview: select G-code line\n\nKeyboard shortcuts\n"
+                + "\n".join(f"{key}: {description}" for key, description in SHORTCUTS)
+            ),
+        )

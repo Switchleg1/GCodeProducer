@@ -1,10 +1,12 @@
 """GCodeTextPanel — inspection subsystem."""
+
 from __future__ import annotations
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtWidgets import QAbstractItemView, QLineEdit, QListView, QVBoxLayout, QWidget
 from gcodeproducer.gui.inspection.gcode_model import GCodeModel
 from gcodeproducer.gui.controls import IntegerBox
+
 
 class GCodeTextPanel(QWidget):
     lineClicked = pyqtSignal(int)

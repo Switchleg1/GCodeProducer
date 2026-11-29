@@ -1,4 +1,5 @@
 """Shared workflows constants and declarative tables."""
+
 from __future__ import annotations
 
 FDM = "fdm"
@@ -17,6 +18,16 @@ LIBRARIES = {
 }
 
 _ALIASES = {
-    "fdm": FDM, "fff": FDM, "fff/fdm": FDM, "printer": FDM, "3dp": FDM, "print": FDM,
-    "cam": CAM, "cnc": CAM, "mill": CAM, "milling": CAM, "router": CAM, "machining": CAM,
+    "fdm": FDM,
+    "fff": FDM,
+    "fff/fdm": FDM,
+    "printer": FDM,
+    "3dp": FDM,
+    "print": FDM,
+    "cam": CAM,
+    "cnc": CAM,
+    "mill": CAM,
+    "milling": CAM,
+    "router": CAM,
+    "machining": CAM,
 }

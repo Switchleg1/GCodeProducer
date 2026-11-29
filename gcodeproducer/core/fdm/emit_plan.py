@@ -14,6 +14,7 @@ that guess was poor, the end of the previous layer's plan (see
 :func:`plan_layers`). Only the first travel of a layer can differ from a fully
 sequential plan.
 """
+
 from __future__ import annotations
 
 import math
@@ -43,7 +44,7 @@ def orient_path(pts, closed, feature, widths, head, seam, target):
                 pts, widths = closed_loop(pts, aim, widths)
         elif seam != "origin":
             # Do not aim skirt or support seams at the perimeter XY target.
-            s = int(np.argmin(((pts - head)**2).sum(axis=1)))
+            s = int(np.argmin(((pts - head) ** 2).sum(axis=1)))
             pts = np.roll(pts, -s, axis=0)
             if widths is not None:
                 widths = np.roll(widths, -s)
@@ -53,7 +54,7 @@ def orient_path(pts, closed, feature, widths, head, seam, target):
         return loop, widths
     loop = pts
     # start from the closer end
-    if ((loop[-1] - head)**2).sum() < ((loop[0] - head)**2).sum():
+    if ((loop[-1] - head) ** 2).sum() < ((loop[0] - head) ** 2).sum():
         loop = loop[::-1]
         if widths is not None:
             widths = widths[::-1]
@@ -107,8 +108,9 @@ def plan_layer(cfg, data):
     steps = []
     first = True
     for path in ordered:
-        pts, widths = decimate(np.asarray(path.points, float), path.closed, cfg["min_segment"],
-                               cfg["deviation"], path.widths)
+        pts, widths = decimate(
+            np.asarray(path.points, float), path.closed, cfg["min_segment"], cfg["deviation"], path.widths
+        )
         if len(pts) < 2:
             continue
         widths = None if widths is None else np.asarray(widths, float)
@@ -122,8 +124,13 @@ def plan_layer(cfg, data):
         head = loop[-1]
     stats = (0, 0, 0, 0) if router is None else (router.detours, router.fallbacks, router.outside, router.bridges)
     start = steps[0][1][0] if steps else None
-    return {"steps": steps, "stats": stats, "start": start, "end": head if steps else None,
-            "head": np.asarray(data[2], float)}
+    return {
+        "steps": steps,
+        "stats": stats,
+        "start": start,
+        "end": head if steps else None,
+        "head": np.asarray(data[2], float),
+    }
 
 
 def plan_layers(layers, cfg, target):
@@ -134,22 +141,26 @@ def plan_layers(layers, cfg, target):
     planned again from that end, also in parallel; a few such passes settle
     every layer on its predecessor's real end.
     """
-    first = list(layer_map(partial(plan_layer, cfg),
-                           [(layer.paths, layer.outline, start_estimate(layer.paths, cfg["seam"], target))
-                            for layer in layers]))
+    first = list(
+        layer_map(
+            partial(plan_layer, cfg),
+            [(layer.paths, layer.outline, start_estimate(layer.paths, cfg["seam"], target)) for layer in layers],
+        )
+    )
     for _ in range(EMIT_REPLAN_PASSES):
         redo, heads = [], []
         end = None
         for i, plan in enumerate(first):
-            if end is not None and plan["start"] is not None and                     math.dist(end, plan["head"]) > EMIT_REPLAN_DISTANCE:
+            if end is not None and plan["start"] is not None and math.dist(end, plan["head"]) > EMIT_REPLAN_DISTANCE:
                 redo.append(i)
                 heads.append(end)
             if plan["end"] is not None:
                 end = plan["end"]
         if not redo:
             break
-        again = layer_map(partial(plan_layer, cfg),
-                          [(layers[i].paths, layers[i].outline, head) for i, head in zip(redo, heads)])
+        again = layer_map(
+            partial(plan_layer, cfg), [(layers[i].paths, layers[i].outline, head) for i, head in zip(redo, heads)]
+        )
         for i, plan in zip(redo, again):
             first[i] = plan
     return first

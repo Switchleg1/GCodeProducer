@@ -7,6 +7,7 @@
 
 Both are printed before anything else on their layer and tagged ``skirt``.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMSKIRTBRIM_PARAMS
@@ -25,7 +26,7 @@ class FDMSkirtBrim(SliceStage):
     description = "Bed adhesion: a skirt around the part and / or a brim attached to it."
     workflows = (FDM,)
     category = "Adhesion"
-    optional = False          # always runs; Type = None turns it off
+    optional = False  # always runs; Type = None turns it off
     params = FDMSKIRTBRIM_PARAMS
 
     def run(self, job, params, ctx):
@@ -37,7 +38,7 @@ class FDMSkirtBrim(SliceStage):
         first = job.layers[0]
         outline = first.outline or first.contours
         on_bed = bool(outline)
-        if not on_bed:          # model lifted off the bed: skirt around its lowest layer
+        if not on_bed:  # model lifted off the bed: skirt around its lowest layer
             outline = next((layer.outline for layer in job.layers if layer.outline), [])
         outers = geometry.outer_contours([np.asarray(c, float) for c in outline if len(c) >= 3])
         if not outers:
@@ -57,14 +58,15 @@ class FDMSkirtBrim(SliceStage):
             from shapely.geometry import Polygon
             from shapely.geometry.polygon import orient
             from shapely.ops import unary_union
+
             part = unary_union([Polygon(c).buffer(0) for c in outers])
             loops = []
-            for k in reversed(range(n)):                 # outermost first, finish next to the part
+            for k in reversed(range(n)):  # outermost first, finish next to the part
                 grown = part.buffer(gap + lw * (0.5 + k), join_style=BufferJoinStyle.round, quad_segs=8)
                 for g in sorted(getattr(grown, "geoms", [grown]), key=lambda g: -g.area):
                     if g.geom_type != "Polygon" or g.is_empty:
                         continue
-                    g = orient(g, 1.)
+                    g = orient(g, 1.0)
                     # Rings inside the grown outline lie between parts: brim there too.
                     for ring in (g.exterior, *g.interiors):
                         loop = np.asarray(ring.coords, float)[:-1]
@@ -83,8 +85,8 @@ class FDMSkirtBrim(SliceStage):
                     got = geometry.offset(hull, base + lw * (0.5 + k))
                     if got:
                         rings.append(got[0])
-                rings = list(reversed(rings))         # outermost first
-                for layer in job.layers[:params["skirt_height"]]:
+                rings = list(reversed(rings))  # outermost first
+                for layer in job.layers[: params["skirt_height"]]:
                     layer.paths[0:0] = [Path("skirt", r.copy(), closed=True, width=lw) for r in rings]
                 msgs.append(f"skirt {len(rings)} loops x {min(params['skirt_height'], len(job.layers))} layers")
         return ", ".join(msgs) or "nothing generated"

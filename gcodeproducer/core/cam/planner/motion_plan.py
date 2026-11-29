@@ -1,4 +1,5 @@
 """MotionPlan — ordered segments of one CAM job, with phase / engagement totals."""
+
 from __future__ import annotations
 from collections import Counter
 from .planner_constants import MOTION_CHUNK_SIZE
@@ -8,14 +9,14 @@ class MotionPlan:
     def __init__(self, consume=None, chunk_size=None, smoother=None):
         chunk_size = MOTION_CHUNK_SIZE if chunk_size is None else chunk_size
         if chunk_size < 1:
-            raise ValueError('Motion chunk size must be positive')
+            raise ValueError("Motion chunk size must be positive")
         self.segments = []  # bounded inspection prefix for streamed jobs
         self.complete = True
         self.total = 0
         self._consume = consume
         self._chunk_size = chunk_size
         self._pending = []
-        self.smoother = smoother   # applied to each run of consecutive feed moves before it is kept
+        self.smoother = smoother  # applied to each run of consecutive feed moves before it is kept
         self._run = []
 
     def add(self, segment):
@@ -28,7 +29,7 @@ class MotionPlan:
 
     def _release(self):
         run, self._run = self._run, []
-        for segment in (self.smoother(run) if run else ()):
+        for segment in self.smoother(run) if run else ():
             self._keep(segment)
 
     def _keep(self, segment):
@@ -60,8 +61,11 @@ class MotionPlan:
 
     def regimes(self, phases=None) -> Counter:
         """Engagement counts for retained inspection segments."""
-        return Counter(s.condition.regime for s in self.segments
-                       if s.condition is not None and (phases is None or s.phase in phases))
+        return Counter(
+            s.condition.regime
+            for s in self.segments
+            if s.condition is not None and (phases is None or s.phase in phases)
+        )
 
     def of(self, phase):
         return [s for s in self.segments if s.phase == phase]

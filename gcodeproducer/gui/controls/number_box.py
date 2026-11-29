@@ -1,4 +1,5 @@
 """NumberBox — the application's decimal input."""
+
 from __future__ import annotations
 from PyQt6.QtWidgets import QDoubleSpinBox
 from .warning_tooltip import WarningTooltip
@@ -12,8 +13,21 @@ class NumberBox(WarningTooltip, QDoubleSpinBox):
     every keystroke. ``step`` defaults to 1 (0.1 for one decimal or more).
     """
 
-    def __init__(self, minimum=-NUMBER_LIMIT, maximum=NUMBER_LIMIT, value=None, *, decimals=3, step=None,
-                 suffix="", prefix="", tooltip="", special="", tracking=True, parent=None):
+    def __init__(
+        self,
+        minimum=-NUMBER_LIMIT,
+        maximum=NUMBER_LIMIT,
+        value=None,
+        *,
+        decimals=3,
+        step=None,
+        suffix="",
+        prefix="",
+        tooltip="",
+        special="",
+        tracking=True,
+        parent=None,
+    ):
         super().__init__(parent)
         self.setDecimals(decimals)
         self.set_limits(minimum, maximum)

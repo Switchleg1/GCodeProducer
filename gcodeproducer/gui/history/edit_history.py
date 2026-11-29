@@ -1,4 +1,5 @@
 """Bounded transactional undo/redo shared by windows and modal editors."""
+
 from copy import deepcopy
 from PyQt6 import sip
 from PyQt6.QtCore import QObject, QEvent, QTimer, Qt, pyqtSignal, pyqtSlot
@@ -22,10 +23,10 @@ class EditHistory(QObject):
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self.flush)
-        self.undo_action = QAction('Undo', root)
-        self.undo_action.setShortcuts([QKeySequence('Ctrl+Z')])
-        self.redo_action = QAction('Redo', root)
-        self.redo_action.setShortcuts([QKeySequence('Ctrl+Shift+Z'), QKeySequence('Ctrl+Y')])
+        self.undo_action = QAction("Undo", root)
+        self.undo_action.setShortcuts([QKeySequence("Ctrl+Z")])
+        self.redo_action = QAction("Redo", root)
+        self.redo_action.setShortcuts([QKeySequence("Ctrl+Shift+Z"), QKeySequence("Ctrl+Y")])
         for action, slot in ((self.undo_action, self.undo), (self.redo_action, self.redo)):
             action.setShortcutContext(Qt.ShortcutContext.WindowShortcut)
             action.triggered.connect(slot)
@@ -47,6 +48,7 @@ class EditHistory(QObject):
         # Template editors debounce validation. Keep their bound model and visible
         # text in the same transaction, including immediately-before-Undo input.
         from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
+
         for editor in self.root.findChildren(GCodeTemplateEdit):
             if editor.window() is self.root and editor._timer.isActive():
                 editor._commit()
@@ -55,18 +57,29 @@ class EditHistory(QObject):
     def scan(self):
         """Connect after domain handlers; new/rebuilt controls join on their first input."""
         for w in widget_state.widgets(self.root).values():
-            if w.property('_historyOwner') == self._wire_key:
+            if w.property("_historyOwner") == self._wire_key:
                 continue
-            w.setProperty('_historyOwner', self._wire_key)
-            names = ('visibilityChanged', 'topLevelChanged', 'actionTriggered',
-                     'valueChanged', 'currentIndexChanged', 'currentRowChanged', 'currentItemChanged',
-                     'itemSelectionChanged', 'itemChanged', 'toggled', 'editingFinished', 'textChanged',
-                     'currentChanged')
+            w.setProperty("_historyOwner", self._wire_key)
+            names = (
+                "visibilityChanged",
+                "topLevelChanged",
+                "actionTriggered",
+                "valueChanged",
+                "currentIndexChanged",
+                "currentRowChanged",
+                "currentItemChanged",
+                "itemSelectionChanged",
+                "itemChanged",
+                "toggled",
+                "editingFinished",
+                "textChanged",
+                "currentChanged",
+            )
             if isinstance(w, QAbstractButton):
-                names += ('clicked',)
+                names += ("clicked",)
             for name in names:
                 signal = getattr(w, name, None)
-                if hasattr(signal, 'connect'):
+                if hasattr(signal, "connect"):
                     signal.connect(self.schedule)
 
     def eventFilter(self, obj, event):
@@ -75,8 +88,13 @@ class EditHistory(QObject):
         # Qt can deliver those while the underlying C++ widget is only partial.
         if typ not in INPUT_EVENTS and typ != QEvent.Type.ShortcutOverride:
             return False
-        if (self.busy or sip.isdeleted(self.root) or not isinstance(obj, QWidget)
-                or sip.isdeleted(obj) or obj.window() is not self.root):
+        if (
+            self.busy
+            or sip.isdeleted(self.root)
+            or not isinstance(obj, QWidget)
+            or sip.isdeleted(obj)
+            or obj.window() is not self.root
+        ):
             return False
         if typ in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress):
             modifiers = event.modifiers()
@@ -97,9 +115,9 @@ class EditHistory(QObject):
 
     @pyqtSlot()
     def schedule(self, *_):
-        playback = getattr(self.root, 'playback', None)
+        playback = getattr(self.root, "playback", None)
         if playback is not None and playback.is_playing():
-            return                         # automatic cursor ticks are not edits
+            return  # automatic cursor ticks are not edits
         if not self.busy:
             self._timer.start(0)
 
@@ -110,12 +128,12 @@ class EditHistory(QObject):
             return
         modal = QApplication.activeModalWidget()
         if modal is not None and modal is not self.root:
-            return                         # dialog edits are local until accepted
+            return  # dialog edits are local until accepted
         if QApplication.mouseButtons() != Qt.MouseButton.NoButton:
-            return                         # one command for a complete drag / held spinner
+            return  # one command for a complete drag / held spinner
         after = self.snapshot()
         if after != self.current:
-            del self.entries[self.index:]
+            del self.entries[self.index :]
             self.entries.append((self.current, after))
             if len(self.entries) > HISTORY_LIMIT:
                 del self.entries[0]

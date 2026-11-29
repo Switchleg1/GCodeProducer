@@ -1,4 +1,5 @@
 """SlicePipeline — pipeline subsystem."""
+
 from __future__ import annotations
 import json
 import time
@@ -10,6 +11,7 @@ from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.core.pipeline.step_result import StepResult
 from gcodeproducer.core.pipeline.pipeline_result import PipelineResult
 from gcodeproducer.core.pipeline.pipeline_constants import DEFAULT_PIPELINES, DEFAULT_DISABLED, STAGE_OFF_PARAMS
+
 
 class SlicePipeline:
     def __init__(self, workflow: str, steps: list | None = None):
@@ -28,8 +30,7 @@ class SlicePipeline:
 
     @classmethod
     def from_dict(cls, d: dict) -> SlicePipeline:
-        steps = [Step(s["stage"], dict(s.get("params", {})), bool(s.get("enabled", True)))
-                 for s in d.get("steps", [])]
+        steps = [Step(s["stage"], dict(s.get("params", {})), bool(s.get("enabled", True))) for s in d.get("steps", [])]
         pipeline = cls(d.get("workflow", wf.FDM), steps)
         pipeline._move_fdm_infill_option()
         pipeline._off_switch_to_params()
@@ -82,7 +83,7 @@ class SlicePipeline:
                     pos = idx + 1
                     break
             off = STAGE_OFF_PARAMS.get(sid)
-            if off is not None:          # added "off": the old process had none of it
+            if off is not None:  # added "off": the old process had none of it
                 self.steps.insert(pos, Step(sid, dict(off), enabled=True))
             else:
                 self.steps.insert(pos, Step(sid, enabled=not optional))
@@ -100,10 +101,12 @@ class SlicePipeline:
             plugins.stages.get(s.stage).resolve(s.params)
 
     # ----------------------------------------------------------------- run
-    def run(self, job: Job, log: Callable[[str], None] | None = None,
-            progress: Callable[[float], None] | None = None) -> PipelineResult:
+    def run(
+        self, job: Job, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None
+    ) -> PipelineResult:
         from gcodeproducer.core.pipeline.engine import _optional
         from gcodeproducer.stages.base.stage_context import StageContext
+
         results = []
         # core stages always run, even if an older saved process has them switched off
         active = [s for s in self.steps if s.enabled or not _optional(s.stage)]

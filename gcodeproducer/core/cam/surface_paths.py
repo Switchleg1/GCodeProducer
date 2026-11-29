@@ -3,14 +3,21 @@
 Flat-cutter geometry only. Ball/bull tools are treated as flat cutters of the
 same diameter, which never gouges but leaves extra material on slopes.
 """
+
 from __future__ import annotations
 import math
 import numpy as np
 from shapely import BufferJoinStyle, contains_xy
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
-from .cam_constants import (SURFACE_MAX_POINTS, SURFACE_DIP_FILL, SURFACE_DIP_DEPTH, SURFACE_WALL_SLOPE,
-                            SPIRAL_ON_WALL, CONTOUR_STEP_ACROSS)
+from .cam_constants import (
+    SURFACE_MAX_POINTS,
+    SURFACE_DIP_FILL,
+    SURFACE_DIP_DEPTH,
+    SURFACE_WALL_SLOPE,
+    SPIRAL_ON_WALL,
+    CONTOUR_STEP_ACROSS,
+)
 from .surface_simplifier import simplify3d
 from .paths import _polygons, pocket_region
 
@@ -45,11 +52,11 @@ def follow_heights(surface, xy, radius, allowance, floors=()):
     + ``allowance``.
     """
     xy = np.asarray(xy, float)[:, :2]
-    follow = getattr(surface, 'follow', surface.heights)   # a plain height source has no interpolation
-    z = follow(xy, radius)+allowance
-    for area, roof in floors:     # retained material (holding tabs): never below its top
+    follow = getattr(surface, "follow", surface.heights)  # a plain height source has no interpolation
+    z = follow(xy, radius) + allowance
+    for area, roof in floors:  # retained material (holding tabs): never below its top
         z = np.where(contains_xy(area, xy[:, 0], xy[:, 1]), np.maximum(z, roof), z)
-    return fill_dips(z, max(1, round(SURFACE_DIP_FILL/(2*surface.resolution))), SURFACE_DIP_DEPTH)
+    return fill_dips(z, max(1, round(SURFACE_DIP_FILL / (2 * surface.resolution))), SURFACE_DIP_DEPTH)
 
 
 def fill_dips(height, reach, depth=np.inf):
@@ -59,13 +66,14 @@ def fill_dips(height, reach, depth=np.inf):
     path, limited so a real corner (a floor meeting a wall) is not filled.
     """
     from numpy.lib.stride_tricks import sliding_window_view
+
     height = np.asarray(height, float)
     if len(height) < 3:
         return height
-    width = 2*reach+1
-    grown = sliding_window_view(np.pad(height, reach, mode='edge'), width).max(axis=1)
-    closed = sliding_window_view(np.pad(grown, reach, mode='edge'), width).min(axis=1)
-    return np.maximum(np.minimum(closed, height+depth), height)
+    width = 2 * reach + 1
+    grown = sliding_window_view(np.pad(height, reach, mode="edge"), width).max(axis=1)
+    closed = sliding_window_view(np.pad(grown, reach, mode="edge"), width).min(axis=1)
+    return np.maximum(np.minimum(closed, height + depth), height)
 
 
 def _cutter_track(xy, surface, radius, allowance, floors, floor, top, area):
@@ -84,14 +92,14 @@ def _cutter_track(xy, surface, radius, allowance, floors, floor, top, area):
         z = np.where(inside, z, np.maximum(z, top))
     run = np.linalg.norm(np.diff(xy, axis=0), axis=1)
     rise = np.diff(z)
-    wall = (np.abs(rise) > SURFACE_WALL_SLOPE*run) | (inside[1:] != inside[:-1])
+    wall = (np.abs(rise) > SURFACE_WALL_SLOPE * run) | (inside[1:] != inside[:-1])
     if not wall.any():
         return np.column_stack((xy, z))
     points = []
     for k in range(len(xy)):
-        if k and wall[k-1] and abs(rise[k-1]) > 1e-9:
-            corner = xy[k-1] if rise[k-1] > 0 else xy[k]
-            points.append((*corner, max(z[k-1], z[k])))
+        if k and wall[k - 1] and abs(rise[k - 1]) > 1e-9:
+            corner = xy[k - 1] if rise[k - 1] > 0 else xy[k]
+            points.append((*corner, max(z[k - 1], z[k])))
         points.append((*xy[k], z[k]))
     return np.asarray(points, float)
 
@@ -100,6 +108,7 @@ def _along_the_wall(region, a, b, step):
     """XY points from a to b along the boundary of ``region`` they both lie on (the shorter way), or None."""
     from shapely.ops import substring
     from shapely import segmentize
+
     pa, pb = Point(a), Point(b)
     for polygon in _polygons(region):
         for ring in (polygon.exterior, *polygon.interiors):
@@ -111,8 +120,9 @@ def _along_the_wall(region, a, b, step):
             def forward(start, end):
                 if end >= start:
                     return list(substring(line, start, end).coords)
-                return list(substring(line, start, length).coords) + list(substring(line, 0., end).coords)[1:]
-            way = forward(da, db) if (db-da) % length <= (da-db) % length else forward(db, da)[::-1]
+                return list(substring(line, start, length).coords) + list(substring(line, 0.0, end).coords)[1:]
+
+            way = forward(da, db) if (db - da) % length <= (da - db) % length else forward(db, da)[::-1]
             if len(way) < 2:
                 return np.array([a, b], float)[:, :2]
             return np.asarray(segmentize(LineString(way), step).coords, float)[:, :2]
@@ -127,12 +137,25 @@ def _with_middle(inward, spacing):
     """
     if not inward:
         return inward
-    middle = inward[-1].buffer(-spacing/2, join_style=BufferJoinStyle.mitre)
+    middle = inward[-1].buffer(-spacing / 2, join_style=BufferJoinStyle.mitre)
     return inward if middle.is_empty else [*inward, middle]
 
 
-def surface_contours(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
-                     *, simplifier=None, direction="climb", stay_down=False):
+def surface_contours(
+    region,
+    surface,
+    radius,
+    spacing,
+    floor,
+    allowance,
+    log=None,
+    floors=(),
+    ceiling=math.inf,
+    *,
+    simplifier=None,
+    direction="climb",
+    stay_down=False,
+):
     """One depth band of Contour as contours in the shape of the area's walls, from its centre outwards.
 
     The contours are the edge of the area (where the cutter's centre may go)
@@ -155,23 +178,24 @@ def surface_contours(region, surface, radius, spacing, floor, allowance, log=Non
     """
     from shapely import segmentize
     from shapely.geometry.polygon import orient
+
     if region.is_empty or spacing <= 0:
         return []
     if direction not in ("climb", "conventional", "meander"):
         raise ValueError(f"Unknown cutting direction '{direction}'")
     step = surface.resolution
-    if region.area/spacing/step > SURFACE_MAX_POINTS:
+    if region.area / spacing / step > SURFACE_MAX_POINTS:
         raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
-    sign = 1. if direction != "conventional" else -1.
+    sign = 1.0 if direction != "conventional" else -1.0
     inward, k = [], 1
     while True:
         # Mitred, so the corners of the area stay corners all the way in.
-        inner = region.buffer(-k*spacing, join_style=BufferJoinStyle.mitre)
+        inner = region.buffer(-k * spacing, join_style=BufferJoinStyle.mitre)
         if inner.is_empty:
             break
         inward.append(inner)
         k += 1
-    levels = [*_with_middle(inward, spacing)[::-1], region]      # innermost first; the edge of the area last
+    levels = [*_with_middle(inward, spacing)[::-1], region]  # innermost first; the edge of the area last
     top = ceiling if math.isfinite(ceiling) else None
     area = region.buffer(1e-7)
 
@@ -179,7 +203,7 @@ def surface_contours(region, surface, radius, spacing, floor, allowance, log=Non
         return _cutter_track(xy, surface, radius, allowance, floors, floor, top, area)
 
     def cuts(run):
-        return top is None or bool(np.any(run[:, 2] < top-1e-6))
+        return top is None or bool(np.any(run[:, 2] < top - 1e-6))
 
     paths, joined, count = [], 0, 0
     for level in levels:
@@ -187,22 +211,22 @@ def surface_contours(region, surface, radius, spacing, floor, allowance, log=Non
             polygon = orient(polygon, sign=sign)
             for ring in (polygon.exterior, *polygon.interiors):
                 line = LineString(ring.coords)
-                if line.length < max(.05, radius*.1):
+                if line.length < max(0.05, radius * 0.1):
                     continue
                 xy = np.asarray(segmentize(line, step).coords, float)[:-1, :2]
                 if paths:
                     # Start where the cutter already is.
-                    xy = np.roll(xy, -int(np.argmin(np.linalg.norm(xy-paths[-1][-1, :2], axis=1))), axis=0)
+                    xy = np.roll(xy, -int(np.argmin(np.linalg.norm(xy - paths[-1][-1, :2], axis=1))), axis=0)
                 run = track(np.vstack((xy, xy[:1])))
                 if not cuts(run):
-                    continue                                            # riding on the top all the way
+                    continue  # riding on the top all the way
                 count += 1
                 if stay_down and paths:
                     a, b = paths[-1][-1, :2], run[0, :2]
                     across = LineString([a, b])
-                    if across.length <= CONTOUR_STEP_ACROSS*spacing and area.covers(across):
-                        n = max(1, int(math.ceil(across.length/step)))
-                        link = track(a + (b-a)*np.linspace(0, 1, n+1)[:, None])
+                    if across.length <= CONTOUR_STEP_ACROSS * spacing and area.covers(across):
+                        n = max(1, int(math.ceil(across.length / step)))
+                        link = track(a + (b - a) * np.linspace(0, 1, n + 1)[:, None])
                         paths[-1] = np.vstack((paths[-1], link[1:-1], run))
                         joined += 1
                         continue
@@ -211,13 +235,28 @@ def surface_contours(region, surface, radius, spacing, floor, allowance, log=Non
         return []
     result = simplifier(paths) if simplifier is not None else [simplify3d(p) for p in paths]
     if log:
-        log(f"    {count} contours in the shape of the area, from the centre out, in {len(result)} paths"
-            + (f", {joined} stepped across" if joined else ""))
+        log(
+            f"    {count} contours in the shape of the area, from the centre out, in {len(result)} paths"
+            + (f", {joined} stepped across" if joined else "")
+        )
     return [p for p in result if len(p) >= 2]
 
 
-def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
-                   *, simplifier=None, direction="climb", stay_down=False):
+def surface_spiral(
+    region,
+    surface,
+    radius,
+    spacing,
+    floor,
+    allowance,
+    log=None,
+    floors=(),
+    ceiling=math.inf,
+    *,
+    simplifier=None,
+    direction="climb",
+    stay_down=False,
+):
     """One depth band of Contour as a spiral out from the centre of the area.
 
     The spiral starts at the centre of the area's bounds and grows by
@@ -241,18 +280,18 @@ def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None,
     if direction not in ("climb", "conventional", "meander"):
         raise ValueError(f"Unknown cutting direction '{direction}'")
     minx, miny, maxx, maxy = region.bounds
-    centre = np.array([(minx+maxx)/2, (miny+maxy)/2])
-    reach = math.hypot(maxx-minx, maxy-miny)/2 + spacing
+    centre = np.array([(minx + maxx) / 2, (miny + maxy) / 2])
+    reach = math.hypot(maxx - minx, maxy - miny) / 2 + spacing
     step = surface.resolution
-    if math.pi*reach*reach/spacing/step > SURFACE_MAX_POINTS:
+    if math.pi * reach * reach / spacing / step > SURFACE_MAX_POINTS:
         raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     # Equal steps of arc along r = spacing*angle/2pi: angle = sqrt(4pi*length/spacing).
-    count = int(math.ceil(math.pi*reach*reach/spacing/step)) + 1
-    angle = np.sqrt(4*math.pi*step*np.arange(count+1)/spacing)
-    angle = angle[angle <= 2*math.pi*reach/spacing]
-    r = spacing*angle/(2*math.pi)
+    count = int(math.ceil(math.pi * reach * reach / spacing / step)) + 1
+    angle = np.sqrt(4 * math.pi * step * np.arange(count + 1) / spacing)
+    angle = angle[angle <= 2 * math.pi * reach / spacing]
+    r = spacing * angle / (2 * math.pi)
     turn = angle if direction != "conventional" else -angle
-    spiral = centre + np.column_stack((r*np.cos(turn), r*np.sin(turn)))
+    spiral = centre + np.column_stack((r * np.cos(turn), r * np.sin(turn)))
     if len(spiral) < 2:
         return []
     line = LineString(spiral)
@@ -270,7 +309,7 @@ def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None,
 
     runs = [track(np.asarray(g.coords, float)) for g in pieces]
     if top is not None:
-        runs = [run for run in runs if np.any(run[:, 2] < top-1e-6)]   # riding on the top all the way: cuts nothing
+        runs = [run for run in runs if np.any(run[:, 2] < top - 1e-6)]  # riding on the top all the way: cuts nothing
     if not runs:
         return []
     paths, walked = [runs[0]], 0
@@ -288,24 +327,41 @@ def surface_spiral(region, surface, radius, spacing, floor, allowance, log=None,
     # way round a hole).
     from shapely import segmentize
     from shapely.geometry.polygon import orient
+
     edges = 0
     for polygon in _polygons(region):
-        polygon = orient(polygon, sign=-1. if direction != "conventional" else 1.)
+        polygon = orient(polygon, sign=-1.0 if direction != "conventional" else 1.0)
         for ring in (polygon.exterior, *polygon.interiors):
             lap = track(np.asarray(segmentize(LineString(ring.coords), step).coords, float)[:, :2])
-            if top is None or np.any(lap[:, 2] < top-1e-6):
+            if top is None or np.any(lap[:, 2] < top - 1e-6):
                 paths.append(lap)
                 edges += 1
     result = simplifier(paths) if simplifier is not None else [simplify3d(p) for p in paths]
     if log:
-        log(f"    spiral of {len(runs)} stretches from the centre out in {len(result)-edges} paths"
+        log(
+            f"    spiral of {len(runs)} stretches from the centre out in {len(result) - edges} paths"
             + (f", {walked} joined along the edge of the area" if walked else "")
-            + f", then {edges} pass(es) round the edge")
+            + f", then {edges} pass(es) round the edge"
+        )
     return [p for p in result if len(p) >= 2]
 
 
-def surface_raster(region, surface, radius, spacing, floor, allowance, log=None, floors=(), ceiling=math.inf,
-                   strategy="raster_x", *, simplifier=None, direction="climb", stay_down=False):
+def surface_raster(
+    region,
+    surface,
+    radius,
+    spacing,
+    floor,
+    allowance,
+    log=None,
+    floors=(),
+    ceiling=math.inf,
+    strategy="raster_x",
+    *,
+    simplifier=None,
+    direction="climb",
+    stay_down=False,
+):
     """One depth band of Contour: XYZ raster lines along X or Y, in order across the area.
 
     Every line runs the whole width of the selected area, from where it first
@@ -335,29 +391,32 @@ def surface_raster(region, surface, radius, spacing, floor, allowance, log=None,
     along_x = strategy == "raster_x"
     axis = 0 if along_x else 1
     lo, hi = (miny, maxy) if along_x else (minx, maxx)
-    count = max(1, int(math.ceil((hi-lo)/spacing-1e-9)))
+    count = max(1, int(math.ceil((hi - lo) / spacing - 1e-9)))
     step = surface.resolution
-    if 2*(count+1)*(max(maxx-minx, maxy-miny)/step+2) > SURFACE_MAX_POINTS:
+    if 2 * (count + 1) * (max(maxx - minx, maxy - miny) / step + 2) > SURFACE_MAX_POINTS:
         raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     top = ceiling if math.isfinite(ceiling) else None
 
     def sample(a, b):
         """The cutter along a to b: on the model, never below the floor; at the top outside the area."""
         a, b = np.asarray(a, float), np.asarray(b, float)
-        n = max(1, int(math.ceil(np.linalg.norm(b-a)/step)))
-        return _cutter_track(a+(b-a)*np.linspace(0, 1, n+1)[:, None], surface, radius, allowance, floors, floor,
-                             top, area)
+        n = max(1, int(math.ceil(np.linalg.norm(b - a) / step)))
+        return _cutter_track(
+            a + (b - a) * np.linspace(0, 1, n + 1)[:, None], surface, radius, allowance, floors, floor, top, area
+        )
 
     area = region.buffer(1e-7)
     # Climb keeps the uncut lines (the next ones) on the right: lines along X step to +Y, so climb
     # runs -X; lines along Y step to +X, so climb runs +Y.
     climb_forward = not along_x
     rows = []
-    for i in range(count+1):
-        offset = lo+(hi-lo)*i/count if count else (lo+hi)/2
+    for i in range(count + 1):
+        offset = lo + (hi - lo) * i / count if count else (lo + hi) / 2
         # Keep the outermost passes fractionally inside so they intersect the region.
-        offset = min(max(offset, lo+1e-6), hi-1e-6)
-        line = LineString([(minx-1, offset), (maxx+1, offset)] if along_x else [(offset, miny-1), (offset, maxy+1)])
+        offset = min(max(offset, lo + 1e-6), hi - 1e-6)
+        line = LineString(
+            [(minx - 1, offset), (maxx + 1, offset)] if along_x else [(offset, miny - 1), (offset, maxy + 1)]
+        )
         hit = region.intersection(line)
         pieces = [g for g in getattr(hit, "geoms", [hit]) if g.geom_type == "LineString" and g.length > 1e-6]
         if not pieces:
@@ -378,10 +437,10 @@ def surface_raster(region, surface, radius, spacing, floor, allowance, log=None,
         # Lines at the start or end of the band that ride entirely on the top of the material
         # (the cutter overlapping the selection's wall) cut nothing: leave them out. Lines between
         # are kept, so the step over from one line to the next never grows.
-        cutting = [k for k, cut in enumerate(cuts) if np.any(cut[:, 2] < top-1e-6)]
+        cutting = [k for k, cut in enumerate(cuts) if np.any(cut[:, 2] < top - 1e-6)]
         if not cutting:
             return []
-        keep = slice(cutting[0], cutting[-1]+1)
+        keep = slice(cutting[0], cutting[-1] + 1)
         rows, cuts = rows[keep], cuts[keep]
         if direction == "meander" and cutting[0] % 2:
             rows = [(b, a) for a, b in rows]
@@ -393,21 +452,23 @@ def surface_raster(region, surface, radius, spacing, floor, allowance, log=None,
             log(f"    {len(lines)} raster lines, each cut one way, lifting back to the start of the next")
         return lines
     joins = []
-    for k in range(len(rows)-1):
+    for k in range(len(rows) - 1):
         # Meander joins the end of a line to the start of the next along the edge of the area; one
         # way staying down comes back along the line just cut and joins its start to the next one's.
-        joins.append(sample(rows[k][1] if direction == "meander" else rows[k][0], rows[k+1][0]))
+        joins.append(sample(rows[k][1] if direction == "meander" else rows[k][0], rows[k + 1][0]))
     reduced = reduce(cuts + joins)
-    cuts, joins = reduced[:len(cuts)], reduced[len(cuts):]
+    cuts, joins = reduced[: len(cuts)], reduced[len(cuts) :]
     pieces = []
     for k, cut in enumerate(cuts):
         pieces.append(cut)
         if k < len(joins):
             if direction != "meander":
-                pieces.append(cut[::-1][1:])     # back over the line just cut: exactly the same points
+                pieces.append(cut[::-1][1:])  # back over the line just cut: exactly the same points
             pieces.append(joins[k][1:])
     path = np.vstack(pieces)
     if log:
-        log(f"    {len(rows)} raster lines in one path of {len(path)} points"
-            + ("" if direction == "meander" else ", each line cut one way and travelled back over"))
+        log(
+            f"    {len(rows)} raster lines in one path of {len(path)} points"
+            + ("" if direction == "meander" else ", each line cut one way and travelled back over")
+        )
     return [path] if len(path) >= 2 else []

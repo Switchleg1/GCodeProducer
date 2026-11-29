@@ -4,6 +4,7 @@
 G92 offsets, units and the modal feed rate.  It returns per-line arrays that
 readers, modules and the tool-path builder all share.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.gcode.sim_result import SimResult
@@ -16,7 +17,10 @@ from gcodeproducer.core.gcode.program import GCodeProgram
 def simulate(program: GCodeProgram) -> SimResult:
     lines = program.lines
     n = len(lines)
-    X = np.empty(n); Y = np.empty(n); Z = np.empty(n); E = np.empty(n)
+    X = np.empty(n)
+    Y = np.empty(n)
+    Z = np.empty(n)
+    E = np.empty(n)
     F = np.full(n, np.nan)
     DE = np.zeros(n)
     MOT = np.zeros(n, dtype=bool)
@@ -47,13 +51,19 @@ def simulate(program: GCodeProgram) -> SimResult:
             if "F" in p:
                 feed = p["F"] * scale
             if xyz_rel:
-                if "X" in p: x += p["X"] * scale
-                if "Y" in p: y += p["Y"] * scale
-                if "Z" in p: z += p["Z"] * scale
+                if "X" in p:
+                    x += p["X"] * scale
+                if "Y" in p:
+                    y += p["Y"] * scale
+                if "Z" in p:
+                    z += p["Z"] * scale
             else:
-                if "X" in p: x = p["X"] * scale
-                if "Y" in p: y = p["Y"] * scale
-                if "Z" in p: z = p["Z"] * scale
+                if "X" in p:
+                    x = p["X"] * scale
+                if "Y" in p:
+                    y = p["Y"] * scale
+                if "Z" in p:
+                    z = p["Z"] * scale
             if "E" in p:
                 if e_rel:
                     DE[i] = p["E"] * scale
@@ -71,10 +81,14 @@ def simulate(program: GCodeProgram) -> SimResult:
                 if not p:
                     x = y = z = e = 0.0
                 else:
-                    if "X" in p: x = p["X"] * scale
-                    if "Y" in p: y = p["Y"] * scale
-                    if "Z" in p: z = p["Z"] * scale
-                    if "E" in p: e = p["E"] * scale
+                    if "X" in p:
+                        x = p["X"] * scale
+                    if "Y" in p:
+                        y = p["Y"] * scale
+                    if "Z" in p:
+                        z = p["Z"] * scale
+                    if "E" in p:
+                        e = p["E"] * scale
             elif cmd == "G90":
                 xyz_rel = False
                 e_rel = bool(e_rel_explicit) if e_rel_explicit is not None else False
@@ -82,9 +96,11 @@ def simulate(program: GCodeProgram) -> SimResult:
                 xyz_rel = True
                 e_rel = True
             elif cmd == "M82":
-                e_rel = False; e_rel_explicit = False
+                e_rel = False
+                e_rel_explicit = False
             elif cmd == "M83":
-                e_rel = True; e_rel_explicit = True
+                e_rel = True
+                e_rel_explicit = True
             elif cmd == "G20":
                 scale = 25.4
             elif cmd == "G21":
@@ -93,12 +109,21 @@ def simulate(program: GCodeProgram) -> SimResult:
                 if not any(k in p for k in "XYZ"):
                     x = y = z = 0.0
                 else:
-                    if "X" in p: x = 0.0
-                    if "Y" in p: y = 0.0
-                    if "Z" in p: z = 0.0
-        X[i] = x; Y[i] = y; Z[i] = z; E[i] = e; F[i] = feed
-        ERel[i] = e_rel; XRel[i] = xyz_rel
-        SC[i] = scale; TL[i] = tool
+                    if "X" in p:
+                        x = 0.0
+                    if "Y" in p:
+                        y = 0.0
+                    if "Z" in p:
+                        z = 0.0
+        X[i] = x
+        Y[i] = y
+        Z[i] = z
+        E[i] = e
+        F[i] = feed
+        ERel[i] = e_rel
+        XRel[i] = xyz_rel
+        SC[i] = scale
+        TL[i] = tool
 
     def prev(a, init=0.0):
         r = np.empty_like(a)
@@ -108,7 +133,9 @@ def simulate(program: GCodeProgram) -> SimResult:
         return r
 
     PX, PY, PZ, PE = prev(X), prev(Y), prev(Z), prev(E)
-    dx = X - PX; dy = Y - PY; dz = Z - PZ
+    dx = X - PX
+    dy = Y - PY
+    dz = Z - PZ
     dxy = np.hypot(dx, dy)
     dist = np.sqrt(dxy * dxy + dz * dz)
     moved = MOT & (dist > EPS_XYZ)

@@ -10,14 +10,20 @@ Extruder-only moves (retract / unretract) take ``|E| / feed``. ``M204``
 commands in the program change the print (``P``/``S``) and travel
 (``T``/``S``) acceleration from that line on.
 """
+
 from __future__ import annotations
 
 import math
 
 import numpy as np
 
-from gcodeproducer.core.gcode.gcode_constants import (EPS_E, MOTION_COMMENT, MOTION_DEFAULTS, MOTION_HEADER_LINES,
-                                                      MOTION_KEYS)
+from gcodeproducer.core.gcode.gcode_constants import (
+    EPS_E,
+    MOTION_COMMENT,
+    MOTION_DEFAULTS,
+    MOTION_HEADER_LINES,
+    MOTION_KEYS,
+)
 
 
 def motion_settings(program) -> dict:
@@ -57,7 +63,7 @@ def _accelerations(program, n, motion):
             printing[i:] = float(p["P"])
         if "T" in p:
             travel[i:] = float(p["T"])
-    return np.maximum(printing, 1.), np.maximum(travel, 1.)
+    return np.maximum(printing, 1.0), np.maximum(travel, 1.0)
 
 
 def estimate_times(program, sim, motion=None) -> np.ndarray:
@@ -89,12 +95,12 @@ def estimate_times(program, sim, motion=None) -> np.ndarray:
     junction = np.zeros(m + 1)
     if m > 1:
         cos_theta = -(unit[1:] * unit[:-1]).sum(axis=1)
-        sin_half = np.sqrt(np.clip(.5 * (1. - cos_theta), 0., 1.))
+        sin_half = np.sqrt(np.clip(0.5 * (1.0 - cos_theta), 0.0, 1.0))
         a = np.minimum(accel[1:], accel[:-1])
         jd = float(motion["junction_deviation"])
         with np.errstate(divide="ignore", invalid="ignore"):
-            v = np.sqrt(a * jd * sin_half / np.maximum(1. - sin_half, 1e-9))
-        v = np.where(sin_half >= 1. - 1e-9, np.inf, v)          # straight on
+            v = np.sqrt(a * jd * sin_half / np.maximum(1.0 - sin_half, 1e-9))
+        v = np.where(sin_half >= 1.0 - 1e-9, np.inf, v)  # straight on
         v = np.minimum(v, np.minimum(vmax[1:], vmax[:-1]))
         contiguous = idx[1:] == idx[:-1] + 1
         between = ~contiguous
@@ -102,31 +108,31 @@ def estimate_times(program, sim, motion=None) -> np.ndarray:
             # non-motion lines (comments, fan, M204) don't stop the planner;
             # extruder-only moves do
             for k in np.flatnonzero(between):
-                if e_only[idx[k] + 1:idx[k + 1]].any():
-                    v[k] = 0.
+                if e_only[idx[k] + 1 : idx[k + 1]].any():
+                    v[k] = 0.0
         junction[1:m] = v
 
-    two_a_l = 2. * accel * length
+    two_a_l = 2.0 * accel * length
     speeds = junction.tolist()
     reach = two_a_l.tolist()
-    for i in range(m):                     # forward: entry speed limits exit speed
+    for i in range(m):  # forward: entry speed limits exit speed
         limit = math.sqrt(speeds[i] * speeds[i] + reach[i])
         if speeds[i + 1] > limit:
             speeds[i + 1] = limit
-    for i in range(m - 1, -1, -1):         # backward: must be able to stop in time
+    for i in range(m - 1, -1, -1):  # backward: must be able to stop in time
         limit = math.sqrt(speeds[i + 1] * speeds[i + 1] + reach[i])
         if speeds[i] > limit:
             speeds[i] = limit
     v0 = np.asarray(speeds[:-1])
     v1 = np.asarray(speeds[1:])
     vm = vmax
-    accel_d = (vm * vm - v0 * v0) / (2. * accel)
-    decel_d = (vm * vm - v1 * v1) / (2. * accel)
+    accel_d = (vm * vm - v0 * v0) / (2.0 * accel)
+    decel_d = (vm * vm - v1 * v1) / (2.0 * accel)
     cruise = accel_d + decel_d <= length
-    peak = np.sqrt(np.maximum((two_a_l + v0 * v0 + v1 * v1) / 2., 0.))
+    peak = np.sqrt(np.maximum((two_a_l + v0 * v0 + v1 * v1) / 2.0, 0.0))
     peak = np.where(cruise, vm, np.minimum(peak, vm))
     t = (peak - v0) / accel + (peak - v1) / accel
-    t = t + np.where(cruise, (length - accel_d - decel_d) / vm, 0.)
+    t = t + np.where(cruise, (length - accel_d - decel_d) / vm, 0.0)
     times[idx] = np.maximum(t, length / vm)
     return times
 

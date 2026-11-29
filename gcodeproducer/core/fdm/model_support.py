@@ -1,7 +1,9 @@
 """ModelSupport — fdm subsystem."""
+
 from __future__ import annotations
 from dataclasses import asdict, dataclass
 from gcodeproducer.core.fdm.fdm_constants import SUPPORT_MODES
+
 
 @dataclass
 class ModelSupport:
@@ -11,10 +13,11 @@ class ModelSupport:
     the process: switching process never changes it.  The process only decides
     how support is printed (density, pattern, gaps, interfaces...).
     """
-    mode: str = "none"               # none | buildplate | everywhere | blocks
-    overhang_angle: float = 50.0     # deg from vertical that needs support
-    extend: float = 1.0              # mm the support reaches past the model's edges
-    fill_holes: float = 0.0          # mm2: holes up to this area are supported across (0 = off)
+
+    mode: str = "none"  # none | buildplate | everywhere | blocks
+    overhang_angle: float = 50.0  # deg from vertical that needs support
+    extend: float = 1.0  # mm the support reaches past the model's edges
+    fill_holes: float = 0.0  # mm2: holes up to this area are supported across (0 = off)
 
     def __post_init__(self):
         if self.mode not in SUPPORT_MODES:

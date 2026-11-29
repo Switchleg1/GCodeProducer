@@ -1,4 +1,5 @@
 """Shared geometry constants and declarative tables."""
+
 from __future__ import annotations
 import numpy as np
 
@@ -16,9 +17,9 @@ PATTERNS = [
 ]
 
 # Corner order: z, then y, then x (binary XYZ coordinates).
-BINARY_BOX_EDGES = ((0,1),(1,3),(3,2),(2,0),(4,5),(5,7),(7,6),(6,4),(0,4),(1,5),(2,6),(3,7))
+BINARY_BOX_EDGES = ((0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0, 4), (1, 5), (2, 6), (3, 7))
 
-BINARY_BOX_FACES = ((0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3))
+BINARY_BOX_FACES = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
 
 # Width change (mm) still merged by path decimation on variable-width beads.
 DECIMATE_WIDTH_TOLERANCE = 0.02
@@ -30,4 +31,4 @@ MEDIAL_KEY_DECIMALS = 6
 SLICE_PARALLEL_MIN_PLANES = 32
 SLICE_PARALLEL_GROUPS = 32
 
-OFFSET_MITRE_LIMIT = 10.  # sharp corners of an offset outline are clamped at this many times the offset distance
+OFFSET_MITRE_LIMIT = 10.0  # sharp corners of an offset outline are clamped at this many times the offset distance

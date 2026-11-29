@@ -1,4 +1,5 @@
 """LiveMaterial — the material as it stands at any line of the program, for the Preview's playback."""
+
 from __future__ import annotations
 import numpy as np
 
@@ -29,10 +30,10 @@ class LiveMaterial:
         cuts = np.asarray(cuts, np.float64).reshape(-1, 8)
         self.lines = cuts[:, 0].astype(np.int64)
         self.cuts = cuts[:, 1:]
-        self.checkpoints = []          # (rows applied, heights), ascending
+        self.checkpoints = []  # (rows applied, heights), ascending
         self._state = None
-        self._done = 0                 # rows applied to the state
-        self._partial = None           # (line, fraction) of the move in progress last drawn
+        self._done = 0  # rows applied to the state
+        self._partial = None  # (line, fraction) of the move in progress last drawn
 
     # ------------------------------------------------------------------ build
     def _fresh(self):
@@ -48,8 +49,8 @@ class LiveMaterial:
         """Replay the whole program once, keeping evenly spaced states to restart from."""
         state = self._fresh()
         count = len(self.cuts)
-        most = max(1, min(LIVE_CHECKPOINTS, LIVE_CHECKPOINT_BYTES//max(1, state.heights.nbytes)))
-        marks = sorted({int(round(count*k/most)) for k in range(most)})
+        most = max(1, min(LIVE_CHECKPOINTS, LIVE_CHECKPOINT_BYTES // max(1, state.heights.nbytes)))
+        marks = sorted({int(round(count * k / most)) for k in range(most)})
         self.checkpoints, done = [], 0
         for mark in marks:
             self._apply(state, done, mark)
@@ -60,7 +61,7 @@ class LiveMaterial:
     # ------------------------------------------------------------------- seek
     def rows_through(self, line):
         """Number of rows whose program line is at or before ``line``."""
-        return int(np.searchsorted(self.lines, int(line), side='right'))
+        return int(np.searchsorted(self.lines, int(line), side="right"))
 
     def seek(self, line, head=None):
         """Bring the state to the end of ``line``; True if the material changed.
@@ -96,18 +97,18 @@ class LiveMaterial:
         rows = self.cuts[start:stop]
         a, b = rows[0, :3], rows[0, 3:6]
         # One straight move (all its rows share the XY of its ends): an arc's chords are left whole.
-        if np.abs(rows[:, :2]-a[:2]).max() > 1e-9 or np.abs(rows[:, 3:5]-b[:2]).max() > 1e-9:
+        if np.abs(rows[:, :2] - a[:2]).max() > 1e-9 or np.abs(rows[:, 3:5] - b[:2]).max() > 1e-9:
             return False
-        along = b-a
-        length = float(along@along)
+        along = b - a
+        length = float(along @ along)
         if length < 1e-18:
             return False
-        fraction = float(np.clip(((np.asarray(head, float)-a)@along)/length, 0., 1.))
-        if self._partial is not None and self._partial[0] == line and fraction <= self._partial[1]+1e-9:
+        fraction = float(np.clip(((np.asarray(head, float) - a) @ along) / length, 0.0, 1.0))
+        if self._partial is not None and self._partial[0] == line and fraction <= self._partial[1] + 1e-9:
             return False
         for ax, ay, az, bx, by, bz, radius in rows:
             p, q = np.array((ax, ay, az)), np.array((bx, by, bz))
-            self._state.cut(p, p+(q-p)*fraction, radius)
+            self._state.cut(p, p + (q - p) * fraction, radius)
         self._partial = (int(line), fraction)
         return True
 
@@ -125,5 +126,5 @@ class LiveMaterial:
     def __getstate__(self):
         # The working state is rebuilt where it is used; only the inputs and the saved states travel.
         state = dict(self.__dict__)
-        state['_state'], state['_done'], state['_partial'] = None, 0, None
+        state["_state"], state["_done"], state["_partial"] = None, 0, None
         return state

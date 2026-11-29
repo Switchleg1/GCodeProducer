@@ -1,4 +1,5 @@
 """PipelineDialog — editors subsystem."""
+
 from __future__ import annotations
 import copy
 import gcodeproducer.core.plugins.discovery as plugins
@@ -19,6 +20,7 @@ from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.gui.editors.widgets import small_button
 
+
 class PipelineDialog(QDialog):
     """Advanced: add / remove / reorder / enable the stages of a process."""
 
@@ -28,8 +30,10 @@ class PipelineDialog(QDialog):
         self.resize(460, 420)
         self.pipeline = copy.deepcopy(pipeline)
         lay = QVBoxLayout(self)
-        info = QLabel("Stages run top to bottom. Core stages cannot be removed or disabled. "
-                      "A stage can be added more than once (e.g. a second infill pass).")
+        info = QLabel(
+            "Stages run top to bottom. Core stages cannot be removed or disabled. "
+            "A stage can be added more than once (e.g. a second infill pass)."
+        )
         info.setWordWrap(True)
         info.setStyleSheet("color:#9aa;")
         lay.addWidget(info)
@@ -39,8 +43,7 @@ class PipelineDialog(QDialog):
         for cls in sorted(plugins.stages.all(), key=lambda c: (c.category, c.name)):
             if cls.applies_to(pipeline.workflow):
                 self.cb_add.addItem(f"{cls.name}   [{cls.category}]", cls.id)
-                self.cb_add.setItemData(self.cb_add.count() - 1, cls.description,
-                                        Qt.ItemDataRole.ToolTipRole)
+                self.cb_add.setItemData(self.cb_add.count() - 1, cls.description, Qt.ItemDataRole.ToolTipRole)
         b_add = QPushButton("Add")
         b_add.clicked.connect(self._add)
         row.addWidget(self.cb_add, 1)
@@ -51,9 +54,11 @@ class PipelineDialog(QDialog):
         self.lst.itemChanged.connect(self._toggled)
         lay.addWidget(self.lst, 1)
         brow = QHBoxLayout()
-        for text, tip, fn in (("\u25b2", "Move up", lambda: self._move(-1)),
-                              ("\u25bc", "Move down", lambda: self._move(1)),
-                              ("\u2715", "Remove", self._remove)):
+        for text, tip, fn in (
+            ("\u25b2", "Move up", lambda: self._move(-1)),
+            ("\u25bc", "Move down", lambda: self._move(1)),
+            ("\u2715", "Remove", self._remove),
+        ):
             b = small_button(text, tip)
             b.clicked.connect(fn)
             brow.addWidget(b)
@@ -71,10 +76,12 @@ class PipelineDialog(QDialog):
         lay.addWidget(bb)
         self._reload(0)
         from gcodeproducer.gui.history.dialog_state import pipeline_history
+
         self.history = pipeline_history(self)
 
     def _reload(self, row=0):
         from gcodeproducer.gui.editors.process_forms import _stage
+
         self.lst.blockSignals(True)
         self.lst.clear()
         for s in self.pipeline.steps:
@@ -90,6 +97,7 @@ class PipelineDialog(QDialog):
 
     def _core(self, row) -> bool:
         from gcodeproducer.gui.editors.process_forms import _stage
+
         cls = _stage(self.pipeline.steps[row].stage)
         return cls is not None and not cls.optional
 

@@ -5,6 +5,7 @@ origin and build height), so switching views never changes the dimensions:
 a filled plate, a 10 mm grid (50 mm on very large beds), the plate outline and
 the build-volume frame.
 """
+
 from __future__ import annotations
 from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_EDGES, BINARY_BOX_FACES
 import math
@@ -36,11 +37,11 @@ def tab_geometry(bounds):
     edges, faces = [], []
     for lo, hi in bounds:
         c = np.array([[x, y, z] for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])])
-        for a,b in BINARY_BOX_EDGES:
-            edges.extend((c[a],c[b]))
-        for a,b,d,e in BINARY_BOX_FACES:
-            faces.extend((c[a],c[b],c[d],c[a],c[d],c[e]))
-    return (np.asarray(faces,np.float32).reshape(-1,3), np.asarray(edges,np.float32).reshape(-1,3))
+        for a, b in BINARY_BOX_EDGES:
+            edges.extend((c[a], c[b]))
+        for a, b, d, e in BINARY_BOX_FACES:
+            faces.extend((c[a], c[b], c[d], c[a], c[d], c[e]))
+    return (np.asarray(faces, np.float32).reshape(-1, 3), np.asarray(edges, np.float32).reshape(-1, 3))
 
 
 class BedRenderer:
@@ -73,9 +74,9 @@ class BedRenderer:
             c = np.array([[x, y, z] for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])])
             for a, b in BINARY_BOX_EDGES:
                 points.extend((c[a], c[b]))
-            for a,b,d,e in BINARY_BOX_FACES:
-                faces.extend((c[a],c[b],c[d],c[a],c[d],c[e]))
-        self.upload_material(np.asarray(faces,np.float32).reshape(-1,3))
+            for a, b, d, e in BINARY_BOX_FACES:
+                faces.extend((c[a], c[b], c[d], c[a], c[d], c[e]))
+        self.upload_material(np.asarray(faces, np.float32).reshape(-1, 3))
         self.m_stock.upload(np.asarray(points, np.float32).reshape(-1, 3))
 
     def upload_tabs(self, bounds):
@@ -89,29 +90,32 @@ class BedRenderer:
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA)
         GL.glDepthMask(GL.GL_FALSE)
-        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), .65, .25, 1., .35)
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 0.65, 0.25, 1.0, 0.35)
         self.m_tabs.draw(GL.GL_TRIANGLES)
         GL.glDepthMask(GL.GL_TRUE)
         GL.glDisable(GL.GL_BLEND)
         GL.glDisable(GL.GL_DEPTH_TEST)
-        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), .85, .45, 1., 1.)
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 0.85, 0.45, 1.0, 1.0)
         self.m_tab_edges.draw(GL.GL_LINES)
         GL.glEnable(GL.GL_DEPTH_TEST)
 
-    def upload_material(self,positions):
-        triangles=np.asarray(positions,np.float32).reshape(-1,3,3)
-        normal=np.cross(triangles[:,1]-triangles[:,0],triangles[:,2]-triangles[:,0])
-        axes=np.argmax(np.abs(normal),axis=1) if len(triangles) else np.zeros(0,int)
-        for axis,mesh in enumerate(self.m_material):mesh.upload(triangles[axes==axis].reshape(-1,3))
+    def upload_material(self, positions):
+        triangles = np.asarray(positions, np.float32).reshape(-1, 3, 3)
+        normal = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+        axes = np.argmax(np.abs(normal), axis=1) if len(triangles) else np.zeros(0, int)
+        for axis, mesh in enumerate(self.m_material):
+            mesh.upload(triangles[axes == axis].reshape(-1, 3))
 
-    def draw_material(self,prog,mvp):
+    def draw_material(self, prog, mvp):
         GL.glUseProgram(prog)
-        GL.glUniformMatrix4fv(GL.glGetUniformLocation(prog,"uMVP"),1,GL.GL_TRUE,mvp)
+        GL.glUniformMatrix4fv(GL.glGetUniformLocation(prog, "uMVP"), 1, GL.GL_TRUE, mvp)
         GL.glEnable(GL.GL_BLEND)
-        GL.glBlendFunc(GL.GL_SRC_ALPHA,GL.GL_ONE_MINUS_SRC_ALPHA)
+        GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA)
         GL.glDepthMask(GL.GL_FALSE)
-        for mesh,color in zip(self.m_material,((.50,.35,.16,.45),(.70,.48,.20,.42),(.90,.70,.35,.35))):
-            GL.glUniform4f(GL.glGetUniformLocation(prog,"uColor"),*color)
+        for mesh, color in zip(
+            self.m_material, ((0.50, 0.35, 0.16, 0.45), (0.70, 0.48, 0.20, 0.42), (0.90, 0.70, 0.35, 0.35))
+        ):
+            GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), *color)
             mesh.draw(GL.GL_TRIANGLES)
         GL.glDepthMask(GL.GL_TRUE)
         GL.glDisable(GL.GL_BLEND)
@@ -124,7 +128,7 @@ class BedRenderer:
 
     def draw_plate(self, prog, mvp, alpha: float = 1.0) -> None:
         if self.rect is not None and self.rect[4] < 0:
-            return   # CAM surface is Z0, not an opaque plate hiding the part below it
+            return  # CAM surface is Z0, not an opaque plate hiding the part below it
         GL.glUseProgram(prog)
         GL.glUniformMatrix4fv(GL.glGetUniformLocation(prog, "uMVP"), 1, GL.GL_TRUE, mvp)
         ucol = GL.glGetUniformLocation(prog, "uColor")

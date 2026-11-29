@@ -6,6 +6,7 @@ removes the swept material afterwards. Classification into Slot / High / Cut /
 HSM / Air is not the sampler's job: that is :class:`EngagementModel`, shared by
 every sampler and every operation.
 """
+
 from __future__ import annotations
 import numpy as np
 

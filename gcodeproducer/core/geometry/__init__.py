@@ -1,4 +1,5 @@
 """Compatibility exports. Implementation: gcodeproducer.core.geometry.kernel."""
+
 from gcodeproducer.core.geometry.mesh import Mesh
 from gcodeproducer.core.geometry.kernel import (
     load_stl,
@@ -27,3 +28,32 @@ from gcodeproducer.core.geometry.kernel import (
 )
 from gcodeproducer.core.geometry.geometry_constants import _STL_RECORD
 from gcodeproducer.core.geometry.region_mask import RegionMask
+
+__all__ = [
+    "Mesh",
+    "RegionMask",
+    "_STL_RECORD",
+    "_chain",
+    "_interp",
+    "_load_ascii_stl",
+    "_load_binary_stl",
+    "_norm_left",
+    "_weld",
+    "area",
+    "convex_hull",
+    "dilate",
+    "dilate_round",
+    "erode",
+    "hole_flags",
+    "load_stl",
+    "offset",
+    "offset_into_material",
+    "outer_contours",
+    "perimeter_loops",
+    "point_in_polygon",
+    "raster_lines",
+    "ray_triangles",
+    "signed_orient",
+    "signed_volume",
+    "slice_z",
+]

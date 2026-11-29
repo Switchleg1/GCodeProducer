@@ -6,6 +6,7 @@ air-depth skipping, machining areas, area/depth order, holding-tab bands,
 air-path removal, engagement planning on the planar sampler and the
 planar-history update.
 """
+
 from __future__ import annotations
 import copy
 import math
@@ -21,11 +22,16 @@ def drop_air_paths(paths, remaining, radius, name, log=None):
     from shapely.geometry import LineString
     from shapely.geometry import Point
     from shapely.prepared import prep
+
     probe = prep(remaining)
     kept, dropped, broken = [], 0, False
     for path in paths:
         p = np.asarray(path.points)[:, :2]
-        geom = Point(p[0]).buffer(radius) if len(p) == 1 else LineString(np.vstack((p, p[0])) if path.closed else p).buffer(radius)
+        geom = (
+            Point(p[0]).buffer(radius)
+            if len(p) == 1
+            else LineString(np.vstack((p, p[0])) if path.closed else p).buffer(radius)
+        )
         if probe.intersects(geom) and remaining.intersection(geom).area > 1e-9:
             if broken:
                 path.stay_down, path.stay_down_from = False, None
@@ -39,7 +45,6 @@ def drop_air_paths(paths, remaining, radius, name, log=None):
     return kept
 
 
-
 def tab_schedule(areas, op, region, tabs, start, end, step, count, radius, log=None):
     """Schedule depth bands separated by tab tops, splitting only below each tab.
 
@@ -50,24 +55,27 @@ def tab_schedule(areas, op, region, tabs, start, end, step, count, radius, log=N
     from gcodeproducer.core.cam.tabs import mask_at
     from gcodeproducer.core.cam.tabs import clip_paths
     from gcodeproducer.core.cam.paths import machining_areas
+
     records = []
     next_area = 0
     indices = list(range(count))
     # Roofs round upward to emitted G-code precision, never into the rail.
-    roofs = sorted({math.ceil(float(hi[2])*1000-1e-9)/1000 for _, hi in tabs
-                    if end < hi[2] < start}, reverse=True)
+    roofs = sorted(
+        {math.ceil(float(hi[2]) * 1000 - 1e-9) / 1000 for _, hi in tabs if end < hi[2] < start}, reverse=True
+    )
     for roof in roofs:
-        if roof >= start-1e-6:
+        if roof >= start - 1e-6:
             continue
-        if not any(abs(max(end, start-(i+1)*step)-roof) < 1e-6 for i in indices):
-            indices.append((start-roof)/step-1)
-            if log:log(f"  {op.name}: added tab-top pass Z{roof:g} before splitting paths below the rail")
+        if not any(abs(max(end, start - (i + 1) * step) - roof) < 1e-6 for i in indices):
+            indices.append((start - roof) / step - 1)
+            if log:
+                log(f"  {op.name}: added tab-top pass Z{roof:g} before splitting paths below the rail")
     indices.sort()
     for parent, paths in enumerate(areas):
         bands = []
         for i in indices:
-            z = float(f"{max(end, start-(i+1)*step):.3f}")
-            active = tuple(j for j, (_, hi) in enumerate(tabs) if z < hi[2]-1e-6)
+            z = float(f"{max(end, start - (i + 1) * step):.3f}")
+            active = tuple(j for j, (_, hi) in enumerate(tabs) if z < hi[2] - 1e-6)
             if bands and bands[-1][0] == active:
                 bands[-1][1].append(i)
             else:
@@ -76,21 +84,25 @@ def tab_schedule(areas, op, region, tabs, start, end, step, count, radius, log=N
             if not active:
                 pieces = [paths]
             else:
-                z = float(f"{max(end, start-(depths[-1]+1)*step):.3f}")
+                z = float(f"{max(end, start - (depths[-1] + 1) * step):.3f}")
                 mask = mask_at(tabs, z, radius)
                 clipped = clip_paths(paths, mask)
                 if not clipped:
-                    if log:log(f"  {op.name}: tab-protected area {parent+1}, {len(depths)} depth passes omitted")
+                    if log:
+                        log(f"  {op.name}: tab-protected area {parent + 1}, {len(depths)} depth passes omitted")
                     continue
                 if op.kind == "pocket":
-                    centre = region.buffer(-(radius+op.stock)).difference(mask)
+                    centre = region.buffer(-(radius + op.stock)).difference(mask)
                     pieces = machining_areas(clipped, op.kind, centre)
                 else:
                     pieces = [[p] for p in clipped]
-                if log:log(f"  {op.name}: holding tabs split area {parent+1} into {len(pieces)} sections below Z"
-                           f"{min(tabs[j][1][2] for j in active):g}")
+                if log:
+                    log(
+                        f"  {op.name}: holding tabs split area {parent + 1} into {len(pieces)} sections below Z"
+                        f"{min(tabs[j][1][2] for j in active):g}"
+                    )
             for piece in pieces:
-                if len(records)+len(depths)>100000:
+                if len(records) + len(depths) > 100000:
                     raise ValueError(f"{op.name}: too many tab sections/depth passes")
                 for i in depths:
                     records.append((next_area, i, active, piece))
@@ -105,6 +117,7 @@ def schedule_planar(run, paths, region, planning):
     from gcodeproducer.core.cam.planar_stock import PlanarStock
     from gcodeproducer.core.cam.paths import machining_areas
     from gcodeproducer.core.cam.engagement import plan_engagement
+
     op, material, ctx = run.op, planning.material, planning.ctx
     start, end, step, count = run.start, run.end, run.step, run.count
     diameter = run.diameter
@@ -115,14 +128,14 @@ def schedule_planar(run, paths, region, planning):
     if material.allocated:
         # Current material top where this operation actually cuts: material already
         # removed by earlier operations does not consume flute length.
-        current_top = material.top_within(PlanarStock.sweep(paths, diameter/2), surface, end)
+        current_top = material.top_within(PlanarStock.sweep(paths, diameter / 2), surface, end)
         if current_top is not None:
             surface = current_top
     planning.reach(run, surface)
     if planning.skip_air and material.allocated:
         # Earlier operations already removed material here: begin at the first
         # depth that still holds stock instead of air-cutting from the requested start.
-        effective = material.top_within(PlanarStock.sweep(paths, diameter/2), start, end)
+        effective = material.top_within(PlanarStock.sweep(paths, diameter / 2), start, end)
         if effective is None:
             ctx.log(f"  {op.name}: entire depth range Z{start:g}..Z{end:g} is already removed; operation skipped")
             return
@@ -142,7 +155,7 @@ def schedule_planar(run, paths, region, planning):
         schedule.sort(key=lambda item: (item[1], item[0]))
     tabs = planning.tabs
     if tabs:
-        schedule = tab_schedule(areas, op, region, tabs, start, end, step, count, diameter/2, ctx.log)
+        schedule = tab_schedule(areas, op, region, tabs, start, end, step, count, diameter / 2, ctx.log)
     else:
         schedule = [(ai, i, None, area_paths) for ai, i in schedule for area_paths in [areas[ai]]]
     label = "each area to full depth" if op.area_order == "area" else "each depth across all areas"
@@ -158,7 +171,7 @@ def schedule_planar(run, paths, region, planning):
         if key != cached_key:
             planned = copy.deepcopy(area_paths)
             if planning.skip_air and remaining is not None and op.kind == "pocket":
-                planned = drop_air_paths(planned, remaining, diameter/2, op.name, ctx.log)
+                planned = drop_air_paths(planned, remaining, diameter / 2, op.name, ctx.log)
             cached_key = key
             if not planned:
                 ctx.log(f"  {op.name}: depth pass Z{z:g} lies entirely in removed material; pass skipped")
@@ -166,11 +179,15 @@ def schedule_planar(run, paths, region, planning):
             if op.kind != "drill":
                 planning.add_warnings(plan_engagement(planned, planning.job, op, run.tool, ctx.log, remaining))
             if op.kind == "pocket" and op.strategy in ("contour", "adaptive"):
-                ctx.log(f"  {op.name}: {sum(p.stay_down for p in planned)} stay-down links, "
-                        f"{sum(not p.stay_down for p in planned)} safe-height entries per depth pass")
+                ctx.log(
+                    f"  {op.name}: {sum(p.stay_down for p in planned)} stay-down links, "
+                    f"{sum(not p.stay_down for p in planned)} safe-height entries per depth pass"
+                )
         if not planned:
             continue
-        material.remove_planar(planned, z, diameter/2)
+        material.remove_planar(planned, z, diameter / 2)
         run.add_layer(planning, planned, z, min(step, start - z), ai)
-    ctx.log(f"  {op.name}: {len(paths)} base XY paths, {len(planning.layers)-first_layer} area/depth passes, "
-            f"Z{start:g} to Z{end:g}")
+    ctx.log(
+        f"  {op.name}: {len(paths)} base XY paths, {len(planning.layers) - first_layer} area/depth passes, "
+        f"Z{start:g} to Z{end:g}"
+    )

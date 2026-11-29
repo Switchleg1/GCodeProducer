@@ -1,6 +1,8 @@
 """StepResult — pipeline subsystem."""
+
 from __future__ import annotations
 from dataclasses import dataclass
+
 
 @dataclass
 class StepResult:

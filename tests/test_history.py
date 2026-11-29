@@ -1,28 +1,30 @@
 """Application undo/redo, modal histories and face-to-surface placement."""
+
 import copy
 import os
 import numpy as np
 import pytest
 
-os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtTest import QTest
 
 
-@pytest.fixture(scope='module')
+@pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture
 def win(app, tmp_path, monkeypatch):
-    monkeypatch.setenv('GCODEPRODUCER_LIBRARY', str(tmp_path / 'library'))
-    name = 'pytest_history_' + tmp_path.name
-    monkeypatch.setenv('GCODEPRODUCER_SETTINGS', name)
-    settings = QSettings('GCodeProducer', name)
+    monkeypatch.setenv("GCODEPRODUCER_LIBRARY", str(tmp_path / "library"))
+    name = "pytest_history_" + tmp_path.name
+    monkeypatch.setenv("GCODEPRODUCER_SETTINGS", name)
+    settings = QSettings("GCodeProducer", name)
     settings.clear()
     from gcodeproducer.gui.application.main_window import MainWindow
+
     w = MainWindow()
     # Geometry/highlight submission isn't relevant to editor history tests.
     w._cam_highlight_timer.start = lambda: None
@@ -37,13 +39,13 @@ def flush(w):
 
 
 def model(w):
-    w.open_model('examples/cube20.stl')
+    w.open_model("examples/cube20.stl")
     flush(w)
 
 
 def cam(w):
     model(w)
-    w.cb_workflow.setCurrentIndex(w.cb_workflow.findData('cam'))
+    w.cb_workflow.setCurrentIndex(w.cb_workflow.findData("cam"))
     flush(w)
     w.cam_editor.add_tool()
     flush(w)
@@ -88,67 +90,69 @@ def test_fdm_plate_copy_and_delete_undo(win):
 
 def test_fdm_process_checkbox_dropdown_and_spin(win):
     from gcodeproducer.gui.editors.param_editor import ParamEditor
+
     model(win)
     # Generated process forms bind directly to steps, not the placement.
-    editor = next(e for e in win.process_editor.findChildren(ParamEditor) if 'layer_height' in e._widgets)
-    old = win.pipelines['fdm'].step('fdm_slice').params.get('layer_height', .2)
-    editor._widgets['layer_height'].setValue(.31)
+    editor = next(e for e in win.process_editor.findChildren(ParamEditor) if "layer_height" in e._widgets)
+    old = win.pipelines["fdm"].step("fdm_slice").params.get("layer_height", 0.2)
+    editor._widgets["layer_height"].setValue(0.31)
     flush(win)
     win.history.undo()
-    assert win.pipelines['fdm'].step('fdm_slice').params.get('layer_height', .2) == old
+    assert win.pipelines["fdm"].step("fdm_slice").params.get("layer_height", 0.2) == old
     win.history.redo()
-    assert win.pipelines['fdm'].step('fdm_slice').params['layer_height'] == .31
-    win.cb_support.setCurrentIndex(win.cb_support.findData('blocks'))
+    assert win.pipelines["fdm"].step("fdm_slice").params["layer_height"] == 0.31
+    win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     flush(win)
     win.history.undo()
-    assert win.model_support.mode == 'none'
+    assert win.model_support.mode == "none"
     win.history.redo()
-    assert win.model_support.mode == 'blocks'
+    assert win.model_support.mode == "blocks"
 
 
 def test_cam_overrides_lists_and_operation_deletion(win):
     ed = cam(win)
     ed.doc_override.setChecked(True)
     flush(win)
-    ed.stepdown.setValue(.37)
+    ed.stepdown.setValue(0.37)
     flush(win)
     win.history.undo()
-    assert ed.operation().stepdown != .37 and not ed.operation().auto_stepdown
+    assert ed.operation().stepdown != 0.37 and not ed.operation().auto_stepdown
     win.history.undo()
     assert ed.operation().auto_stepdown
     win.history.redo()
     win.history.redo()
-    assert ed.operation().stepdown == .37
+    assert ed.operation().stepdown == 0.37
     ed.delete()
     flush(win)
     assert ed.operation() is None
     win.history.undo()
-    assert ed.operation().stepdown == .37
+    assert ed.operation().stepdown == 0.37
     win.history.redo()
     assert len(ed.setup.groups[0].operations) == 0
 
 
-@pytest.mark.parametrize('kind,default', [('pocket', 'contour'), ('contour', 'wall_parallel')])
+@pytest.mark.parametrize("kind,default", [("pocket", "contour"), ("contour", "wall_parallel")])
 def test_cutting_strategy_changes_undo_redo_across_rebuilt_forms(win, kind, default):
     ed = cam(win)
-    if kind != 'pocket':
+    if kind != "pocket":
         ed.kind.setCurrentIndex(ed.kind.findData(kind))
         ed.add_operation()
         flush(win)
     assert ed.strategy.currentData() == default
-    ed.strategy.setCurrentIndex(ed.strategy.findData('raster_y'))
+    ed.strategy.setCurrentIndex(ed.strategy.findData("raster_y"))
     flush(win)
     win.history.undo()
     assert ed.operation().strategy == default and ed.strategy.currentData() == default
     win.history.redo()
-    assert ed.operation().strategy == 'raster_y' and ed.strategy.currentData() == 'raster_y'
+    assert ed.operation().strategy == "raster_y" and ed.strategy.currentData() == "raster_y"
 
 
 def test_geometry_picks_purpose_clear_and_undo(win):
     from gcodeproducer.core.cam.reference import Reference
+
     ed = cam(win)
-    ref = Reference('face', [0])
-    ed.accept_pick({'reference': ref, 'z_min': 0., 'z_max': 0.})
+    ref = Reference("face", [0])
+    ed.accept_pick({"reference": ref, "z_min": 0.0, "z_max": 0.0})
     flush(win)
     assert len(ed.operation().geometry) == 1
     item = ed.selections.topLevelItem(0)
@@ -165,13 +169,14 @@ def test_geometry_picks_purpose_clear_and_undo(win):
 
 def test_reference_stock_tab_and_support_restore(win):
     from gcodeproducer.core.cam.reference_shape import ReferenceShape
+
     ed = cam(win)
     original = ed.setup.stock.to_dict()
-    win.stock_editor.fields['width'].setValue(original['width'] + 5)
+    win.stock_editor.fields["width"].setValue(original["width"] + 5)
     flush(win)
     win.history.undo()
     assert ed.setup.stock.to_dict() == original
-    shape = ReferenceShape('circle', 'center', [100, 100], [105, 100], 0)
+    shape = ReferenceShape("circle", "center", [100, 100], [105, 100], 0)
     ed.setup.reference_shapes.append(shape)
     win.reference_editor.refresh()
     win._cam_changed()
@@ -188,12 +193,12 @@ def test_workflow_switch_and_model_import_are_undoable(win):
     model(win)
     win.sp_z.setValue(4)
     flush(win)
-    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData('cam'))
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     flush(win)
     win.history.undo()
-    assert win.workflow == 'fdm' and win.placement.z == 4
+    assert win.workflow == "fdm" and win.placement.z == 4
     win.history.redo()
-    assert win.workflow == 'cam' and win.placement.z_anchor == 'top'
+    assert win.workflow == "cam" and win.placement.z_anchor == "top"
     win.history.undo()
     win.history.undo()
     win.history.undo()
@@ -205,29 +210,31 @@ def test_workflow_switch_and_model_import_are_undoable(win):
 def test_modal_settings_history(app):
     from gcodeproducer.gui.dialogs.settings_dialog import SettingsDialog
     from gcodeproducer.core.settings.settings_constants import DEFAULTS
+
     d = SettingsDialog(copy.deepcopy(DEFAULTS))
     try:
-        d.editor._widgets['stock_resolution'].setValue(.43)
+        d.editor._widgets["stock_resolution"].setValue(0.43)
         flush(d)
         d.history.undo()
-        assert d.result_values()['stock_resolution'] == DEFAULTS['stock_resolution']
+        assert d.result_values()["stock_resolution"] == DEFAULTS["stock_resolution"]
         d.history.redo()
-        assert d.result_values()['stock_resolution'] == .43
+        assert d.result_values()["stock_resolution"] == 0.43
         key = next(iter(d.message_checks))
         d.message_checks[key].setChecked(False)
         flush(d)
         d.history.undo()
-        assert d.message_checks[key].isChecked() and d.result_values()['messages'][key]
+        assert d.message_checks[key].isChecked() and d.result_values()["messages"][key]
     finally:
         d.close()
 
 
 def test_modal_library_undo_after_profile_switch(win):
     from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
-    tool = win.libset['tool'].all()[0]
-    d = LibraryDialog(win.libset, win, 'tool', tool.id)
+
+    tool = win.libset["tool"].all()[0]
+    d = LibraryDialog(win.libset, win, "tool", tool.id)
     try:
-        key = 'soft_wood_pocket_axial'
+        key = "soft_wood_pocket_axial"
         old = d._current().get(key)
         d.editor_area.widget()._widgets[key].setValue(39)
         flush(d)
@@ -246,23 +253,26 @@ def test_modal_library_undo_after_profile_switch(win):
 def test_library_template_and_multiselect_are_undoable(win):
     from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
     from PyQt6.QtWidgets import QListWidget
-    machine = win.libset.machines.all('fdm')[0]
-    d = LibraryDialog(win.libset, win, 'machine', machine.id)
+
+    machine = win.libset.machines.all("fdm")[0]
+    d = LibraryDialog(win.libset, win, "machine", machine.id)
     try:
         editor = d.editor_area.widget()
-        template = editor._widgets['start_gcode']
+        template = editor._widgets["start_gcode"]
         original = template.text()
-        template.edit.setPlainText('G28 ; history test')
-        flush(d)                              # before the template debounce would fire
-        assert d._current().get('start_gcode') == 'G28 ; history test'
+        template.edit.setPlainText("G28 ; history test")
+        flush(d)  # before the template debounce would fire
+        assert d._current().get("start_gcode") == "G28 ; history test"
         d.history.undo()
-        assert d.editor_area.widget()._widgets['start_gcode'].text() == original
+        assert d.editor_area.widget()._widgets["start_gcode"].text() == original
         d.history.redo()
-        assert d._current().get('start_gcode') == 'G28 ; history test'
+        assert d._current().get("start_gcode") == "G28 ; history test"
         choices = d.editor_area.widget().findChildren(QListWidget)
         choices = next(c for c in choices if c.count())
         was = choices.item(0).checkState()
-        choices.item(0).setCheckState(Qt.CheckState.Unchecked if was == Qt.CheckState.Checked else Qt.CheckState.Checked)
+        choices.item(0).setCheckState(
+            Qt.CheckState.Unchecked if was == Qt.CheckState.Checked else Qt.CheckState.Checked
+        )
         flush(d)
         d.history.undo()
         choices = next(c for c in d.editor_area.widget().findChildren(QListWidget) if c.count())
@@ -273,7 +283,8 @@ def test_library_template_and_multiselect_are_undoable(win):
 
 def test_modal_pipeline_add_remove_undo(win):
     from gcodeproducer.gui.editors.pipeline_dialog import PipelineDialog
-    d = PipelineDialog(win.pipelines['fdm'], win)
+
+    d = PipelineDialog(win.pipelines["fdm"], win)
     try:
         n = len(d.pipeline.steps)
         d._add()
@@ -287,7 +298,7 @@ def test_modal_pipeline_add_remove_undo(win):
         d.close()
 
 
-@pytest.mark.parametrize('workflow,expected', [('fdm', -1), ('cam', 1)])
+@pytest.mark.parametrize("workflow,expected", [("fdm", -1), ("cam", 1)])
 def test_face_place_rotation_anchor_and_undo(win, workflow, expected):
     model(win)
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData(workflow))
@@ -295,20 +306,20 @@ def test_face_place_rotation_anchor_and_undo(win, workflow, expected):
     win._sync_placement_controls()
     win._placement_changed()
     flush(win)
-    if workflow == 'fdm':
-        win.cb_support.setCurrentIndex(win.cb_support.findData('blocks'))
+    if workflow == "fdm":
+        win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
         win.add_block()
         flush(win)
     blocks_before = [b.to_dict() for b in win.blocks]
     before = win.placement.to_dict()
-    normal = np.array([.2, .7, .4])
+    normal = np.array([0.2, 0.7, 0.4])
     normal /= np.linalg.norm(normal)
     local_normal = win.placement.rotation().T @ normal
     win._on_face_clicked(normal)
     flush(win)
     assert np.allclose(win.placement.rotation() @ local_normal, [0, 0, expected], atol=1e-6)
     lo, hi = win.placed.bounds
-    assert (lo[2] if workflow == 'fdm' else hi[2]) == pytest.approx(0)
+    assert (lo[2] if workflow == "fdm" else hi[2]) == pytest.approx(0)
     win.history.undo()
     assert win.placement.to_dict() == before
     assert [b.to_dict() for b in win.blocks] == blocks_before
@@ -327,7 +338,7 @@ def test_shortcuts_override_native_spin_history(win, app):
     assert win.placement.x == old
     QTest.keyClick(win.sp_x, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
     assert win.placement.x == old + 9
-    assert win.act_place_face.shortcut().toString() == 'Ctrl+L'
+    assert win.act_place_face.shortcut().toString() == "Ctrl+L"
     win.act_place_face.trigger()
     assert win.b_face.isChecked() and win.model_viewer.place_on_face
     QTest.keyClick(win.model_viewer, Qt.Key.Key_Escape)
@@ -336,6 +347,7 @@ def test_shortcuts_override_native_spin_history(win, app):
 
 def test_view_controls_panes_camera_and_messages_undo_without_staling(win):
     from gcodeproducer.gui.editors.section import Section
+
     model(win)
     # A view-only edit must not invalidate already generated output.
     win.program = object()
@@ -353,23 +365,23 @@ def test_view_controls_panes_camera_and_messages_undo_without_staling(win):
     assert pane.is_expanded() == expanded
     assert pane.content.isHidden() != expanded
     old = (win.camera.yaw, win.camera.pitch)
-    win.camera.set_view('front')
+    win.camera.set_view("front")
     flush(win)
     win.history.undo()
     assert (win.camera.yaw, win.camera.pitch) == old
-    win.messages.add('warning', 'Undo clear test', 'Test')
+    win.messages.add("warning", "Undo clear test", "Test")
     flush(win)
     win.messages.clear_button.click()
     flush(win)
     assert not win.messages.texts()
     win.history.undo()
-    assert win.messages.texts() == ['Undo clear test']
+    assert win.messages.texts() == ["Undo clear test"]
     assert not win.stale
 
 
 def test_support_block_add_edit_delete_undo(win):
     model(win)
-    win.cb_support.setCurrentIndex(win.cb_support.findData('blocks'))
+    win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     flush(win)
     win.add_block()
     flush(win)
@@ -387,9 +399,10 @@ def test_support_block_add_edit_delete_undo(win):
 
 def test_global_profile_and_process_save_undo_restore_owned_files(win):
     from gcodeproducer.core.libraries.library_set import LibrarySet
-    machine = win.libset.machines.all('fdm')[0]
+
+    machine = win.libset.machines.all("fdm")[0]
     original = machine.to_dict()
-    machine.values['bed_x'] = 321
+    machine.values["bed_x"] = 321
     win.libset.save()
     win._reload_machines(machine.id)
     flush(win)
@@ -397,22 +410,23 @@ def test_global_profile_and_process_save_undo_restore_owned_files(win):
     assert win.libset.machines.get(machine.id).to_dict() == original
     assert LibrarySet(win.libset.root).load().machines.get(machine.id).to_dict() == original
     win.history.redo()
-    assert win.libset.machines.get(machine.id).get('bed_x') == 321
+    assert win.libset.machines.get(machine.id).get("bed_x") == 321
     before = set(win.libset.processes.ids())
-    win.process_save_as(name='Undoable process')
+    win.process_save_as(name="Undoable process")
     flush(win)
-    saved = win.process_id['fdm']
+    saved = win.process_id["fdm"]
     assert saved not in before
     win.history.undo()
     assert saved not in win.libset.processes.ids()
-    assert not (win.libset.processes.directory / (saved + '.json')).exists()
+    assert not (win.libset.processes.directory / (saved + ".json")).exists()
     win.history.redo()
     assert saved in win.libset.processes.ids()
-    assert (win.libset.processes.directory / (saved + '.json')).exists()
+    assert (win.libset.processes.directory / (saved + ".json")).exists()
 
 
 def test_undo_cancels_queued_pick_and_persists_restored_cam(win):
     import json
+
     ed = cam(win)
     old = ed.setup.to_dict()
     ed.doc_override.setChecked(True)
@@ -422,10 +436,10 @@ def test_undo_cancels_queued_pick_and_persists_restored_cam(win):
     win.history.undo()
     assert win._cam_pick_task is None and ed.operation() is not old_operation
     assert ed.setup.to_dict() == old
-    saved = json.loads(win.settings.value(win._model_key('cam', win.model_path)))
+    saved = json.loads(win.settings.value(win._model_key("cam", win.model_path)))
     assert saved == old
     # A result for the old request cannot select geometry on the restored operation.
-    win._on_compute_done(123, {'error': 'obsolete'})
+    win._on_compute_done(123, {"error": "obsolete"})
     assert ed.setup.to_dict() == old
 
 
@@ -433,6 +447,7 @@ def test_history_is_bounded_and_new_edit_drops_redo(app):
     from PyQt6.QtWidgets import QWidget, QVBoxLayout, QSpinBox
     from gcodeproducer.gui.history.edit_history import EditHistory
     from gcodeproducer.gui.history.history_constants import HISTORY_LIMIT
+
     root = QWidget()
     spin = QSpinBox()
     spin.setMaximum(1000)
@@ -453,15 +468,16 @@ def test_history_is_bounded_and_new_edit_drops_redo(app):
         root.close()
 
 
-@pytest.mark.parametrize('workflow', ['fdm', 'cam'])
+@pytest.mark.parametrize("workflow", ["fdm", "cam"])
 def test_face_click_undo_redo_survives_deferred_ui_updates(win, app, monkeypatch, workflow):
     from PyQt6.QtCore import QPoint, QTimer
     from gcodeproducer.core.runtime.compute import run_placement_face
+
     # Headless OpenGL failures must not open modal dialogs while pumping events.
-    monkeypatch.setattr(win, 'notify', lambda *args, **kwargs: True)
+    monkeypatch.setattr(win, "notify", lambda *args, **kwargs: True)
     model(win)
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData(workflow))
-    win.rotate_model('x', 32)
+    win.rotate_model("x", 32)
     win.fit_view()
     win.show()
     QTest.qWait(40)
@@ -469,20 +485,25 @@ def test_face_click_undo_redo_survives_deferred_ui_updates(win, app, monkeypatch
     before = win.placement.to_dict()
 
     picks = []
+
     def submit(kind, payload):
         result = run_placement_face(payload)
         picks.append((kind, result))
         QTimer.singleShot(10, lambda: win._on_compute_done(789, result))
         return 789
-    monkeypatch.setattr(win.compute, 'submit', submit)
+
+    monkeypatch.setattr(win.compute, "submit", submit)
     win.act_place_face.trigger()
     QTest.qWait(20)
-    QTest.mouseClick(win.model_viewer, Qt.MouseButton.LeftButton,
-                    pos=QPoint(win.model_viewer.width() // 2, win.model_viewer.height() // 2))
+    QTest.mouseClick(
+        win.model_viewer,
+        Qt.MouseButton.LeftButton,
+        pos=QPoint(win.model_viewer.width() // 2, win.model_viewer.height() // 2),
+    )
     QTest.qWait(50)
     flush(win)
     after = win.placement.to_dict()
-    assert picks and picks[0][0] == 'placement_face' and picks[0][1] is not None
+    assert picks and picks[0][0] == "placement_face" and picks[0][1] is not None
     assert after != before
     placed_index = win.history.index
     for _ in range(3):
@@ -505,6 +526,7 @@ def test_native_dock_tabs_are_not_editor_state(app):
     from PyQt6.QtWidgets import QMainWindow, QTabBar, QWidget, QVBoxLayout
     from PyQt6.QtCore import QCoreApplication, QEvent
     from gcodeproducer.gui.history.edit_history import EditHistory
+
     root = QMainWindow()
     body = QWidget()
     root.setCentralWidget(body)
@@ -512,13 +534,13 @@ def test_native_dock_tabs_are_not_editor_state(app):
     # Application-owned tabs remain undoable; only QMainWindow's native dock
     # bars are excluded (Qt may replace those during restoreState).
     tabs = QTabBar()
-    tabs.addTab('First')
-    tabs.addTab('Second')
+    tabs.addTab("First")
+    tabs.addTab("Second")
     layout.addWidget(tabs)
     root.history = EditHistory(root)
     try:
         transient = QTabBar(root)
-        transient.addTab('Dock tab')
+        transient.addTab("Dock tab")
         baseline = root.history.snapshot()
         transient.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -537,7 +559,8 @@ def test_native_dock_tabs_are_not_editor_state(app):
 def test_compute_face_pick_hits_and_misses():
     from gcodeproducer.core.jobs.session import load_mesh
     from gcodeproducer.core.runtime.compute import run_placement_face
-    mesh = load_mesh('examples/cube20.stl')
+
+    mesh = load_mesh("examples/cube20.stl")
     assert np.allclose(run_placement_face((mesh, [10, 10, 50], [0, 0, -1])), [0, 0, 1])
     assert run_placement_face((mesh, [100, 100, 50], [0, 0, -1])) is None
 
@@ -546,6 +569,7 @@ def test_every_spin_box_in_the_window_is_a_shared_number_box(win):
     """Limits and the warning state are available everywhere: no plain Qt spin boxes are left."""
     from PyQt6.QtWidgets import QAbstractSpinBox
     from gcodeproducer.gui.controls import IntegerBox, NumberBox
+
     spins = win.findChildren(QAbstractSpinBox)
     assert len(spins) > 20
     assert [type(s).__name__ for s in spins if not isinstance(s, (NumberBox, IntegerBox))] == []
@@ -554,32 +578,39 @@ def test_every_spin_box_in_the_window_is_a_shared_number_box(win):
 def test_process_speeds_the_machine_caps_turn_orange(win):
     from gcodeproducer.core.fdm.value_overrides import material_overrides, process_overrides
     from gcodeproducer.gui.controls.controls_constants import WARNING_COLOUR
+
     machine = win._machine()
-    assert machine is not None and win.workflow == 'fdm'
-    top = float(machine.get('max_print_speed'))
+    assert machine is not None and win.workflow == "fdm"
+    top = float(machine.get("max_print_speed"))
     editor = win.process_editor._seam_editor
-    box = editor._widgets['infill_speed']
+    box = editor._widgets["infill_speed"]
     box.setValue(top + 50)
-    assert WARNING_COLOUR in box.styleSheet() and f'{top:g} mm/s' in box.toolTip()
-    assert editor._widgets['outer_wall_speed'].warning() is None
+    assert WARNING_COLOUR in box.styleSheet() and f"{top:g} mm/s" in box.toolTip()
+    assert editor._widgets["outer_wall_speed"].warning() is None
     box.setValue(top - 1)
-    assert box.warning() is None and box.styleSheet() == ''
-    assert set(process_overrides({'travel_speed': 1e4, 'infill_speed': 1.}, {'max_travel_speed': 300})) == {'travel_speed'}
-    assert set(material_overrides({'temp_nozzle': 300, 'temp_bed': 50, 'temp_chamber': 40},
-                                  {'max_nozzle_temp': 280, 'max_bed_temp': 110})) == {'temp_nozzle', 'temp_chamber'}
+    assert box.warning() is None and box.styleSheet() == ""
+    assert set(process_overrides({"travel_speed": 1e4, "infill_speed": 1.0}, {"max_travel_speed": 300})) == {
+        "travel_speed"
+    }
+    assert set(
+        material_overrides(
+            {"temp_nozzle": 300, "temp_bed": 50, "temp_chamber": 40}, {"max_nozzle_temp": 280, "max_bed_temp": 110}
+        )
+    ) == {"temp_nozzle", "temp_chamber"}
 
 
 def test_library_material_temperatures_above_the_machine_limit_turn_orange(win):
     from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
+
     machine = win._machine()
-    limit = float(machine.get('max_nozzle_temp'))
-    material = win.libset['material'].all()[0]
-    d = LibraryDialog(win.libset, win, 'material', material.id)
+    limit = float(machine.get("max_nozzle_temp"))
+    material = win.libset["material"].all()[0]
+    d = LibraryDialog(win.libset, win, "material", material.id)
     editor = d.editor_area.widget()
-    box = editor._widgets['temp_nozzle']
+    box = editor._widgets["temp_nozzle"]
     box.setValue(limit + 20)
     box.editingFinished.emit()
-    assert box.warning() and f'{limit:g} °C' in box.toolTip()
+    assert box.warning() and f"{limit:g} °C" in box.toolTip()
     box.setValue(limit - 20)
     box.editingFinished.emit()
     assert box.warning() is None
@@ -588,88 +619,93 @@ def test_library_material_temperatures_above_the_machine_limit_turn_orange(win):
 
 def test_drawing_reference_geometry_shows_the_outline_and_size_in_the_view(win):
     import numpy as np
+
     cam(win)
     refs, view = win.reference_editor, win.model_viewer
     refs.start()
-    assert view.cam_pick_mode.startswith('sketch_draw_')
-    down = np.array([0., 0., -1.])
-    view.camHovered.emit((view.cam_pick_mode, np.array([100., 100., 50.]), down))
-    assert len(view.reference_preview) == 0 and 'X100.000 Y100.000' in view.info.text()
-    refs.accept_ray([100., 100., 50.], down)
-    view.camHovered.emit((view.cam_pick_mode, np.array([104., 103., 50.]), down))
-    assert len(view.reference_preview) >= 8                    # the circle the next click would make
-    assert 'Diameter 10.000 mm' in view.info.text() and 'Center X100.000 Y100.000' in view.info.text()
-    refs.accept_ray([104., 103., 50.], down)
+    assert view.cam_pick_mode.startswith("sketch_draw_")
+    down = np.array([0.0, 0.0, -1.0])
+    view.camHovered.emit((view.cam_pick_mode, np.array([100.0, 100.0, 50.0]), down))
+    assert len(view.reference_preview) == 0 and "X100.000 Y100.000" in view.info.text()
+    refs.accept_ray([100.0, 100.0, 50.0], down)
+    view.camHovered.emit((view.cam_pick_mode, np.array([104.0, 103.0, 50.0]), down))
+    assert len(view.reference_preview) >= 8  # the circle the next click would make
+    assert "Diameter 10.000 mm" in view.info.text() and "Center X100.000 Y100.000" in view.info.text()
+    refs.accept_ray([104.0, 103.0, 50.0], down)
     assert len(view.reference_preview) == 0 and len(refs.setup.reference_shapes) == 1
     refs.cancel()
-    assert 'Diameter' not in view.info.text()
+    assert "Diameter" not in view.info.text()
 
 
 def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(win):
     import numpy as np
-    assert [win.cb_workflow.itemText(i) for i in range(win.cb_workflow.count())] == ['FDM', 'CAM 3D', 'CAM 3D 2Sided']
-    ed = cam(win)                                             # CAM 3D with one operation
+
+    assert [win.cb_workflow.itemText(i) for i in range(win.cb_workflow.count())] == ["FDM", "CAM 3D", "CAM 3D 2Sided"]
+    ed = cam(win)  # CAM 3D with one operation
     form = win.setup_form
     assert not form.isRowVisible(win.cb_side) and not form.isRowVisible(win.cb_flip)
-    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData('cam2'))
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam2"))
     flush(win)
     setup = ed.setup
-    assert win.workflow == 'cam' and setup.two_sided and setup.side == 'a'
+    assert win.workflow == "cam" and setup.two_sided and setup.side == "a"
     assert form.isRowVisible(win.cb_side) and form.isRowVisible(win.cb_flip)
     assert len(setup.groups) == 1 and len(setup.groups[0].operations) == 1
     win._auto_stock()
     lo, hi = setup.stock.bounds
     upright = np.asarray(win.placed.vertices, float).copy()
-    win.cb_side.setCurrentIndex(win.cb_side.findData('b'))
+    win.cb_side.setCurrentIndex(win.cb_side.findData("b"))
     flush(win)
-    assert setup.side == 'b' and setup.groups == [] and ed.tree.topLevelItemCount() == 0   # Side B starts empty
+    assert setup.side == "b" and setup.groups == [] and ed.tree.topLevelItemCount() == 0  # Side B starts empty
     turned = np.asarray(win.placed.vertices, float)
-    assert np.allclose(turned[:, 0], upright[:, 0])                         # about X: X kept
-    assert np.allclose(turned[:, 2], lo[2]+hi[2]-upright[:, 2])             # upside down in the same stock
+    assert np.allclose(turned[:, 0], upright[:, 0])  # about X: X kept
+    assert np.allclose(turned[:, 2], lo[2] + hi[2] - upright[:, 2])  # upside down in the same stock
     assert np.allclose(np.asarray(win.model_viewer.vertices, float), turned)  # and shown that way
-    ed.add_tool(); ed.add_operation(); flush(win)
-    ed.operation().name = 'underside'
-    win._auto_stock()                                                        # fitted to Side A's model: unchanged
-    assert np.allclose(setup.stock.bounds[0], lo) and np.allclose(setup.stock.bounds[1], hi)
-    win.cb_flip.setCurrentIndex(win.cb_flip.findData('y'))
+    ed.add_tool()
+    ed.add_operation()
     flush(win)
-    assert np.allclose(np.asarray(win.placed.vertices)[:, 1], upright[:, 1])   # about Y now
-    win.cb_side.setCurrentIndex(win.cb_side.findData('a'))
+    ed.operation().name = "underside"
+    win._auto_stock()  # fitted to Side A's model: unchanged
+    assert np.allclose(setup.stock.bounds[0], lo) and np.allclose(setup.stock.bounds[1], hi)
+    win.cb_flip.setCurrentIndex(win.cb_flip.findData("y"))
+    flush(win)
+    assert np.allclose(np.asarray(win.placed.vertices)[:, 1], upright[:, 1])  # about Y now
+    win.cb_side.setCurrentIndex(win.cb_side.findData("a"))
     flush(win)
     assert np.allclose(win.placed.vertices, upright) and len(setup.groups[0].operations) == 1
-    assert setup.other_groups[0].operations[0].name == 'underside'
-    win.history.undo()                                                       # back on Side B
-    assert win.cam_editor.setup.side == 'b' and win.cb_side.currentData() == 'b'
+    assert setup.other_groups[0].operations[0].name == "underside"
+    win.history.undo()  # back on Side B
+    assert win.cam_editor.setup.side == "b" and win.cb_side.currentData() == "b"
     win.history.redo()
-    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData('cam'))         # one-sided again: Side A, B kept
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))  # one-sided again: Side A, B kept
     flush(win)
     setup = win.cam_editor.setup
-    assert not setup.two_sided and setup.side == 'a' and not form.isRowVisible(win.cb_side)
-    assert setup.other_groups[0].operations[0].name == 'underside'
+    assert not setup.two_sided and setup.side == "a" and not form.isRowVisible(win.cb_side)
+    assert setup.other_groups[0].operations[0].name == "underside"
 
 
 def test_registration_pins_follow_the_stock_and_show_in_the_view(win):
     import numpy as np
     from gcodeproducer.gui.editors.editors_constants import REFERENCE_DRAW_MODES
+
     cam(win)
     win._auto_stock()
     refs, view, setup = win.reference_editor, win.model_viewer, win.cam_editor.setup
     lo, hi = setup.stock.bounds
-    centre = (lo[:2]+hi[:2])/2
-    refs.method.setCurrentIndex(next(i for i, m in enumerate(REFERENCE_DRAW_MODES) if m[1] == 'pins'))
+    centre = (lo[:2] + hi[:2]) / 2
+    refs.method.setCurrentIndex(next(i for i, m in enumerate(REFERENCE_DRAW_MODES) if m[1] == "pins"))
     refs.start()
-    assert 'registration pins' in view.info.text()
-    down = np.array([0., 0., -1.])
-    corner = np.r_[centre+(8., 6.), 50.]
+    assert "registration pins" in view.info.text()
+    down = np.array([0.0, 0.0, -1.0])
+    corner = np.r_[centre + (8.0, 6.0), 50.0]
     view.camHovered.emit((view.cam_pick_mode, corner, down))
-    assert len(view.reference_preview) == 8 and 'Width 16.000' in view.info.text()      # the box
+    assert len(view.reference_preview) == 8 and "Width 16.000" in view.info.text()  # the box
     refs.accept_ray(corner, down)
-    view.camHovered.emit((view.cam_pick_mode, corner+(1.5, 0., 0.), down))
-    assert 'Diameter 3.000 mm' in view.info.text() and len(view.reference_preview) > 32
-    refs.accept_ray(corner+(1.5, 0., 0.), down)
+    view.camHovered.emit((view.cam_pick_mode, corner + (1.5, 0.0, 0.0), down))
+    assert "Diameter 3.000 mm" in view.info.text() and len(view.reference_preview) > 32
+    refs.accept_ray(corner + (1.5, 0.0, 0.0), down)
     flush(win)
     assert len(setup.reference_shapes) == 4
-    setup.stock.x += 5                                              # the stock is moved
+    setup.stock.x += 5  # the stock is moved
     win._stock_changed()
-    assert np.allclose(np.mean([s.dimensions()[0] for s in setup.reference_shapes], axis=0), centre+(5., 0.))
-    assert refs.items.count() == 1 and refs.items.item(0).text() == 'Pins'
+    assert np.allclose(np.mean([s.dimensions()[0] for s in setup.reference_shapes], axis=0), centre + (5.0, 0.0))
+    assert refs.items.count() == 1 and refs.items.item(0).text() == "Pins"

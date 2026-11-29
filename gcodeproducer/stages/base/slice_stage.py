@@ -1,10 +1,12 @@
 """SliceStage — base subsystem."""
+
 from __future__ import annotations
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.core.workflows.incompatible_workflow_error import IncompatibleWorkflowError
 from gcodeproducer.stages.base.stage_context import StageContext
+
 
 class SliceStage:
     id: str = ""
@@ -51,8 +53,8 @@ class SliceStage:
     def execute(self, job: Job, params: dict, ctx: StageContext) -> str | None:
         if not self.applies_to(job.workflow):
             raise IncompatibleWorkflowError(
-                f"{self.name} ({self.target_tag()}) can not run in a "
-                f"{wf.label(job.workflow)} job")
+                f"{self.name} ({self.target_tag()}) can not run in a {wf.label(job.workflow)} job"
+            )
         return self.run(job, params, ctx)
 
     def run(self, job: Job, params: dict, ctx: StageContext) -> str | None:
@@ -60,8 +62,7 @@ class SliceStage:
 
     @classmethod
     def help_text(cls) -> str:
-        lines = [f"{cls.id} - {cls.name}", "", cls.description, "",
-                 f"Workflows: {cls.target_tag()}", "", "Parameters:"]
+        lines = [f"{cls.id} - {cls.name}", "", cls.description, "", f"Workflows: {cls.target_tag()}", "", "Parameters:"]
         for p in cls.parameters():
             lines.append("  " + p.describe())
         return "\n".join(lines)

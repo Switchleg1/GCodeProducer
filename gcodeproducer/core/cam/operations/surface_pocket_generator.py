@@ -1,4 +1,5 @@
 """SurfacePocketGenerator — Pocket limited by the model surface: full-area clearing at each depth, protecting all model material above it."""
+
 from __future__ import annotations
 from .operation_generator import OperationGenerator
 
@@ -14,11 +15,11 @@ class SurfacePocketGenerator(OperationGenerator):
         """(free region, active tabs) the cutter may work in at ``z``."""
         from shapely.geometry import box
         from shapely.ops import unary_union
-        op = run.op
+
         blocked = planning.shadow.at(z)
-        active = [box(lo[0], lo[1], hi[0], hi[1]) for lo, hi in planning.tabs if z < hi[2]-1e-6]
+        active = [box(lo[0], lo[1], hi[0], hi[1]) for lo, hi in planning.tabs if z < hi[2] - 1e-6]
         if active:
-            blocked = unary_union([blocked]+active)
+            blocked = unary_union([blocked] + active)
         base = region if edge is None else unary_union([region, edge])
         free = base if blocked.is_empty else base.difference(blocked)
         if limit is not None:
@@ -40,10 +41,11 @@ class SurfacePocketGenerator(OperationGenerator):
         part than the stock to leave.
         """
         from shapely.ops import unary_union
+
         free, active = self.free_at(run, region, limit, z, planning, edge)
         if part_stock and run.op.stock > 0:
             free = free.difference(self.blocked(z, active, planning).buffer(run.op.stock)).buffer(0)
-        if follow is None or above <= z+1e-6:
+        if follow is None or above <= z + 1e-6:
             return free, active
         wider, _ = self.free_at(run, region, limit, above, planning, edge)
         if active:
@@ -56,6 +58,7 @@ class SurfacePocketGenerator(OperationGenerator):
     def blocked(z, active, planning):
         """The part's shadow at ``z`` and the tabs active there."""
         from shapely.ops import unary_union
+
         shadow = planning.shadow.at(z)
         return unary_union([shadow, *active]) if active else shadow
 
@@ -70,10 +73,11 @@ class SurfacePocketGenerator(OperationGenerator):
         areas, not on the paths, so depths can still be planned ahead.
         """
         from .operations_constants import STEP_UP_TALL_MARGIN
+
         free, active = self.level_free(run, region, limit, z, above, planning, edge, None, part_stock=True)
-        if above < run.start-1e-6 and not free.is_empty:
+        if above < run.start - 1e-6 and not free.is_empty:
             upper, _ = self.level_free(run, region, limit, above, above, planning, edge, None, part_stock=True)
-            reached = upper.buffer(-run.radius).buffer(run.radius+1e-3, quad_segs=16)
+            reached = upper.buffer(-run.radius).buffer(run.radius + 1e-3, quad_segs=16)
             fillets = upper.difference(reached).intersection(free)
             if fillets.area > 1e-6:
                 free = free.difference(fillets.buffer(STEP_UP_TALL_MARGIN)).buffer(0)
@@ -87,28 +91,35 @@ class SurfacePocketGenerator(OperationGenerator):
         are independent. The loop still checks each plan's material before use.
         """
         from gcodeproducer.core.cam.wavefront import plan_levels
+
         op = run.op
-        if op.strategy != 'adaptive' or run.count < 2:
+        if op.strategy != "adaptive" or run.count < 2:
             return {}
         jobs, above = [], run.start
         for i in range(run.count):
             z = run.depth(i)
-            if z >= surface_top-1e-6:
+            if z >= surface_top - 1e-6:
                 continue
             # Adaptive plans the flat area only; the slope up to the depth above is a band of its own.
             free, active = self.adaptive_free(run, region, limit, z, above, planning, edge)
             above = z
-            if active or free.is_empty or free.buffer(-(run.radius+op.stock)).is_empty:
+            if active or free.is_empty or free.buffer(-(run.radius + op.stock)).is_empty:
                 continue
-            jobs.append((z, free, planning.material.planar_at(z), min(run.step, run.start-z)))
+            jobs.append((z, free, planning.material.planar_at(z), min(run.step, run.start - z)))
         if len(jobs) < 2:
             return {}
-        plans = plan_levels(op, [(free, material, step) for _, free, material, step in jobs], run.diameter,
-                            run.direction, stock_applied=True)
+        plans = plan_levels(
+            op,
+            [(free, material, step) for _, free, material, step in jobs],
+            run.diameter,
+            run.direction,
+            stock_applied=True,
+        )
         return {z: (material, plan) for (z, _, material, _), plan in zip(jobs, plans)}
 
-    def level_paths(self, run, region, limit, z, planning, edge=None, ahead=None, above=None, follow=None,
-                    step_up=None):
+    def level_paths(
+        self, run, region, limit, z, planning, edge=None, ahead=None, above=None, follow=None, step_up=None
+    ):
         """(free region, areas) the cutter can clear at ``z``.
 
         step_up: (level below, depth above) for an Adaptive step-up level
@@ -117,16 +128,18 @@ class SurfacePocketGenerator(OperationGenerator):
         from gcodeproducer.core.cam.paths import machining_areas
         from .pocket_generator import pocket_paths
         from .operations_constants import DEEP_CUT_MM2, STEP_UP_TALL_MARGIN
+
         op = run.op
         above = run.start if above is None else above
         # Adaptive's engagement checks apply only at the planned Z.
-        adaptive = op.strategy == 'adaptive'
+        adaptive = op.strategy == "adaptive"
         if adaptive and step_up is None:
             free, active = self.adaptive_free(run, region, limit, z, above, planning, edge)
         else:
-            free, active = self.level_free(run, region, limit, z, above, planning, edge,
-                                           None if adaptive else follow, part_stock=adaptive)
-        if adaptive and step_up is None and above < run.start-1e-6 and not free.is_empty:
+            free, active = self.level_free(
+                run, region, limit, z, above, planning, edge, None if adaptive else follow, part_stock=adaptive
+            )
+        if adaptive and step_up is None and above < run.start - 1e-6 and not free.is_empty:
             # Stock the depth above actually left standing in this depth's area (what its wall
             # passes could not take) would be cut here at two depths' height. Beyond a trace,
             # it is kept out as a wall, and the depth is planned now instead of from the plan
@@ -136,25 +149,37 @@ class SurfacePocketGenerator(OperationGenerator):
             if standing is not None and standing.area > DEEP_CUT_MM2:
                 free = free.difference(standing.buffer(STEP_UP_TALL_MARGIN)).buffer(0)
                 ahead = None
-        if free.is_empty or free.buffer(-(run.radius+op.stock)).is_empty:
+        if free.is_empty or free.buffer(-(run.radius + op.stock)).is_empty:
             return free, None
         if step_up is not None:
             band = self.step_up_paths(run, region, limit, z, planning, edge, free, step_up)
             return free, [band] if band else []
         try:
             options = {}
-            if op.strategy == 'adaptive':
+            if op.strategy == "adaptive":
                 material = planning.material.planar_at(z)
-                options = dict(material=material, cutting=run.cutting,
-                               tool_type=run.tool.get('type', 'endmill'), tabs=bool(active),
-                               depth_step=min(run.step, run.start-z), warn=planning.mark_partial,
-                               depth_label=f'Z{z:g}', stock_applied=True)
+                options = dict(
+                    material=material,
+                    cutting=run.cutting,
+                    tool_type=run.tool.get("type", "endmill"),
+                    tabs=bool(active),
+                    depth_step=min(run.step, run.start - z),
+                    warn=planning.mark_partial,
+                    depth_label=f"Z{z:g}",
+                    stock_applied=True,
+                )
                 early = (ahead or {}).get(z)
                 if early is not None and _same(early[0], material):
-                    options['planned'] = early[1]
-            paths = pocket_paths(op, [], free, run.diameter, run.direction,
-                                 planning.ctx.log if op.strategy == 'adaptive' else None,
-                                 **options)
+                    options["planned"] = early[1]
+            paths = pocket_paths(
+                op,
+                [],
+                free,
+                run.diameter,
+                run.direction,
+                planning.ctx.log if op.strategy == "adaptive" else None,
+                **options,
+            )
         except ValueError as exc:
             if "too small" not in str(exc):
                 raise
@@ -175,6 +200,7 @@ class SurfacePocketGenerator(OperationGenerator):
         not approached.
         """
         from .operations_constants import STEP_UP_TALL_MARGIN, STEP_UP_SHORTEST, STEP_UP_CLEAR
+
         ceiling = step_up[1]
         material = planning.material.planar_at(z)
         if material is None:
@@ -186,7 +212,9 @@ class SurfacePocketGenerator(OperationGenerator):
         if outer.is_empty:
             return []
         # (A little further than the cutter's radius: a pass must not begin grazing the stock.)
-        inner = outer.difference(material.intersection(free.buffer(run.radius)).buffer(run.radius+STEP_UP_CLEAR, quad_segs=32))
+        inner = outer.difference(
+            material.intersection(free.buffer(run.radius)).buffer(run.radius + STEP_UP_CLEAR, quad_segs=32)
+        )
         if inner.is_empty:
             return []
         paths = self.slope_band(run, None, free, inner=inner, shortest=STEP_UP_SHORTEST)
@@ -206,10 +234,11 @@ class SurfacePocketGenerator(OperationGenerator):
         import numpy as np
         from shapely.geometry import LineString
         from .operations_constants import STEP_UP_LEAST_MM2
+
         kept = []
         for path in paths or []:
             points = np.asarray(path.points, float)[:, :2]
-            if getattr(path, 'closed', False):
+            if getattr(path, "closed", False):
                 points = np.vstack((points, points[:1]))
             if len(points) < 2:
                 continue
@@ -237,36 +266,37 @@ class SurfacePocketGenerator(OperationGenerator):
         from gcodeproducer.core.geometry.polygon_parts import polygons
         from shapely.ops import linemerge
         from .operations_constants import SLOPE_PASSES, SLOPE_STEP_MIN, SLOPE_SAME
+
         op = run.op
-        offset = run.radius   # stock to leave is already kept from the part (level_free)
+        offset = run.radius  # stock to leave is already kept from the part (level_free)
         inner, outer = (flat.buffer(-offset) if inner is None else inner), wide.buffer(-offset)
         if inner.is_empty or outer.difference(inner).area < 1e-3:
             return []
-        step = max(SLOPE_STEP_MIN, run.diameter*op.stepover/100)
+        step = max(SLOPE_STEP_MIN, run.diameter * op.stepover / 100)
         width = outer.hausdorff_distance(inner)
-        pieces = []   # (step number, points, closed)
+        pieces = []  # (step number, points, closed)
         least = run.radius if shortest is None else shortest
         previous = inner
-        for k in range(1, min(SLOPE_PASSES, int(width/step) + 2) + 1):
+        for k in range(1, min(SLOPE_PASSES, int(width / step) + 2) + 1):
             # The cutter-centre area after this pass: a step further out, but never past the wall.
             # Its edge is the pass, less the stretches the pass before already ran (along a wall
             # it had reached); the last pass runs along the wall itself, over less than a step.
-            grown = inner.buffer(k*step, quad_segs=8).intersection(outer)
+            grown = inner.buffer(k * step, quad_segs=8).intersection(outer)
             done = previous.boundary.buffer(SLOPE_SAME)
             for part in polygons(grown):
-                part = orient(part, sign=1.)
+                part = orient(part, sign=1.0)
                 for ring in (part.exterior, *part.interiors):
                     line = LineString(ring.coords)
                     fresh = line.difference(done)
                     if fresh.is_empty:
                         continue
-                    if fresh.geom_type == 'LineString' and fresh.equals(line):
+                    if fresh.geom_type == "LineString" and fresh.equals(line):
                         pieces.append((k, np.asarray(line.coords, float)[:-1], True))
                         continue
-                    if fresh.geom_type == 'MultiLineString':
+                    if fresh.geom_type == "MultiLineString":
                         fresh = linemerge(fresh)
-                    for piece in getattr(fresh, 'geoms', [fresh]):
-                        if piece.geom_type != 'LineString' or piece.length < least:
+                    for piece in getattr(fresh, "geoms", [fresh]):
+                        if piece.geom_type != "LineString" or piece.length < least:
                             continue
                         # GEOS keeps the line's direction in its pieces: still stock on the right.
                         pieces.append((k, np.asarray(piece.coords, float), False))
@@ -293,6 +323,7 @@ class SurfacePocketGenerator(OperationGenerator):
         from shapely.geometry import LineString
         from gcodeproducer.core.cam.surface_paths import follow_heights
         from .operations_constants import SLOPE_AIR
+
         surface, floors = follow
         kept = []
         for k, points, closed in pieces:
@@ -328,18 +359,19 @@ class SurfacePocketGenerator(OperationGenerator):
         from shapely.geometry import LineString, Point
         from gcodeproducer.core.jobs.path import Path
         from .operations_constants import SLOPE_JOIN_STEPS, SLOPE_SLANT
+
         if not pieces:
             return []
         lines = [LineString(np.vstack((points, points[:1])) if closed else points) for _, points, closed in pieces]
         tree = STRtree(lines)
         below = []
         for i, (k, _, _) in enumerate(pieces):
-            near = tree.query(lines[i], predicate='dwithin', distance=1.5*step)
+            near = tree.query(lines[i], predicate="dwithin", distance=1.5 * step)
             below.append({int(j) for j in near if pieces[int(j)][0] == k - 1})
         done, order, at = set(), [], None
         while len(done) < len(pieces):
             free = [i for i in range(len(pieces)) if i not in done and below[i] <= done]
-            if not free:   # cannot happen with a well-formed band; take the lowest left rather than loop
+            if not free:  # cannot happen with a well-formed band; take the lowest left rather than loop
                 free = [min((i for i in range(len(pieces)) if i not in done), key=lambda i: pieces[i][0])]
             if at is None:
                 pick = min(free, key=lambda i: (pieces[i][0], i))
@@ -347,14 +379,14 @@ class SurfacePocketGenerator(OperationGenerator):
                 pick = min(free, key=lambda i: lines[i].distance(Point(at)))
             done.add(pick)
             k, points, closed = pieces[pick]
-            if closed and at is not None:   # start a loop where it is nearest the cutter
+            if closed and at is not None:  # start a loop where it is nearest the cutter
                 first = int(np.argmin(np.linalg.norm(points - np.asarray(at), axis=1)))
                 points = np.vstack((points[first:], points[:first]))
             if closed:
                 points = np.vstack((points, points[:1]))
             order.append(points)
             at = points[-1]
-        reach = SLOPE_JOIN_STEPS*step
+        reach = SLOPE_JOIN_STEPS * step
 
         def turn_into(here, points, room):
             """A half turn from the ride back into the next pass, so it meets the stock tangentially.
@@ -364,16 +396,17 @@ class SurfacePocketGenerator(OperationGenerator):
             along its own way. Left out where the turn would leave the pocket.
             """
             start = points[0]
-            ahead = points[min(len(points)-1, 1)] - start
+            ahead = points[min(len(points) - 1, 1)] - start
             gap = start - here
             size, run_ = float(np.linalg.norm(gap)), float(np.linalg.norm(ahead))
             if size < 1e-6 or run_ < 1e-9:
                 return []
-            u, bulge = gap/size, -ahead/run_
-            centre, rho = (here + start)/2, size/2
-            turn = [centre + rho*(-u*np.cos(t) + bulge*np.sin(t)) for t in np.linspace(0., np.pi, 9)[1:-1]]
+            u, bulge = gap / size, -ahead / run_
+            centre, rho = (here + start) / 2, size / 2
+            turn = [centre + rho * (-u * np.cos(t) + bulge * np.sin(t)) for t in np.linspace(0.0, np.pi, 9)[1:-1]]
             if room is not None:
                 from shapely.geometry import LineString as _Line
+
                 if not room.buffer(1e-6).covers(_Line([here, *turn, start])):
                     return []
             return turn
@@ -392,9 +425,12 @@ class SurfacePocketGenerator(OperationGenerator):
                 back = made[-2] if len(made) >= 2 else made[-1]
                 a = int(np.argmin(np.linalg.norm(back - chain[-1], axis=1)))
                 b = int(np.argmin(np.linalg.norm(back - points[0], axis=1)))
-                if (a > b and np.linalg.norm(back[a] - chain[-1]) <= reach
-                        and np.linalg.norm(back[b] - points[0]) <= reach):
-                    chain.extend(back[b:a+1][::-1])
+                if (
+                    a > b
+                    and np.linalg.norm(back[a] - chain[-1]) <= reach
+                    and np.linalg.norm(back[b] - points[0]) <= reach
+                ):
+                    chain.extend(back[b : a + 1][::-1])
                     turn = turn_into(back[b], points, room)
                     if turn:
                         chain.extend(turn)
@@ -402,16 +438,16 @@ class SurfacePocketGenerator(OperationGenerator):
                     else:
                         # No room to turn round behind it (it starts against a wall): come onto it at a
                         # slant a little way along, leaving its very start beside the wall.
-                        along = np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
-                        j = min(int(np.searchsorted(along, SLOPE_SLANT*step)), len(points)-1)
+                        along = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+                        j = min(int(np.searchsorted(along, SLOPE_SLANT * step)), len(points) - 1)
                         chain.extend(points[j:])
                     made.append(points)
                     continue
             if len(chain) > 1:
-                paths.append(Path('cut', np.asarray(chain, float), width=diameter))
+                paths.append(Path("cut", np.asarray(chain, float), width=diameter))
             chain, made = list(points), [points]
         if len(chain) > 1:
-            paths.append(Path('cut', np.asarray(chain, float), width=diameter))
+            paths.append(Path("cut", np.asarray(chain, float), width=diameter))
         return paths
 
     def generate(self, run, selection, planning):
@@ -423,6 +459,7 @@ class SurfacePocketGenerator(OperationGenerator):
         from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
         from .surface_common import prepare_surface
         from .operations_constants import SLOPE_STEP_MIN, DEEP_CUT_MM2
+
         op, ctx, material = run.op, planning.ctx, planning.material
         validate_overcut(op)
         region, surface_top = prepare_surface(run, selection, planning)
@@ -432,19 +469,18 @@ class SurfacePocketGenerator(OperationGenerator):
             lo_s, hi_s = setup.stock.bounds
             blank = box(lo_s[0], lo_s[1], hi_s[0], hi_s[1])
             limit = blank
-            grow = op.material_limit+op.stock
+            grow = op.material_limit + op.stock
             if abs(grow) > 1e-12:
                 limit = blank.buffer(grow, join_style=BufferJoinStyle.mitre)
         if op.overcut > 0:
             # Expand the selected boundary, not the per-depth holes left by part shadow or tabs.
             region = apply_overcut(region, op, clearing_part_section(run, planning), limit, ctx)
-        if setup.stock.allocated and grow > 1e-12 and op.strategy != 'adaptive':
+        if setup.stock.allocated and grow > 1e-12 and op.strategy != "adaptive":
             # Clearing paths are offset by radius + stock to leave from every boundary. Stock
             # to leave protects the part, not the blank: where the region reaches the blank
             # edge, extend it by the same amount so the cutter edge still meets that edge
             # (plus the material boundary limit) instead of leaving a wall of raw stock.
-            edge = limit.difference(blank).intersection(
-                region.buffer(grow+1e-6, join_style=BufferJoinStyle.mitre))
+            edge = limit.difference(blank).intersection(region.buffer(grow + 1e-6, join_style=BufferJoinStyle.mitre))
             edge = None if edge.is_empty else edge
         if op.area_order == "area":
             ctx.log(f"  {op.name}: the reachable area changes with depth; machining each depth across all areas")
@@ -452,13 +488,14 @@ class SurfacePocketGenerator(OperationGenerator):
         follow = None
         step_ups = 0
         if op.follow_surface:
-            if op.strategy == 'adaptive':
+            if op.strategy == "adaptive":
                 # Adaptive's engagement is planned in a plane. So the slope between two depths is taken
                 # by step-up levels: after each depth, planar adaptive passes at heights between it and
                 # the depth above, each against the material left there (a band beside the model).
                 from .operations_constants import ADAPTIVE_STEP_UPS
-                if run.direction == 'conventional':
-                    ctx.log(f'  {op.name}: step-up levels on slopes are cut climb only; none added.')
+
+                if run.direction == "conventional":
+                    ctx.log(f"  {op.name}: step-up levels on slopes are cut climb only; none added.")
                 else:
                     step_ups = ADAPTIVE_STEP_UPS
             else:
@@ -467,36 +504,38 @@ class SurfacePocketGenerator(OperationGenerator):
         levels, above = [], run.start
         for i in range(run.count):
             z = run.depth(i)
-            if z >= surface_top-1e-6:
+            if z >= surface_top - 1e-6:
                 continue
             levels.append((z, above, None))
-            rise = (above-z)/(step_ups+1)
+            rise = (above - z) / (step_ups + 1)
             if step_ups and rise >= SLOPE_STEP_MIN:
-                heights = [z] + [round(z+k*rise, 3) for k in range(1, step_ups+1)]
+                heights = [z] + [round(z + k * rise, 3) for k in range(1, step_ups + 1)]
                 levels.extend((u, above, (lower, above)) for lower, u in zip(heights, heights[1:]))
             above = z
         raised = 0
         for z, above, step_up in levels:
-            if step_up is not None and z >= surface_top-1e-6:
+            if step_up is not None and z >= surface_top - 1e-6:
                 continue
             free, areas = self.level_paths(run, region, limit, z, planning, edge, ahead, above, follow, step_up)
             ceiling = above
             if areas is None:
                 if step_up is None:
-                    ctx.log(f"  {op.name}: Z{z:g} has no area the cutter can reach above the model surface; pass skipped")
+                    ctx.log(
+                        f"  {op.name}: Z{z:g} has no area the cutter can reach above the model surface; pass skipped"
+                    )
                 continue
             raised += bool(areas) and step_up is not None
             reachable += len(areas)
             remaining = material.planar_at(z)
-            adaptive_depth = op.strategy == 'adaptive' and step_up is None
+            adaptive_depth = op.strategy == "adaptive" and step_up is None
             # Stock the depth above left standing (crescents along its walls): cutting it here
             # would cut deeper than the step.
             tall = material.planar_at(above) if adaptive_depth else None
-            deep = 0.
+            deep = 0.0
 
             def batches(z=z, above=above, free=free, areas=areas):
                 yield from enumerate(areas)
-                if adaptive_depth and run.direction != 'conventional' and not planning.debug_partial:
+                if adaptive_depth and run.direction != "conventional" and not planning.debug_partial:
                     # Adaptive fronts turn off short of the walls and leave crescents along them. Taken
                     # now, they are one step high; left, the next depth meets them at twice that. Passes
                     # step in to the wall over what is actually left (see step_up_paths).
@@ -510,9 +549,12 @@ class SurfacePocketGenerator(OperationGenerator):
                     # Adaptive's own paths are planned in the flat area, where the model is below this
                     # depth: lifting them would only turn grid round-off at the model's edge into 3D moves,
                     # each split off and entered again on its own. Only its slope passes ride up.
-                    planned = [self.lift(path, z, ceiling, follow, run)
-                               if op.strategy != 'adaptive' or getattr(path, 'slope', False) else path
-                               for path in planned]
+                    planned = [
+                        self.lift(path, z, ceiling, follow, run)
+                        if op.strategy != "adaptive" or getattr(path, "slope", False)
+                        else path
+                        for path in planned
+                    ]
                     planned = [path for path in planned if path is not None]
                     if not planned:
                         continue
@@ -520,7 +562,7 @@ class SurfacePocketGenerator(OperationGenerator):
                 planned[0].stay_down, planned[0].stay_down_from = False, None
                 # Adaptive paths were planned against this same material and only cut where it is;
                 # checking them for air again would buffer every long chain for nothing.
-                if planning.skip_air and remaining is not None and op.strategy != 'adaptive':
+                if planning.skip_air and remaining is not None and op.strategy != "adaptive":
                     planned = drop_air_paths(planned, remaining, run.radius, op.name, ctx.log)
                     if not planned:
                         continue
@@ -528,25 +570,34 @@ class SurfacePocketGenerator(OperationGenerator):
                 swept = material.remove_planar(planned, z, run.radius)
                 if tall is not None and swept is not None and not tall.is_empty:
                     deep += swept.intersection(tall).area
-                run.add_layer(planning, planned, z,
-                              min(run.step, run.start-z) if step_up is None else step_up[1]-z, ai)
+                run.add_layer(
+                    planning, planned, z, min(run.step, run.start - z) if step_up is None else step_up[1] - z, ai
+                )
                 produced += 1
             if deep > DEEP_CUT_MM2:
-                planning.add_warnings([f"{op.name}: Z{z:g} cuts {deep:.1f} mm² of stock the depth above left standing "
-                                       f"above Z{above:g} (along its walls): deeper there than the depth of cut."])
+                planning.add_warnings(
+                    [
+                        f"{op.name}: Z{z:g} cuts {deep:.1f} mm² of stock the depth above left standing "
+                        f"above Z{above:g} (along its walls): deeper there than the depth of cut."
+                    ]
+                )
             if planning.debug_partial:
                 break
         if not produced and reachable:
             ctx.log(f"  {op.name}: selected area already cleared by earlier operations; no cutting needed")
             return
         if not produced:
-            raise ValueError(f"{op.name}: no machinable paths between the selection and the model surface "
-                             f"from Z{run.start:g} to Z{run.end:g}. Check that End Z is below the surface to machine "
-                             "(link it to a lower edge/face) and that the cutter fits.")
-        ctx.log(f"  {op.name}: Pocket limited by the model surface, {produced} area/depth passes, "
-                f"Z{run.start:g} to Z{run.end:g}" + (f"; {lifted} paths follow the surface up to the depth above"
-                                                      if follow else "")
-                + (f"; {raised} adaptive step-up levels on the slopes" if raised else ""))
+            raise ValueError(
+                f"{op.name}: no machinable paths between the selection and the model surface "
+                f"from Z{run.start:g} to Z{run.end:g}. Check that End Z is below the surface to machine "
+                "(link it to a lower edge/face) and that the cutter fits."
+            )
+        ctx.log(
+            f"  {op.name}: Pocket limited by the model surface, {produced} area/depth passes, "
+            f"Z{run.start:g} to Z{run.end:g}"
+            + (f"; {lifted} paths follow the surface up to the depth above" if follow else "")
+            + (f"; {raised} adaptive step-up levels on the slopes" if raised else "")
+        )
 
     @staticmethod
     def follow_setup(run, region, planning):
@@ -554,9 +605,15 @@ class SurfacePocketGenerator(OperationGenerator):
         import math
         from shapely.geometry import box
         from .surface_common import drop_surface
+
         surface = drop_surface(run, region.buffer(run.radius), planning)
-        floors = [(box(lo[0], lo[1], hi[0], hi[1]).buffer(run.radius+run.op.stock+surface.resolution),
-                   math.ceil(float(hi[2])*1000-1e-9)/1000) for lo, hi in planning.tabs]
+        floors = [
+            (
+                box(lo[0], lo[1], hi[0], hi[1]).buffer(run.radius + run.op.stock + surface.resolution),
+                math.ceil(float(hi[2]) * 1000 - 1e-9) / 1000,
+            )
+            for lo, hi in planning.tabs
+        ]
         return surface, floors
 
     @staticmethod
@@ -576,24 +633,25 @@ class SurfacePocketGenerator(OperationGenerator):
         from gcodeproducer.core.jobs.path import Path
         from gcodeproducer.core.cam.surface_simplifier import simplify3d
         from gcodeproducer.core.cam.surface_paths import follow_heights
+
         surface, floors = follow
         xy = np.asarray(path.points, float)[:, :2]
-        if len(xy) < 2 or ceiling <= z+1e-6:
+        if len(xy) < 2 or ceiling <= z + 1e-6:
             return path
         if path.closed:
             xy = np.vstack((xy, xy[:1]))
         dense = np.asarray(segmentize(LineString(xy), surface.resolution).coords)[:, :2]
         depth = np.clip(follow_heights(surface, dense, run.radius, run.op.stock, floors), z, ceiling)
-        if depth.max() <= z+1e-6:
+        if depth.max() <= z + 1e-6:
             return path
-        if depth.min() >= ceiling-1e-6:
+        if depth.min() >= ceiling - 1e-6:
             # Riding at the depth above all the way (along a wall the model stands above): that
             # depth's own pass cleared it, so this one would only rub the wall. Left out.
             return None
         points = np.column_stack((dense, depth))
         if path.closed:
             top = int(np.argmax(points[:-1, 2]))
-            points = np.vstack((points[top:-1], points[:top+1]))
+            points = np.vstack((points[top:-1], points[: top + 1]))
         lifted = Path(path.feature, simplify3d(points), width=path.width, speed=path.speed)
         return lifted
 

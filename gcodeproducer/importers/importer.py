@@ -1,11 +1,13 @@
 """Importer — importers subsystem."""
+
 from __future__ import annotations
 import gcodeproducer.core.workflows as wf
+
 
 class Importer:
     id: str = ""
     name: str = ""
-    extensions: tuple = ()               # e.g. (".stl",)
+    extensions: tuple = ()  # e.g. (".stl",)
     workflows: tuple = (wf.FDM, wf.CAM)
 
     @classmethod

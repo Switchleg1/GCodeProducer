@@ -3,6 +3,7 @@
 Early/minimal: cuts the outline of the part, offset outward by the tool radius
 (plus optional stock-to-leave), stepping down by the tool's max depth of cut.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.stages.cam.cam_constants import CAMPROFILE_PARAMS
@@ -30,6 +31,7 @@ class CAMProfile(SliceStage):
             raise ValueError("no tool selected (CAM jobs need a tool from the tool library)")
         if job.cam_setup is not None:
             from gcodeproducer.core.cam.planning import generate
+
             return generate(job, ctx)
         tool = job.tools[0]
         radius = (tool.get("diameter", 6.0) or 6.0) / 2.0
@@ -57,7 +59,6 @@ class CAMProfile(SliceStage):
             return "nothing to profile"
 
         layers = []
-        idx = 0
         z = top - step
         depths = []
         while z > final + 1e-6:
@@ -66,6 +67,7 @@ class CAMProfile(SliceStage):
         depths.append(round(final, 4))
         from gcodeproducer.core.cam.paths import direction_for
         from gcodeproducer.core.cam.paths import orient_contour
+
         direction = direction_for(job)
         flags = geometry.hole_flags(paths2d)
         for di, depth in enumerate(depths):

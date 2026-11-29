@@ -19,6 +19,7 @@ Stages run in order and mutate the shared :class:`~gcodeproducer.core.jobs.job.J
 A pipeline for a given workflow only ever runs stages that declare it, so FDM
 stages (perimeters, infill, temperature) never run in a CAM job and vice versa.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.stages.base.stage_context import StageContext
@@ -29,5 +30,4 @@ from gcodeproducer.core.parameters.param import Param
 from gcodeproducer.core.workflows.workflows_constants import ALL, CAM, FDM
 from gcodeproducer.core.workflows.incompatible_workflow_error import IncompatibleWorkflowError
 
-__all__ = ["SliceStage", "StageContext", "Param", "AUTO", "Job",
-           "FDM", "CAM", "ALL", "IncompatibleWorkflowError"]
+__all__ = ["SliceStage", "StageContext", "Param", "AUTO", "Job", "FDM", "CAM", "ALL", "IncompatibleWorkflowError"]

@@ -1,4 +1,5 @@
 """Detect overlapping closed solids and optionally union them at slice time."""
+
 import numpy as np
 from shapely import union_all
 from shapely.geometry import box
@@ -43,11 +44,14 @@ def _shells(mesh):
         edges = s.triangles[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
         key = np.sort(edges, axis=1)
         order = np.lexsort(key.T)
-        if (len(order) % 2 or not np.array_equal(edges[order[::2]], edges[order[1::2], ::-1])
-                or np.any(np.all(key[order[1:-1:2]] == key[order[2::2]], axis=1))):
+        if (
+            len(order) % 2
+            or not np.array_equal(edges[order[::2]], edges[order[1::2], ::-1])
+            or np.any(np.all(key[order[1:-1:2]] == key[order[2::2]], axis=1))
+        ):
             return []
         t0, t1, t2 = (s.vertices[s.triangles[:, i]] - s.vertices[0] for i in range(3))
-        volume = np.einsum("ij,ij->i", t0, np.cross(t1, t2)).sum() / 6.
+        volume = np.einsum("ij,ij->i", t0, np.cross(t1, t2)).sum() / 6.0
         if volume == 0:
             return []
         shells.append((s, 1 if volume > 0 else -1))
@@ -112,8 +116,8 @@ def slice_with_shell_check(mesh, planes, merge, found):
     candidates = _candidate_planes(shells, planes)
     replaced = {}
     for i in range(0, len(planes), SLICE_PLANE_BATCH):
-        batch = planes[i:i+SLICE_PLANE_BATCH]
-        ids = candidates[np.searchsorted(candidates, i):np.searchsorted(candidates, i+len(batch))]
+        batch = planes[i : i + SLICE_PLANE_BATCH]
+        ids = candidates[np.searchsorted(candidates, i) : np.searchsorted(candidates, i + len(batch))]
         altered = {}
         if len(ids):
             selected = planes[ids]

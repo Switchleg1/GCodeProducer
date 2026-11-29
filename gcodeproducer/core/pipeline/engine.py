@@ -4,6 +4,7 @@ The pipeline drives geometry-to-G-code production for one *workflow*. A default
 pipeline per workflow is provided; the operator can enable / disable / reorder
 optional stages and tune their parameters.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.pipeline.step import Step

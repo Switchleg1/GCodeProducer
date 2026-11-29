@@ -1,8 +1,10 @@
 """Library — libraries subsystem."""
+
 from __future__ import annotations
 from pathlib import Path
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.libraries.profile import Profile
+
 
 class Library:
     """A collection of profiles of one ``kind``, backed by a directory."""

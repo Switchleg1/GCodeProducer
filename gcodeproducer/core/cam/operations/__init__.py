@@ -1,4 +1,5 @@
 """Operation generators: one module per kind of geometry, called by the CAM planner."""
+
 from __future__ import annotations
 import importlib
 from .operations_constants import GENERATORS, SURFACE_POCKET
@@ -15,3 +16,10 @@ def generator_for(op):
         raise ValueError(f"Unknown CAM operation kind '{op.kind}'")
     module, name = SURFACE_POCKET if op.kind == "pocket" and op.limit_by_model else GENERATORS[op.kind]
     return getattr(importlib.import_module(f"{__name__}.{module}"), name)()
+
+
+__all__ = [
+    "GENERATORS",
+    "SURFACE_POCKET",
+    "importlib",
+]

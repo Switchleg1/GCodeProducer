@@ -1,4 +1,5 @@
 """Subsystem boundaries, compatibility exports and shared configuration sources."""
+
 import ast
 import importlib
 from pathlib import Path
@@ -22,15 +23,29 @@ def test_one_class_per_python_file():
 def test_named_module_constants_live_in_local_constants_files():
     for path in ROOT.rglob("*.py"):
         for node in ast.parse(path.read_text(encoding="utf-8")).body:
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+            targets = (
+                node.targets
+                if isinstance(node, ast.Assign)
+                else [node.target]
+                if isinstance(node, ast.AnnAssign)
+                else []
+            )
             names = [n.id for target in targets for n in ast.walk(target) if isinstance(n, ast.Name)]
             if any(name.lstrip("_").isupper() for name in names):
                 assert path.name == path.parent.name + "_constants.py", (path, names)
 
 
 def test_schema_names_and_defaults_are_consistent():
-    lists = [schema(kind, workflow) for kind, workflow in
-             (("machine", "fdm"), ("machine", "cam"), ("material", "fdm"), ("nozzle", "fdm"), ("tool", "cam"))]
+    lists = [
+        schema(kind, workflow)
+        for kind, workflow in (
+            ("machine", "fdm"),
+            ("machine", "cam"),
+            ("material", "fdm"),
+            ("nozzle", "fdm"),
+            ("tool", "cam"),
+        )
+    ]
     lists += [stage.parameters() for stage in STAGES]
     for params in lists:
         assert len({p.name for p in params}) == len(params)
@@ -52,7 +67,7 @@ def test_builtin_tables_create_independent_profiles_and_processes():
     assert builtin_profiles()[0].values["bed_x"] == original
     processes = builtin_processes()
     processes[0].pipeline["steps"][0]["params"]["layer_height"] = 99
-    assert builtin_processes()[0].pipeline["steps"][0]["params"]["layer_height"] == .2
+    assert builtin_processes()[0].pipeline["steps"][0]["params"]["layer_height"] == 0.2
     for profile in builtin_profiles():
         profile.resolved()
 
@@ -65,10 +80,16 @@ def test_package_exports_resolve_and_no_re_export_modules_remain():
         "core.pipeline": ("Step", "core.pipeline.step"),
     }
     for package, (name, new) in routes.items():
-        assert getattr(importlib.import_module("gcodeproducer." + package), name) is getattr(importlib.import_module("gcodeproducer." + new), name)
+        assert getattr(importlib.import_module("gcodeproducer." + package), name) is getattr(
+            importlib.import_module("gcodeproducer." + new), name
+        )
     # The plugin API is the one place names are re-exported from a module, and it says which.
-    for public in ("gcodeproducer.stages.base", "gcodeproducer.stages.base.api", "gcodeproducer.importers.base",
-                   "gcodeproducer.gui.app"):
+    for public in (
+        "gcodeproducer.stages.base",
+        "gcodeproducer.stages.base.api",
+        "gcodeproducer.importers.base",
+        "gcodeproducer.gui.app",
+    ):
         api = importlib.import_module(public)
         assert api.__all__ and all(hasattr(api, name) for name in api.__all__)
     # No other module consists only of imports: a name has one home.
@@ -77,17 +98,23 @@ def test_package_exports_resolve_and_no_re_export_modules_remain():
         relative = path.relative_to(ROOT).as_posix()
         if path.name in ("__init__.py", "__main__.py") or relative in allowed:
             continue
-        body = [node for node in ast.parse(path.read_text(encoding="utf-8")).body
-                if not (isinstance(node, ast.Expr) and isinstance(getattr(node, "value", None), ast.Constant))]
-        only_imports = body and all(isinstance(node, (ast.Import, ast.ImportFrom)) or
-                                    (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "__all__")
-                                    for node in body)
+        body = [
+            node
+            for node in ast.parse(path.read_text(encoding="utf-8")).body
+            if not (isinstance(node, ast.Expr) and isinstance(getattr(node, "value", None), ast.Constant))
+        ]
+        only_imports = body and all(
+            isinstance(node, (ast.Import, ast.ImportFrom))
+            or (isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "__all__")
+            for node in body
+        )
         assert not only_imports, f"{relative} only re-exports names; import them from where they are defined"
 
 
 def test_recursive_builtin_discovery_registers_each_implementation_once(monkeypatch):
     from gcodeproducer.core.plugins import discovery
     from gcodeproducer.core.plugins.registry import Registry
+
     monkeypatch.setattr(discovery, "stages", Registry("stage"))
     monkeypatch.setattr(discovery, "importers", Registry("importer"))
     monkeypatch.setattr(discovery, "_loaded", False)
@@ -105,6 +132,7 @@ def test_recursive_builtin_discovery_registers_each_implementation_once(monkeypa
 @pytest.mark.parametrize("value, expected", [("false", False), ("true", True), (None, True)])
 def test_settings_boolean_loading_uses_parameter_conversion(value, expected):
     from gcodeproducer.core.settings.preferences import validated
+
     prefs = validated({"skip_air_cuts": value, "messages": {"cam_warnings": value}})
     assert prefs["skip_air_cuts"] is expected
     assert prefs["messages"]["cam_warnings"] is expected
@@ -113,6 +141,7 @@ def test_settings_boolean_loading_uses_parameter_conversion(value, expected):
 def test_settings_choices_share_coercion_and_recover_invalid_values():
     from gcodeproducer.core.settings.preferences import validated
     from gcodeproducer.core.settings.settings_constants import DEFAULTS
+
     assert validated({"default_area_order": "DEPTH"})["default_area_order"] == "depth"
     assert validated({"default_area_order": None})["default_area_order"] == DEFAULTS["default_area_order"]
     assert validated({"default_area_order": "unknown"})["default_area_order"] == DEFAULTS["default_area_order"]

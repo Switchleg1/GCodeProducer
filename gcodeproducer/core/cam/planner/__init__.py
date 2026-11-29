@@ -1,4 +1,5 @@
 """CAM motion planner: phases, feed policy, entries/exits and links shared by all operations."""
+
 from .motion_segment import MotionSegment
 from .motion_plan import MotionPlan
 from .feed_policy import FeedPolicy

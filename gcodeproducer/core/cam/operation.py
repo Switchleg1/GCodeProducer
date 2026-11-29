@@ -1,9 +1,11 @@
 """Operation — cam subsystem."""
+
 from __future__ import annotations
 from dataclasses import dataclass, field
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.cam_constants import KINDS, RAMP_ANGLE, LEAD_MODE_KEYS, STRATEGIES, PROFILE_SIDES
+
 
 @dataclass
 class Operation:
@@ -14,41 +16,40 @@ class Operation:
     end: Depth = field(default_factory=lambda: Depth("bottom"))
     stepdown: float = 1.0
     stepover: float = 40.0  # % of the cutter diameter; Adaptive: the most of its width a cut may engage
-    side: str = "outside"              # Profile: outside / inside / middle (on the edge itself)
+    side: str = "outside"  # Profile: outside / inside / middle (on the edge itself)
     stock: float = 0.0
     enabled: bool = True
-    strategy: str = ""                 # one of STRATEGIES[kind]; empty: the kind's first. Kinds without strategies keep ""
-    cut_direction: str = "machine"     # inherit machine default, climb/conventional/meander
-    stay_down: bool = True             # pocket contours: region-validated same-depth feed links
-    stay_down_lines: bool = False      # Contour cut one way: come back along the line just cut instead of lifting
-    low_engagement_feed: float = 0.0   # percent of tool feed; 0 = inherit tool defaults
+    strategy: str = ""  # one of STRATEGIES[kind]; empty: the kind's first. Kinds without strategies keep ""
+    cut_direction: str = "machine"  # inherit machine default, climb/conventional/meander
+    stay_down: bool = True  # pocket contours: region-validated same-depth feed links
+    stay_down_lines: bool = False  # Contour cut one way: come back along the line just cut instead of lifting
+    low_engagement_feed: float = 0.0  # percent of tool feed; 0 = inherit tool defaults
     standard_engagement_feed: float = 0.0
     high_engagement_feed: float = 0.0
     slotting_feed: float = 0.0
     lead_in_feed_modifier: float = 0.0  # percent of tool feed; 0 = the tool's lead-in feed
-    plunge_feed_modifier: float = 0.0   # percent of tool feed; 0 = the machine's plunge feed modifier
-    auto_stepdown: bool = False         # new GUI operations use per-material axial defaults
+    plunge_feed_modifier: float = 0.0  # percent of tool feed; 0 = the machine's plunge feed modifier
+    auto_stepdown: bool = False  # new GUI operations use per-material axial defaults
     unlock_rpm: bool = False
-    rpm: float = 18000.
+    rpm: float = 18000.0
     unlock_feed: bool = False
-    feed: float = 800.
+    feed: float = 800.0
     unlock_lead_feed: bool = False
-    lead_feed: float = 300.
+    lead_feed: float = 300.0
     unlock_plunge_feed: bool = False
-    plunge_feed: float = 150.
-    lead_in: str = "every"              # every entry / first entry of each layer / none (LEAD_MODES)
-    lead_out: str = "every"             # every exit / last exit of each layer / none
-    lead_length: float = 0.0            # 0 = auto: lengthens as needed to respect lead_angle
-    overcut: float = 0.0                # Pocket: grow the removal region into void material
-    material_limit: float = 0.0         # cutter edge vs blank edge: 0 touch, <0 leave material, >0 pass beyond
-    area_order: str = "area"           # area: each area to full depth; depth: all areas at each depth
-    limit_by_model: bool = False       # Pocket: stop at the model (each depth clears only what stands free of it)
-    follow_surface: bool = False       # model-limited Pocket: each depth rides up the model to the depth above
+    plunge_feed: float = 150.0
+    lead_in: str = "every"  # every entry / first entry of each layer / none (LEAD_MODES)
+    lead_out: str = "every"  # every exit / last exit of each layer / none
+    lead_length: float = 0.0  # 0 = auto: lengthens as needed to respect lead_angle
+    overcut: float = 0.0  # Pocket: grow the removal region into void material
+    material_limit: float = 0.0  # cutter edge vs blank edge: 0 touch, <0 leave material, >0 pass beyond
+    area_order: str = "area"  # area: each area to full depth; depth: all areas at each depth
+    limit_by_model: bool = False  # Pocket: stop at the model (each depth clears only what stands free of it)
+    follow_surface: bool = False  # model-limited Pocket: each depth rides up the model to the depth above
     height_references: list[Reference] = field(default_factory=list)  # picked but excluded from machining
 
-    lead_angle: float = RAMP_ANGLE      # maximum lead-in descent, in degrees
+    lead_angle: float = RAMP_ANGLE  # maximum lead-in descent, in degrees
     lead_out_angle: float = RAMP_ANGLE  # lead-out climb along the cleared path, in degrees (0 = level)
-
 
     @staticmethod
     def lead_mode(value):

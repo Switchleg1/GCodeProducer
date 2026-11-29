@@ -1,4 +1,5 @@
 """WarningTooltip — the warning state shared by the number boxes."""
+
 from __future__ import annotations
 from .controls_constants import WARNING_COLOUR, WARNING_TIP_SEPARATOR
 
@@ -11,7 +12,7 @@ class WarningTooltip:
     empty message) restores both. The value itself is never changed.
     """
 
-    def setToolTip(self, text):                      # noqa: N802 (Qt name)
+    def setToolTip(self, text):  # noqa: N802 (Qt name)
         self._normal_tip = text or ""
         self._show_tip()
 

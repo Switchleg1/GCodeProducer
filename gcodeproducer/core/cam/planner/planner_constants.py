@@ -27,22 +27,22 @@ ENGAGEMENT_FEATURES = {"slot": "slot", "high": "high_engagement", "cut": "cut", 
 DESCENT_FEED_STEPS = 20
 # Consecutive moves of these phases form one run for feed smoothing (FeedSmoother).
 FEED_SMOOTH_PHASES = frozenset(("cut", "link", "lead_in", "lead_out"))
-MIN_FEED = .0001             # mm/min: smaller effective feeds cannot be represented safely
+MIN_FEED = 0.0001  # mm/min: smaller effective feeds cannot be represented safely
 # Split sub-moves of these phases may be written as one G1. Lead-ins and
 # plunges stay separate so the replayed entry-depth checks keep their spans.
 MERGE_PHASES = frozenset(("cut", "link", "lead_out"))
 # XYZ air stretches longer than this many cutter diameters are replaced by a
 # retract and re-entry; shorter ones are fed through (cheaper than retracting).
-AIR_GAP_DIAMETERS = 2.
+AIR_GAP_DIAMETERS = 2.0
 # Rapid/clearance checks widen the cutter by this much: emitted coordinates are
 # rounded to 0.001 mm, which can move a grid cell from just outside to inside.
-CLEARANCE_MARGIN = .002
+CLEARANCE_MARGIN = 0.002
 INWARD_ROUTE_CANDIDATES = 16
 INWARD_ROUTE_SAMPLE_PATHS = 4
 INWARD_ROUTE_SAMPLES = 16
-INWARD_ROUTE_DETOUR_DIAMETERS = 4.
-MOTION_CHUNK_SIZE = 4096     # flush serialized motion without keeping the full plan in RAM
-ENGAGED = 1e-6               # engagement above this counts as material contact
-SETTLE_PASSES = 8            # lead start-height settling iterations (flat and surface paths)
-SWEEP_GRAZE = .01  # mm; the recorded-sweep clearance check tests a cutter this much smaller in radius
-DESCENT_SIDE_CLEAR = .02  # mm beside the cutter that a rapid descent keeps clear of standing stock
+INWARD_ROUTE_DETOUR_DIAMETERS = 4.0
+MOTION_CHUNK_SIZE = 4096  # flush serialized motion without keeping the full plan in RAM
+ENGAGED = 1e-6  # engagement above this counts as material contact
+SETTLE_PASSES = 8  # lead start-height settling iterations (flat and surface paths)
+SWEEP_GRAZE = 0.01  # mm; the recorded-sweep clearance check tests a cutter this much smaller in radius
+DESCENT_SIDE_CLEAR = 0.02  # mm beside the cutter that a rapid descent keeps clear of standing stock

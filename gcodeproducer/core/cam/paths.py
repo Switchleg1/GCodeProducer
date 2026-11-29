@@ -5,6 +5,7 @@ or islands. Unlike independent polygon offsets, this cannot knowingly route a
 closed clearing loop through an island when a square meets a circle.
 Output remains polygonal G1 paths from STL, not fitted controller arcs.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.cam.cam_constants import DIRECTIONS
@@ -68,10 +69,11 @@ def part_section(mesh, depths, clearance=0.0):
     from gcodeproducer.core.geometry.kernel import slice_z
     from shapely.geometry import MultiPoint
     from shapely.ops import unary_union
+
     sections = []
     for z in sorted(set(float(d) for d in depths)):
         region = Polygon()
-        for loop in slice_z(mesh, z+1e-4):
+        for loop in slice_z(mesh, z + 1e-4):
             loop = np.asarray(loop, float)
             if len(loop) < 3:
                 continue
@@ -118,8 +120,7 @@ def boundary_paths(region, direction, start_index=0):
             points = np.asarray(ring.coords, float)[:-1]
             if len(points) < 3:
                 continue
-            points = orient_contour(points, direction, material_inside=island,
-                                    index=start_index+len(result))
+            points = orient_contour(points, direction, material_inside=island, index=start_index + len(result))
             result.append((points, island))
     return result
 
@@ -152,18 +153,18 @@ def machining_areas(paths, kind, region=None):
 def _nearest_seam(points, position):
     """Rotate/insert a seam at the nearest point on a closed loop, preserving winding."""
     p = np.asarray(points, float)
-    delta = np.roll(p, -1, axis=0)-p
-    length2 = (delta*delta).sum(axis=1)
-    u = np.clip(((position-p)*delta).sum(axis=1)/np.maximum(length2, 1e-20), 0, 1)
-    nearest = p+u[:, None]*delta
-    distance2 = ((nearest-position)**2).sum(axis=1)
+    delta = np.roll(p, -1, axis=0) - p
+    length2 = (delta * delta).sum(axis=1)
+    u = np.clip(((position - p) * delta).sum(axis=1) / np.maximum(length2, 1e-20), 0, 1)
+    nearest = p + u[:, None] * delta
+    distance2 = ((nearest - position) ** 2).sum(axis=1)
     i = int(np.argmin(distance2))
     if u[i] < 1e-9:
         phased = np.roll(p, -i, axis=0)
-    elif u[i] > 1-1e-9:
-        phased = np.roll(p, -(i+1), axis=0)
+    elif u[i] > 1 - 1e-9:
+        phased = np.roll(p, -(i + 1), axis=0)
     else:
-        phased = np.vstack((nearest[i], p[i+1:], p[:i+1]))
+        phased = np.vstack((nearest[i], p[i + 1 :], p[: i + 1]))
     return float(distance2[i]), phased
 
 
@@ -179,13 +180,13 @@ def link_contours(contours, loops, radius, allowance, direction, enabled=True, r
     if not contours:
         return []
     region = pocket_region(loops) if region is None else region
-    centre = region.buffer(-(radius+allowance), join_style=BufferJoinStyle.round)
+    centre = region.buffer(-(radius + allowance), join_style=BufferJoinStyle.round)
     # Only a sub-micron tolerance for GEOS boundary roundoff, not extra clearance.
     valid = prep(centre.buffer(1e-7))
     remaining = [np.asarray(p, float) for p in contours]
     first = remaining.pop(0)
     result = [(first, False)]
-    position = first[0]     # completed closed loop returns to its seam
+    position = first[0]  # completed closed loop returns to its seam
     while remaining:
         candidates = []
         for i, p in enumerate(remaining):
@@ -197,8 +198,7 @@ def link_contours(contours, loops, radius, allowance, direction, enabled=True, r
         if enabled:
             for candidate in candidates:
                 endpoint = candidate[2][0]
-                segment = (Point(endpoint) if candidate[0] < 1e-18
-                           else LineString((position, endpoint)))
+                segment = Point(endpoint) if candidate[0] < 1e-18 else LineString((position, endpoint))
                 if valid.covers(segment):
                     chosen, permitted = candidate, True
                     break
@@ -224,18 +224,18 @@ def contour_pocket(loops, radius, allowance, stepover, direction, log=None, regi
     if radius <= 0 or allowance < 0:
         raise ValueError("Pocket tool radius must be positive and stock allowance nonnegative")
     region = pocket_region(loops) if region is None else region
-    inset = radius+allowance
+    inset = radius + allowance
     centre = region.buffer(-inset, join_style=BufferJoinStyle.round)
     if centre.is_empty:
         raise ValueError("Pocket is too small for this tool and stock allowance")
-    requested = 2*radius*stepover/100
+    requested = 2 * radius * stepover / 100
     spacing = min(requested, radius)
-    if requested > spacing+1e-9 and log:
+    if requested > spacing + 1e-9 and log:
         log("  contour pocket stepover capped at 50% to cover meeting offset fronts")
     result = []
     vertices = 0
     for k in range(10000):
-        front = centre if k == 0 else centre.buffer(-k*spacing, join_style=BufferJoinStyle.round)
+        front = centre if k == 0 else centre.buffer(-k * spacing, join_style=BufferJoinStyle.round)
         if front.is_empty or front.area < 1e-9:
             break
         contours = boundary_paths(front, direction, len(result))

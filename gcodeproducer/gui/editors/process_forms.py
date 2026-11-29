@@ -9,6 +9,7 @@ operation done in :class:`PipelineDialog`.
 Only process settings live here.  Machine speeds, material temperatures /
 retraction and nozzle sizes come from their own libraries.
 """
+
 from __future__ import annotations
 
 import gcodeproducer.core.plugins.discovery as plugins

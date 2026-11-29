@@ -5,6 +5,7 @@ edges omit triangle seams. Part references use original triangle/vertex indices
 and are re-evaluated against the placed mesh. Drawn outlines use stable IDs
 and remain in CAM work coordinates; they are not attached mesh topology.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.cam.reference import Reference
@@ -60,13 +61,16 @@ def pick_geometry(payload):
     shapes = stocks[1] if len(stocks) > 1 else ()
     if mode.startswith("reference_"):
         from .reference_geometry import pick
+
         return pick(shapes, mode.removeprefix("reference_"), origin, direction, mvp, viewport, mouse)
     if mode.startswith("mixed_"):
         base = mode.removeprefix("mixed_")
         part = pick_geometry((mesh, base, origin, direction, mvp, viewport, mouse))
         from gcodeproducer.core.cam.stock_geometry import pick
-        material = pick(stocks[0] if stocks else None, "stock_"+base, origin, direction, mvp, viewport, mouse)
+
+        material = pick(stocks[0] if stocks else None, "stock_" + base, origin, direction, mvp, viewport, mouse)
         from .reference_geometry import pick as pick_reference
+
         drawing = pick_reference(shapes, base, origin, direction, mvp, viewport, mouse)
         candidates = [v for v in (part, material, drawing) if v and "reference" in v]
         if not candidates:
@@ -75,12 +79,13 @@ def pick_geometry(payload):
             # Same-pixel ties keep the established part/material priority.
             result = candidates[0]
             for candidate in candidates[1:]:
-                if candidate["pick_distance"] < result["pick_distance"]-1e-5:
+                if candidate["pick_distance"] < result["pick_distance"] - 1e-5:
                     result = candidate
             return result
         return part or drawing or material
     if mode.startswith("stock_"):
         from gcodeproducer.core.cam.stock_geometry import pick
+
         return pick(stocks[0] if stocks else None, mode, origin, direction, mvp, viewport, mouse)
     topo = cached_topology(mesh)
     distance, tri = geometry.ray_triangles(origin, direction, topo.vertices[topo.triangles])
@@ -121,7 +126,8 @@ def pick_geometry(payload):
         return None
     z = topo.points(ref)[:, 2]
     result = {"reference": ref, "z_min": float(z.min()), "z_max": float(z.max())}
-    if mode == "edge":result["pick_distance"] = float(best)
+    if mode == "edge":
+        result["pick_distance"] = float(best)
     return result
 
 
@@ -133,7 +139,7 @@ def cached_topology(mesh, reference_shapes=()):
     key = fingerprint(mesh)
     if key != _cached[0]:
         _cached = (key, Topology(mesh))
-    references = {s.id:s for s in reference_shapes}
+    references = {s.id: s for s in reference_shapes}
     if len(references) != len(reference_shapes):
         raise ValueError("Reference geometry IDs must be unique")
     _cached[1].reference_shapes = references
@@ -151,10 +157,13 @@ def highlight_geometry(payload):
             for depth in (op.start, op.end):
                 if depth.source == "geometry" and depth.reference is not None and depth.reference not in refs:
                     refs.append(depth.reference)
-        out = topo.highlight(refs, op_stock) if op is not None else {"faces": [], "edges": np.empty((0, 3)), "depths": ""}
+        out = (
+            topo.highlight(refs, op_stock) if op is not None else {"faces": [], "edges": np.empty((0, 3)), "depths": ""}
+        )
     except ValueError as exc:
         out = {"faces": [], "edges": np.empty((0, 3)), "depths": str(exc), "geometry_error": str(exc)}
     from .reference_geometry import line_segments, filled_shapes
+
     try:
         out["reference_geometry"] = line_segments(shapes)
         focus = stocks[4] if len(stocks) > 4 else None
@@ -171,6 +180,7 @@ def highlight_geometry(payload):
     out["tabs"] = []
     if len(stocks) > 2 and stocks[2]:
         from gcodeproducer.core.cam.tabs import resolve_bounds
+
         try:
             out["tabs"] = resolve_bounds(mesh, op_stock, stocks[2])
         except ValueError as exc:
@@ -179,26 +189,34 @@ def highlight_geometry(payload):
         return out
     if len(stocks) > 1 and stocks[1]:
         from gcodeproducer.core.cam.cutting import resolve_cutting
+
         context = stocks[1]
         try:
-            data = resolve_cutting(context["machine"],context["tool"],op_stock,op)
+            data = resolve_cutting(context["machine"], context["tool"], op_stock, op)
             out["cutting_values"] = asdict(data)
-            out["cutting_values"]["cut_direction"] = (context["machine"].get("cut_direction", "climb")
-                                                       if op.cut_direction == "machine" else op.cut_direction)
+            out["cutting_values"]["cut_direction"] = (
+                context["machine"].get("cut_direction", "climb") if op.cut_direction == "machine" else op.cut_direction
+            )
             out["cutting"] = data.summary()
             from gcodeproducer.core.cam.value_overrides import operation_overrides
+
             out["overrides"] = operation_overrides(context["machine"], context["tool"], op_stock, op)
         except ValueError as exc:
             out["cutting"] = str(exc)
     try:
-        start, end = op.start.resolve(mesh, topo, op.geometry, op_stock), op.end.resolve(mesh, topo, op.geometry, op_stock)
+        start, end = (
+            op.start.resolve(mesh, topo, op.geometry, op_stock),
+            op.end.resolve(mesh, topo, op.geometry, op_stock),
+        )
         out["depths"] = f"Resolved Z: start {start:.3f}, end {end:.3f} mm"
         if len(stocks) > 1 and stocks[1]:
             from gcodeproducer.core.cam.tool_reach import reach_problems
+
             top = op_stock.top if op_stock is not None and op_stock.allocated else float(mesh.bounds[1][2])
             # Before slicing: the flute check against the top too (earlier cuts are not known yet).
-            too_long, too_deep = reach_problems(stocks[1]["tool"], op.name, max(top, start)-end, max(top, start)-end,
-                                                stocks[1]["machine"])
+            too_long, too_deep = reach_problems(
+                stocks[1]["tool"], op.name, max(top, start) - end, max(top, start) - end, stocks[1]["machine"]
+            )
             problem = " ".join(m for m in (too_deep, too_long) if m)
             if problem:
                 out.setdefault("overrides", {})["end"] = problem
@@ -212,11 +230,13 @@ def highlight_geometry(payload):
 # Imported lazily: the planner depends on job records that import this package.
 def _drop_air_paths(*args, **kwargs):
     from gcodeproducer.core.cam.planner.pass_scheduler import drop_air_paths
+
     return drop_air_paths(*args, **kwargs)
 
 
 def _tab_schedule(*args, **kwargs):
     from gcodeproducer.core.cam.planner.pass_scheduler import tab_schedule
+
     return tab_schedule(*args, **kwargs)
 
 
@@ -228,4 +248,5 @@ def generate(job, ctx):
     machining wrong geometry.
     """
     from gcodeproducer.core.cam.planner.sequencer import Sequencer
+
     return Sequencer().run(job, ctx)

@@ -5,6 +5,7 @@ points that lies inside the region. Each axis vertex carries its distance to
 the region boundary (the inscribed radius), so ``2 * radius`` is the local
 width of the material there.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -13,7 +14,7 @@ import shapely
 from gcodeproducer.core.geometry.geometry_constants import MEDIAL_KEY_DECIMALS
 
 
-def medial_edges(material, window, step, margin, window_tolerance=0.):
+def medial_edges(material, window, step, margin, window_tolerance=0.0):
     """Axis edges ``(m, 2, 2)`` and endpoint radii ``(m, 2)`` of ``material`` within
     ``window_tolerance`` of ``window``.
 
@@ -41,12 +42,17 @@ def medial_edges(material, window, step, margin, window_tolerance=0.):
         return empty
     tris = tris.reshape(-1, 4, 2)[:, :3]
     a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
-    d = 2 * (a[:, 0]*(b[:, 1]-c[:, 1]) + b[:, 0]*(c[:, 1]-a[:, 1]) + c[:, 0]*(a[:, 1]-b[:, 1]))
+    d = 2 * (a[:, 0] * (b[:, 1] - c[:, 1]) + b[:, 0] * (c[:, 1] - a[:, 1]) + c[:, 0] * (a[:, 1] - b[:, 1]))
     ok = np.abs(d) > 1e-12
     a2, b2, c2 = (a**2).sum(1), (b**2).sum(1), (c**2).sum(1)
     with np.errstate(divide="ignore", invalid="ignore"):
-        centre = np.stack(((a2*(b[:, 1]-c[:, 1]) + b2*(c[:, 1]-a[:, 1]) + c2*(a[:, 1]-b[:, 1])) / d,
-                           (a2*(c[:, 0]-b[:, 0]) + b2*(a[:, 0]-c[:, 0]) + c2*(b[:, 0]-a[:, 0])) / d), axis=1)
+        centre = np.stack(
+            (
+                (a2 * (b[:, 1] - c[:, 1]) + b2 * (c[:, 1] - a[:, 1]) + c2 * (a[:, 1] - b[:, 1])) / d,
+                (a2 * (c[:, 0] - b[:, 0]) + b2 * (a[:, 0] - c[:, 0]) + c2 * (b[:, 0] - a[:, 0])) / d,
+            ),
+            axis=1,
+        )
     radius = np.hypot(*(centre - a).T)
     shapely.prepare(material)
     inside = ok.copy()
@@ -84,7 +90,7 @@ def _row_keys(xy):
     return xy[:, 0] + 1j * xy[:, 1]
 
 
-def chain_edges(edges, values, prune, radius_factor=0.):
+def chain_edges(edges, values, prune, radius_factor=0.0):
     """Join axis edges into polylines, dropping leaf spurs shorter than ``prune``.
 
     With ``radius_factor`` a spur is also dropped while shorter than that many
@@ -113,7 +119,7 @@ def chain_edges(edges, values, prune, radius_factor=0.):
             if following is None:
                 break
             path.append(following)
-            if following == path[0]:          # closed axis loop
+            if following == path[0]:  # closed axis loop
                 break
         return path
 
@@ -121,7 +127,7 @@ def chain_edges(edges, values, prune, radius_factor=0.):
         p = uniq[path]
         return float(np.hypot(*np.diff(p, axis=0).T).sum())
 
-    for _ in range(4):                    # spurs exposed by pruning are pruned next round
+    for _ in range(4):  # spurs exposed by pruning are pruned next round
         changed = False
         for leaf in [n for n, nb in adj.items() if len(nb) == 1]:
             if leaf not in adj or len(adj[leaf]) != 1:

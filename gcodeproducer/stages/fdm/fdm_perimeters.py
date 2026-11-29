@@ -1,4 +1,5 @@
 """FDM stage 2: generate perimeter (wall) loops from the layer contours."""
+
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMPERIMETERS_PARAMS
@@ -33,8 +34,10 @@ class FDMPerimeters(SliceStage):
         job.settings["min_bead_width"] = min_width
         job.settings["max_bead_width"] = max_width
 
-        walls = partial(wall_task, {"variable": variable, "width": lw, "count": count,
-                                    "min_width": min_width, "max_width": max_width})
+        walls = partial(
+            wall_task,
+            {"variable": variable, "width": lw, "count": count, "min_width": min_width, "max_width": max_width},
+        )
 
         total = varied = 0
         n = max(1, len(job.layers))

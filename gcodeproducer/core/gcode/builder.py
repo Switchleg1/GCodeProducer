@@ -1,12 +1,13 @@
 """GCodeBuilder — gcode subsystem."""
+
 from __future__ import annotations
 import math
 from gcodeproducer.core.gcode.line import GCodeLine
 from gcodeproducer.core.gcode.program import GCodeProgram
 from gcodeproducer.core.gcode.parsing import format_number
 
-def extrusion_per_mm(line_width: float, layer_height: float, filament_diameter: float,
-                     flow: float = 1.0) -> float:
+
+def extrusion_per_mm(line_width: float, layer_height: float, filament_diameter: float, flow: float = 1.0) -> float:
     """mm of filament consumed per mm of travel for a rounded-rectangle bead."""
     # bead cross-section: rectangle + two half-circles (PrusaSlicer model)
     w, h = line_width, layer_height
@@ -14,9 +15,11 @@ def extrusion_per_mm(line_width: float, layer_height: float, filament_diameter: 
     fil_area = math.pi * (filament_diameter / 2) ** 2
     return (area / fil_area) * flow
 
+
 def extrusion_per_mm_array(widths, layer_height: float, filament_diameter: float, flow: float = 1.0):
     """:func:`extrusion_per_mm` for an array of bead widths."""
     import numpy as np
+
     w = np.asarray(widths, float)
     h = layer_height
     area = np.where(w >= h, (w - h) * h + math.pi * (h / 2) ** 2, math.pi * (w / 2) ** 2)
@@ -30,7 +33,7 @@ class GCodeBuilder:
         self.dx, self.de = decimals_xyz, decimals_e
         self.x = self.y = self.z = 0.0
         self.e = 0.0
-        self.feed: float | None = None      # mm/min
+        self.feed: float | None = None  # mm/min
         self.layer = 0
         self.feature = "unknown"
         self.op: str | None = None
@@ -81,20 +84,24 @@ class GCodeBuilder:
 
     def _xyzf(self, x=None, y=None, z=None, f=None, *, force_xy=False) -> str:
         parts = []
-        if x is not None and (force_xy or abs(x - self.x) > 10 ** -self.dx):
-            parts.append(self._fmt("X", x, self.dx)); self.x = x
+        if x is not None and (force_xy or abs(x - self.x) > 10**-self.dx):
+            parts.append(self._fmt("X", x, self.dx))
+            self.x = x
         elif x is not None:
             self.x = x
-        if y is not None and (force_xy or abs(y - self.y) > 10 ** -self.dx):
-            parts.append(self._fmt("Y", y, self.dx)); self.y = y
+        if y is not None and (force_xy or abs(y - self.y) > 10**-self.dx):
+            parts.append(self._fmt("Y", y, self.dx))
+            self.y = y
         elif y is not None:
             self.y = y
-        if z is not None and abs(z - self.z) > 10 ** -self.dx:
-            parts.append(self._fmt("Z", z, self.dx)); self.z = z
+        if z is not None and abs(z - self.z) > 10**-self.dx:
+            parts.append(self._fmt("Z", z, self.dx))
+            self.z = z
         elif z is not None:
             self.z = z
         if f is not None and f != self.feed:
-            parts.append(self._fmt("F", f, 1)); self.feed = f
+            parts.append(self._fmt("F", f, 1))
+            self.feed = f
         return " ".join(parts)
 
     def move_z(self, z: float, feed: float | None = None) -> None:
@@ -102,8 +109,9 @@ class GCodeBuilder:
         if body:
             self._emit("G1 " + body if feed else "G0 " + body)
 
-    def travel(self, x: float, y: float, z: float | None = None, feed: float | None = None,
-               *, force_xy: bool = False) -> None:
+    def travel(
+        self, x: float, y: float, z: float | None = None, feed: float | None = None, *, force_xy: bool = False
+    ) -> None:
         body = self._xyzf(x=x, y=y, z=z, f=feed, force_xy=force_xy)
         if body:
             self._emit("G0 " + body)
@@ -114,8 +122,9 @@ class GCodeBuilder:
         if body:
             self._emit(f"G1 {body}", "coast")
 
-    def extrude_to(self, x: float, y: float, e_per_mm: float,
-                   z: float | None = None, feed: float | None = None) -> None:
+    def extrude_to(
+        self, x: float, y: float, e_per_mm: float, z: float | None = None, feed: float | None = None
+    ) -> None:
         """Print a straight segment to (x, y), depositing ``e_per_mm`` mm of filament per mm travelled."""
         dist = math.hypot(x - self.x, y - self.y)
         if z is not None:
@@ -124,14 +133,14 @@ class GCodeBuilder:
         # The hottest call of the FDM output: build the text and its parsed
         # words together instead of formatting text and parsing it back.
         words = []
-        if abs(x - self.x) > 10 ** -self.dx:
+        if abs(x - self.x) > 10**-self.dx:
             words.append(("X", format_number(x, self.dx)))
         self.x = x
-        if abs(y - self.y) > 10 ** -self.dx:
+        if abs(y - self.y) > 10**-self.dx:
             words.append(("Y", format_number(y, self.dx)))
         self.y = y
         if z is not None:
-            if abs(z - self.z) > 10 ** -self.dx:
+            if abs(z - self.z) > 10**-self.dx:
                 words.append(("Z", format_number(z, self.dx)))
             self.z = z
         if feed is not None and feed != self.feed:
@@ -154,11 +163,11 @@ class GCodeBuilder:
             return
         f = speed_mm_s * 60.0
         if self.relative_e:
-            self._emit(f"G1 F{format_number(f,1)} E{format_number(-length,self.de)}", "retract")
+            self._emit(f"G1 F{format_number(f, 1)} E{format_number(-length, self.de)}", "retract")
             self.e -= length
         else:
             self.e -= length
-            self._emit(f"G1 F{format_number(f,1)} E{format_number(self.e,self.de)}", "retract")
+            self._emit(f"G1 F{format_number(f, 1)} E{format_number(self.e, self.de)}", "retract")
         self.feed = f
         if zhop > 0:
             self.move_z(self.z + zhop)
@@ -170,11 +179,11 @@ class GCodeBuilder:
             return
         f = speed_mm_s * 60.0
         if self.relative_e:
-            self._emit(f"G1 F{format_number(f,1)} E{format_number(length,self.de)}", "unretract")
+            self._emit(f"G1 F{format_number(f, 1)} E{format_number(length, self.de)}", "unretract")
             self.e += length
         else:
             self.e += length
-            self._emit(f"G1 F{format_number(f,1)} E{format_number(self.e,self.de)}", "unretract")
+            self._emit(f"G1 F{format_number(f, 1)} E{format_number(self.e, self.de)}", "unretract")
         self.feed = f
 
     def reset_e(self) -> None:

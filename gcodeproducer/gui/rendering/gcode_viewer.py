@@ -1,4 +1,5 @@
 """GCodeViewer — rendering subsystem."""
+
 from __future__ import annotations
 import math
 import numpy as np
@@ -16,6 +17,7 @@ from gcodeproducer.gui.rendering.view_state import ViewState
 from gcodeproducer.gui.rendering.gl_mesh import _Mesh
 from PyQt6.QtGui import QSurfaceFormat
 
+
 def default_surface_format() -> QSurfaceFormat:
     fmt = QSurfaceFormat()
     fmt.setVersion(3, 3)
@@ -23,6 +25,7 @@ def default_surface_format() -> QSurfaceFormat:
     fmt.setDepthBufferSize(24)
     fmt.setSamples(4)
     return fmt
+
 
 def _compile(sources: dict) -> int:
     prog = GL.glCreateProgram()
@@ -42,11 +45,13 @@ def _compile(sources: dict) -> int:
         GL.glDeleteShader(sh)
     return prog
 
+
 def _pairs(a0, a1):
     out = np.empty((len(a0) * 2,) + a0.shape[1:], np.float32)
     out[0::2] = a0
     out[1::2] = a1
     return out
+
 
 class GCodeViewer(QOpenGLWidget):
     lineSelected = pyqtSignal(int)
@@ -60,12 +65,12 @@ class GCodeViewer(QOpenGLWidget):
         self.stock = None
         self.tab_bounds = []
         self.material_positions = None
-        self.bed_rect = None            # machine plate; None = grid around the tool path
+        self.bed_rect = None  # machine plate; None = grid around the tool path
         self.tp: Toolpath | None = None
         self.cursor = 1 << 30
         self.playback_head = None
-        self.tool_solids = {}           # part name -> triangles, tip at the origin (see core.cam.preview_tool)
-        self.tool_style = {}            # part name -> (r, g, b, a); parts switched off are absent
+        self.tool_solids = {}  # part name -> triangles, tip at the origin (see core.cam.preview_tool)
+        self.tool_style = {}  # part name -> (r, g, b, a); parts switched off are absent
         self._tool_dirty = False
         self.selected = -1
         self._geom_dirty = False
@@ -102,14 +107,14 @@ class GCodeViewer(QOpenGLWidget):
         self._bed_dirty = True
         self.update()
 
-    def set_tab_bounds(self,bounds):
-        self.tab_bounds=list(bounds)
-        self._bed_dirty=True
+    def set_tab_bounds(self, bounds):
+        self.tab_bounds = list(bounds)
+        self._bed_dirty = True
         self.update()
 
-    def set_material_surface(self,positions):
-        self.material_positions=positions
-        self._bed_dirty=True
+    def set_material_surface(self, positions):
+        self.material_positions = positions
+        self._bed_dirty = True
         self.update()
 
     def set_bed(self, rect) -> None:
@@ -143,11 +148,12 @@ class GCodeViewer(QOpenGLWidget):
     def set_tool_style(self, preferences) -> None:
         """Colours and transparency of the tool's parts from the global preferences."""
         from PyQt6.QtGui import QColor
+
         style = {}
         for part, color, transparency, shown in shaders.TOOL_PARTS:
             if preferences.get(shown, True):
-                c = QColor(str(preferences.get(color, '#808080')))
-                alpha = 1. - min(95., max(0., float(preferences.get(transparency, 0.))))/100.
+                c = QColor(str(preferences.get(color, "#808080")))
+                alpha = 1.0 - min(95.0, max(0.0, float(preferences.get(transparency, 0.0)))) / 100.0
                 style[part] = (c.redF(), c.greenF(), c.blueF(), alpha)
         self.tool_style = style
         self.update()
@@ -164,8 +170,13 @@ class GCodeViewer(QOpenGLWidget):
     # ------------------------------------------------------------- GL setup
     def initializeGL(self) -> None:
         try:
-            self.p_tube = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_GEOMETRY_SHADER: shaders.TUBE_GS,
-                                    GL.GL_FRAGMENT_SHADER: shaders.TUBE_FS})
+            self.p_tube = _compile(
+                {
+                    GL.GL_VERTEX_SHADER: shaders.SEG_VS,
+                    GL.GL_GEOMETRY_SHADER: shaders.TUBE_GS,
+                    GL.GL_FRAGMENT_SHADER: shaders.TUBE_FS,
+                }
+            )
             self.p_line = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_FRAGMENT_SHADER: shaders.LINE_FS})
             self.p_point = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_FRAGMENT_SHADER: shaders.POINT_FS})
             self.p_flat = _compile({GL.GL_VERTEX_SHADER: shaders.FLAT_VS, GL.GL_FRAGMENT_SHADER: shaders.FLAT_FS})
@@ -291,7 +302,8 @@ class GCodeViewer(QOpenGLWidget):
             self.bed.upload(self.bed_rect)
             self.bed.upload_stock(self.stock)
             self.bed.upload_tabs(self.tab_bounds)
-            if self.material_positions is not None:self.bed.upload_material(self.material_positions)
+            if self.material_positions is not None:
+                self.bed.upload_material(self.material_positions)
         below = cam.eye()[2] < 0.0
         if self.bed_rect is not None:
             # the machine's plate, exactly as in the Prepare view
@@ -299,9 +311,9 @@ class GCodeViewer(QOpenGLWidget):
                 self.bed.draw_plate(self.p_flat, mvp, 1.0)
             self.bed.draw_lines(self.p_flat, mvp, grid=st.show_grid)
             if st.show_material:
-                self.bed.draw_stock(self.p_flat,mvp)
-                self.bed.draw_material(self.p_flat,mvp)
-                self.bed.draw_tabs(self.p_flat,mvp)
+                self.bed.draw_stock(self.p_flat, mvp)
+                self.bed.draw_material(self.p_flat, mvp)
+                self.bed.draw_tabs(self.p_flat, mvp)
         # grid around the tool path (only when no machine plate is known)
         elif st.show_grid and self.m_grid.count:
             GL.glUseProgram(self.p_flat)
@@ -350,7 +362,7 @@ class GCodeViewer(QOpenGLWidget):
                 self._draw_plane(mvp)
 
         if self.bed_rect is not None and below:
-            self.bed.draw_plate(self.p_flat, mvp, 0.45)      # see-through from below
+            self.bed.draw_plate(self.p_flat, mvp, 0.45)  # see-through from below
 
         self._draw_axes(w, h)
         GL.glBindVertexArray(0)
@@ -362,25 +374,30 @@ class GCodeViewer(QOpenGLWidget):
             self._tool_dirty = False
             for part, mesh in self.m_tool_parts.items():
                 solid = self.tool_solids.get(part)
-                mesh.upload(np.zeros((0, 3), np.float32) if solid is None else np.asarray(solid, np.float32).reshape(-1, 3))
-        parts = [(self.m_tool_parts[part], self.tool_style[part]) for part, *_ in shaders.TOOL_PARTS
-                 if part in self.tool_style and self.m_tool_parts[part].count]
+                mesh.upload(
+                    np.zeros((0, 3), np.float32) if solid is None else np.asarray(solid, np.float32).reshape(-1, 3)
+                )
+        parts = [
+            (self.m_tool_parts[part], self.tool_style[part])
+            for part, *_ in shaders.TOOL_PARTS
+            if part in self.tool_style and self.m_tool_parts[part].count
+        ]
         if not parts:
             return False
         cam, p = self.camera, self.p_lit
         GL.glUseProgram(p)
-        GL.glUniformMatrix4fv(self._u(p, 'uMVP'), 1, GL.GL_TRUE, mvp)
-        GL.glUniform3fv(self._u(p, 'uEye'), 1, cam.eye().astype(np.float32))
-        GL.glUniform3fv(self._u(p, 'uViewDir'), 1, cam.view_dir().astype(np.float32))
-        GL.glUniform1i(self._u(p, 'uOrtho'), int(cam.ortho))
-        GL.glUniform3fv(self._u(p, 'uOffset'), 1, np.asarray(head, np.float32))
+        GL.glUniformMatrix4fv(self._u(p, "uMVP"), 1, GL.GL_TRUE, mvp)
+        GL.glUniform3fv(self._u(p, "uEye"), 1, cam.eye().astype(np.float32))
+        GL.glUniform3fv(self._u(p, "uViewDir"), 1, cam.view_dir().astype(np.float32))
+        GL.glUniform1i(self._u(p, "uOrtho"), int(cam.ortho))
+        GL.glUniform3fv(self._u(p, "uOffset"), 1, np.asarray(head, np.float32))
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA)
         # Outward faces only: seen through a see-through part, its far side would streak the near one.
         GL.glEnable(GL.GL_CULL_FACE)
         GL.glCullFace(GL.GL_BACK)
         for mesh, color in parts:
-            GL.glUniform4f(self._u(p, 'uColor'), *color)
+            GL.glUniform4f(self._u(p, "uColor"), *color)
             mesh.draw(GL.GL_TRIANGLES)
         GL.glDisable(GL.GL_CULL_FACE)
         GL.glDisable(GL.GL_BLEND)
@@ -399,8 +416,10 @@ class GCodeViewer(QOpenGLWidget):
             a = np.array([1.0, 0, 0])
         a /= np.linalg.norm(a)
         b = np.cross(n, a)
-        pts = np.array([center + (-a - b) * size, center + (a - b) * size,
-                        center + (a + b) * size, center + (-a + b) * size], np.float32)
+        pts = np.array(
+            [center + (-a - b) * size, center + (a - b) * size, center + (a + b) * size, center + (-a + b) * size],
+            np.float32,
+        )
         self.m_plane.upload(pts)
         GL.glUseProgram(self.p_flat)
         GL.glUniformMatrix4fv(self._u(self.p_flat, "uMVP"), 1, GL.GL_TRUE, mvp)
@@ -421,6 +440,7 @@ class GCodeViewer(QOpenGLWidget):
         v = self.camera.view_matrix().copy()
         v[:3, 3] = (0, 0, -3.0)
         from gcodeproducer.gui.rendering.camera import perspective
+
         mvp = (perspective(30, 1.0, 0.1, 10) @ v).astype(np.float32)
         GL.glUseProgram(self.p_flat)
         GL.glUniformMatrix4fv(self._u(self.p_flat, "uMVP"), 1, GL.GL_TRUE, mvp)
@@ -447,7 +467,9 @@ class GCodeViewer(QOpenGLWidget):
         shift = ev.modifiers() & Qt.KeyboardModifier.ShiftModifier
         if b & Qt.MouseButton.LeftButton and not shift:
             self.camera.orbit(dx, dy)
-        elif b & (Qt.MouseButton.RightButton | Qt.MouseButton.MiddleButton) or (b & Qt.MouseButton.LeftButton and shift):
+        elif b & (Qt.MouseButton.RightButton | Qt.MouseButton.MiddleButton) or (
+            b & Qt.MouseButton.LeftButton and shift
+        ):
             self.camera.pan(dx, dy, self.height())
 
     def wheelEvent(self, ev):
@@ -504,5 +526,5 @@ class GCodeViewer(QOpenGLWidget):
         if not near.any():
             return -1
         cand = np.nonzero(near)[0]
-        best = cand[np.argmin(sz[cand] + d2[cand] * 1e-4)]   # front-most among close ones
+        best = cand[np.argmin(sz[cand] + d2[cand] * 1e-4)]  # front-most among close ones
         return int(tp.line[idx[best]])

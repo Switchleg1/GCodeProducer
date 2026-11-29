@@ -1,4 +1,5 @@
 """Global application settings dialog (core.app_settings schema)."""
+
 from __future__ import annotations
 
 
@@ -25,8 +26,10 @@ class SettingsDialog(QDialog):
         self.resize(560, 640)
         self.values = dict(values)
         layout = QVBoxLayout(self)
-        note = QLabel("Global preferences apply to every model and machine; they are stored next to the "
-                      "profile libraries, not in a machine or process profile.")
+        note = QLabel(
+            "Global preferences apply to every model and machine; they are stored next to the "
+            "profile libraries, not in a machine or process profile."
+        )
         note.setWordWrap(True)
         layout.addWidget(note)
         self.editor = ParamEditor(app_settings.SCHEMA, self.values)
@@ -37,10 +40,12 @@ class SettingsDialog(QDialog):
         bl.addWidget(self.editor)
         box = Section("Messages", key="settings.messages")
         ml = box.body
-        hint = QLabel("Pop-ups to show. Unchecked messages are still recorded in the Messages panel "
-                      "(View → Messages). Confirmations that protect output, such as exporting CAM "
-                      "with warnings or deleting profiles, always ask. Deleting reference geometry is "
-                      "the exception: its confirmation can be remembered and switched back on here.")
+        hint = QLabel(
+            "Pop-ups to show. Unchecked messages are still recorded in the Messages panel "
+            "(View → Messages). Confirmations that protect output, such as exporting CAM "
+            "with warnings or deleting profiles, always ask. Deleting reference geometry is "
+            "the exception: its confirmation can be remembered and switched back on here."
+        )
         hint.setWordWrap(True)
         ml.addWidget(hint)
         self.message_checks = {}
@@ -63,13 +68,17 @@ class SettingsDialog(QDialog):
         area.setWidgetResizable(True)
         area.setWidget(body)
         layout.addWidget(area, 1)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-                                   | QDialogButtonBox.StandardButton.RestoreDefaults)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel
+            | QDialogButtonBox.StandardButton.RestoreDefaults
+        )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults).clicked.connect(self._defaults)
         layout.addWidget(buttons)
         from gcodeproducer.gui.history.dialog_state import settings_history
+
         self.history = settings_history(self)
 
     def _messages_changed(self, *_):

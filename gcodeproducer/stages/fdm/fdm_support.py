@@ -15,6 +15,7 @@ Z gap under the part), kept ``xy_distance`` away from the model, and either
 The top ``interface_layers`` of each column are printed denser
 (``support_interface``) to give the overhang a flat surface.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.stages.fdm.fdm_constants import FDMSUPPORT_PARAMS
@@ -32,18 +33,26 @@ from gcodeproducer.stages.base.slice_stage import SliceStage
 class FDMSupport(SliceStage):
     id = "fdm_support"
     name = "Support"
-    description = ("How support is printed: pattern, gaps and interfaces. Where support goes (none / "
-                   "build plate / everywhere / manual blocks), the overhang angle, how far it extends past "
-                   "the edges and hole filling are set per model in Model > Support.")
+    description = (
+        "How support is printed: pattern, gaps and interfaces. Where support goes (none / "
+        "build plate / everywhere / manual blocks), the overhang angle, how far it extends past "
+        "the edges and hole filling are set per model in Model > Support."
+    )
     workflows = (FDM,)
-    optional = False          # always runs; the model's support mode decides whether there is support
+    optional = False  # always runs; the model's support mode decides whether there is support
     category = "Support"
     params = FDMSUPPORT_PARAMS
 
     def run(self, job, params, ctx):
-        ms = job.support or ModelSupport()        # the model's support settings
+        ms = job.support or ModelSupport()  # the model's support settings
         multi = len(job.plate_models) > 1
-        sources = [model.support for model in job.plate_models if model.support.enabled] if multi else [ms] if ms.enabled else []
+        sources = (
+            [model.support for model in job.plate_models if model.support.enabled]
+            if multi
+            else [ms]
+            if ms.enabled
+            else []
+        )
         if not sources:
             return "no support (Model > Support: None)"
         layers = job.layers
@@ -58,6 +67,7 @@ class FDMSupport(SliceStage):
         mode = ms.mode
         if multi:
             from gcodeproducer.core.fdm.plate_support import plate_columns
+
             sup = plate_columns(job, params, base, lw, ctx)
         else:
             masks = support.model_masks(layers, base, ms.fill_holes)
@@ -68,13 +78,13 @@ class FDMSupport(SliceStage):
                 blocks = list(job.support_blocks or [])
                 if not blocks:
                     return "manual support: no support blocks"
-                sup = support.block_columns(masks, layers, base, blocks, params["xy_distance"], gap, margin, lw,
-                                            bgap)
+                sup = support.block_columns(masks, layers, base, blocks, params["xy_distance"], gap, margin, lw, bgap)
             else:
                 over = support.overhangs(masks, layers, base.res, ms.overhang_angle, params["min_area"])
                 ctx.progress(0.4)
-                sup = support.auto_columns(masks, over, base.res, params["xy_distance"], gap,
-                                           mode == "everywhere", margin, lw, bgap)
+                sup = support.auto_columns(
+                    masks, over, base.res, params["xy_distance"], gap, mode == "everywhere", margin, lw, bgap
+                )
         ctx.progress(0.6)
 
         # ---- toolpaths
@@ -84,10 +94,11 @@ class FDMSupport(SliceStage):
         roof_spacing = lw / (params["interface_density"] / 100.0)
         n_body = n_roof = 0
         used = 0
-        track_bridges = job.mat('bridge_min_area', 0.) > 0
+        track_bridges = job.mat("bridge_min_area", 0.0) > 0
         if track_bridges:
             from gcodeproducer.core.fdm.bridges import support_footprint
-            job.settings['bridge_support_gap_layers'] = params['z_gap_layers']
+
+            job.settings["bridge_support_gap_layers"] = params["z_gap_layers"]
         for i, layer in enumerate(layers):
             s = sup[i]
             if not s.any():
@@ -102,7 +113,7 @@ class FDMSupport(SliceStage):
                 below = np.ones_like(s)
                 for k in range(1, nb + 1):
                     if i - k < 0:
-                        below[:] = False     # the bed: the first nb layers are a floor too
+                        below[:] = False  # the bed: the first nb layers are a floor too
                         break
                     below &= sup[i - k]
                 roof |= s & ~below
@@ -115,8 +126,7 @@ class FDMSupport(SliceStage):
                     segs_body.append(geometry.raster_lines(m, body_spacing, False, 0.0, lw, lw * 0.25))
             segs_roof = []
             if roof.any():
-                segs_roof.append(geometry.raster_lines(base.like(roof), roof_spacing, i % 2 == 1,
-                                                       0.0, lw, lw * 0.25))
+                segs_roof.append(geometry.raster_lines(base.like(roof), roof_spacing, i % 2 == 1, 0.0, lw, lw * 0.25))
             new = []
             for segs, feat in ((segs_body, "support"), (segs_roof, "support_interface")):
                 segs = [x for x in segs if len(x)]
@@ -146,5 +156,6 @@ class FDMSupport(SliceStage):
                 return "overhangs found, but none can be supported from the build plate (try 'everywhere')"
             return "no overhangs need support"
         label = {"everywhere": "everywhere", "blocks": f"{len(job.support_blocks)} manual blocks"}.get(
-            mode, "touching build plate")
+            mode, "touching build plate"
+        )
         return f"support on {used} layers: {n_body} lines + {n_roof} interface lines ({label})"

@@ -5,6 +5,7 @@ current material. Already-clear starts are approached through verified air.
 Leads follow the validated path itself (contour helix/zigzag, or the XYZ
 surface path); exits follow already-cut geometry.
 """
+
 from __future__ import annotations
 import numpy as np
 from gcodeproducer.core.cam.leads import path_ramp, rising_exit
@@ -14,9 +15,9 @@ from .planner_constants import SETTLE_PASSES
 
 
 class EntryExitPlanner:
-    def __init__(self, safe_z, lead_clearance, radius, lead_angle=RAMP_ANGLE, lead_out_angle=0.):
+    def __init__(self, safe_z, lead_clearance, radius, lead_angle=RAMP_ANGLE, lead_out_angle=0.0):
         self.lead_angle = lead_angle
-        self.lead_out_angle = max(0., float(lead_out_angle or 0))
+        self.lead_out_angle = max(0.0, float(lead_out_angle or 0))
         self.ramp_slope = lead_slope(lead_angle)
         self.safe_z = float(safe_z)
         self.lead_clearance = float(lead_clearance)
@@ -30,8 +31,9 @@ class EntryExitPlanner:
         if state is None:
             return True
         top = self.safe_z if top is None else float(top)
-        return bool(state.contact(np.r_[np.asarray(xy, float)[:2], top],
-                                  np.r_[np.asarray(xy, float)[:2], z], self.radius))
+        return bool(
+            state.contact(np.r_[np.asarray(xy, float)[:2], top], np.r_[np.asarray(xy, float)[:2], z], self.radius)
+        )
 
     def entry(self, state, points, closed, length, top=None, name=""):
         """Lead for any path - flat (XY at its depth) or surface-following (XYZ): (lead (N,3) or None, kind).
@@ -56,12 +58,12 @@ class EntryExitPlanner:
         surface = state.height_at(start[:2], self.radius)
         lead = kind = None
         for _ in range(SETTLE_PASSES):
-            entry_z = min(self.safe_z, max(surface, start[2])+self.lead_clearance)
+            entry_z = min(self.safe_z, max(surface, start[2]) + self.lead_clearance)
             lead, kind = path_ramp(p, closed, entry_z, length, self.lead_angle)
             if lead is None:
                 return None, "degenerate"
             above = state.height_at(lead[0, :2], self.radius)
-            if above <= surface+1e-6:
+            if above <= surface + 1e-6:
                 break
             surface = above
         if state.contact(np.r_[lead[0, :2], self.safe_z], lead[0], self.radius):

@@ -1,13 +1,15 @@
 """Depth — cam subsystem."""
+
 from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 from gcodeproducer.core.cam.reference import Reference
 
+
 @dataclass
 class Depth:
     source: str = "top"  # top, bottom, absolute, geometry
-    value: float = 0.0   # absolute Z, or offset from source
+    value: float = 0.0  # absolute Z, or offset from source
     reference: Reference | None = None
     extreme: str = "max"
 

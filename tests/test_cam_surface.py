@@ -1,4 +1,5 @@
 """Pocket limited by the model surface (depth-limited clearing) and Contour surface passes."""
+
 import numpy as np
 import pytest
 from shapely.geometry import Point, Polygon, box
@@ -14,8 +15,8 @@ from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import job_for
 
-RADIUS = 1.5            # the library's 3 mm endmill
-MODEL_POCKET = "pocket+model"   # in these tests: a Pocket with 'Limit by the model surface' on
+RADIUS = 1.5  # the library's 3 mm endmill
+MODEL_POCKET = "pocket+model"  # in these tests: a Pocket with 'Limit by the model surface' on
 POCKET = box(10, 8, 30, 22)
 
 
@@ -23,33 +24,74 @@ def box_triangles(lo, hi, offset=0):
     x0, y0, z0 = lo
     x1, y1, z1 = hi
     v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    f = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5),
-         (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
-    return v, [tuple(i+offset for i in t) for t in f]
+    f = [
+        (0, 2, 1),
+        (0, 3, 2),
+        (4, 5, 6),
+        (4, 6, 7),
+        (0, 1, 5),
+        (0, 5, 4),
+        (1, 2, 6),
+        (1, 6, 5),
+        (2, 3, 7),
+        (2, 7, 6),
+        (3, 0, 4),
+        (3, 4, 7),
+    ]
+    return v, [tuple(i + offset for i in t) for t in f]
 
 
 def wedge_pocket():
     """40 x 30 x 20 block (top Z0) with a pocket whose floor falls from Z-2 (x=10) to Z-10 (x=30)."""
-    v = [(0, 0, -20), (40, 0, -20), (40, 30, -20), (0, 30, -20), (0, 0, 0), (40, 0, 0), (40, 30, 0), (0, 30, 0),
-         (10, 8, 0), (30, 8, 0), (30, 22, 0), (10, 22, 0), (10, 8, -2), (30, 8, -10), (30, 22, -10), (10, 22, -2)]
+    v = [
+        (0, 0, -20),
+        (40, 0, -20),
+        (40, 30, -20),
+        (0, 30, -20),
+        (0, 0, 0),
+        (40, 0, 0),
+        (40, 30, 0),
+        (0, 30, 0),
+        (10, 8, 0),
+        (30, 8, 0),
+        (30, 22, 0),
+        (10, 22, 0),
+        (10, 8, -2),
+        (30, 8, -10),
+        (30, 22, -10),
+        (10, 22, -2),
+    ]
     f = [(0, 2, 1), (0, 3, 2), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
     for i in range(4):
-        a, b, c, d = 4+i, 4+(i+1) % 4, 8+(i+1) % 4, 8+i
+        a, b, c, d = 4 + i, 4 + (i + 1) % 4, 8 + (i + 1) % 4, 8 + i
         f += [(a, b, c), (a, c, d)]
-    f += [(8, 13, 12), (8, 9, 13), (9, 10, 14), (9, 14, 13), (10, 11, 15), (10, 15, 14), (11, 8, 12), (11, 12, 15),
-          (12, 13, 14), (12, 14, 15)]
+    f += [
+        (8, 13, 12),
+        (8, 9, 13),
+        (9, 10, 14),
+        (9, 14, 13),
+        (10, 11, 15),
+        (10, 15, 14),
+        (11, 8, 12),
+        (11, 12, 15),
+        (12, 13, 14),
+        (12, 14, 15),
+    ]
     return Mesh(np.asarray(v, float), np.asarray(f))
 
 
 def floor_z(x):
-    return -2-.4*(np.asarray(x, float)-10)
+    return -2 - 0.4 * (np.asarray(x, float) - 10)
 
 
 def sloped_floor_edges(mesh):
     """The four floor edges: two of them slope, which used to be rejected."""
     topo = Topology(mesh)
-    refs = [Reference("edge", sorted(int(i) for i in chain[:2])) for chain in topo.feature_chains
-            if set(int(i) for i in chain) <= {12, 13, 14, 15}]
+    refs = [
+        Reference("edge", sorted(int(i) for i in chain[:2]))
+        for chain in topo.feature_chains
+        if set(int(i) for i in chain) <= {12, 13, 14, 15}
+    ]
     assert len(refs) == 4
     return refs
 
@@ -62,41 +104,51 @@ def surface_job(libset, kind=MODEL_POCKET, limit_by_model=None, refs=None, **fie
     op.kind = "pocket" if kind == MODEL_POCKET else kind
     op.limit_by_model = kind == MODEL_POCKET if limit_by_model is None else limit_by_model
     if kind == "contour":
-        op.strategy = "raster_x"      # the raster these tests were written against
+        op.strategy = "raster_x"  # the raster these tests were written against
     op.start = Depth("selection", extreme="max")
     for key, value in fields.items():
         setattr(op, key, value)
     return job, op
 
 
-def assert_clear_of_model(job, tolerance=.02):
+def assert_clear_of_model(job, tolerance=0.02):
     """Every cutter position stays inside the pocket walls and above the sloped floor under its footprint."""
     checked = 0
     for layer in job.layers:
         for path in layer.paths:
             p = np.asarray(path.points, float)
             z = p[:, 2] if p.shape[1] == 3 else np.full(len(p), layer.z)
-            inside = (p[:, 0] > 10+RADIUS-tolerance) & (p[:, 0] < 30-RADIUS+tolerance) & \
-                     (p[:, 1] > 8+RADIUS-tolerance) & (p[:, 1] < 22-RADIUS+tolerance)
+            inside = (
+                (p[:, 0] > 10 + RADIUS - tolerance)
+                & (p[:, 0] < 30 - RADIUS + tolerance)
+                & (p[:, 1] > 8 + RADIUS - tolerance)
+                & (p[:, 1] < 22 - RADIUS + tolerance)
+            )
             # Below the top face the cutter must be within the walls, and never below the
             # highest floor point under its footprint (the floor rises toward smaller x).
             assert np.all(inside | (z >= -1e-6)), "cutter left the pocket below the top surface"
-            limit = floor_z(np.maximum(p[:, 0]-RADIUS, 10))
-            assert np.all(z[inside] >= limit[inside]-tolerance)
+            limit = floor_z(np.maximum(p[:, 0] - RADIUS, 10))
+            assert np.all(z[inside] >= limit[inside] - tolerance)
             checked += len(p)
     assert checked
 
 
-def assert_program_clear(program, tolerance=.02):
+def assert_program_clear(program, tolerance=0.02):
     """Every emitted position (rapids, plunges, leads and cuts) respects the walls and the sloped floor."""
     from gcodeproducer.core.gcode.simulation import simulate
+
     state = simulate(program)
     x, y, z = np.asarray(state.x), np.asarray(state.y), np.asarray(state.z)
     below = z < -1e-6
     assert below.any()
-    inside = (x > 10+RADIUS-tolerance) & (x < 30-RADIUS+tolerance) & (y > 8+RADIUS-tolerance) & (y < 22-RADIUS+tolerance)
+    inside = (
+        (x > 10 + RADIUS - tolerance)
+        & (x < 30 - RADIUS + tolerance)
+        & (y > 8 + RADIUS - tolerance)
+        & (y < 22 - RADIUS + tolerance)
+    )
     assert np.all(inside[below])
-    assert np.all(z[below] >= floor_z(np.maximum(x[below]-RADIUS, 10))-tolerance)
+    assert np.all(z[below] >= floor_z(np.maximum(x[below] - RADIUS, 10)) - tolerance)
 
 
 def test_kind_tables_have_one_pocket_and_a_contour():
@@ -112,6 +164,7 @@ def test_kind_tables_have_one_pocket_and_a_contour():
         with pytest.raises(ValueError, match="Unsupported CAM operation kind"):
             Operation(kind=old)
     from gcodeproducer.core.cam.operations import generator_for
+
     assert type(generator_for(Operation(kind="pocket"))).__name__ == "PocketGenerator"
     assert type(generator_for(Operation(kind="pocket", limit_by_model=True))).__name__ == "SurfacePocketGenerator"
     assert type(generator_for(Operation(kind="contour"))).__name__ == "ContourGenerator"
@@ -119,53 +172,53 @@ def test_kind_tables_have_one_pocket_and_a_contour():
 
 def test_clip_band_and_shadow_levels():
     triangle = np.array([(0, 0, 0), (4, 0, -4), (0, 4, 0)], float)
-    assert clip_band(triangle, -1, np.inf).area == pytest.approx(8-.5*3*3)
+    assert clip_band(triangle, -1, np.inf).area == pytest.approx(8 - 0.5 * 3 * 3)
     assert clip_band(triangle, -10, -5) is None
-    assert clip_band(triangle, -2, -1).area == pytest.approx(.5*3*3-.5*2*2)
+    assert clip_band(triangle, -2, -1).area == pytest.approx(0.5 * 3 * 3 - 0.5 * 2 * 2)
     shadow = ModelShadow(wedge_pocket())
     assert shadow.at(1).is_empty
     # Just below the top face: everything except the pocket opening is blocked.
     top = shadow.at(-1)
-    assert top.area == pytest.approx(40*30-POCKET.area, abs=.05)
+    assert top.area == pytest.approx(40 * 30 - POCKET.area, abs=0.05)
     # At Z-6 the floor above that level (x < 20) is blocked as well; lower levels only grow.
     middle = shadow.at(-6)
     assert middle.contains(Point(15, 15)) and not middle.contains(Point(25, 15))
     assert shadow.at(-6.5).area > middle.area
-    assert shadow.at(-1).area == pytest.approx(top.area)          # going back up restarts correctly
-    assert shadow.at(-10-2*SURFACE_TOLERANCE).area == pytest.approx(40*30, abs=.05)
+    assert shadow.at(-1).area == pytest.approx(top.area)  # going back up restarts correctly
+    assert shadow.at(-10 - 2 * SURFACE_TOLERANCE).area == pytest.approx(40 * 30, abs=0.05)
 
 
 def test_shadow_protects_undercuts():
     v1, f1 = box_triangles((-2, -2, -10), (2, 2, -2))
     v2, f2 = box_triangles((-8, -8, -2), (8, 8, 0), 8)
-    shadow = ModelShadow(Mesh(np.asarray(v1+v2, float), np.asarray(f1+f2)))
+    shadow = ModelShadow(Mesh(np.asarray(v1 + v2, float), np.asarray(f1 + f2)))
     # Beside the stem but under the cap: unreachable for a vertical cutter.
     assert shadow.at(-5).contains(Point(6, 6))
-    assert shadow.at(-5).area == pytest.approx(16*16, abs=.01)
+    assert shadow.at(-5).area == pytest.approx(16 * 16, abs=0.01)
 
 
 def test_drop_surface_is_conservative_and_close():
-    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), .1, 2_000_000)
-    xy = np.column_stack((np.linspace(12, 28, 60), np.full(60, 15.)))
+    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 2_000_000)
+    xy = np.column_stack((np.linspace(12, 28, 60), np.full(60, 15.0)))
     z = surface.heights(xy, RADIUS)
-    exact = floor_z(xy[:, 0]-RADIUS)
-    assert np.all(z >= exact-1e-9)
-    assert np.all(z <= exact+.4*4*surface.resolution+1e-9)
-    assert surface.heights([(10.5, 15)], RADIUS)[0] == pytest.approx(0)      # footprint overlaps the top face
+    exact = floor_z(xy[:, 0] - RADIUS)
+    assert np.all(z >= exact - 1e-9)
+    assert np.all(z <= exact + 0.4 * 4 * surface.resolution + 1e-9)
+    assert surface.heights([(10.5, 15)], RADIUS)[0] == pytest.approx(0)  # footprint overlaps the top face
     assert surface.heights([(100, 100)], RADIUS)[0] == -np.inf
-    coarse = DropSurface(wedge_pocket(), (5, 5), (35, 25), .1, 100)
-    assert coarse.resolution > .1 and np.all(coarse.heights(xy, RADIUS) >= exact-1e-9)
+    coarse = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 100)
+    assert coarse.resolution > 0.1 and np.all(coarse.heights(xy, RADIUS) >= exact - 1e-9)
     with pytest.raises(ValueError):
-        DropSurface(wedge_pocket(), (5, 5), (5, 25), .1, 100)
+        DropSurface(wedge_pocket(), (5, 5), (5, 25), 0.1, 100)
 
 
 def test_surface_simplifier_reuses_unchanged_spans(monkeypatch):
     from gcodeproducer.core.cam.surface_simplifier import SurfaceSimplifier
 
     x = np.linspace(0, 16, 801)
-    first = np.column_stack((x, np.zeros_like(x), np.cos(x)*.1))
+    first = np.column_stack((x, np.zeros_like(x), np.cos(x) * 0.1))
     second = first.copy()
-    second[360:400, 2] *= .98
+    second[360:400, 2] *= 0.98
     simplify = SurfaceSimplifier()
     np.testing.assert_array_equal(simplify([first])[0], simplify3d(first))
     expected = simplify3d(second)
@@ -176,7 +229,7 @@ def test_surface_simplifier_reuses_unchanged_spans(monkeypatch):
         calls.append(1)
         return norm(*args, **kwargs)
 
-    monkeypatch.setattr(np.linalg, 'norm', count)
+    monkeypatch.setattr(np.linalg, "norm", count)
     reduced = simplify([second])[0]
     reused_calls = len(calls)
     np.testing.assert_array_equal(reduced, expected)
@@ -189,21 +242,25 @@ def test_surface_simplifier_reuses_unchanged_spans(monkeypatch):
 
 def test_simplify3d_keeps_tolerance_and_ends():
     x = np.linspace(0, 10, 400)
-    line = np.column_stack((x, np.zeros_like(x), np.where(x < 5, 0, -(x-5))))
-    reduced = simplify3d(line, .005)
+    line = np.column_stack((x, np.zeros_like(x), np.where(x < 5, 0, -(x - 5))))
+    reduced = simplify3d(line, 0.005)
     assert len(reduced) <= 4 and np.array_equal(reduced[0], line[0]) and np.array_equal(reduced[-1], line[-1])
     # Every original sample stays within the tolerance of the reduced polyline.
     z = np.interp(line[:, 0], reduced[:, 0], reduced[:, 2])
-    assert np.abs(z-line[:, 2]).max() <= .005+1e-9
+    assert np.abs(z - line[:, 2]).max() <= 0.005 + 1e-9
 
 
 def test_overlapping_selection_boundaries_merge_instead_of_failing():
     logged = []
-    region = selection_region([np.array([(0, 0), (10, 0), (10, 10), (0, 10)]),
-                               np.array([(5, 5), (15, 5), (15, 15), (5, 15)])], logged.append, "Op")
+    region = selection_region(
+        [np.array([(0, 0), (10, 0), (10, 10), (0, 10)]), np.array([(5, 5), (15, 5), (15, 15), (5, 15)])],
+        logged.append,
+        "Op",
+    )
     assert region.area == pytest.approx(175) and "merged" in logged[0]
-    nested = selection_region([np.array([(0, 0), (10, 0), (10, 10), (0, 10)]),
-                               np.array([(4, 4), (6, 4), (6, 6), (4, 6)])])
+    nested = selection_region(
+        [np.array([(0, 0), (10, 0), (10, 10), (0, 10)]), np.array([(4, 4), (6, 4), (6, 6), (4, 6)])]
+    )
     assert nested.area == pytest.approx(96)
 
 
@@ -219,7 +276,7 @@ def test_model_pocket_with_sloped_boundary_follows_the_floor_in_terraces(libset)
     assert_clear_of_model(job)
     # Deeper terraces begin further along the slope.
     reach = [min(float(np.asarray(p.points)[:, 0].min()) for p in layer.paths) for layer in job.layers]
-    assert reach == sorted(reach) and reach[-1] > reach[0]+5
+    assert reach == sorted(reach) and reach[-1] > reach[0] + 5
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert job.program is not None and any(line.cmd == "G1" for line in job.program.lines)
     assert_program_clear(job.program)
@@ -237,24 +294,31 @@ def test_model_pocket_can_vary_each_depth_to_follow_the_slope(libset):
     assert_clear_of_model(job)
     levels = [layer.z for layer in job.layers]
     lifted_levels = 0
-    for layer, above in zip(job.layers, [0.] + levels[:-1]):
+    for layer, above in zip(job.layers, [0.0] + levels[:-1]):
         lifted = [np.asarray(p.points) for p in layer.paths if np.asarray(p.points).shape[1] == 3]
         if not lifted:
             continue
         lifted_levels += 1
         z = np.concatenate([q[:, 2] for q in lifted])
-        assert z.min() >= layer.z - 1e-6 and z.max() <= above + 1e-6 and z.max() > layer.z + .1
+        assert z.min() >= layer.z - 1e-6 and z.max() <= above + 1e-6 and z.max() > layer.z + 0.1
     assert lifted_levels
     # A ring riding at the depth above all the way round (here the top of the stock) cuts nothing: left out.
-    assert not any(np.asarray(p.points).shape[1] == 3 and np.ptp(np.asarray(p.points)[:, 2]) < 1e-9
-                   and np.asarray(p.points)[0, 2] > layer.z + 1e-6 for layer in job.layers for p in layer.paths)
+    assert not any(
+        np.asarray(p.points).shape[1] == 3
+        and np.ptp(np.asarray(p.points)[:, 2]) < 1e-9
+        and np.asarray(p.points)[0, 2] > layer.z + 1e-6
+        for layer in job.layers
+        for p in layer.paths
+    )
     # Reaching up the slope at each depth also reaches further than the flat depth did.
     reach = {layer.z: min(float(np.asarray(p.points)[:, 0].min()) for p in layer.paths) for layer in job.layers}
     flat_reach = {layer.z: min(float(np.asarray(p.points)[:, 0].min()) for p in layer.paths) for layer in flat.layers}
     # (Its rings are laid from the wall of the depth above, so its outermost cutting ring may sit up to a
     # stepover inside the flat depth's; the ring beyond it rode at the depth above and was left out.)
-    step = 3*op.stepover/100
-    assert all(reach[z] <= x + step + 1e-6 for z, x in flat_reach.items()) and any(reach[z] < x - .5 for z, x in flat_reach.items())
+    step = 3 * op.stepover / 100
+    assert all(reach[z] <= x + step + 1e-6 for z, x in flat_reach.items()) and any(
+        reach[z] < x - 0.5 for z, x in flat_reach.items()
+    )
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert_program_clear(job.program)
     restored = CAMSetup.from_dict(job.cam_setup.to_dict()).groups[0].operations[0]
@@ -267,41 +331,42 @@ def test_model_pocket_varies_depth_for_raster_and_adaptive_stays_planar(libset, 
     generate(job, StageContext())
     assert_clear_of_model(job)
     lifted = any(np.asarray(p.points).shape[1] == 3 for layer in job.layers for p in layer.paths)
-    assert lifted == (strategy == 'raster_x')
+    assert lifted == (strategy == "raster_x")
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert_program_clear(job.program)
 
 
 def test_surface_following_heights_are_smooth_and_never_below_the_safe_grid():
     from gcodeproducer.core.cam.surface_paths import fill_dips, follow_heights
-    surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), .3, 10**7)
+
+    surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), 0.3, 10**7)
     rng = np.random.default_rng(1)
     points = rng.uniform(-1, 41, (20000, 2))
     safe, smooth = surface.heights(points, 1.5), surface.follow(points, 1.5)
     assert np.all(smooth >= safe - 1e-9) and np.all(np.isfinite(smooth)[np.isfinite(safe)])
-    line = np.column_stack((np.linspace(14, 26, 2000), np.full(2000, 15.)))   # down the sloped floor
-    stairs, ramp = surface.heights(line, 1.5), follow_heights(surface, line, 1.5, .2)
-    assert np.all(ramp >= stairs + .2 - 1e-9) and float((ramp - stairs - .2).max()) < 3*.3
+    line = np.column_stack((np.linspace(14, 26, 2000), np.full(2000, 15.0)))  # down the sloped floor
+    stairs, ramp = surface.heights(line, 1.5), follow_heights(surface, line, 1.5, 0.2)
+    assert np.all(ramp >= stairs + 0.2 - 1e-9) and float((ramp - stairs - 0.2).max()) < 3 * 0.3
     flat_runs = lambda z: int((np.abs(np.diff(z)) < 1e-12).sum())
-    assert flat_runs(ramp) < flat_runs(stairs)/10          # a slope, not a staircase
-    saw = np.array([0., 1, 0, 1, 0, 1, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0])
+    assert flat_runs(ramp) < flat_runs(stairs) / 10  # a slope, not a staircase
+    saw = np.array([0.0, 1, 0, 1, 0, 1, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0])
     filled = fill_dips(saw, 1)
     assert np.all(filled >= saw) and np.all(filled[:7] == 1) and np.all(filled[10:] == 0)
-    assert np.all(fill_dips(saw, 1, .25) == np.minimum(filled, saw+.25))   # a corner is not filled in
+    assert np.all(fill_dips(saw, 1, 0.25) == np.minimum(filled, saw + 0.25))  # a corner is not filled in
 
 
 def test_3d_contour_follows_the_same_smoothed_heights_as_the_model_pocket():
     """Contour samples its rasters with follow_heights, the rule a model-limited Pocket's lifted paths use."""
-    surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), .3, 10**7)
-    path, = surface_raster(box(14, 10, 26, 20), surface, 1.5, 1.5, -20, 0., strategy="raster_x", direction="meander")
+    surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), 0.3, 10**7)
+    (path,) = surface_raster(box(14, 10, 26, 20), surface, 1.5, 1.5, -20, 0.0, strategy="raster_x", direction="meander")
     rows = np.flatnonzero(np.abs(np.diff(path[:, 1])) > 1e-9)
-    lines = [line for line in np.split(path, rows+1) if len(line) > 1]
+    lines = [line for line in np.split(path, rows + 1) if len(line) > 1]
     assert len(lines) > 3
     for line in lines:
-        assert np.all(line[:, 2] >= surface.follow(line[:, :2], 1.5) - 1e-9)   # the interpolated heights
+        assert np.all(line[:, 2] >= surface.follow(line[:, :2], 1.5) - 1e-9)  # the interpolated heights
         assert np.all(line[:, 2] >= surface.heights(line[:, :2], 1.5) - 1e-9)
         turns = np.diff(np.sign(np.round(np.diff(line[:, 2]), 6)))
-        assert int((turns != 0).sum()) <= 2                # no sawing up and down
+        assert int((turns != 0).sum()) <= 2  # no sawing up and down
 
 
 def test_one_pocket_cuts_straight_down_or_stops_at_the_model(libset):
@@ -322,7 +387,7 @@ def test_one_pocket_cuts_straight_down_or_stops_at_the_model(libset):
     limited = job.cam_setup.groups[0].operations[0]
     assert limited.kind == "pocket" and limited.limit_by_model
     generate(job, StageContext())
-    assert_clear_of_model(job)                         # checked: the same pocket stops at the model
+    assert_clear_of_model(job)  # checked: the same pocket stops at the model
     assert min(layer.z for layer in job.layers) == -6
     restored = CAMSetup.from_dict(job.cam_setup.to_dict()).groups[0].operations[0]
     assert restored.kind == "pocket" and restored.limit_by_model
@@ -339,17 +404,19 @@ def test_model_pocket_clears_the_interior_not_just_one_wall_contour(libset):
         blocked = ModelShadow(job.mesh).at(layer.z)
         for path in layer.paths:
             p = np.asarray(path.points)
-            distances = np.array([blocked.distance(Point(q)) for q in p[::max(1, len(p)//25)]])
-            assert np.all(distances >= RADIUS-.02)
+            distances = np.array([blocked.distance(Point(q)) for q in p[:: max(1, len(p) // 25)]])
+            assert np.all(distances >= RADIUS - 0.02)
             interior.extend(distances)
-    assert max(interior) > 2*RADIUS   # multiple clearing tracks, not just a wall trace
+    assert max(interior) > 2 * RADIUS  # multiple clearing tracks, not just a wall trace
     assert any(path.closed for layer in job.layers for path in layer.paths)
     from shapely.geometry import LineString
     from shapely.ops import unary_union
+
     first = job.layers[0]
-    sweeps = unary_union([LineString(np.vstack((p.points, p.points[0])) if p.closed else p.points).buffer(RADIUS)
-                         for p in first.paths])
-    assert POCKET.buffer(-RADIUS-.05).difference(sweeps).area < .01
+    sweeps = unary_union(
+        [LineString(np.vstack((p.points, p.points[0])) if p.closed else p.points).buffer(RADIUS) for p in first.paths]
+    )
+    assert POCKET.buffer(-RADIUS - 0.05).difference(sweeps).area < 0.01
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert job.program is not None
     assert_program_clear(job.program)
@@ -359,28 +426,32 @@ def test_contour_clears_in_depth_limited_passes_then_follows_the_surface(libset)
     job, op = surface_job(libset, kind="contour")
     generate(job, StageContext())
     assert len(job.layers) == 10
-    assert np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
+    assert np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1 + 1e-9)
     assert_clear_of_model(job)
     paths = [np.asarray(p.points) for p in job.layers[-1].paths]
     assert all(p.shape[1] == 3 for p in paths)
     points = np.vstack(paths)
     # A planar slope simplifies to a few vertices: check along the segments.
-    dense = np.vstack([a+(b-a)*np.linspace(0, 1, 30)[:, None] for p in paths for a, b in zip(p, p[1:])])
-    inside = (dense[:, 0] > 10+RADIUS+.3) & (dense[:, 0] < 30-RADIUS-.3) & \
-             (dense[:, 1] > 8+RADIUS+.3) & (dense[:, 1] < 22-RADIUS-.3)
-    exact = floor_z(dense[inside, 0]-RADIUS)
+    dense = np.vstack([a + (b - a) * np.linspace(0, 1, 30)[:, None] for p in paths for a, b in zip(p, p[1:])])
+    inside = (
+        (dense[:, 0] > 10 + RADIUS + 0.3)
+        & (dense[:, 0] < 30 - RADIUS - 0.3)
+        & (dense[:, 1] > 8 + RADIUS + 0.3)
+        & (dense[:, 1] < 22 - RADIUS - 0.3)
+    )
+    exact = floor_z(dense[inside, 0] - RADIUS)
     assert inside.sum() > 100
-    assert np.all(dense[inside, 2] >= exact-.01)              # never below the true floor
-    assert np.all(dense[inside, 2] <= exact+.15)              # and close to it
+    assert np.all(dense[inside, 2] >= exact - 0.01)  # never below the true floor
+    assert np.all(dense[inside, 2] <= exact + 0.15)  # and close to it
     # The last pass follows the whole reachable floor, including its high end, and rides over the rim at
     # the top of the material where the cutter overlaps the walls, instead of stopping and lifting there.
-    assert points[:, 2].min() >= -10-1e-9 and points[:, 2].max() <= 1e-9
+    assert points[:, 2].min() >= -10 - 1e-9 and points[:, 2].max() <= 1e-9
     starts = [float(p[0, 1]) for p in paths]
-    assert len(paths) > 3 and np.all(np.diff(starts) > 0)    # one line per path, in order (climb: no Meander)
-    assert points[:, 1].min() > 8+RADIUS-.3 and points[:, 1].max() < 22-RADIUS+.3
+    assert len(paths) > 3 and np.all(np.diff(starts) > 0)  # one line per path, in order (climb: no Meander)
+    assert points[:, 1].min() > 8 + RADIUS - 0.3 and points[:, 1].max() < 22 - RADIUS + 0.3
     # Passes are stepover apart across the short side of the area.
     ys = np.unique(np.round(points[:, 1], 3))
-    assert np.diff(ys).max() <= 3*op.stepover/100+1e-6
+    assert np.diff(ys).max() <= 3 * op.stepover / 100 + 1e-6
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     cuts = [line for line in job.program.lines if line.cmd == "G1" and "Z" in line.raw and "X" in line.raw]
     assert len(cuts) > 10
@@ -388,7 +459,7 @@ def test_contour_clears_in_depth_limited_passes_then_follows_the_surface(libset)
 
 
 def test_merged_feed_moves_keep_measurement_material_and_checks(libset):
-    def emitted(merge, step=0.):
+    def emitted(merge, step=0.0):
         job, _ = surface_job(libset, kind="contour")
         job.preferences.update(cam_merge_moves=merge, cam_engagement_step=step)
         generate(job, StageContext())
@@ -396,6 +467,7 @@ def test_merged_feed_moves_keep_measurement_material_and_checks(libset):
         return job
 
     from gcodeproducer.core.gcode.simulation import simulate
+
     plain, merged = emitted(False), emitted(True)
     feeds = [sum(line.cmd == "G1" for line in job.program.lines) for job in (plain, merged)]
     assert feeds[1] < feeds[0]
@@ -406,10 +478,11 @@ def test_merged_feed_moves_keep_measurement_material_and_checks(libset):
     assert sim_plain.dist.sum() == pytest.approx(sim_merged.dist.sum(), rel=1e-6)
     # Peak engagement is preserved on merged lines.
     assert max(l.engagement for l in merged.program.lines if l.note) == pytest.approx(
-        max(l.engagement for l in plain.program.lines if l.note))
+        max(l.engagement for l in plain.program.lines if l.note)
+    )
     assert_program_clear(merged.program)
     # A longer engagement step samples (and so writes) fewer unmerged moves.
-    coarse = emitted(False, 4.)
+    coarse = emitted(False, 4.0)
     assert sum(line.cmd == "G1" for line in coarse.program.lines) < feeds[0]
 
 
@@ -435,11 +508,10 @@ def test_second_tool_skips_3d_moves_through_material_already_removed(libset):
     kept, kept_feeds, _ = emitted(False)
     skipped, skipped_feeds, logs = emitted(True)
     # The identical second pass only rubs air: almost every feed move disappears.
-    assert len(skipped_feeds) < .1*len(kept_feeds)
+    assert len(skipped_feeds) < 0.1 * len(kept_feeds)
     assert any("Remove air cutting: skipped" in line for line in logs)
     # The same material ends up removed and the output stays clear of the part.
-    np.testing.assert_allclose(kept.material_results[-1]["heights"], skipped.material_results[-1]["heights"],
-                               atol=1e-3)
+    np.testing.assert_allclose(kept.material_results[-1]["heights"], skipped.material_results[-1]["heights"], atol=1e-3)
     assert skipped.warnings == kept.warnings
     assert_program_clear(skipped.program)
     # Whatever the second pass still cuts actually meets material.
@@ -454,15 +526,16 @@ def test_second_tool_skips_3d_moves_through_material_already_removed(libset):
 
 def test_xyz_pieces_are_visited_nearest_first_without_reversing():
     from gcodeproducer.core.cam.planner.motion_planner import _nearest_order
+
     # Meander lines cut only at both ends: raster order would cross the middle every time.
     runs = []
     for i in range(6):
-        pieces = ((0., 2.), (98., 100.)) if i % 2 == 0 else ((100., 98.), (2., 0.))
-        runs += [np.array([[float(i), a, -1.], [float(i), b, -1.]]) for a, b in pieces]
-    order = _nearest_order(runs, (0., 0.))
+        pieces = ((0.0, 2.0), (98.0, 100.0)) if i % 2 == 0 else ((100.0, 98.0), (2.0, 0.0))
+        runs += [np.array([[float(i), a, -1.0], [float(i), b, -1.0]]) for a, b in pieces]
+    order = _nearest_order(runs, (0.0, 0.0))
     assert sorted(order) == list(range(len(runs)))
-    crossings = sum(abs(runs[a][-1, 1]-runs[b][0, 1]) > 50 for a, b in zip(order, order[1:]))
-    raster = sum(abs(runs[a][-1, 1]-runs[a+1][0, 1]) > 50 for a in range(len(runs)-1))
+    crossings = sum(abs(runs[a][-1, 1] - runs[b][0, 1]) > 50 for a, b in zip(order, order[1:]))
+    raster = sum(abs(runs[a][-1, 1] - runs[a + 1][0, 1]) > 50 for a in range(len(runs) - 1))
     assert crossings == 1 and raster > 5
 
 
@@ -472,15 +545,15 @@ def test_partially_cleared_xyz_path_is_split_at_long_air_gaps():
     from gcodeproducer.core.cam.planner.motion_planner import MotionPlanner
     from gcodeproducer.core.cam.stock import Stock
 
-    state = HeightStock(Stock(width=60, depth=10, height=10), .1)
-    state.heights[:, 100:450] = -10          # X10..X45 already cleared
-    planner = SimpleNamespace(radius=1., sample_spacing=0., air_skipped=0.)
-    path = np.array([[2., 5., -1.], [58., 5., -1.]])
+    state = HeightStock(Stock(width=60, depth=10, height=10), 0.1)
+    state.heights[:, 100:450] = -10  # X10..X45 already cleared
+    planner = SimpleNamespace(radius=1.0, sample_spacing=0.0, air_skipped=0.0)
+    path = np.array([[2.0, 5.0, -1.0], [58.0, 5.0, -1.0]])
     runs = MotionPlanner._material_runs(planner, state, path)
     assert len(runs) == 2
     # The cutter's edge (radius 1) still reaches material until its centre is 1 mm inside the gap.
-    assert runs[0][0][0] == 2 and runs[0][-1][0] == pytest.approx(11, abs=.6)
-    assert runs[1][0][0] == pytest.approx(44, abs=.6) and runs[1][-1][0] == 58
+    assert runs[0][0][0] == 2 and runs[0][-1][0] == pytest.approx(11, abs=0.6)
+    assert runs[1][0][0] == pytest.approx(44, abs=0.6) and runs[1][-1][0] == 58
     assert planner.air_skipped == pytest.approx(33, abs=1.2)
     # Short gaps (under two diameters) are fed through instead of retracting.
     state.heights[:, 100:450] = 0
@@ -490,34 +563,34 @@ def test_partially_cleared_xyz_path_is_split_at_long_air_gaps():
 
 def test_planner_resolution_preferences_reach_contour_geometry(libset):
     lines = []
-    for tolerance, resolution in ((.005, 0.), (.2, 0.), (.005, .5)):
+    for tolerance, resolution in ((0.005, 0.0), (0.2, 0.0), (0.005, 0.5)):
         job, _ = surface_job(libset, kind="contour")
         job.preferences.update(cam_surface_tolerance=tolerance, cam_surface_resolution=resolution)
         generate(job, StageContext())
         lines.append(sum(len(p.points) for layer in job.layers for p in layer.paths))
-        assert_clear_of_model(job, tolerance=max(.02, tolerance+.01))
+        assert_clear_of_model(job, tolerance=max(0.02, tolerance + 0.01))
     assert lines[1] < lines[0] and lines[2] != lines[0]
 
 
 def test_contour_raises_floor_over_retained_areas_and_leaves_stock():
-    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), .1, 2_000_000)
+    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 2_000_000)
     region = box(12, 10, 28, 20)
-    plain = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.))
-    stocked = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, .5))
-    assert stocked[:, 2].min() == pytest.approx(plain[:, 2].min()+.5, abs=.05)
+    plain = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.0))
+    stocked = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.5))
+    assert stocked[:, 2].min() == pytest.approx(plain[:, 2].min() + 0.5, abs=0.05)
     tab = box(18, 10, 22, 20)
     checked = 0
-    for path in surface_raster(region, surface, RADIUS, 1.2, -10, 0., None, [(tab, -3.)]):
+    for path in surface_raster(region, surface, RADIUS, 1.2, -10, 0.0, None, [(tab, -3.0)]):
         # Simplified flat runs keep only their ends: check along the segments.
-        dense = np.vstack([a+(b-a)*np.linspace(0, 1, 40)[:, None] for a, b in zip(path, path[1:])])
+        dense = np.vstack([a + (b - a) * np.linspace(0, 1, 40)[:, None] for a, b in zip(path, path[1:])])
         over = (dense[:, 0] > 18.2) & (dense[:, 0] < 21.8)
-        assert np.all(dense[over, 2] >= -3-.01)
+        assert np.all(dense[over, 2] >= -3 - 0.01)
         checked += int(over.sum())
     assert checked
-    assert surface_raster(Polygon(), surface, RADIUS, 1.2, -10, 0.) == []
+    assert surface_raster(Polygon(), surface, RADIUS, 1.2, -10, 0.0) == []
     # The lines cross the whole area even where the cutter rides at or above the ceiling (on material
     # an earlier depth already traced): a Contour band does not stop and lift there.
-    whole = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0., ceiling=-5))
+    whole = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.0, ceiling=-5))
     assert whole[:, 0].min() < 12.01 and whole[:, 0].max() > 27.99 and whole[:, 2].max() > -5
 
 
@@ -526,8 +599,16 @@ def test_rough_then_finish_sequence_shares_one_setup(libset):
     refs = list(op.geometry)
     group = job.cam_setup.groups[0]
     for kind in ("contour",):
-        group.operations.append(Operation(name=KIND_LABELS[kind], kind=kind, geometry=list(refs), stepdown=1,
-                                          start=Depth("selection", extreme="max"), end=Depth("selection", extreme="min")))
+        group.operations.append(
+            Operation(
+                name=KIND_LABELS[kind],
+                kind=kind,
+                geometry=list(refs),
+                stepdown=1,
+                start=Depth("selection", extreme="max"),
+                end=Depth("selection", extreme="min"),
+            )
+        )
     generate(job, StageContext())
     assert len({layer.cam_operation_key for layer in job.layers}) == 2
     assert_clear_of_model(job)
@@ -545,26 +626,27 @@ def test_planar_operations_still_reject_sloped_edges_clearly(libset, kind, side)
 
 @pytest.mark.parametrize("kind", [MODEL_POCKET, "contour"])
 def test_3d_depth_of_cut_clears_stock_above_start_and_obeys_tool_cap(libset, kind):
-    job, op = surface_job(libset, kind=kind, stepdown=.8)
-    job.tools[0].values["max_doc"] = .5
+    job, op = surface_job(libset, kind=kind, stepdown=0.8)
+    job.tools[0].values["max_doc"] = 0.5
     job.cam_setup.stock.top = 2
     op.end = Depth("absolute", -6)
     generate(job, StageContext())
-    levels = [2.] + [layer.z for layer in job.layers]
+    levels = [2.0] + [layer.z for layer in job.layers]
     assert levels[1] == pytest.approx(1.5)
     assert min(levels) == pytest.approx(-6)
-    assert np.all(-np.diff(levels) <= .5+1e-9)
+    assert np.all(-np.diff(levels) <= 0.5 + 1e-9)
     for i, layer in enumerate(job.layers):
         for path in layer.paths:
             points = np.asarray(path.points)
             if points.shape[1] == 3:
-                assert points[:, 2].min() >= 2-(i+1)*.5-1e-9
+                assert points[:, 2].min() >= 2 - (i + 1) * 0.5 - 1e-9
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert not any("uncleared entry depth" in warning for warning in job.warnings)
 
 
 def test_model_pocket_removes_air_already_cleared_by_an_earlier_operation(libset):
     import copy
+
     job, op = surface_job(libset)
     duplicate = copy.deepcopy(op)
     duplicate.name = "Already cleared"
@@ -592,55 +674,63 @@ def test_adaptive_following_the_surface_adds_flat_step_up_levels_on_the_slope(li
     import re
     from gcodeproducer.core.gcode.simulation import simulate
     from tools.audit_linear_air import audit
-    plain, _ = surface_job(libset, follow_surface=False, strategy='adaptive')
+
+    plain, _ = surface_job(libset, follow_surface=False, strategy="adaptive")
     generate(plain, StageContext())
     depths = sorted({round(float(layer.z), 3) for layer in plain.layers})
-    job, op = surface_job(libset, follow_surface=True, strategy='adaptive')
+    job, op = surface_job(libset, follow_surface=True, strategy="adaptive")
     generate(job, StageContext())
     assert_clear_of_model(job)
     assert job.layers and all(np.asarray(p.points).shape[1] == 2 for layer in job.layers for p in layer.paths)
     steps = [layer for layer in job.layers if round(float(layer.z), 3) not in depths]
-    assert steps                                          # levels between the depths
+    assert steps  # levels between the depths
     assert sorted({round(float(layer.z), 3) for layer in job.layers if layer not in steps}) == depths
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert_program_clear(job.program)
     sim = simulate(job.program)
     indices = {layer.index for layer in steps}
-    cut = sum(sim.dist_xy[i] for i, line in enumerate(job.program.lines)
-              if line.cmd == 'G1' and line.layer in indices and line.feature in ('hsm', 'cut', 'slot', 'high_engagement'))
-    heavy = sum(sim.dist_xy[i] for i, line in enumerate(job.program.lines)
-                if line.cmd == 'G1' and line.layer in indices and line.feature in ('slot', 'high_engagement'))
-    assert cut > 10. and heavy < .05*cut                  # they cut, and lightly
-    nc = tmp_path / 'step.nc'
-    nc.write_text(job.program.to_text(), encoding='utf8')
+    cut = sum(
+        sim.dist_xy[i]
+        for i, line in enumerate(job.program.lines)
+        if line.cmd == "G1" and line.layer in indices and line.feature in ("hsm", "cut", "slot", "high_engagement")
+    )
+    heavy = sum(
+        sim.dist_xy[i]
+        for i, line in enumerate(job.program.lines)
+        if line.cmd == "G1" and line.layer in indices and line.feature in ("slot", "high_engagement")
+    )
+    assert cut > 10.0 and heavy < 0.05 * cut  # they cut, and lightly
+    nc = tmp_path / "step.nc"
+    nc.write_text(job.program.to_text(), encoding="utf8")
     lo, hi = job.cam_setup.stock.bounds
     tool = job.tools[0].resolved()
-    hits, worst, deepest = audit(nc, (lo[0], lo[1], hi[0], hi[1]), float(hi[2]), float(tool['diameter']), .05)
-    assert not hits, (hits, worst)                        # no air-feed or rapid move meets stock
+    hits, worst, deepest = audit(nc, (lo[0], lo[1], hi[0], hi[1]), float(hi[2]), float(tool["diameter"]), 0.05)
+    assert not hits, (hits, worst)  # no air-feed or rapid move meets stock
     for layer in job.layers:
-        assert deepest.get(layer.index, 0.) <= layer.height + .02   # never deeper than up to the depth above
-    hands = re.findall(r'engagement; (climb|conventional)', job.program.to_text())
-    assert hands.count('climb') > 5*hands.count('conventional')
+        assert deepest.get(layer.index, 0.0) <= layer.height + 0.02  # never deeper than up to the depth above
+    hands = re.findall(r"engagement; (climb|conventional)", job.program.to_text())
+    assert hands.count("climb") > 5 * hands.count("conventional")
 
 
 def test_slope_passes_finish_one_patch_before_moving_to_the_next():
     from shapely.geometry import box
     from gcodeproducer.core.cam.operations.surface_pocket_generator import SurfacePocketGenerator
-    step = .4
+
+    step = 0.4
     pieces = []
-    for k in (1, 2, 3, 4):                      # each step's pass crosses both patches, as round a model
-        for x0 in (0., 30.):
-            y = k*step
-            pieces.append((k, np.array([[x0, y], [x0 + 5., y]]), False))
+    for k in (1, 2, 3, 4):  # each step's pass crosses both patches, as round a model
+        for x0 in (0.0, 30.0):
+            y = k * step
+            pieces.append((k, np.array([[x0, y], [x0 + 5.0, y]]), False))
     band = box(-1, 0, 6, 2).union(box(29, 0, 36, 2))
-    paths = SurfacePocketGenerator.chain_band(pieces, band, step, 3.)
-    assert len(paths) == 2                      # one path per patch: one lead-in, one lead-out each
+    paths = SurfacePocketGenerator.chain_band(pieces, band, step, 3.0)
+    assert len(paths) == 2  # one path per patch: one lead-in, one lead-out each
     for path in paths:
         xs = np.asarray(path.points)[:, 0]
-        assert xs.max() - xs.min() < 10        # never crosses to the other patch
+        assert xs.max() - xs.min() < 10  # never crosses to the other patch
         q = np.asarray(path.points)
-        forward = [(a[1] + b[1])/2 for a, b in zip(q, q[1:]) if b[0] - a[0] > 4.]   # the passes themselves
-        assert forward == sorted(forward) and len(forward) == 4                  # climbs it step by step
+        forward = [(a[1] + b[1]) / 2 for a, b in zip(q, q[1:]) if b[0] - a[0] > 4.0]  # the passes themselves
+        assert forward == sorted(forward) and len(forward) == 4  # climbs it step by step
 
 
 def test_3d_pocket_contours_that_follow_the_surface_keep_the_requested_hand(libset):
@@ -651,13 +741,14 @@ def test_3d_pocket_contours_that_follow_the_surface_keep_the_requested_hand(libs
     the winding it was planned with: half of them conventional.
     """
     import re
-    for direction, wanted, other in (('climb', 'climb', 'conventional'), ('conventional', 'conventional', 'climb')):
-        job, op = surface_job(libset, strategy='contour', follow_surface=True, cut_direction=direction)
+
+    for direction, wanted, other in (("climb", "climb", "conventional"), ("conventional", "conventional", "climb")):
+        job, op = surface_job(libset, strategy="contour", follow_surface=True, cut_direction=direction)
         generate(job, StageContext())
         assert any(np.asarray(p.points).shape[1] == 3 for layer in job.layers for p in layer.paths)
         CAMEmit().run(job, CAMEmit.defaults(), StageContext())
-        hands = re.findall(r'engagement; (climb|conventional)', job.program.to_text())
-        assert hands.count(wanted) > 3*max(1, hands.count(other))
+        hands = re.findall(r"engagement; (climb|conventional)", job.program.to_text())
+        assert hands.count(wanted) > 3 * max(1, hands.count(other))
         assert_program_clear(job.program)
 
 
@@ -671,18 +762,21 @@ def test_a_full_width_first_cut_goes_the_way_the_following_passes_do(libset):
     from gcodeproducer.core.cam.engagement import plan_engagement, _side_of
     from gcodeproducer.core.cam.operations.pocket_generator import pocket_paths
     from gcodeproducer.core.cam import Operation
+
     job, _ = surface_job(libset)
     lo, hi = job.cam_setup.stock.bounds
     blank = box(lo[0], lo[1], hi[0], hi[1])
-    for direction, clockwise in (('climb', True), ('conventional', False)):
-        op = Operation(kind='pocket', limit_by_model=True, strategy='contour', cut_direction=direction, stepover=40)
-        paths = pocket_paths(op, [], blank, 3., direction)
+    for direction, clockwise in (("climb", True), ("conventional", False)):
+        op = Operation(kind="pocket", limit_by_model=True, strategy="contour", cut_direction=direction, stepover=40)
+        paths = pocket_paths(op, [], blank, 3.0, direction)
         plan_engagement(paths, job, op, job.tools[0], None, blank)
         rings = [p for p in paths if p.closed and len(p.points) > 2]
-        assert len(rings) > 3 and all(c.hand == 'neutral' for c in rings[0].cut_conditions)   # the first is a slot
-        assert all(LinearRing(np.asarray(p.points)).is_ccw != clockwise for p in rings)       # all the same way
-    square = np.array([[0., 0.], [10, 0], [10, 10], [0, 10]])
-    assert _side_of(square, True, square*.5 + 2.5) > 0 > _side_of(square, True, square*2 - 5.)   # ccw: inside is left
+        assert len(rings) > 3 and all(c.hand == "neutral" for c in rings[0].cut_conditions)  # the first is a slot
+        assert all(LinearRing(np.asarray(p.points)).is_ccw != clockwise for p in rings)  # all the same way
+    square = np.array([[0.0, 0.0], [10, 0], [10, 10], [0, 10]])
+    assert (
+        _side_of(square, True, square * 0.5 + 2.5) > 0 > _side_of(square, True, square * 2 - 5.0)
+    )  # ccw: inside is left
 
 
 def test_3d_contour_keeps_the_cutters_edge_inside_the_selection_and_follows_the_material_boundary(libset):
@@ -694,30 +788,31 @@ def test_3d_contour_keeps_the_cutters_edge_inside_the_selection_and_follows_the_
     """
     from types import SimpleNamespace
     from gcodeproducer.core.cam.operations.contour_generator import ContourGenerator
+
     job, op = surface_job(libset, kind="contour")
     generate(job, StageContext())
     xy = np.vstack([np.asarray(p.points)[:, :2] for layer in job.layers for p in layer.paths])
-    assert xy[:, 0].min() >= 10+RADIUS-1e-6 and xy[:, 0].max() <= 30-RADIUS+1e-6      # the rim is x 10..30, y 8..22
-    assert xy[:, 1].min() >= 8+RADIUS-1e-6 and xy[:, 1].max() <= 22-RADIUS+1e-6
-    assert xy[:, 0].min() < 10+RADIUS+.01 and xy[:, 1].max() > 22-RADIUS-1.3            # and right up to it
+    assert xy[:, 0].min() >= 10 + RADIUS - 1e-6 and xy[:, 0].max() <= 30 - RADIUS + 1e-6  # the rim is x 10..30, y 8..22
+    assert xy[:, 1].min() >= 8 + RADIUS - 1e-6 and xy[:, 1].max() <= 22 - RADIUS + 1e-6
+    assert xy[:, 0].min() < 10 + RADIUS + 0.01 and xy[:, 1].max() > 22 - RADIUS - 1.3  # and right up to it
 
     lo, hi = job.cam_setup.stock.bounds
     blank = box(lo[0], lo[1], hi[0], hi[1])
     planning = SimpleNamespace(setup=job.cam_setup)
 
     def centre(region, limit):
-        run = SimpleNamespace(op=SimpleNamespace(name="c", material_limit=limit), radius=2.)
+        run = SimpleNamespace(op=SimpleNamespace(name="c", material_limit=limit), radius=2.0)
         return ContourGenerator.centre_region(run, region, planning)
 
-    for limit in (0., -1., 1.5):
-        assert centre(blank, limit).bounds == pytest.approx(blank.buffer(limit-2., join_style=2).bounds)
-    inner = box(lo[0]+5, lo[1]+5, lo[0]+15, lo[1]+15)                # nowhere near the blank's edge
-    for limit in (0., -1., 1.5):
-        assert centre(inner, limit).bounds == pytest.approx(inner.buffer(-2., join_style=2).bounds)
-    half = box(lo[0], lo[1]+5, lo[0]+15, lo[1]+15)                   # reaches the blank's edge on one side only
-    assert centre(half, 1.5).bounds == pytest.approx((lo[0]-1.5+2, lo[1]+7, lo[0]+13, lo[1]+13))
+    for limit in (0.0, -1.0, 1.5):
+        assert centre(blank, limit).bounds == pytest.approx(blank.buffer(limit - 2.0, join_style=2).bounds)
+    inner = box(lo[0] + 5, lo[1] + 5, lo[0] + 15, lo[1] + 15)  # nowhere near the blank's edge
+    for limit in (0.0, -1.0, 1.5):
+        assert centre(inner, limit).bounds == pytest.approx(inner.buffer(-2.0, join_style=2).bounds)
+    half = box(lo[0], lo[1] + 5, lo[0] + 15, lo[1] + 15)  # reaches the blank's edge on one side only
+    assert centre(half, 1.5).bounds == pytest.approx((lo[0] - 1.5 + 2, lo[1] + 7, lo[0] + 13, lo[1] + 13))
     with pytest.raises(ValueError, match="too small"):
-        centre(box(lo[0]+5, lo[1]+5, lo[0]+8, lo[1]+8), 0.)
+        centre(box(lo[0] + 5, lo[1] + 5, lo[0] + 8, lo[1] + 8), 0.0)
 
 
 @pytest.mark.parametrize("stay_down", [False, True])
@@ -725,11 +820,13 @@ def test_3d_contour_wall_parallel_generates_depth_limited_passes_clear_of_the_mo
     job, op = surface_job(libset, kind="contour", strategy="wall_parallel", stay_down_lines=stay_down)
     generate(job, StageContext())
     assert_clear_of_model(job)
-    assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
+    assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1 + 1e-9)
     for layer in job.layers:
         points = np.vstack([np.asarray(p.points) for p in layer.paths])
-        assert points[:, 0].min() >= 10+RADIUS-1e-6 and points[:, 0].max() <= 30-RADIUS+1e-6   # cutter edge in the rim
-        assert points[:, 1].min() >= 8+RADIUS-1e-6 and points[:, 1].max() <= 22-RADIUS+1e-6
+        assert (
+            points[:, 0].min() >= 10 + RADIUS - 1e-6 and points[:, 0].max() <= 30 - RADIUS + 1e-6
+        )  # cutter edge in the rim
+        assert points[:, 1].min() >= 8 + RADIUS - 1e-6 and points[:, 1].max() <= 22 - RADIUS + 1e-6
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert_program_clear(job.program)
     assert CAMSetup.from_dict(job.cam_setup.to_dict()).groups[0].operations[0].strategy == "wall_parallel"
@@ -737,6 +834,7 @@ def test_3d_contour_wall_parallel_generates_depth_limited_passes_clear_of_the_mo
 
 def test_3d_contour_offers_wall_parallel_contours_first_and_keeps_saved_strategies():
     from gcodeproducer.gui.editors.editors_constants import CUTTING_STRATEGIES
+
     assert CUTTING_STRATEGIES["contour"][0] == ("Wall-parallel contours", "wall_parallel")
     assert [value for _, value in CUTTING_STRATEGIES["contour"]] == ["wall_parallel", "raster_x", "raster_y", "spiral"]
     assert Operation(kind="contour", strategy="wall_parallel").strategy == "wall_parallel"
@@ -747,28 +845,38 @@ def test_3d_contour_spiral_generates_depth_limited_passes_clear_of_the_model(lib
     job, op = surface_job(libset, kind="contour", strategy="spiral", stay_down_lines=stay_down)
     generate(job, StageContext())
     assert_clear_of_model(job)
-    assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1+1e-9)
+    assert len(job.layers) == 10 and np.all(-np.diff([0] + [layer.z for layer in job.layers]) <= 1 + 1e-9)
     counts = [len(layer.paths) for layer in job.layers]
     for layer in job.layers:
         points = np.vstack([np.asarray(p.points) for p in layer.paths])
-        assert points[:, 0].min() >= 10+RADIUS-1e-6 and points[:, 0].max() <= 30-RADIUS+1e-6   # cutter edge in the rim
-        assert points[:, 1].min() >= 8+RADIUS-1e-6 and points[:, 1].max() <= 22-RADIUS+1e-6
-    assert (max(counts) <= 2) == stay_down          # staying down: the spiral in one path, then the edge pass
+        assert (
+            points[:, 0].min() >= 10 + RADIUS - 1e-6 and points[:, 0].max() <= 30 - RADIUS + 1e-6
+        )  # cutter edge in the rim
+        assert points[:, 1].min() >= 8 + RADIUS - 1e-6 and points[:, 1].max() <= 22 - RADIUS + 1e-6
+    assert (max(counts) <= 2) == stay_down  # staying down: the spiral in one path, then the edge pass
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert_program_clear(job.program)
-    assert Operation.__dataclass_fields__["strategy"] and CAMSetup.from_dict(
-        job.cam_setup.to_dict()).groups[0].operations[0].strategy == "spiral"
+    assert (
+        Operation.__dataclass_fields__["strategy"]
+        and CAMSetup.from_dict(job.cam_setup.to_dict()).groups[0].operations[0].strategy == "spiral"
+    )
 
 
 def test_step_in_passes_that_take_no_stock_are_not_made():
     from gcodeproducer.core.cam.operations.surface_pocket_generator import SurfacePocketGenerator
     from gcodeproducer.core.jobs.path import Path
-    material = box(0, 0, 20, 3)                                   # a strip of stock 3 mm wide
-    lap = Path("cut", np.array([(0., 10.), (20., 10.), (20., 12.), (0., 12.)]), closed=True, width=4.)   # through air
-    dot = Path("cut", np.array([(-1.9, -1.9), (-1.5, -1.5)]), width=4.)       # grazes a corner: a trace
-    cut = Path("cut", np.array([(0., 4.), (20., 4.)]), width=4.)              # takes 1 mm off the strip
-    again = Path("cut", np.array([(0., 4.), (20., 4.)]), width=4.)            # the same again: nothing left for it
-    deeper = Path("cut", np.array([(0., 3.), (20., 3.)]), width=4.)
-    kept = SurfacePocketGenerator.worth_cutting([lap, dot, cut, again, deeper], material, 2.)
+
+    material = box(0, 0, 20, 3)  # a strip of stock 3 mm wide
+    lap = Path(
+        "cut", np.array([(0.0, 10.0), (20.0, 10.0), (20.0, 12.0), (0.0, 12.0)]), closed=True, width=4.0
+    )  # through air
+    dot = Path("cut", np.array([(-1.9, -1.9), (-1.5, -1.5)]), width=4.0)  # grazes a corner: a trace
+    cut = Path("cut", np.array([(0.0, 4.0), (20.0, 4.0)]), width=4.0)  # takes 1 mm off the strip
+    again = Path("cut", np.array([(0.0, 4.0), (20.0, 4.0)]), width=4.0)  # the same again: nothing left for it
+    deeper = Path("cut", np.array([(0.0, 3.0), (20.0, 3.0)]), width=4.0)
+    kept = SurfacePocketGenerator.worth_cutting([lap, dot, cut, again, deeper], material, 2.0)
     assert kept == [cut, deeper]
-    assert SurfacePocketGenerator.worth_cutting([], material, 2.) == [] and SurfacePocketGenerator.worth_cutting(None, material, 2.) == []
+    assert (
+        SurfacePocketGenerator.worth_cutting([], material, 2.0) == []
+        and SurfacePocketGenerator.worth_cutting(None, material, 2.0) == []
+    )

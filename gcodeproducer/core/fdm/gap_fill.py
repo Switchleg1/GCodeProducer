@@ -1,4 +1,5 @@
 """Fill thin gaps between perimeters with extra variable-width perimeters."""
+
 from __future__ import annotations
 
 import shapely
@@ -14,7 +15,7 @@ from gcodeproducer.core.geometry.polygon_parts import polygons
 def infill_area(contours, wall_width):
     """Material inside the innermost wall bead (``contours`` are its centre lines)."""
     region = slice_region(contours)
-    return region.buffer(-wall_width * .5) if not region.is_empty else region
+    return region.buffer(-wall_width * 0.5) if not region.is_empty else region
 
 
 def gap_regions(area, max_gap, width, blocked=None):
@@ -26,7 +27,7 @@ def gap_regions(area, max_gap, width, blocked=None):
     if area.is_empty:
         return Polygon()
     minimum = GAP_FILL_MIN_AREA * width**2
-    radius = max_gap * .5
+    radius = max_gap * 0.5
     opened = area.buffer(-radius).buffer(radius, join_style="mitre", mitre_limit=GAP_FILL_MITRE_LIMIT)
     pieces = [p for p in polygons(area.difference(opened)) if p.area >= minimum]
     if not pieces:
@@ -55,8 +56,9 @@ def gap_beads(gaps, area, width, min_width, max_width, overlap):
     if not pieces:
         return []
     beads = []
-    for level in variable_wall_levels(shapely.union_all(pieces), width, GAP_FILL_MAX_LOOPS, min_width,
-                                      max_width, keep_loops=False)[0]:
+    for level in variable_wall_levels(
+        shapely.union_all(pieces), width, GAP_FILL_MAX_LOOPS, min_width, max_width, keep_loops=False
+    )[0]:
         beads.extend(level)
     return beads
 

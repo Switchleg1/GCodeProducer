@@ -1,4 +1,5 @@
 """Command-line interface for GCodeProducer."""
+
 from __future__ import annotations
 
 
@@ -76,21 +77,25 @@ def cmd_processes(args):
 
 def _preferences(args, root):
     import gcodeproducer.core.settings.preferences as app_settings
+
     prefs = app_settings.load(root)
     for item in getattr(args, "pref", []) or []:
         if "=" not in item:
             raise SystemExit(f"--pref expects KEY=VALUE, got '{item}'")
         key, value = item.split("=", 1)
-        known = [p.name for p in app_settings.SCHEMA]      # GUI pop-up switches are not CLI settings
+        known = [p.name for p in app_settings.SCHEMA]  # GUI pop-up switches are not CLI settings
         if key not in known:
             raise SystemExit(f"Unknown setting '{key}'. Known: {', '.join(known)}")
-        prefs[key] = value.lower() in ("1", "true", "yes", "on") if isinstance(app_settings.DEFAULTS[key], bool) else value
+        prefs[key] = (
+            value.lower() in ("1", "true", "yes", "on") if isinstance(app_settings.DEFAULTS[key], bool) else value
+        )
     return app_settings.validated(prefs)
 
 
 def cmd_settings(args):
     import gcodeproducer.core.settings.preferences as app_settings
     from gcodeproducer.core.libraries.schemas import default_root
+
     prefs = app_settings.load(default_root())
     for p in app_settings.SCHEMA:
         print(f"{p.name} = {prefs[p.name]!r}  ({p.label}; default {p.default!r})")
@@ -116,9 +121,11 @@ def cmd_slice(args):
         tools = [_pick(ls["tool"], args.tool, "tool")]
 
     from gcodeproducer.core.jobs.placement import Placement
+
     mesh = load_mesh(args.input)
-    placement = Placement(x=args.x, y=args.y, z=args.z, scale=args.scale,
-                          z_anchor="top" if workflow == wf.CAM else "bottom")
+    placement = Placement(
+        x=args.x, y=args.y, z=args.z, scale=args.scale, z_anchor="top" if workflow == wf.CAM else "bottom"
+    )
     for axis in ("x", "y", "z"):
         deg = getattr(args, f"rotate_{axis}")
         if deg:
@@ -129,18 +136,32 @@ def cmd_slice(args):
     if args.support_blocks:
         import json
         from gcodeproducer.core.fdm.support_block import SupportBlock
+
         with open(args.support_blocks, encoding="utf-8") as fh:
             data = json.load(fh)
         blocks = [SupportBlock.from_dict(b) for b in (data.get("blocks", []) if isinstance(data, dict) else data)]
     from gcodeproducer.core.fdm.model_support import ModelSupport
-    model_support = ModelSupport(mode=args.support, overhang_angle=args.overhang_angle,
-                                 extend=args.support_extend, fill_holes=args.fill_holes)
-    job = build_job(workflow, machine, material=material, nozzle=nozzle, tools=tools,
-                    mesh=mesh, model_path=args.input, placement=placement, support_blocks=blocks,
-                    support=model_support,
-                    settings={**({"layer_height": args.layer_height} if args.layer_height else {}),
-                              **({"machining_material": args.cam_material} if args.cam_material else {})},
-                    preferences=_preferences(args, ls.root))
+
+    model_support = ModelSupport(
+        mode=args.support, overhang_angle=args.overhang_angle, extend=args.support_extend, fill_holes=args.fill_holes
+    )
+    job = build_job(
+        workflow,
+        machine,
+        material=material,
+        nozzle=nozzle,
+        tools=tools,
+        mesh=mesh,
+        model_path=args.input,
+        placement=placement,
+        support_blocks=blocks,
+        support=model_support,
+        settings={
+            **({"layer_height": args.layer_height} if args.layer_height else {}),
+            **({"machining_material": args.cam_material} if args.cam_material else {}),
+        },
+        preferences=_preferences(args, ls.root),
+    )
 
     if args.config:
         pipeline = SlicePipeline.load(args.config)
@@ -151,8 +172,10 @@ def cmd_slice(args):
                 preset = p
                 break
         if preset is None:
-            raise SystemExit(f"process '{args.process}' not found for {workflow}. "
-                             f"Have: {', '.join(p.name for p in ls.processes.all(workflow))}")
+            raise SystemExit(
+                f"process '{args.process}' not found for {workflow}. "
+                f"Have: {', '.join(p.name for p in ls.processes.all(workflow))}"
+            )
         pipeline = preset.slice_pipeline()
     else:
         pipeline = SlicePipeline.default(workflow)
@@ -160,12 +183,13 @@ def cmd_slice(args):
         step = parse_stage_spec(spec)
         target = pipeline.step(step.stage)
         if target is None:
-            raise SystemExit(f"stage '{step.stage}' is not in this process "
-                             f"(have: {', '.join(s.stage for s in pipeline.steps)})")
+            raise SystemExit(
+                f"stage '{step.stage}' is not in this process (have: {', '.join(s.stage for s in pipeline.steps)})"
+            )
         merged = {**target.params, **step.params}
-        plugins.stages.get(step.stage).resolve(merged, strict=True)   # report typos
+        plugins.stages.get(step.stage).resolve(merged, strict=True)  # report typos
         target.params = merged
-        target.enabled = True            # overriding a stage switches it on (e.g. supports)
+        target.enabled = True  # overriding a stage switches it on (e.g. supports)
 
     log = (lambda m: print(m, file=sys.stderr)) if not args.quiet else None
     result = slice_job(job, pipeline, log=log)
@@ -200,54 +224,87 @@ def build_parser():
     s.set_defaults(func=cmd_describe)
 
     s = sub.add_parser("libraries", help="list profiles in every library")
-    s.add_argument("--library"); s.add_argument("--no-seed", action="store_true")
+    s.add_argument("--library")
+    s.add_argument("--no-seed", action="store_true")
     s.set_defaults(func=cmd_libraries)
 
     s = sub.add_parser("slice", help="slice a model into G-code")
     s.add_argument("input")
     s.add_argument("-w", "--workflow", default="fdm")
     s.add_argument("-o", "--output")
-    s.add_argument("--machine"); s.add_argument("--material")
-    s.add_argument("--nozzle"); s.add_argument("--tool")
+    s.add_argument("--machine")
+    s.add_argument("--material")
+    s.add_argument("--nozzle")
+    s.add_argument("--tool")
     from gcodeproducer.core.cam.cam_constants import MATERIALS
-    s.add_argument("--cam-material",choices=[m[0] for m in MATERIALS],
-                   help="machining category for automatic CAM tool SFM/chip-load calculation")
-    s.add_argument("--pref", action="append", default=[], metavar="KEY=VALUE",
-                   help="override a global setting (see 'settings' command) for this run only")
+
+    s.add_argument(
+        "--cam-material",
+        choices=[m[0] for m in MATERIALS],
+        help="machining category for automatic CAM tool SFM/chip-load calculation",
+    )
+    s.add_argument(
+        "--pref",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="override a global setting (see 'settings' command) for this run only",
+    )
     s.add_argument("--layer-height", type=float)
     g = s.add_argument_group("placement")
     g.add_argument("--x", type=float, help="model centre X on the bed (default: bed centre)")
     g.add_argument("--y", type=float, help="model centre Y on the bed (default: bed centre)")
-    g.add_argument("--z", type=float, default=0.0, help="FDM: bottom above bed; CAM: model top Z (default 0, body below surface)")
+    g.add_argument(
+        "--z", type=float, default=0.0, help="FDM: bottom above bed; CAM: model top Z (default 0, body below surface)"
+    )
     g.add_argument("--rotate-x", type=float, default=0.0, metavar="DEG")
     g.add_argument("--rotate-y", type=float, default=0.0, metavar="DEG")
     g.add_argument("--rotate-z", type=float, default=0.0, metavar="DEG")
     g.add_argument("--scale", type=float, default=100.0, metavar="PCT")
     g.add_argument("--lay-flat", action="store_true", help="rest the largest flat face on the bed")
     g = s.add_argument_group("support (per model)")
-    g.add_argument("--support", choices=["none", "buildplate", "everywhere", "blocks"], default="none",
-                   help="where support goes (default: none)")
-    g.add_argument("--overhang-angle", type=float, default=50.0, metavar="DEG",
-                   help="overhangs steeper than this (from vertical) get support")
-    g.add_argument("--support-extend", type=float, default=1.0, metavar="MM",
-                   help="how far support reaches past the model's edges")
-    g.add_argument("--fill-holes", type=float, default=0.0, metavar="MM2",
-                   help="support right across holes up to this area (0 = off)")
-    g.add_argument("--support-blocks", metavar="JSON",
-                   help="manual support blocks (list of {x0,y0,z0,x1,y1,z1}, bed coordinates); "
-                        "use with --support blocks")
-    s.add_argument("-m", "--stage-param", action="append",
-                   help="stage_id:key=value,... override")
+    g.add_argument(
+        "--support",
+        choices=["none", "buildplate", "everywhere", "blocks"],
+        default="none",
+        help="where support goes (default: none)",
+    )
+    g.add_argument(
+        "--overhang-angle",
+        type=float,
+        default=50.0,
+        metavar="DEG",
+        help="overhangs steeper than this (from vertical) get support",
+    )
+    g.add_argument(
+        "--support-extend", type=float, default=1.0, metavar="MM", help="how far support reaches past the model's edges"
+    )
+    g.add_argument(
+        "--fill-holes",
+        type=float,
+        default=0.0,
+        metavar="MM2",
+        help="support right across holes up to this area (0 = off)",
+    )
+    g.add_argument(
+        "--support-blocks",
+        metavar="JSON",
+        help="manual support blocks (list of {x0,y0,z0,x1,y1,z1}, bed coordinates); use with --support blocks",
+    )
+    s.add_argument("-m", "--stage-param", action="append", help="stage_id:key=value,... override")
     s.add_argument("--process", help="named process preset (workflow options)")
     s.add_argument("--config", help="pipeline JSON (overrides --process)")
-    s.add_argument("--library"); s.add_argument("--no-seed", action="store_true")
+    s.add_argument("--library")
+    s.add_argument("--no-seed", action="store_true")
     s.add_argument("-q", "--quiet", action="store_true")
     s.set_defaults(func=cmd_slice)
 
     sub.add_parser("settings", help="show global settings and their defaults").set_defaults(func=cmd_settings)
     s = sub.add_parser("processes", help="list saved process presets (workflow options)")
-    s.add_argument("-w", "--workflow"); s.add_argument("-v", "--verbose", action="store_true")
-    s.add_argument("--library"); s.add_argument("--no-seed", action="store_true")
+    s.add_argument("-w", "--workflow")
+    s.add_argument("-v", "--verbose", action="store_true")
+    s.add_argument("--library")
+    s.add_argument("--no-seed", action="store_true")
     s.set_defaults(func=cmd_processes)
     return p
 

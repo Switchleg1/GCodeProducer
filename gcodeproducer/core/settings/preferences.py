@@ -4,6 +4,7 @@ Stored as JSON next to the profile libraries. Unlike machine/tool profiles these
 apply to every job, and unlike QSettings window state they influence generated
 output, so they travel inside ``Job.preferences``.
 """
+
 from __future__ import annotations
 
 from gcodeproducer.core.settings.settings_constants import SCHEMA, MESSAGES, DEFAULTS, COLOR_PATTERN
@@ -29,10 +30,14 @@ def load(root: Path | None = None) -> dict:
             stored = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(stored, dict):
                 data.update({k: v for k, v in stored.items() if k in DEFAULTS})
-                if stored.get("warning_dialog") is False:      # pre-'messages' preference
-                    data["messages"] = {**DEFAULTS["messages"], **dict(data.get("messages") or {}), "cam_warnings": False}
+                if stored.get("warning_dialog") is False:  # pre-'messages' preference
+                    data["messages"] = {
+                        **DEFAULTS["messages"],
+                        **dict(data.get("messages") or {}),
+                        "cam_warnings": False,
+                    }
     except (OSError, ValueError):
-        pass          # corrupt preferences must not prevent start-up; defaults apply
+        pass  # corrupt preferences must not prevent start-up; defaults apply
     return validated(data)
 
 
@@ -45,8 +50,10 @@ def save(data: dict, root: Path | None = None) -> None:
 def validated(data: dict) -> dict:
     out = dict(DEFAULTS)
     stored = data.get("messages")
-    out["messages"] = {key: coerce_bool(stored[key])
-                       if isinstance(stored, dict) and stored.get(key) is not None else True for key in MESSAGES}
+    out["messages"] = {
+        key: coerce_bool(stored[key]) if isinstance(stored, dict) and stored.get(key) is not None else True
+        for key in MESSAGES
+    }
     for p in SCHEMA:
         v = data.get(p.name, p.default)
         if p.type == "bool":
@@ -56,7 +63,7 @@ def validated(data: dict) -> dict:
                 v = float(v)
             except (TypeError, ValueError):
                 v = p.default
-            if v != v:          # NaN
+            if v != v:  # NaN
                 v = p.default
             if p.min is not None:
                 v = max(p.min, v)

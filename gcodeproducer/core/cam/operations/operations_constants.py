@@ -9,16 +9,20 @@ GENERATORS = {
 # Pocket with "Limit by the model surface" on.
 SURFACE_POCKET = ("surface_pocket_generator", "SurfacePocketGenerator")
 # Adaptive model-limited Pocket following the surface: passes stepping up the slope between depths.
-SLOPE_STEP_MIN = .1  # mm; least step between them
+SLOPE_STEP_MIN = 0.1  # mm; least step between them
 SLOPE_PASSES = 200  # most of them at one depth
-SLOPE_JOIN_STEPS = 3.  # a slope pass joins the one before when it starts within this many steps of its end
-SLOPE_AIR = .01  # mm; a slope pass riding this close to the depth above is in air the pass above cleared
-SLOPE_SLANT = 3.  # steps along the next slope pass it is joined at when there is no room to turn round onto its start
-ADAPTIVE_STEP_UPS = 3  # adaptive step-up levels between two depths when following the surface (stairs a quarter of the step)
-STEP_UP_TALL_MARGIN = .05  # mm kept from stock that stands above the depth above a step-up level
-DEEP_CUT_MM2 = 1.  # warn when a depth sweeps more than this of stock still standing at the depth above
-STEP_UP_SHORTEST = .2  # mm; shorter stretches of a step-in pass are not cut
+SLOPE_JOIN_STEPS = 3.0  # a slope pass joins the one before when it starts within this many steps of its end
+SLOPE_AIR = 0.01  # mm; a slope pass riding this close to the depth above is in air the pass above cleared
+SLOPE_SLANT = 3.0  # steps along the next slope pass it is joined at when there is no room to turn round onto its start
+ADAPTIVE_STEP_UPS = (
+    3  # adaptive step-up levels between two depths when following the surface (stairs a quarter of the step)
+)
+STEP_UP_TALL_MARGIN = 0.05  # mm kept from stock that stands above the depth above a step-up level
+DEEP_CUT_MM2 = 1.0  # warn when a depth sweeps more than this of stock still standing at the depth above
+STEP_UP_SHORTEST = 0.2  # mm; shorter stretches of a step-in pass are not cut
 SLOPE_SAME = 1e-4  # mm; a stretch of a step-in pass this close to the pass before is the same stretch
-STEP_UP_CLEAR = .02  # mm; the step-in passes start this clear of the stock
+STEP_UP_CLEAR = 0.02  # mm; the step-in passes start this clear of the stock
 RASTER_LINK_STEPS = 2.5  # Meander raster lines join the next without lifting when it starts within this many stepovers
-STEP_UP_LEAST_MM2 = 1.  # a step-in or wall pass taking no more stock than this is not made (a lap through air, a dot at a corner)
+STEP_UP_LEAST_MM2 = (
+    1.0  # a step-in or wall pass taking no more stock than this is not made (a lap through air, a dot at a corner)
+)

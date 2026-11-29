@@ -1,4 +1,5 @@
 """Global settings, air-cut removal from prior material, overcut into void, conflict/collision colouring."""
+
 import json
 
 import numpy as np
@@ -20,7 +21,6 @@ from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from gcodeproducer.stages.cam.cam_emit import mark_collisions
 from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
-from tests.test_gui import win, app  # noqa: F401  (GUI fixtures)
 
 
 class Log:
@@ -45,18 +45,18 @@ def test_settings_roundtrip_and_validation(tmp_path):
     stored = json.loads((tmp_path / "settings.json").read_text())
     assert "junk" not in stored
     loaded = app_settings.load(tmp_path)
-    assert loaded["stock_resolution"] == pytest.approx(0.02)       # clamped to schema minimum
+    assert loaded["stock_resolution"] == pytest.approx(0.02)  # clamped to schema minimum
     assert loaded["skip_air_cuts"] is False
     assert loaded["stock_max_cells"] == app_settings.DEFAULTS["stock_max_cells"]
     (tmp_path / "settings.json").write_text("{not json")
-    assert app_settings.load(tmp_path) == app_settings.DEFAULTS   # corrupt file never blocks start-up
+    assert app_settings.load(tmp_path) == app_settings.DEFAULTS  # corrupt file never blocks start-up
 
 
 def test_height_stock_reports_coarsening_by_cell_limit():
-    state = HeightStock(Stock(width=100, depth=100, height=5), .1, max_cells=10_000)
+    state = HeightStock(Stock(width=100, depth=100, height=5), 0.1, max_cells=10_000)
     assert state.coarsened and state.resolution >= 1.0 - 1e-9
-    fine = HeightStock(Stock(width=10, depth=10, height=5), .1, max_cells=100_000)
-    assert not fine.coarsened and fine.resolution == pytest.approx(.1)
+    fine = HeightStock(Stock(width=10, depth=10, height=5), 0.1, max_cells=100_000)
+    assert not fine.coarsened and fine.resolution == pytest.approx(0.1)
 
 
 # ---------------------------------------------------------------- air cutting
@@ -64,34 +64,40 @@ def test_top_within_finds_first_depth_with_material():
     history = PlanarStock(Stock(width=20, depth=20, height=10))
     probe = Point(10, 10).buffer(3)
     assert history.top_within(probe, 0, -10) == 0
-    history.remove([Path("cut", np.array([[5., 10.], [15., 10.]]), width=6)], -4, 3)
+    history.remove([Path("cut", np.array([[5.0, 10.0], [15.0, 10.0]]), width=6)], -4, 3)
     assert history.top_within(probe, 0, -10) == pytest.approx(-4)
-    assert history.top_within(probe, 0, -3) is None            # entirely removed in that range
-    assert history.top_within(Point(2, 2).buffer(.5), 0, -10) == 0   # untouched area
+    assert history.top_within(probe, 0, -3) is None  # entirely removed in that range
+    assert history.top_within(Point(2, 2).buffer(0.5), 0, -10) == 0  # untouched area
 
 
 def test_second_operation_starts_below_cleared_material(libset):
     mesh = stepped_part()
     job, first = job_for(mesh, [floor_ref(mesh)], libset)
     first.end = Depth("top", -2)
-    second = Operation(kind="pocket", name="deeper", geometry=[floor_ref(mesh)],
-                       start=Depth("stock_top"), end=Depth("top", -4), stepdown=1)
+    second = Operation(
+        kind="pocket",
+        name="deeper",
+        geometry=[floor_ref(mesh)],
+        start=Depth("stock_top"),
+        end=Depth("top", -4),
+        stepdown=1,
+    )
     job.cam_setup.groups[0].operations.append(second)
     ctx, log = ctx_with_log()
     generate(job, ctx)
     later = [l for l in job.layers if l.cam_operation == "deeper"]
-    assert later and max(l.z for l in later) <= -3 + 1e-9        # no passes in the already-cleared Z0..-2
+    assert later and max(l.z for l in later) <= -3 + 1e-9  # no passes in the already-cleared Z0..-2
     assert any("start lowered" in line for line in log.lines)
     job.preferences = {"skip_air_cuts": False}
     generate(job, StageContext())
     later = [l for l in job.layers if l.cam_operation == "deeper"]
-    assert max(l.z for l in later) > -2                          # user explicitly keeps air passes
+    assert max(l.z for l in later) > -2  # user explicitly keeps air passes
 
 
 def test_flat_floor_selection_starts_at_material_surface(libset):
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
-    op.start = Depth("selection", extreme="max")                 # GUI default for new pockets
+    op.start = Depth("selection", extreme="max")  # GUI default for new pockets
     ctx, log = ctx_with_log()
     generate(job, ctx)
     assert any("material surface" in line for line in log.lines)
@@ -100,7 +106,7 @@ def test_flat_floor_selection_starts_at_material_surface(libset):
 
 def test_two_rims_start_at_highest_selected_edge(libset):
     mesh = stepped_part()
-    refs = [Reference("edge", [2*48, 2*48+1]), Reference("edge", [4*48, 4*48+1])]   # Z-4 and Z0 rims
+    refs = [Reference("edge", [2 * 48, 2 * 48 + 1]), Reference("edge", [4 * 48, 4 * 48 + 1])]  # Z-4 and Z0 rims
     job, op = job_for(mesh, refs, libset)
     op.start = Depth("selection", extreme="max")
     generate(job, StageContext())
@@ -110,12 +116,14 @@ def test_two_rims_start_at_highest_selected_edge(libset):
 # ---------------------------------------------------------------- overcut
 def test_overcut_grows_into_void_but_not_into_part():
     region = box(0, 0, 10, 10)
-    part = box(10, 0, 20, 10)               # part body touching the pocket's east wall
+    part = box(10, 0, 20, 10)  # part body touching the pocket's east wall
     grown = overcut_region(region, 2, part)
-    assert grown.area == pytest.approx(region.area + 3*20 + 2*2*2*np.pi/4, rel=.05)  # west/north/south + rounded corners
+    assert grown.area == pytest.approx(
+        region.area + 3 * 20 + 2 * 2 * 2 * np.pi / 4, rel=0.05
+    )  # west/north/south + rounded corners
     assert grown.intersection(part).area < 1e-9
-    assert grown.covers(Point(-1.5, 5))     # void side
-    assert not grown.covers(Point(11, 5))   # part side
+    assert grown.covers(Point(-1.5, 5))  # void side
+    assert not grown.covers(Point(11, 5))  # part side
     limited = overcut_region(region, 2, part, limit=box(-1, -1, 11, 11))
     assert not limited.covers(Point(-1.5, 5))
     assert overcut_region(region, 0, part).equals(region)
@@ -123,11 +131,11 @@ def test_overcut_grows_into_void_but_not_into_part():
 
 def test_part_section_samples_each_depth_and_adds_clearance():
     mesh = stepped_part()
-    boss = part_section(mesh, [-4], 0)      # just above the floor: the boss only
+    boss = part_section(mesh, [-4], 0)  # just above the floor: the boss only
     assert boss.covers(Point(0, 7)) and not boss.covers(Point(0, 15))
     deep = part_section(mesh, [-4, -8], 0)  # union with the full plate section
     assert deep.covers(Point(0, 15))
-    assert part_section(mesh, [-4], 1).covers(Point(0, 10.5))   # clearance ring around the boss
+    assert part_section(mesh, [-4], 1).covers(Point(0, 10.5))  # clearance ring around the boss
 
 
 @pytest.mark.parametrize("limited", [False, True])
@@ -147,8 +155,8 @@ def test_clearing_overcut_only_outward_of_flange(libset, limited):
     generate(job, ctx)
     grown = max(np.linalg.norm(p.points, axis=1).max() for p in job.layers[-1].paths)
     inner_grown = min(np.linalg.norm(p.points, axis=1).min() for p in job.layers[-1].paths)
-    assert grown > plain + 2.5                                   # tool centre moves out past the flange rim
-    assert inner_grown == pytest.approx(inner_plain, abs=.03)    # boss (part) side untouched (seam points sit on chords)
+    assert grown > plain + 2.5  # tool centre moves out past the flange rim
+    assert inner_grown == pytest.approx(inner_plain, abs=0.03)  # boss (part) side untouched (seam points sit on chords)
     assert any("overcut" in line for line in log.lines)
     op.overcut = -1
     with pytest.raises(ValueError, match="overcut"):
@@ -158,10 +166,13 @@ def test_clearing_overcut_only_outward_of_flange(libset, limited):
 # ---------------------------------------------------------------- highlighting
 def test_conflict_segments_become_conflict_feature():
     tool = Profile("tool", "t", values={"feed": 500})
-    path = Path("cut", np.array([[0., 0.], [1., 0.], [2., 0.]]),
-                cut_conditions=[CutCondition(.5, "cut", "climb"), CutCondition(.5, "cut", "conventional", conflict=True)])
+    path = Path(
+        "cut",
+        np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]),
+        cut_conditions=[CutCondition(0.5, "cut", "climb"), CutCondition(0.5, "cut", "conventional", conflict=True)],
+    )
     job = Job("cam", Profile("machine", "m", workflow="cam"), tools=[tool], layers=[Layer(0, -1, 1, paths=[path])])
-    job.preferences = {"cam_feed_smoothing": 0}   # keep one line per segment
+    job.preferences = {"cam_feed_smoothing": 0}  # keep one line per segment
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     features = [ln.feature for ln in job.program.lines if ln.cmd == "G1" and "X" in ln.params]
     assert features == ["cut", "conflict"]
@@ -173,11 +184,20 @@ def test_conflict_segments_become_conflict_feature():
 
 def test_mark_collisions_maps_line_findings_only():
     from gcodeproducer.core.gcode.builder import GCodeBuilder
+
     b = GCodeBuilder()
-    b.set_feature("rapid"); b.command("G0 X1"); b.command("G0 X2")
+    b.set_feature("rapid")
+    b.command("G0 X1")
+    b.command("G0 X2")
     prog = b.program()
-    n = mark_collisions(prog, ["Line 2: rapid motion contacts CURRENT remaining material.",
-                               "Safe Z is at or below the material surface", "Line 99: nothing"])
+    n = mark_collisions(
+        prog,
+        [
+            "Line 2: rapid motion contacts CURRENT remaining material.",
+            "Safe Z is at or below the material surface",
+            "Line 99: nothing",
+        ],
+    )
     assert n == 1 and prog.lines[1].feature == "collision" and prog.lines[0].feature == "rapid"
 
 
@@ -186,7 +206,7 @@ def test_emitter_recolours_flagged_rapid_as_collision(libset):
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
     generate(job, StageContext())
     machine = job.machine
-    machine.values["safe_z"] = 1.0        # above the model but low enough that nothing else breaks
+    machine.values["safe_z"] = 1.0  # above the model but low enough that nothing else breaks
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     collisions = [ln for ln in job.program.lines if ln.feature == "collision"]
     flagged_lines = [w for w in job.warnings if w.startswith("Line ")]
@@ -204,10 +224,16 @@ def test_flute_length_is_checked_against_the_current_material_surface(libset):
     with pytest.raises(ValueError, match="flute length is 2.5 mm"):
         generate(job, StageContext())
     tool.values["length"] = 3
-    second = Operation(kind="pocket", name="finish", geometry=[floor_ref(mesh)],
-                       start=Depth("stock_top"), end=Depth("top", -4), stepdown=1)
+    second = Operation(
+        kind="pocket",
+        name="finish",
+        geometry=[floor_ref(mesh)],
+        start=Depth("stock_top"),
+        end=Depth("top", -4),
+        stepdown=1,
+    )
     job.cam_setup.groups[0].operations.append(second)
-    generate(job, StageContext())                        # the second: only 1 mm below Z-3
+    generate(job, StageContext())  # the second: only 1 mm below Z-3
     assert job.layers
 
 
@@ -219,7 +245,7 @@ def test_stickout_is_checked_against_the_depth_below_the_top_of_the_stock(libset
     tool.values.update(length=20, stickout=2.5)
     with pytest.raises(ValueError, match="sticks out of the chuck only 2.5 mm"):
         generate(job, StageContext())
-    tool.values["stickout"] = 0                           # not set: not checked
+    tool.values["stickout"] = 0  # not set: not checked
     generate(job, StageContext())
     tool.values["stickout"] = 3.5
     generate(job, StageContext())
@@ -228,6 +254,7 @@ def test_stickout_is_checked_against_the_depth_below_the_top_of_the_stock(libset
 
 def test_tool_library_flags_a_missing_or_too_short_stickout():
     from gcodeproducer.core.cam.value_overrides import tool_overrides
+
     assert "Not set" in tool_overrides({"length": 20}, None)["stickout"]
     assert "Shorter than the flute" in tool_overrides({"length": 20, "stickout": 15}, None)["stickout"]
     assert "stickout" not in tool_overrides({"length": 20, "stickout": 30}, None)
@@ -250,10 +277,10 @@ def test_material_limit_places_cutter_edge_relative_to_blank_edge(libset, limite
     op.overcut, op.material_limit, op.stock = 10, limit, clearance
     generate(job, StageContext())
     radius = float(job.tools[0].get("diameter")) / 2
-    reach = max(np.abs(p.points - centre).max() for p in job.layers[-1].paths)   # Chebyshev: square blank
-    assert reach + radius == pytest.approx(half + limit, abs=.02)   # cutter edge at blank edge + limit
+    reach = max(np.abs(p.points - centre).max() for p in job.layers[-1].paths)  # Chebyshev: square blank
+    assert reach + radius == pytest.approx(half + limit, abs=0.02)  # cutter edge at blank edge + limit
     inner = min(np.linalg.norm(p.points - centre, axis=1).min() for p in job.layers[-1].paths)
-    assert inner >= 10 + radius + clearance - .03                   # boss wall still keeps the roughing clearance
+    assert inner >= 10 + radius + clearance - 0.03  # boss wall still keeps the roughing clearance
 
 
 def test_material_limit_default_comes_from_global_settings(win):
@@ -291,22 +318,24 @@ def test_chuck_may_enter_the_part_where_it_clears_the_material(libset):
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
     op.end = Depth("top", -3)
     tool = job.tools[0]
-    tool.values.update(length=20, stickout=2.)
+    tool.values.update(length=20, stickout=2.0)
     emit = lambda: CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
-    with pytest.raises(ValueError, match="chuck would hit the stock"):        # no chuck size: stock top is the limit
+    with pytest.raises(ValueError, match="chuck would hit the stock"):  # no chuck size: stock top is the limit
         generate(job, StageContext())
-    job.machine.values.update(chuck_diameter=1000., chuck_stickout=20.)       # far wider than the pocket
+    job.machine.values.update(chuck_diameter=1000.0, chuck_stickout=20.0)  # far wider than the pocket
     generate(job, StageContext())
     with pytest.raises(ValueError, match="the chuck .* would hit the material near X"):
         emit()
     # (Any chuck wider than the cutter meets the pocket's wall on the passes along it.)
-    job.machine.values.update(chuck_diameter=2.8)                             # slimmer than the 3 mm cutter
-    generate(job, StageContext()); emit()
+    job.machine.values.update(chuck_diameter=2.8)  # slimmer than the 3 mm cutter
+    generate(job, StageContext())
+    emit()
     assert job.program.lines
-    job.machine.values.update(chuck_diameter=1000.)
-    tool.values["stickout"] = 3.5                                             # the chuck stays above the stock
-    generate(job, StageContext()); emit()
-    tool.values["stickout"] = 2.
-    job.machine.values.update(chuck_diameter=2.8, chuck_stickout=.5)          # spindle body 2.5 mm above the tip
+    job.machine.values.update(chuck_diameter=1000.0)
+    tool.values["stickout"] = 3.5  # the chuck stays above the stock
+    generate(job, StageContext())
+    emit()
+    tool.values["stickout"] = 2.0
+    job.machine.values.update(chuck_diameter=2.8, chuck_stickout=0.5)  # spindle body 2.5 mm above the tip
     with pytest.raises(ValueError, match="spindle body would hit the stock"):
         generate(job, StageContext())

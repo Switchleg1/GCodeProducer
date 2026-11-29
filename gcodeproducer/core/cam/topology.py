@@ -1,15 +1,19 @@
 """Topology — cam subsystem."""
+
 from __future__ import annotations
 import math
 import numpy as np
 import gcodeproducer.core.geometry.kernel as geometry
 
+
 class Topology:
     """Built in the compute process, not on the GUI thread."""
+
     def __init__(self, mesh, reference_shapes=()):
         from gcodeproducer.core.cam.planning import chains
+
         self.mesh = mesh
-        self.reference_shapes = {s.id:s for s in reference_shapes}
+        self.reference_shapes = {s.id: s for s in reference_shapes}
         if len(self.reference_shapes) != len(reference_shapes):
             raise ValueError("Reference geometry IDs must be unique")
         self.triangles = np.asarray(mesh.triangles)
@@ -55,6 +59,7 @@ class Topology:
     def pocket_face_edges(self, seed):
         """Floor bounds: retain raised islands, not holes descending below the floor."""
         from gcodeproducer.core.cam.planning import chains
+
         boundary = self.face_edges(seed)
         polygons = chains(boundary)
         z = float(self.vertices[self.triangles[self.face(seed)]][:, :, 2].mean())
@@ -62,8 +67,7 @@ class Topology:
         kept = []
         for path, hole in zip(polygons, holes):
             edges = [tuple(sorted((a, b))) for a, b in zip(path, path[1:])]
-            raised = any(self.vertices[self.triangles[f], 2].max() > z + 1e-4
-                         for e in edges for f in self.edges[e])
+            raised = any(self.vertices[self.triangles[f], 2].max() > z + 1e-4 for e in edges for f in self.edges[e])
             if not hole or raised:
                 kept.extend(edges)
         return kept
@@ -81,6 +85,7 @@ class Topology:
         corner use the adjacent planar face's boundary containing this edge.
         """
         from gcodeproducer.core.cam.planning import chains
+
         chain = self.edge_chain(ref)
         if chain[0] == chain[-1]:
             return chain
@@ -89,12 +94,13 @@ class Topology:
             if np.ptp(self.vertices[self.triangles[seed], 2]) > 1e-4:
                 continue
             for rim in chains(self.face_edges(seed)):
-                if rim[0] == rim[-1] and any(tuple(sorted((a,b))) == edge for a,b in zip(rim,rim[1:])):
+                if rim[0] == rim[-1] and any(tuple(sorted((a, b))) == edge for a, b in zip(rim, rim[1:])):
                     return rim
         return chain
 
     def polylines(self, ref, stock=None):
         from gcodeproducer.core.cam.planning import chains
+
         if ref.kind == "drawing":
             shape = self.reference_shapes.get(ref.indices[0]) if len(ref.indices) == 1 else None
             if shape is None:
@@ -102,6 +108,7 @@ class Topology:
             return [shape.polyline()]
         if ref.kind.startswith("stock_"):
             from gcodeproducer.core.cam.stock_geometry import polylines
+
             return polylines(stock, ref)
         if ref.kind == "face":
             paths = chains(self.face_edges(ref.indices[0]))
@@ -120,12 +127,21 @@ class Topology:
             for p in self.polylines(ref, stock):
                 segments = np.stack((p[:-1], p[1:]), axis=1).reshape(-1, 3)
                 edges.extend(segments)
-                target = reference_edges if ref.kind == "drawing" else material_edges if ref.kind.startswith("stock_") else part_edges
+                target = (
+                    reference_edges
+                    if ref.kind == "drawing"
+                    else material_edges
+                    if ref.kind.startswith("stock_")
+                    else part_edges
+                )
                 target.extend(segments)
                 if ref.kind == "stock_face":
-                    material_faces.extend(p[[0,1,2,0,2,3]])
-        return {"faces": sorted(faces), "edges": np.asarray(edges).reshape(-1, 3),
-                "stock_faces": np.asarray(material_faces).reshape(-1, 3),
-                "part_edges": np.asarray(part_edges).reshape(-1, 3),
-                "stock_edges": np.asarray(material_edges).reshape(-1, 3),
-                "reference_edges": np.asarray(reference_edges).reshape(-1, 3)}
+                    material_faces.extend(p[[0, 1, 2, 0, 2, 3]])
+        return {
+            "faces": sorted(faces),
+            "edges": np.asarray(edges).reshape(-1, 3),
+            "stock_faces": np.asarray(material_faces).reshape(-1, 3),
+            "part_edges": np.asarray(part_edges).reshape(-1, 3),
+            "stock_edges": np.asarray(material_edges).reshape(-1, 3),
+            "reference_edges": np.asarray(reference_edges).reshape(-1, 3),
+        }

@@ -1,4 +1,5 @@
 """Shared CAM motion planner: feed policy, phases, entries/exits and links for every operation."""
+
 import copy
 import numpy as np
 import pytest
@@ -13,9 +14,9 @@ from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
 
-SLOT = CutCondition(1., "slot", "neutral", .5)
-HSM = CutCondition(.2, "hsm", "climb", 1.1)
-AIR = CutCondition(0., "air", "air", 1.)
+SLOT = CutCondition(1.0, "slot", "neutral", 0.5)
+HSM = CutCondition(0.2, "hsm", "climb", 1.1)
+AIR = CutCondition(0.0, "air", "air", 1.0)
 
 
 def test_feed_policy_phase_base_band_factor_and_cap():
@@ -36,7 +37,7 @@ def test_feed_policy_phase_base_band_factor_and_cap():
     assert policy.rate("lead_in", 1000, 300, SLOT, steep=True, plunge_base=120) == 120
     assert policy.rate("plunge", 1000, 300, SLOT, plunge_base=120) == 120
     assert policy.rate("lead_in", 1000, 300, AIR, plunge_base=120) == 300  # lead-ins keep their own rate
-    assert policy.rate("cut", 100, 300, SLOT, steep=True) == 100           # never faster than cutting
+    assert policy.rate("cut", 100, 300, SLOT, steep=True) == 100  # never faster than cutting
     assert policy.feature("cut", SLOT, steep=True) == policy.feature("link", HSM, steep=True) == "plunge"
     assert policy.rate("cut", 1000, 300, AIR, steep=True) == 1000 and policy.feature("cut", AIR, steep=True) != "plunge"
     assert policy.feature("approach", SLOT, steep=True) == "air"
@@ -53,11 +54,11 @@ def test_descent_feed_blends_by_angle_from_level_to_lead_in_to_plunge():
     rate = lambda angle, phase="cut", c=HSM: policy.rate(phase, 1000, 300, c, plunge_base=100, angle=angle, ramp=10)
     # Level: the cut rate (HSM 1100); at the lead-in angle: the lead-in rate (300 x 1.1); straight down: plunge.
     assert rate(0) == 1100 and rate(10) == pytest.approx(330) and rate(90) == 100
-    assert rate(5) == pytest.approx((1100+330)/2) and rate(50) == pytest.approx((330+100)/2)
+    assert rate(5) == pytest.approx((1100 + 330) / 2) and rate(50) == pytest.approx((330 + 100) / 2)
     rates = [rate(a) for a in range(0, 91)]
-    assert all(b <= a + 1e-9 for a, b in zip(rates, rates[1:]))        # never faster as it gets steeper
-    assert max(abs(b-a) for a, b in zip(rates, rates[1:])) < .1*1100    # no jumps
-    assert rate(30, c=AIR) == 1000                                      # descending through air is not a descent into material
+    assert all(b <= a + 1e-9 for a, b in zip(rates, rates[1:]))  # never faster as it gets steeper
+    assert max(abs(b - a) for a, b in zip(rates, rates[1:])) < 0.1 * 1100  # no jumps
+    assert rate(30, c=AIR) == 1000  # descending through air is not a descent into material
     assert rate(5, "lead_in", SLOT) == 150 and rate(50, "lead_in", SLOT) == pytest.approx(125)
     assert policy.rate("plunge", 1000, 300, SLOT, plunge_base=100, angle=0) == 100
 
@@ -69,23 +70,25 @@ def test_feed_policy_features_keep_phase_and_engagement_apart():
     assert policy.feature("approach", AIR) == "air"
     assert policy.feature("cut", SLOT) == "slot"
     assert policy.feature("cut", HSM) == "hsm"
-    conflict = CutCondition(.5, "cut", "conventional", 1., conflict=True)
+    conflict = CutCondition(0.5, "cut", "conventional", 1.0, conflict=True)
     assert policy.feature("cut", conflict) == "conflict"
     assert FeedPolicy(0, highlight_conflicts=False).feature("cut", conflict) == "cut"
 
 
 def cleared_state():
     stock = Stock(x=0, y=0, top=0, width=40, depth=40, height=10)
-    state = HeightStock(stock, .1)
+    state = HeightStock(stock, 0.1)
     state.heights[:] = 0
-    state.heights[(state.y[:, None] > 10) & (state.y[:, None] < 30) & (state.x[None, :] > 10) & (state.x[None, :] < 30)] = -5
+    state.heights[
+        (state.y[:, None] > 10) & (state.y[:, None] < 30) & (state.x[None, :] > 10) & (state.x[None, :] < 30)
+    ] = -5
     return state
 
 
 def test_entry_planner_ramps_only_into_material():
     state = cleared_state()
-    planner = EntryExitPlanner(10, .5, 2)
-    square = np.array([[15, 15], [25, 15], [25, 25], [15, 25.]])
+    planner = EntryExitPlanner(10, 0.5, 2)
+    square = np.array([[15, 15], [25, 15], [25, 25], [15, 25.0]])
     # Inside the cleared pocket the start column is clear down to Z-5: no lead.
     assert not planner.enters_material(state, (20, 20), -5)
     assert planner.planar(state, square, True, -5, 4) == (None, None)
@@ -95,22 +98,22 @@ def test_entry_planner_ramps_only_into_material():
     assert np.allclose(lead[-1], [15, 15, -6]) and lead[0, 2] == pytest.approx(-4.5)
     # Unknown material (no stock) is conservatively treated as entering material.
     assert planner.enters_material(None, (20, 20), -5)
-    assert planner.planar(None, square, True, -5, 4) == (None, None)    # but no ramp without a state
+    assert planner.planar(None, square, True, -5, 4) == (None, None)  # but no ramp without a state
     assert planner.planar(state, square[:1], True, -6, 4) == (None, "degenerate")
 
 
 def test_link_planner_heights_and_stay_down():
     state = cleared_state()
-    links = LinkPlanner(10, 1, .5, True, 2)
-    position = np.array([20, 20, -5.])
+    links = LinkPlanner(10, 1, 0.5, True, 2)
+    position = np.array([20, 20, -5.0])
     assert links.stay_at_depth(state, position, (22, 22), -6)
-    assert links.stay_at_depth(state, position, (22, 22), -5)      # same cutting Z
+    assert links.stay_at_depth(state, position, (22, 22), -5)  # same cutting Z
     assert not links.stay_at_depth(state, position, (22, 22), -4)  # higher entry
-    assert not links.stay_at_depth(state, position, (5, 5), -6)    # material at the target
-    assert not links.stay_at_depth(None, position, (22, 22), -5)   # no verified stock
+    assert not links.stay_at_depth(state, position, (5, 5), -6)  # material at the target
+    assert not links.stay_at_depth(None, position, (22, 22), -5)  # no verified stock
     state.heights[:, (state.x > 24) & (state.x < 25)] = 0
     assert not links.stay_at_depth(state, position, (28, 20), -5)  # clear endpoints, blocked route
-    assert not LinkPlanner(10, 1, .5, False, 2).stay_at_depth(state, position, (22, 22), -6)
+    assert not LinkPlanner(10, 1, 0.5, False, 2).stay_at_depth(state, position, (22, 22), -6)
     assert links.travel_height(state, position, (22, 22), -5) == pytest.approx(-4)
     assert links.travel_height(state, position, (5, 5), -5) == pytest.approx(1)
     assert links.travel_height(None, position, (5, 5), -5) == 10
@@ -120,15 +123,15 @@ def test_link_planner_heights_and_stay_down():
 
 def test_inward_waypoint_routes_around_uncut_material():
     stock = Stock(x=0, y=0, top=0, width=40, depth=40, height=10)
-    state = HeightStock(stock, .1)
-    a = np.array([5., 5., -2.])
-    b = np.array([15., 15., -2.])
-    via = np.array([5., 15., -2.])
-    state.cut(a, via, 3.)
-    state.cut(via, b, 3.)
-    links = LinkPlanner(10, 1, .5, True, 2.)
+    state = HeightStock(stock, 0.1)
+    a = np.array([5.0, 5.0, -2.0])
+    b = np.array([15.0, 15.0, -2.0])
+    via = np.array([5.0, 15.0, -2.0])
+    state.cut(a, via, 3.0)
+    state.cut(via, b, 3.0)
+    links = LinkPlanner(10, 1, 0.5, True, 2.0)
     assert not links.stay_at_depth(state, a, b[:2], b[2])
-    candidates = np.array([[10., 10.], via[:2]])
+    candidates = np.array([[10.0, 10.0], via[:2]])
     np.testing.assert_array_equal(links.inward_waypoint(state, a, b[:2], candidates), via[:2])
     assert links.inward_waypoint(state, a, b[:2], candidates[:1]) is None
 
@@ -137,7 +140,7 @@ def emitted(libset, smoothing=None, **fields):
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
     if smoothing is not None:
-        job.preferences['cam_feed_smoothing'] = smoothing
+        job.preferences["cam_feed_smoothing"] = smoothing
     for key, value in fields.items():
         setattr(op, key, value)
     generate(job, StageContext())
@@ -166,28 +169,31 @@ def test_move_estimate_counts_xyz_subdivision_and_closed_planar_edges():
     from gcodeproducer.core.cam.planner.move_estimate import estimate_cut_segments
     from gcodeproducer.core.jobs.path import Path
 
-    layer = SimpleNamespace(paths=[
-        Path('cut', np.array([[0., 0., 0.], [2., 0., 0.], [2., 0., -1.]])),
-        Path('cut', np.array([[0., 0.], [1., 0.], [0., 1.]]), closed=True),
-    ])
-    assert estimate_cut_segments([layer], {}, {'diameter': 3.}, SimpleNamespace(resolution=.05)) == 8
+    layer = SimpleNamespace(
+        paths=[
+            Path("cut", np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 0.0, -1.0]])),
+            Path("cut", np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]), closed=True),
+        ]
+    )
+    assert estimate_cut_segments([layer], {}, {"diameter": 3.0}, SimpleNamespace(resolution=0.05)) == 8
 
 
 def test_chunked_planning_preserves_commands_feeds_and_checks(libset, monkeypatch):
     from gcodeproducer.core.cam.planner import motion_plan
 
     expected, _ = emitted(libset)
-    monkeypatch.setattr(motion_plan, 'MOTION_CHUNK_SIZE', 7)
+    monkeypatch.setattr(motion_plan, "MOTION_CHUNK_SIZE", 7)
     streamed, _ = emitted(libset)
     assert not streamed.motion_plan.complete
     assert len(streamed.motion_plan.segments) == 7
     assert streamed.motion_plan.total == expected.motion_plan.total
     assert streamed.program.to_text() == expected.program.to_text()
     assert [line.engagement for line in streamed.program.lines if line.note] == [
-        line.engagement for line in expected.program.lines if line.note]
+        line.engagement for line in expected.program.lines if line.note
+    ]
     assert streamed.warnings == expected.warnings
     for a, b in zip(streamed.material_results, expected.material_results, strict=True):
-        np.testing.assert_array_equal(a['heights'], b['heights'])
+        np.testing.assert_array_equal(a["heights"], b["heights"])
 
 
 def test_planar_lead_in_uses_measured_band_and_operation_override(libset):
@@ -195,22 +201,22 @@ def test_planar_lead_in_uses_measured_band_and_operation_override(libset):
     job, op = emitted(libset, 0, slotting_feed=30, unlock_lead_feed=True, lead_feed=300)
     sim = simulate(job.program)
     slot_leads = [s for s in job.motion_plan.of("lead_in") if s.condition.regime == "slot"]
-    assert slot_leads and all(s.rate == pytest.approx(90) for s in slot_leads)      # 300 x operation 30 %
+    assert slot_leads and all(s.rate == pytest.approx(90) for s in slot_leads)  # 300 x operation 30 %
     air_leads = [s for s in job.motion_plan.of("lead_in") if s.condition.regime == "air"]
     assert all(s.rate == pytest.approx(300) for s in air_leads)
     rows = [i for i, l in enumerate(job.program.lines) if l.cmd == "G1" and l.feature == "lead_in"]
-    assert set(np.round(sim.feed[rows], 6)) <= {90., 300.} | {s.rate for s in job.motion_plan.of("lead_in")}
+    assert set(np.round(sim.feed[rows], 6)) <= {90.0, 300.0} | {s.rate for s in job.motion_plan.of("lead_in")}
 
 
 def test_operation_lead_angle_reaches_emitted_planar_ramp(libset):
-    job, _ = emitted(libset, lead_angle=4.)
+    job, _ = emitted(libset, lead_angle=4.0)
     sim = simulate(job.program)
-    ids = [i for i, line in enumerate(job.program.lines) if line.feature == 'lead_in' and sim.pz[i] > sim.z[i]]
+    ids = [i for i, line in enumerate(job.program.lines) if line.feature == "lead_in" and sim.pz[i] > sim.z[i]]
     assert ids
     drops = sim.pz[ids] - sim.z[ids]
-    xy = np.hypot(sim.x[ids]-sim.px[ids], sim.y[ids]-sim.py[ids])
-    assert np.all(drops <= np.tan(np.deg2rad(4.))*xy + .0012)  # serialized XYZ precision
-    assert drops.sum()/xy.sum() > np.tan(np.deg2rad(3.))
+    xy = np.hypot(sim.x[ids] - sim.px[ids], sim.y[ids] - sim.py[ids])
+    assert np.all(drops <= np.tan(np.deg2rad(4.0)) * xy + 0.0012)  # serialized XYZ precision
+    assert drops.sum() / xy.sum() > np.tan(np.deg2rad(3.0))
 
 
 def test_planar_reentry_into_cleared_material_skips_the_ramp(libset):
@@ -251,7 +257,7 @@ def test_lead_modes_every_layer_none_for_flat_and_surface_paths(libset, kind):
             CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
         entries, exits, segments = {}, {}, job.motion_plan.segments
         for i, s in enumerate(segments):
-            previous = segments[i-1].phase if i else None
+            previous = segments[i - 1].phase if i else None
             if s.phase == "lead_in" and previous != "lead_in":
                 entries[s.layer] = entries.get(s.layer, 0) + 1
             if s.phase == "lead_out" and previous != "lead_out":
@@ -270,6 +276,7 @@ def test_lead_modes_every_layer_none_for_flat_and_surface_paths(libset, kind):
     assert not none_in and not none_out
     if kind == "surface":
         from tests.test_cam_surface import assert_program_clear
+
         assert_program_clear(job.program)
     # Saved booleans (older files) read as every / none.
     assert Operation(lead_in=True, lead_out=False).lead_in == "every"
@@ -278,67 +285,75 @@ def test_lead_modes_every_layer_none_for_flat_and_surface_paths(libset, kind):
 
 def test_flat_and_surface_paths_share_one_lead_rule():
     from gcodeproducer.core.cam.leads import path_ramp, ramp_entry
-    square = np.array([[0., 0.], [4., 0.], [4., 4.], [0., 4.]])
-    flat, kind = ramp_entry(square, True, -3., 1., 2.)
-    same, same_kind = path_ramp(np.column_stack((square, np.full(4, -3.))), True, 1., 2.)
+
+    square = np.array([[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]])
+    flat, kind = ramp_entry(square, True, -3.0, 1.0, 2.0)
+    same, same_kind = path_ramp(np.column_stack((square, np.full(4, -3.0))), True, 1.0, 2.0)
     assert kind == same_kind == "helix" and np.allclose(flat, same)
-    planner = EntryExitPlanner(15., .5, 1.5)
-    assert np.allclose(planner.planar_exit(square, True, -3., 2.),
-                       planner.exit(np.column_stack((square, np.full(4, -3.))), True, 2.))
+    planner = EntryExitPlanner(15.0, 0.5, 1.5)
+    assert np.allclose(
+        planner.planar_exit(square, True, -3.0, 2.0),
+        planner.exit(np.column_stack((square, np.full(4, -3.0))), True, 2.0),
+    )
 
 
-@pytest.mark.parametrize("angle", [0., 10., 30.])
+@pytest.mark.parametrize("angle", [0.0, 10.0, 30.0])
 def test_lead_out_climbs_at_its_angle_along_the_cleared_path(libset, angle):
     from gcodeproducer.core.cam.leads import exit_path
-    square = np.array([[0., 0., -3.], [4., 0., -3.], [4., 4., -3.], [0., 4., -3.]])
-    planner = EntryExitPlanner(15., .5, 1.5, lead_out_angle=angle)
-    out = planner.exit(square, True, 3.)
-    level = exit_path(square, True, 3.)
-    assert np.allclose(out[:, :2], level[:, :2]) and out[0, 2] == -3.
-    run = np.r_[0., np.cumsum(np.linalg.norm(np.diff(out[:, :2], axis=0), axis=1))]
-    assert np.allclose(out[:, 2], -3. + np.tan(np.radians(angle))*run)
+
+    square = np.array([[0.0, 0.0, -3.0], [4.0, 0.0, -3.0], [4.0, 4.0, -3.0], [0.0, 4.0, -3.0]])
+    planner = EntryExitPlanner(15.0, 0.5, 1.5, lead_out_angle=angle)
+    out = planner.exit(square, True, 3.0)
+    level = exit_path(square, True, 3.0)
+    assert np.allclose(out[:, :2], level[:, :2]) and out[0, 2] == -3.0
+    run = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(out[:, :2], axis=0), axis=1))]
+    assert np.allclose(out[:, 2], -3.0 + np.tan(np.radians(angle)) * run)
     # On a surface path it never goes below the path, and never above safe Z.
-    rising = np.array([[0., 0., -5.], [10., 0., 0.]])
-    up = EntryExitPlanner(-1., .5, 1.5, lead_out_angle=angle).exit(rising[::-1], False, 8.)
-    assert np.all(up[:, 2] >= np.interp(up[:, 0], rising[:, 0], rising[:, 2]) - 1e-9) or angle == 0.
+    rising = np.array([[0.0, 0.0, -5.0], [10.0, 0.0, 0.0]])
+    up = EntryExitPlanner(-1.0, 0.5, 1.5, lead_out_angle=angle).exit(rising[::-1], False, 8.0)
+    assert np.all(up[:, 2] >= np.interp(up[:, 0], rising[:, 0], rising[:, 2]) - 1e-9) or angle == 0.0
     # In a program: every lead-out climbs (never descends) at no more than the angle.
     job, op = emitted(libset, 0, lead_out_angle=angle)
     sim = simulate(job.program)
     rows = [i for i, l in enumerate(job.program.lines) if l.cmd == "G1" and l.feature == "lead_out"]
     assert rows
     rise = sim.z[rows] - sim.pz[rows]
-    xy = np.hypot(sim.x[rows]-sim.px[rows], sim.y[rows]-sim.py[rows])
-    assert np.all(rise >= -1e-6) and np.all(rise <= np.tan(np.radians(angle))*xy + .002)
+    xy = np.hypot(sim.x[rows] - sim.px[rows], sim.y[rows] - sim.py[rows])
+    assert np.all(rise >= -1e-6) and np.all(rise <= np.tan(np.radians(angle)) * xy + 0.002)
     assert (rise.sum() > 0) == (angle > 0)
     assert job.warnings == []
 
 
 def test_lead_out_carries_on_forward_at_the_cutting_feed(libset):
     from gcodeproducer.core.cam.leads import rising_exit
-    line = np.array([[0., 0., -2.], [5., 0., -2.]])
-    out = rising_exit(line, False, 3., 10.)
-    assert np.allclose(out[:, :2], [[5., 0.], [8., 0.]]) and out[-1, 2] == pytest.approx(-2.+3.*np.tan(np.radians(10.)))
-    square = np.array([[0., 0., -3.], [4., 0., -3.], [4., 4., -3.], [0., 4., -3.]])
-    around = rising_exit(square, True, 3., 0.)
-    assert np.allclose(around[:, :2], [[0., 0.], [3., 0.]])          # on past the start, the way it was cutting
+
+    line = np.array([[0.0, 0.0, -2.0], [5.0, 0.0, -2.0]])
+    out = rising_exit(line, False, 3.0, 10.0)
+    assert np.allclose(out[:, :2], [[5.0, 0.0], [8.0, 0.0]]) and out[-1, 2] == pytest.approx(
+        -2.0 + 3.0 * np.tan(np.radians(10.0))
+    )
+    square = np.array([[0.0, 0.0, -3.0], [4.0, 0.0, -3.0], [4.0, 4.0, -3.0], [0.0, 4.0, -3.0]])
+    around = rising_exit(square, True, 3.0, 0.0)
+    assert np.allclose(around[:, :2], [[0.0, 0.0], [3.0, 0.0]])  # on past the start, the way it was cutting
     # In a program: each lead-out leaves in the direction of the last cutting move, at the cut feed (no slow-down).
     job, op = emitted(libset, 0)
     plan = job.motion_plan.segments
     checked = 0
     for i, s in enumerate(plan):
-        if s.phase == "lead_out" and plan[i-1].phase == "cut":
-            cut = plan[i-1].end[:2]-plan[i-1].start[:2]
-            out = s.end[:2]-s.start[:2]
+        if s.phase == "lead_out" and plan[i - 1].phase == "cut":
+            cut = plan[i - 1].end[:2] - plan[i - 1].start[:2]
+            out = s.end[:2] - s.start[:2]
             if np.linalg.norm(cut) > 1e-6 and np.linalg.norm(out) > 1e-6:
-                assert np.dot(cut, out)/np.linalg.norm(cut)/np.linalg.norm(out) > .99
+                assert np.dot(cut, out) / np.linalg.norm(cut) / np.linalg.norm(out) > 0.99
                 data = job.layers[s.layer].cam_cutting
-                assert s.rate > data.lead_feed and s.rate >= min(plan[i-1].rate, data.feed) - 1e-6
+                assert s.rate > data.lead_feed and s.rate >= min(plan[i - 1].rate, data.feed) - 1e-6
                 checked += 1
     assert checked
 
 
 def test_lead_out_is_skipped_and_the_tool_retracts_straight_up_when_carrying_on_would_cut(libset):
     from tests.test_cam_surface import surface_job
+
     # A model-limited Pocket raster lines riding the slope: separate lines, each ending against a wall of the pocket.
     job, op = surface_job(libset, strategy="raster_x", follow_surface=True)
     generate(job, StageContext())
@@ -349,6 +364,6 @@ def test_lead_out_is_skipped_and_the_tool_retracts_straight_up_when_carrying_on_
     ends = 0
     for a, b in zip(segments, segments[1:]):
         if a.phase == "cut" and b.phase not in ("cut", "lead_out"):
-            assert np.allclose(b.end[:2], b.start[:2]) and b.end[2] > b.start[2]   # straight up
+            assert np.allclose(b.end[:2], b.start[:2]) and b.end[2] > b.start[2]  # straight up
             ends += 1
     assert ends

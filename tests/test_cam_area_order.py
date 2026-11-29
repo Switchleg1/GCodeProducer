@@ -1,4 +1,5 @@
 """Separate machining areas: area-first vs depth-first, persistence and defaults."""
+
 import numpy as np
 import pytest
 
@@ -19,6 +20,7 @@ def two_pockets(libset):
     mesh = Mesh(vertices, triangles)
     a = floor_ref(first)
     from gcodeproducer.core.cam import Reference
+
     b = Reference("face", [a.indices[0] + len(first.triangles)])
     return job_for(mesh, [a, b], libset)
 
@@ -29,7 +31,7 @@ def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
     job, op = two_pockets(libset)
     op.strategy, op.area_order = strategy, order
     generate(job, StageContext())
-    expected = [(a, z) for a in (0, 1) for z in (-1., -2., -3., -4.)]
+    expected = [(a, z) for a in (0, 1) for z in (-1.0, -2.0, -3.0, -4.0)]
     if order == "depth":
         expected.sort(key=lambda p: (-p[1], p[0]))
     assert [(l.cam_area, l.z) for l in job.layers] == expected
@@ -42,8 +44,8 @@ def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
         assert layer.cam_operation_key == (0, 0)
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     assert not [w for w in job.warnings if "rapid motion" in w or "spindle stopped" in w]
-    assert len(job.material_results) == 2   # still one operation, not a snapshot per area
-    assert job.material_results[-1]["last_layer"] == len(job.layers)-1
+    assert len(job.material_results) == 2  # still one operation, not a snapshot per area
+    assert job.material_results[-1]["last_layer"] == len(job.layers) - 1
     assert job.program.layer_z == [z for _, z in expected]  # non-monotonic Z remains execution order
 
 
@@ -51,10 +53,11 @@ def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
 @pytest.mark.parametrize("order", ["area", "depth"])
 def test_non_pocket_area_scheduling(libset, kind, side, order):
     from gcodeproducer.core.cam import Reference
+
     job, op = two_pockets(libset)
     n = len(stepped_part().vertices)
     op.kind, op.side, op.area_order = kind, side, order
-    op.geometry = [Reference("edge", [96, 97]), Reference("edge", [n+96, n+97])]
+    op.geometry = [Reference("edge", [96, 97]), Reference("edge", [n + 96, n + 97])]
     op.end = Depth("absolute", -2)
     generate(job, StageContext())
     expected = [(0, -1), (0, -2), (1, -1), (1, -2)]
@@ -80,15 +83,16 @@ def test_area_order_serialization_and_validation(libset, tmp_path):
 
 
 def test_profile_drill_and_open_paths_are_independent_areas():
-    paths = [Path("cut", np.array([[0., 0.], [1., 0.]])), Path("cut", np.array([[10., 0.], [11., 0.]]))]
+    paths = [Path("cut", np.array([[0.0, 0.0], [1.0, 0.0]])), Path("cut", np.array([[10.0, 0.0], [11.0, 0.0]]))]
     for kind in ("profile", "drill"):
         assert machining_areas(paths, kind) == [[paths[0]], [paths[1]]]
 
 
 def test_area_order_respects_air_removal_from_prior_operation(libset):
     import copy
+
     job, first = two_pockets(libset)
-    first.geometry = first.geometry[:1]     # clear only left pocket to -2
+    first.geometry = first.geometry[:1]  # clear only left pocket to -2
     first.end = Depth("absolute", -2)
     second = copy.deepcopy(first)
     second.geometry = two_pockets(libset)[1].geometry

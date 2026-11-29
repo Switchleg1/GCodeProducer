@@ -1,7 +1,9 @@
 """RegionMask — geometry subsystem."""
+
 from __future__ import annotations
 import math
 import numpy as np
+
 
 class RegionMask:
     """Filled boolean occupancy grid for closed polygons (even-odd rule).
@@ -52,7 +54,7 @@ class RegionMask:
                 i0 = int(math.ceil((xs[k] - self.lo[0]) / self.res - 0.5))
                 i1 = int(math.floor((xs[k + 1] - self.lo[0]) / self.res - 0.5))
                 if i1 >= i0:
-                    self.grid[j, max(i0, 0):min(i1 + 1, self.nx)] = True
+                    self.grid[j, max(i0, 0) : min(i1 + 1, self.nx)] = True
         return self
 
     def blocked(self, pts: np.ndarray) -> np.ndarray:

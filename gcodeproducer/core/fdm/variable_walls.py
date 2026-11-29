@@ -20,16 +20,27 @@ Gap fill (``keep_loops=False``) has no original lines to keep, so it may
 replace the loop by one centre bead wherever ``D < max_width`` and moves
 thinned loop sides out to tile the gap.
 """
+
 from __future__ import annotations
 
 import numpy as np
 import shapely
 
-from gcodeproducer.core.fdm.fdm_constants import (VARIABLE_DENSIFY, VARIABLE_MIN_AREA, VARIABLE_MIN_LENGTH,
-                                                   VARIABLE_MITRE_LIMIT, VARIABLE_PRUNE, VARIABLE_PRUNE_RADII, VARIABLE_RAY_START,
-                                                   VARIABLE_SCRAP_LOOP, VARIABLE_SCRAP_MIN_SPAN,
-                                                   VARIABLE_SAMPLE_STEP, VARIABLE_THIN_MIN_AREA, VARIABLE_LOOP_MIN_AREA,
-                                                   VARIABLE_THIN_REACH)
+from gcodeproducer.core.fdm.fdm_constants import (
+    VARIABLE_DENSIFY,
+    VARIABLE_MIN_AREA,
+    VARIABLE_MIN_LENGTH,
+    VARIABLE_MITRE_LIMIT,
+    VARIABLE_PRUNE,
+    VARIABLE_PRUNE_RADII,
+    VARIABLE_RAY_START,
+    VARIABLE_SCRAP_LOOP,
+    VARIABLE_SCRAP_MIN_SPAN,
+    VARIABLE_SAMPLE_STEP,
+    VARIABLE_THIN_MIN_AREA,
+    VARIABLE_LOOP_MIN_AREA,
+    VARIABLE_THIN_REACH,
+)
 from gcodeproducer.core.fdm.wall_regions import region_rings
 from gcodeproducer.core.geometry.medial_axis import chain_edges, medial_edges
 from gcodeproducer.core.geometry.polygon_parts import polygons
@@ -51,7 +62,7 @@ def _narrow_parts(material, width, eroded=None):
     return narrow
 
 
-def _thin_beads(material, covered, width, min_width, max_width, reach=2., narrow=None):
+def _thin_beads(material, covered, width, min_width, max_width, reach=2.0, narrow=None):
     """Open centre-line beads where no loop reaches; ``reach`` limits them to material below
     ``reach * width`` wide.
 
@@ -62,8 +73,9 @@ def _thin_beads(material, covered, width, min_width, max_width, reach=2., narrow
     pieces = [p for p in polygons(thin) if p.area > VARIABLE_THIN_MIN_AREA * width**2]
     if not pieces:
         return []
-    edges, radii = medial_edges(material, shapely.multipolygons(pieces), width * VARIABLE_SAMPLE_STEP,
-                                2 * width, width * VARIABLE_THIN_REACH)
+    edges, radii = medial_edges(
+        material, shapely.multipolygons(pieces), width * VARIABLE_SAMPLE_STEP, 2 * width, width * VARIABLE_THIN_REACH
+    )
     if not len(edges):
         return []
     # Up to two widths: material a little over the maximum can lose its loop
@@ -125,8 +137,8 @@ def _material_widths(pts, normal, boundary, width):
     w = seg_a[seg] - start[ray]
     denom = d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0]
     ok = np.abs(denom) > 1e-12
-    s_par = np.where(ok, (w[:, 0] * e[:, 1] - w[:, 1] * e[:, 0]) / np.where(ok, denom, 1.), np.nan)
-    t = s_par * 2 * reach - reach                       # signed distance from the point along the normal
+    s_par = np.where(ok, (w[:, 0] * e[:, 1] - w[:, 1] * e[:, 0]) / np.where(ok, denom, 1.0), np.nan)
+    t = s_par * 2 * reach - reach  # signed distance from the point along the normal
     out = ok & (t > VARIABLE_RAY_START)
     np.minimum.at(near, ray[out], t[out])
     back = ok & (t < -VARIABLE_RAY_START)
@@ -167,31 +179,31 @@ def _thinned_loop(ring, narrow, material, width, min_width, max_width, move=True
     if not folded.any():
         return ring, None
     idx = candidate[folded]
-    if not move:                         # walls: same path, flow follows the material
+    if not move:  # walls: same path, flow follows the material
         widths = np.full(len(pts), float(width))
-        widths[idx] = np.clip(across[folded] * .5, min_width, width)
+        widths[idx] = np.clip(across[folded] * 0.5, min_width, width)
         # extra vertices only matter where the width changes
         keep = original.copy()
         changed = np.flatnonzero(widths != width)
         for shift in (-1, 0, 1):
             keep[(changed + shift) % len(pts)] = True
         return pts[keep], widths[keep]
-    half = np.clip(across[folded] * .5, max(max_width * .5, min_width), width)
+    half = np.clip(across[folded] * 0.5, max(max_width * 0.5, min_width), width)
     widths = np.full(len(pts), float(width))
     widths[idx] = half
     pts = pts.copy()
-    pts[idx] += normal[folded] * (near[folded] - half * .5)[:, None]
+    pts[idx] += normal[folded] * (near[folded] - half * 0.5)[:, None]
     return pts, widths
 
 
 def _loop_centres(material, width, max_width):
     """Centre-line region of a level's loop, kept out of material narrower than ``max_width``."""
     if max_width <= width * (1 + 1e-6):
-        return material.buffer(-width * .5, quad_segs=8)
-    shrunk = material.buffer(-max_width * .5, quad_segs=8)
+        return material.buffer(-width * 0.5, quad_segs=8)
+    shrunk = material.buffer(-max_width * 0.5, quad_segs=8)
     if shrunk.is_empty:
         return shrunk
-    centres = shrunk.buffer((max_width - width) * .5, join_style="mitre", mitre_limit=VARIABLE_MITRE_LIMIT)
+    centres = shrunk.buffer((max_width - width) * 0.5, join_style="mitre", mitre_limit=VARIABLE_MITRE_LIMIT)
     # Where the width hovers around the maximum the opening leaves scraps of
     # loop; a tiny loop between centre beads only breaks the line up.
     parts = list(polygons(centres))
@@ -214,10 +226,10 @@ def variable_wall_levels(region, width, count, min_width, max_width=None, keep_l
     for k in range(count):
         if material.is_empty:
             break
-        eroded = region.buffer(-width * (k + 1), quad_segs=8)       # also the next level's material
+        eroded = region.buffer(-width * (k + 1), quad_segs=8)  # also the next level's material
         narrow = _narrow_parts(material, width, eroded)
         if narrow is None or keep_loops:
-            inset = region.buffer(-width * (k + .5), quad_segs=8)
+            inset = region.buffer(-width * (k + 0.5), quad_segs=8)
         else:
             inset = _loop_centres(material, width, max_width)
         rings = list(region_rings(inset))
@@ -226,20 +238,30 @@ def variable_wall_levels(region, width, count, min_width, max_width=None, keep_l
         else:
             beads = []
             # loop vertices within half a width of the narrow parts
-            near_narrow = narrow.buffer(width * .5, quad_segs=4)
+            near_narrow = narrow.buffer(width * 0.5, quad_segs=4)
             shapely.prepare(near_narrow)
             for ring in rings:
                 if shapely.intersects(near_narrow, shapely.linearrings(ring)):
-                    pts, widths = _thinned_loop(ring, near_narrow, material, width, min_width, max_width,
-                                                move=not keep_loops)
+                    pts, widths = _thinned_loop(
+                        ring, near_narrow, material, width, min_width, max_width, move=not keep_loops
+                    )
                 else:
                     pts, widths = ring, None
                 beads.append((pts, widths, True))
-            covered = inset.buffer(width * .5, quad_segs=8)
+            covered = inset.buffer(width * 0.5, quad_segs=8)
             # with the fixed loops nothing wider than one width is left uncovered,
             # and all of that lies in the narrow parts
-            beads.extend(_thin_beads(material, covered, width, min_width, max_width,
-                                     reach=1. if keep_loops else 2., narrow=narrow if keep_loops else None))
+            beads.extend(
+                _thin_beads(
+                    material,
+                    covered,
+                    width,
+                    min_width,
+                    max_width,
+                    reach=1.0 if keep_loops else 2.0,
+                    narrow=narrow if keep_loops else None,
+                )
+            )
         if keep_loops:
             beads = [_scrap_to_bead(b, width, min_width, max_width) for b in beads]
         levels.append(beads)
@@ -267,15 +289,15 @@ def _scrap_to_bead(bead, width, min_width, max_width):
     length = float(np.hypot(*np.diff(ring, axis=0).T).sum())
     if length >= VARIABLE_SCRAP_LOOP * width or len(pts) < 2:
         return bead
-    d = ((pts[:, None, :] - pts[None, :, :])**2).sum(-1)
+    d = ((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
     i, j = np.unravel_index(int(d.argmax()), d.shape)
     span = float(np.sqrt(d[i, j]))
     x, y = pts[:, 0], pts[:, 1]
-    area = .5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
-    thickness = area / span if span > 1e-9 else 0.
+    area = 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+    thickness = area / span if span > 1e-9 else 0.0
     w = float(np.clip(width + thickness, min_width, max_width))
     a, b = pts[i], pts[j]
     if span < VARIABLE_SCRAP_MIN_SPAN:
         centre = pts.mean(axis=0)
-        a, b = centre - [VARIABLE_SCRAP_MIN_SPAN / 2, 0.], centre + [VARIABLE_SCRAP_MIN_SPAN / 2, 0.]
+        a, b = centre - [VARIABLE_SCRAP_MIN_SPAN / 2, 0.0], centre + [VARIABLE_SCRAP_MIN_SPAN / 2, 0.0]
     return np.array([a, b]), np.array([w, w]), False

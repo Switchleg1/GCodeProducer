@@ -1,4 +1,5 @@
 """One model-owned, constant-Z reference outline in CAM work coordinates."""
+
 from __future__ import annotations
 from dataclasses import dataclass, field
 import math
@@ -11,12 +12,12 @@ from .cam_constants import REFERENCE_CHORD_ERROR, REFERENCE_MIN_SEGMENTS, REFERE
 class ReferenceShape:
     kind: str = "circle"
     construction: str = "center"
-    first: tuple = (0., 0.)
-    second: tuple = (1., 1.)
-    z: float = 0.
+    first: tuple = (0.0, 0.0)
+    second: tuple = (1.0, 1.0)
+    z: float = 0.0
     name: str = ""
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
-    group: str = ""      # shapes edited together: the four circles of one set of registration pins
+    group: str = ""  # shapes edited together: the four circles of one set of registration pins
 
     def __post_init__(self):
         try:
@@ -37,19 +38,19 @@ class ReferenceShape:
             raise ValueError("Reference geometry needs finite XY points and Z")
         if not isinstance(self.id, str) or not self.id:
             raise ValueError("Reference geometry needs a stable ID")
-        center = a if self.construction == "center" else (a+b)/2
+        center = a if self.construction == "center" else (a + b) / 2
         if self.kind == "circle":
-            radius = float(np.linalg.norm(b-a)) / (1 if self.construction == "center" else 2)
-            if not np.isfinite(np.r_[center,radius]).all() or radius <= 1e-6:
+            radius = float(np.linalg.norm(b - a)) / (1 if self.construction == "center" else 2)
+            if not np.isfinite(np.r_[center, radius]).all() or radius <= 1e-6:
                 raise ValueError("Circle radius must be positive")
             return center, radius
         if self.kind == "line":
-            half = (b-a) / (1 if self.construction == "center" else 2)
-            if not np.isfinite(np.r_[center,half]).all() or float(np.linalg.norm(half)) <= 1e-6:
+            half = (b - a) / (1 if self.construction == "center" else 2)
+            if not np.isfinite(np.r_[center, half]).all() or float(np.linalg.norm(half)) <= 1e-6:
                 raise ValueError("Line length must be positive")
             return center, half
-        half = np.abs(b-a) / (1 if self.construction == "center" else 2)
-        if not np.isfinite(np.r_[center,half]).all() or np.any(half <= 1e-6):
+        half = np.abs(b - a) / (1 if self.construction == "center" else 2)
+        if not np.isfinite(np.r_[center, half]).all() or np.any(half <= 1e-6):
             raise ValueError("Rectangle needs positive width and height")
         return center, half
 
@@ -59,8 +60,8 @@ class ReferenceShape:
             return 1
         if self.kind != "circle":
             return 4
-        angle = math.acos(max(-1., 1.-REFERENCE_CHORD_ERROR/size))
-        count = max(REFERENCE_MIN_SEGMENTS, math.ceil(math.pi/max(angle, 1e-15)))
+        angle = math.acos(max(-1.0, 1.0 - REFERENCE_CHORD_ERROR / size))
+        count = max(REFERENCE_MIN_SEGMENTS, math.ceil(math.pi / max(angle, 1e-15)))
         if count > REFERENCE_MAX_SEGMENTS:
             raise ValueError("Circle too large for reference chord tolerance")
         return count
@@ -73,15 +74,15 @@ class ReferenceShape:
         """(n, 3) points; closed outlines repeat their first point, a line is its two ends."""
         center, size = self.dimensions()
         if self.kind == "line":
-            xy = np.array([center-size, center+size])
+            xy = np.array([center - size, center + size])
             return np.column_stack((xy, np.full(2, self.z)))
         if self.kind == "circle":
             count = self.segment_count()
-            theta = np.linspace(0., 2*math.pi, count, endpoint=False)
-            xy = center + size*np.column_stack((np.cos(theta), np.sin(theta)))
+            theta = np.linspace(0.0, 2 * math.pi, count, endpoint=False)
+            xy = center + size * np.column_stack((np.cos(theta), np.sin(theta)))
         else:
-            lo, hi = center-size, center+size
-            xy = np.array([lo, [hi[0],lo[1]], hi, [lo[0],hi[1]]])
+            lo, hi = center - size, center + size
+            xy = np.array([lo, [hi[0], lo[1]], hi, [lo[0], hi[1]]])
         xy = np.vstack((xy, xy[0]))
         return np.column_stack((xy, np.full(len(xy), self.z)))
 
@@ -98,21 +99,21 @@ class ReferenceShape:
         a, b = np.asarray(self.first, float), np.asarray(self.second, float)
         if self.kind == "line":
             half = np.asarray(size, float).reshape(2)
-            first, second = (center, center+half) if self.construction == "center" else (center-half, center+half)
+            first, second = (center, center + half) if self.construction == "center" else (center - half, center + half)
         elif self.kind == "circle":
             radius = float(size)
-            direction = (b-a)/max(float(np.linalg.norm(b-a)), 1e-300)
+            direction = (b - a) / max(float(np.linalg.norm(b - a)), 1e-300)
             if self.construction == "center":
-                first, second = center, center+radius*direction
+                first, second = center, center + radius * direction
             else:
-                first, second = center-radius*direction, center+radius*direction
+                first, second = center - radius * direction, center + radius * direction
         else:
             half = np.abs(np.asarray(size, float).reshape(2))
-            sign = np.where(b-a < 0, -1., 1.)
+            sign = np.where(b - a < 0, -1.0, 1.0)
             if self.construction == "center":
-                first, second = center, center+half*sign
+                first, second = center, center + half * sign
             else:
-                first, second = center-half*sign, center+half*sign
+                first, second = center - half * sign, center + half * sign
         previous = (self.first, self.second, self.z)
         self.first, self.second = tuple(float(v) for v in first), tuple(float(v) for v in second)
         if z is not None:
@@ -129,25 +130,24 @@ class ReferenceShape:
         if self.kind == "line":
             return False
         center, size = self.dimensions()
-        delta = np.asarray(point, float)-center
+        delta = np.asarray(point, float) - center
         return bool(np.linalg.norm(delta) <= size) if self.kind == "circle" else bool(np.all(np.abs(delta) <= size))
 
     def summary(self):
         center, size = self.dimensions()
         if self.kind == "line":
             length, angle = self.length_angle()
-            return (f"{self.name or 'Line'}: L{length:g} at {angle:g}°, center {center[0]:g}, {center[1]:g}, "
-                    f"Z{self.z:g}")
-        dimensions = f"R{size:g}" if self.kind == "circle" else f"{2*size[0]:g} × {2*size[1]:g}"
+            return f"{self.name or 'Line'}: L{length:g} at {angle:g}°, center {center[0]:g}, {center[1]:g}, Z{self.z:g}"
+        dimensions = f"R{size:g}" if self.kind == "circle" else f"{2 * size[0]:g} × {2 * size[1]:g}"
         return f"{self.name or self.kind.title()}: {dimensions}, center {center[0]:g}, {center[1]:g}, Z{self.z:g}"
 
     def length_angle(self):
         """A line's length and its direction in degrees from +X (first end to second)."""
         _, half = self.dimensions()
-        return 2*float(np.linalg.norm(half)), round(math.degrees(math.atan2(half[1], half[0])), 9)
+        return 2 * float(np.linalg.norm(half)), round(math.degrees(math.atan2(half[1], half[0])), 9)
 
     @staticmethod
     def line_half(length, angle):
         """Half the vector of a line ``length`` long at ``angle`` degrees: the size set_geometry takes."""
         theta = math.radians(angle)
-        return np.array([math.cos(theta), math.sin(theta)])*length/2
+        return np.array([math.cos(theta), math.sin(theta)]) * length / 2
