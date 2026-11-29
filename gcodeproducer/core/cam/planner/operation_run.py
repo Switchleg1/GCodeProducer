@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from dataclasses import dataclass
+from gcodeproducer.core.jobs.layer import Layer
 
 
 @dataclass
@@ -30,7 +31,6 @@ class OperationRun:
 
     def add_layer(self, planning, planned, z, height, area):
         """Append one depth/area pass of this operation to the job's layers."""
-        from gcodeproducer.core.jobs.layer import Layer
 
         layer = Layer(len(planning.layers), z, height, paths=planned)
         layer.cam_tool_id = self.tool.id

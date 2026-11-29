@@ -3,6 +3,9 @@
 from __future__ import annotations
 import numpy as np
 from .operation_generator import OperationGenerator
+import gcodeproducer.core.geometry.kernel as geometry
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.cam.paths import orient_contour
 
 
 class ProfileGenerator(OperationGenerator):
@@ -20,9 +23,6 @@ class ProfileGenerator(OperationGenerator):
             )
 
     def paths(self, run, selection, planning):
-        import gcodeproducer.core.geometry.kernel as geometry
-        from gcodeproducer.core.jobs.path import Path
-        from gcodeproducer.core.cam.paths import orient_contour
 
         op, diameter = run.op, run.diameter
         if op.side == "middle":

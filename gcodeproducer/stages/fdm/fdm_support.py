@@ -28,6 +28,8 @@ from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
+from gcodeproducer.core.fdm.plate_support import plate_columns
+from gcodeproducer.core.fdm.bridges import support_footprint
 
 
 class FDMSupport(SliceStage):
@@ -66,8 +68,6 @@ class FDMSupport(SliceStage):
         n = len(layers)
         mode = ms.mode
         if multi:
-            from gcodeproducer.core.fdm.plate_support import plate_columns
-
             sup = plate_columns(job, params, base, lw, ctx)
         else:
             masks = support.model_masks(layers, base, ms.fill_holes)
@@ -96,8 +96,6 @@ class FDMSupport(SliceStage):
         used = 0
         track_bridges = job.mat("bridge_min_area", 0.0) > 0
         if track_bridges:
-            from gcodeproducer.core.fdm.bridges import support_footprint
-
             job.settings["bridge_support_gap_layers"] = params["z_gap_layers"]
         for i, layer in enumerate(layers):
             s = sup[i]

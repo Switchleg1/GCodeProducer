@@ -8,6 +8,7 @@ import multiprocessing as mp
 from PyQt6.QtCore import QObject, pyqtSignal
 from gcodeproducer.gui.runtime.result_reader import _Reader
 from .runtime_constants import MESSAGE_HANDLERS
+from gcodeproducer.core.runtime.compute import worker_main
 
 
 class ComputeService(QObject):
@@ -31,7 +32,6 @@ class ComputeService(QObject):
     def _ensure(self):
         if self._proc is not None and self._proc.is_alive():
             return
-        from gcodeproducer.core.runtime.compute import worker_main
 
         self._task_q = self._ctx.Queue()
         self._out_q = self._ctx.Queue()

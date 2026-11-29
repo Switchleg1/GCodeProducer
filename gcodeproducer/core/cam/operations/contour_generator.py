@@ -3,6 +3,13 @@
 from __future__ import annotations
 import math
 from .operation_generator import OperationGenerator
+from gcodeproducer.core.cam.surface_paths import surface_contours, surface_raster, surface_spiral
+from shapely import BufferJoinStyle
+from shapely.geometry import box
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.cam.surface_simplifier import SurfaceSimplifier
+from gcodeproducer.core.settings.preferences import pref
+from .surface_common import drop_surface, prepare_surface
 
 
 class ContourGenerator(OperationGenerator):
@@ -12,7 +19,6 @@ class ContourGenerator(OperationGenerator):
 
     def band_paths(self, run, region, surface, floors, z, ceiling, planning, *, simplifier=None):
         """XYZ paths for one depth band — pure geometry on the drop surface."""
-        from gcodeproducer.core.cam.surface_paths import surface_contours, surface_raster, surface_spiral
 
         op = run.op
         if op.strategy == "wall_parallel":
@@ -71,8 +77,6 @@ class ContourGenerator(OperationGenerator):
         goes to that edge plus the operation's Material boundary: 0 touches
         it, -1 leaves 1 mm of material, +1 passes 1 mm beyond.
         """
-        from shapely import BufferJoinStyle
-        from shapely.geometry import box
 
         op, setup = run.op, planning.setup
         if not math.isfinite(op.material_limit):
@@ -100,11 +104,6 @@ class ContourGenerator(OperationGenerator):
         return centre
 
     def generate(self, run, selection, planning):
-        from shapely.geometry import box
-        from gcodeproducer.core.jobs.path import Path
-        from gcodeproducer.core.cam.surface_simplifier import SurfaceSimplifier
-        from gcodeproducer.core.settings.preferences import pref
-        from .surface_common import drop_surface, prepare_surface
 
         op, ctx, job = run.op, planning.ctx, planning.job
         region, surface_top = prepare_surface(run, selection, planning)

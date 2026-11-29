@@ -7,6 +7,8 @@ generator and offers it services through :class:`PlanningContext`.
 """
 
 from __future__ import annotations
+from gcodeproducer.core.cam.cam_constants import KIND_LABELS
+from gcodeproducer.core.cam.planner.pass_scheduler import schedule_planar
 
 
 class OperationGenerator:
@@ -18,8 +20,6 @@ class OperationGenerator:
     def validate(self, run, selection):
         op = run.op
         if not selection.flat and not self.allows_sloped:
-            from gcodeproducer.core.cam.cam_constants import KIND_LABELS
-
             raise ValueError(
                 f"{op.name}: {KIND_LABELS[op.kind]} needs constant-Z edges. Contour, and Pocket with "
                 "'Limit by the model surface' checked, accept sloped boundaries."
@@ -33,7 +33,6 @@ class OperationGenerator:
 
     def generate(self, run, selection, planning):
         """Default planar operation: geometry from :meth:`paths`, shared scheduling."""
-        from gcodeproducer.core.cam.planner.pass_scheduler import schedule_planar
 
         paths, region = self.paths(run, selection, planning)
         schedule_planar(run, paths, region, planning)

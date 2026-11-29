@@ -22,6 +22,7 @@ from gcodeproducer.core.cam.reference_geometry import plane_point
 from .editors_constants import REFERENCE_DRAW_MODES, REFERENCE_MODES, REFERENCE_HINTS, SNAP_DEFAULT_MM, SNAP_RANGE_MM
 from .section import Section
 from gcodeproducer.gui.controls import NumberBox
+import copy
 
 
 def default_confirm(parent, text):
@@ -289,7 +290,6 @@ class ReferenceGeometryEditor(Section):
         point = self.snapped(plane_point(origin, direction, current.z))
         if point is None:
             return None, ""
-        import copy
 
         # (A pin's whole set follows it: preview all four.)
         shapes = [

@@ -14,6 +14,9 @@ from shapely.geometry import Polygon, LineString, Point
 from shapely.prepared import prep
 from shapely import BufferJoinStyle
 from gcodeproducer.core.geometry.kernel import signed_orient
+from gcodeproducer.core.geometry.kernel import slice_z
+from shapely.geometry import MultiPoint
+from shapely.ops import unary_union
 
 
 def direction_for(job, operation=None):
@@ -66,9 +69,6 @@ def part_section(mesh, depths, clearance=0.0):
     Conservative: protects part material anywhere in the sampled depth range.
     Polygons that fail to form valid rings are dilated point sets, never dropped.
     """
-    from gcodeproducer.core.geometry.kernel import slice_z
-    from shapely.geometry import MultiPoint
-    from shapely.ops import unary_union
 
     sections = []
     for z in sorted(set(float(d) for d in depths)):

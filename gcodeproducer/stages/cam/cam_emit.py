@@ -16,6 +16,16 @@ from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.core.gcode.parsing import format_number
 from gcodeproducer.core.workflows.workflows_constants import CAM
 from gcodeproducer.stages.base.slice_stage import SliceStage
+from gcodeproducer.core.cam.cutting import resolve_cutting
+from gcodeproducer.core.cam.material import simulate_material
+from gcodeproducer.core.settings.preferences import pref
+from gcodeproducer.core.cam.planner.motion_planner import MotionPlanner
+from gcodeproducer.core.cam.stock import Stock
+from gcodeproducer.core.cam.work_datum import safe_height
+from gcodeproducer.core.gcode.simulation import simulate
+from gcodeproducer.core.cam.stock import check_stock
+from gcodeproducer.core.gcode.variables import render_box
+from gcodeproducer.core.cam.two_sided import side_label
 
 
 def mark_collisions(program, warnings):
@@ -47,10 +57,6 @@ class CAMEmit(SliceStage):
 
     def run(self, job, params, ctx):
         """Plan the motion with the CAM motion planner, then serialize it to G-code."""
-        from gcodeproducer.core.cam.cutting import resolve_cutting
-        from gcodeproducer.core.cam.material import simulate_material
-        from gcodeproducer.core.settings.preferences import pref
-        from gcodeproducer.core.cam.planner.motion_planner import MotionPlanner
 
         b = GCodeBuilder(relative_e=False)
         b.e = 0.0
@@ -59,14 +65,11 @@ class CAMEmit(SliceStage):
         tool = tool_map.get(first_id) or (job.tools[0] if job.tools else None)
         stock = getattr(job.cam_setup, "stock", None)
         if stock is None and job.settings.get("machining_material"):
-            from gcodeproducer.core.cam.stock import Stock
-
             stock = Stock(category=job.settings["machining_material"])
         if stock is None and any(t.get("auto_cutting_data", False) for t in job.tools):
             raise ValueError("Automatic CAM tools need a machining material category (CLI: --cam-material)")
         first_op = getattr(job.layers[0], "cam_operation_config", None) if job.layers else None
         first_data = resolve_cutting(job.machine, tool, stock, first_op) if tool else None
-        from gcodeproducer.core.cam.work_datum import safe_height
 
         safe_z = safe_height(job)
         rpm = (
@@ -76,7 +79,6 @@ class CAMEmit(SliceStage):
         for warning in debug:
             b.comment(warning.replace("—", "-").replace("mm²", "mm^2"))
         self._start(b, job, tool, rpm, safe_z, log=ctx.log, cutting=first_data)
-        from gcodeproducer.core.gcode.simulation import simulate
 
         start_state = simulate(b.program())
         position = (
@@ -116,8 +118,6 @@ class CAMEmit(SliceStage):
         prog.layer_z = [l.z for l in job.layers]
         job.program = prog
         if job.cam_setup is not None:
-            from gcodeproducer.core.cam.stock import check_stock
-
             allocated = job.cam_setup.stock is not None and job.cam_setup.stock.allocated
             sim = simulate(prog) if allocated else None
             current_warnings, job.material_results = simulate_material(job, prog, ctx.log, sim=sim)
@@ -196,10 +196,8 @@ class CAMEmit(SliceStage):
         return last_feed, last_key
 
     def _start(self, b, job, tool, rpm, safe_z, log=None, cutting=None):
-        from gcodeproducer.core.gcode.variables import render_box
 
         b.comment(f"GCodeProducer CAM - {job.machine.name}")
-        from gcodeproducer.core.cam.two_sided import side_label
 
         if job.m("cam_z0_at_bed", False):
             b.comment(f"Work Z0: bed; stock top Z{job.cam_setup.stock.top:g}; safe Z{safe_z:g}")
@@ -226,7 +224,6 @@ class CAMEmit(SliceStage):
         b.raw(render_box(job, "start_gcode", extra=extra, log=log).rstrip("\n"))
 
     def _end(self, b, job, safe_z, tool=None, log=None, cutting=None):
-        from gcodeproducer.core.gcode.variables import render_box
 
         b.set_feature("retract", comment=False)
         last = job.layers[-1] if job.layers else None

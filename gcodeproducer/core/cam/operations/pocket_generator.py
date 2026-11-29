@@ -4,6 +4,17 @@ from __future__ import annotations
 import math
 import numpy as np
 from .operation_generator import OperationGenerator
+from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.geometry.infill import scan_fill
+from gcodeproducer.core.cam.paths import contour_pocket, link_contours, boundary_paths
+from shapely.geometry import LineString
+from .operations_constants import RASTER_LINK_STEPS
+from gcodeproducer.core.cam.wavefront import wavefront_paths
+from shapely.geometry import box as shapely_box, Polygon
+from shapely import BufferJoinStyle
+from shapely.ops import unary_union
+from gcodeproducer.core.cam.paths import pocket_region
+from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
 
 
 def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_options):
@@ -11,11 +22,6 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
 
     Also used, depth by depth, when the pocket is limited by the model surface.
     """
-    from gcodeproducer.core.jobs.path import Path
-    from gcodeproducer.core.geometry.infill import scan_fill
-    from gcodeproducer.core.cam.paths import contour_pocket, link_contours, boundary_paths
-    from shapely.geometry import LineString
-    from .operations_constants import RASTER_LINK_STEPS
 
     strategy = op.strategy
     paths = []
@@ -34,8 +40,6 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
             for i, (p, link) in enumerate(linked)
         ]
     elif strategy == "adaptive":
-        from gcodeproducer.core.cam.wavefront import wavefront_paths
-
         return wavefront_paths(op, region, diameter, direction, log, **adaptive_options)
     elif strategy in ("raster_x", "raster_y"):
         centre_region = region.buffer(-(diameter / 2 + op.stock))
@@ -77,11 +81,6 @@ class PocketGenerator(OperationGenerator):
     needs_closed = True
 
     def paths(self, run, selection, planning):
-        from shapely.geometry import box as shapely_box, Polygon
-        from shapely import BufferJoinStyle
-        from shapely.ops import unary_union
-        from gcodeproducer.core.cam.paths import pocket_region
-        from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
 
         op, setup, ctx = run.op, planning.setup, planning.ctx
         if not 0 < op.stepover <= 100:

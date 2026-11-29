@@ -23,6 +23,9 @@ from shapely import covers, intersection, intersects, length, linestrings, prepa
 from shapely.geometry import LineString, box
 from gcodeproducer.core.cam.paths import direction_for
 from gcodeproducer.core.jobs.cut_condition import CutCondition
+from gcodeproducer.core.cam.planner.engagement_model import EngagementModel
+from gcodeproducer.core.cam.planner.material_model import MaterialModel
+from gcodeproducer.core.cam.planner.planar_sampler import PlanarSampler
 
 
 def engagement_band(value, machine=None):
@@ -170,7 +173,6 @@ def _side_of(points, closed, others):
 
 def _conditions(measured, operation, tool, neutral=False, machine=None):
     """Compatibility wrapper: the shared EngagementModel classifies every sampler's measurement."""
-    from gcodeproducer.core.cam.planner.engagement_model import EngagementModel
 
     left, right, engagement, _ = measured
     return EngagementModel(operation, tool, machine or {}).classify(left, right, engagement, neutral)
@@ -187,8 +189,6 @@ def plan_engagement(paths, job, operation, tool, log=None, initial_material=None
     taken out of the material the later paths are measured against (without it
     such a path clears nothing there, and a flat pass beside it reads as a slot).
     """
-    from gcodeproducer.core.cam.planner.engagement_model import EngagementModel
-    from gcodeproducer.core.cam.planner.material_model import MaterialModel
 
     model = EngagementModel(operation, tool, job.machine)
     machine_data = model.machine
@@ -250,8 +250,6 @@ def plan_engagement(paths, job, operation, tool, log=None, initial_material=None
         # Without depth-resolved history, never use it to certify a later air move.
         lifted = full.shape[1] == 3
         if lifted and hand is None:
-            from gcodeproducer.core.cam.planner.planar_sampler import PlanarSampler
-
             hand = PlanarSampler(sampler.material)
         measurer = hand if lifted else sampler
         if spiral and len(p) > 1 and not lifted:

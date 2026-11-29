@@ -12,6 +12,9 @@ from PyQt6.QtWidgets import (
     QComboBox,
 )
 from gcodeproducer.gui.controls import NumberBox
+from .section import Section
+from gcodeproducer.core.cam.cam_constants import MATERIALS
+from gcodeproducer.gui.editors.cam_tabs_editor import CAMTabsEditor
 
 
 class StockEditor(QWidget):
@@ -22,7 +25,6 @@ class StockEditor(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        from .section import Section
 
         self.stock = None
         self.fields = {}
@@ -38,7 +40,6 @@ class StockEditor(QWidget):
         self.name.editingFinished.connect(self._edit)
         self.name.textEdited.connect(self._edit)
         form.addRow("Material description", self.name)
-        from gcodeproducer.core.cam.cam_constants import MATERIALS
 
         self.category = QComboBox()
         for key, label, _, _ in MATERIALS:
@@ -63,7 +64,6 @@ class StockEditor(QWidget):
         self.size_info = QLabel("")
         self.size_info.setWordWrap(True)
         form.addRow(self.size_info)
-        from gcodeproducer.gui.editors.cam_tabs_editor import CAMTabsEditor
 
         self.tabs = CAMTabsEditor()
         outer.addWidget(self.tabs)

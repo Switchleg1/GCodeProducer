@@ -28,6 +28,8 @@ from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.gcode.builder import GCodeBuilder, extrusion_per_mm, extrusion_per_mm_array
 from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
+from gcodeproducer.core.parameters.type_conversion import coerce_bool
+from gcodeproducer.core.gcode.variables import render_box
 
 #: feature -> process speed parameter
 
@@ -46,7 +48,6 @@ class FDMEmit(SliceStage):
 
     @classmethod
     def resolve(cls, values, strict=False):
-        from gcodeproducer.core.parameters.type_conversion import coerce_bool
 
         values = dict(values or {})
         legacy = {
@@ -354,7 +355,6 @@ class FDMEmit(SliceStage):
 
     def _start_gcode(self, b, job, t, params, log=None):
         """The machine's start G-code template (or the default), filled from the job's variables."""
-        from gcodeproducer.core.gcode.variables import render_box
 
         b.comment(f"GCodeProducer FDM - {job.machine.name}")
         text = render_box(job, "start_gcode", temps=t, log=log)
@@ -374,7 +374,6 @@ class FDMEmit(SliceStage):
         b.command("M83" if job.m("relative_e", True) else "M82")
 
     def _end_gcode(self, b, job, t, log=None):
-        from gcodeproducer.core.gcode.variables import render_box
 
         b.set_feature("end", comment=False)
         last = job.layers[-1] if job.layers else None

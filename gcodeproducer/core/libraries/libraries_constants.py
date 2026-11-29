@@ -6,6 +6,8 @@ import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.parameters.parameters_constants import ALL_ITEMS
 from gcodeproducer.core.parameters.param import Param
 from gcodeproducer.core.cam.cam_constants import material_parameters
+from gcodeproducer.core.gcode.gcode_constants import DEFAULT_END
+from gcodeproducer.core.gcode.gcode_constants import DEFAULT_START
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -17,8 +19,6 @@ KIND_LABEL = {"machine": "Machine", "material": "Material", "nozzle": "Nozzle", 
 
 
 def _machine_schema(workflow: str) -> list:
-    from gcodeproducer.core.gcode.gcode_constants import DEFAULT_END
-    from gcodeproducer.core.gcode.gcode_constants import DEFAULT_START
 
     w = wf.normalize(workflow)
     common_tail = [

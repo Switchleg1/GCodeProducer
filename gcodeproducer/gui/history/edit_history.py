@@ -7,6 +7,7 @@ from PyQt6.QtGui import QAction, QKeySequence
 from PyQt6.QtWidgets import QApplication, QWidget, QAbstractButton, QDialog, QAbstractSpinBox, QLineEdit
 from . import widget_state
 from .history_constants import HISTORY_LIMIT, INPUT_EVENTS
+from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
 
 
 class EditHistory(QObject):
@@ -47,7 +48,6 @@ class EditHistory(QObject):
     def snapshot(self):
         # Template editors debounce validation. Keep their bound model and visible
         # text in the same transaction, including immediately-before-Undo input.
-        from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
 
         for editor in self.root.findChildren(GCodeTemplateEdit):
             if editor.window() is self.root and editor._timer.isActive():

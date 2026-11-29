@@ -5,14 +5,14 @@ from pathlib import Path
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.libraries.library import Library
 from gcodeproducer.core.libraries.libraries_constants import KINDS, KIND_WORKFLOW
+from gcodeproducer.core.libraries.schemas import default_root
+from gcodeproducer.core.libraries.process_library import ProcessLibrary
 
 
 class LibrarySet:
     """All libraries under one root directory (``<root>/<kind>s/*.json``)."""
 
     def __init__(self, root: Path | None = None):
-        from gcodeproducer.core.libraries.schemas import default_root
-        from gcodeproducer.core.libraries.process_library import ProcessLibrary
 
         self.root = Path(root) if root else default_root()
         self.libraries = {k: Library(k, self.root / f"{k}s") for k in KINDS}

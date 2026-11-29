@@ -10,6 +10,13 @@ from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.pipeline.pipeline_result import PipelineResult
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.cam.two_sided import side_mesh
+from gcodeproducer.core.jobs.placement import Placement
+from gcodeproducer.core.jobs.placement import bed_xy
+from gcodeproducer.core.fdm.plate import combine_meshes
+from gcodeproducer.core.cam.planning import fingerprint
+from gcodeproducer.core.cam.assembly import assembly_fingerprint
+from gcodeproducer.core.cam.work_datum import apply_bed_datum
 
 
 def find_importer(path: str):
@@ -65,7 +72,6 @@ def _side(job, mesh):
     """The placed mesh as it lies for the CAM setup's active side (turned over for Side B)."""
     if job.workflow != wf.CAM or job.cam_setup is None:
         return mesh
-    from gcodeproducer.core.cam.two_sided import side_mesh
 
     return side_mesh(mesh, job.cam_setup)
 
@@ -73,12 +79,8 @@ def _side(job, mesh):
 def place_mesh(job: Job) -> None:
     """Apply the job's placement to its mesh (default: centred on the bed for FDM,
     original XY for CAM; FDM bottom at Z0, CAM top at Z0)."""
-    from gcodeproducer.core.jobs.placement import Placement
-    from gcodeproducer.core.jobs.placement import bed_xy
 
     if job.plate_models:
-        from gcodeproducer.core.fdm.plate import combine_meshes
-
         auto = bed_xy(job.machine, job.workflow)
         job.placed_models = [model.placement.apply(model.mesh, auto_xy=auto) for model in job.plate_models]
         job.mesh = _side(job, combine_meshes(job.placed_models))
@@ -101,9 +103,6 @@ def slice_job(
 ) -> PipelineResult:
     pipeline = pipeline or SlicePipeline.default(job.workflow)
     if job.cam_setup is not None and job.cam_setup.fingerprint:
-        from gcodeproducer.core.cam.planning import fingerprint
-        from gcodeproducer.core.cam.assembly import assembly_fingerprint
-
         current = (
             assembly_fingerprint(job.plate_models)
             if job.plate_models
@@ -115,7 +114,5 @@ def slice_job(
             raise ValueError("CAM model geometry changed; reselect operation geometry")
     place_mesh(job)
     if job.workflow == wf.CAM:
-        from gcodeproducer.core.cam.work_datum import apply_bed_datum
-
         apply_bed_datum(job)
     return pipeline.run(job, log=log, progress=progress)

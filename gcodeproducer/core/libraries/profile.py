@@ -8,6 +8,8 @@ from pathlib import Path
 from gcodeproducer.core.parameters.parameters_constants import ALL_ITEMS
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.core.libraries.libraries_constants import KIND_WORKFLOW
+from gcodeproducer.core.libraries.schemas import slugify
+from gcodeproducer.core.libraries.schemas import schema
 
 
 @dataclass
@@ -22,7 +24,6 @@ class Profile:
     path: str | None = None  # file it was loaded from / saved to
 
     def __post_init__(self):
-        from gcodeproducer.core.libraries.schemas import slugify
 
         if self.kind in KIND_WORKFLOW:
             self.workflow = KIND_WORKFLOW[self.kind]
@@ -33,7 +34,6 @@ class Profile:
 
     # ------------------------------------------------------------- schema
     def schema(self) -> list:
-        from gcodeproducer.core.libraries.schemas import schema
 
         return schema(self.kind, self.workflow)
 

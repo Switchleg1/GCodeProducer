@@ -10,6 +10,8 @@ from __future__ import annotations
 from gcodeproducer.core.plugins.registry import Registry
 import importlib, importlib.util, inspect, os, pkgutil, sys, traceback
 from pathlib import Path
+from gcodeproducer.stages.base.slice_stage import SliceStage
+from gcodeproducer.importers.importer import Importer
 
 _loaded = False
 _errors: list = []
@@ -20,8 +22,6 @@ importers = Registry("importer")
 
 
 def _scan(mod) -> None:
-    from gcodeproducer.stages.base.slice_stage import SliceStage
-    from gcodeproducer.importers.importer import Importer
     for _, obj in inspect.getmembers(mod, inspect.isclass):
         if obj.__module__ != mod.__name__:
             continue

@@ -27,13 +27,22 @@ from __future__ import annotations
 
 import time
 import traceback
+from gcodeproducer.core.jobs.session import slice_job
+from gcodeproducer.core.gcode.simulation import simulate
+from gcodeproducer.core.gcode.toolpath import build_toolpath
+from gcodeproducer.core.cam.preview_tool import preview_tools
+from gcodeproducer.core.cam.tabs import resolve_tabs
+from gcodeproducer.core.fdm.support import generate_blocks
+from gcodeproducer.core.cam.planning import pick_geometry
+from gcodeproducer.core.geometry.kernel import ray_triangles
+from gcodeproducer.core.jobs.placement import face_normals
+from gcodeproducer.core.cam.tabs import tab_pick
+from gcodeproducer.core.cam.planning import highlight_geometry
+from gcodeproducer.core.fdm.layer_threads import watch_parent
 
 
 def run_slice(job, pipeline, log=None, progress=None) -> dict:
     """Slice and prepare everything the GUI shows, so the GUI only has to display it."""
-    from gcodeproducer.core.jobs.session import slice_job
-    from gcodeproducer.core.gcode.simulation import simulate
-    from gcodeproducer.core.gcode.toolpath import build_toolpath
 
     res = slice_job(job, pipeline, log=log, progress=progress)
     prog = res.program
@@ -48,10 +57,7 @@ def run_slice(job, pipeline, log=None, progress=None) -> dict:
         "preview_tools": None,
     }
     if job.cam_setup is not None:
-        from gcodeproducer.core.cam.preview_tool import preview_tools
-
         out["preview_tools"] = preview_tools(job)
-    from gcodeproducer.core.cam.tabs import resolve_tabs
 
     out["tab_bounds"] = resolve_tabs(job.mesh, job.cam_setup) if job.cam_setup is not None else []
     if prog is not None:
@@ -62,21 +68,17 @@ def run_slice(job, pipeline, log=None, progress=None) -> dict:
 
 
 def run_blocks(kwargs: dict) -> list:
-    from gcodeproducer.core.fdm.support import generate_blocks
 
     return generate_blocks(**kwargs)
 
 
 def run_cam_pick(payload):
-    from gcodeproducer.core.cam.planning import pick_geometry
 
     return pick_geometry(payload)
 
 
 def run_placement_face(payload):
     """Return the hit triangle's world normal without doing mesh picking on the GUI thread."""
-    from gcodeproducer.core.geometry.kernel import ray_triangles
-    from gcodeproducer.core.jobs.placement import face_normals
 
     mesh, origin, direction = payload
     _, index = ray_triangles(origin, direction, mesh.vertices[mesh.triangles])
@@ -87,13 +89,11 @@ def run_placement_face(payload):
 
 
 def run_tab_pick(payload):
-    from gcodeproducer.core.cam.tabs import tab_pick
 
     return tab_pick(*payload)
 
 
 def run_cam_highlight(payload):
-    from gcodeproducer.core.cam.planning import highlight_geometry
 
     return highlight_geometry(payload)
 
@@ -101,7 +101,6 @@ def run_cam_highlight(payload):
 def worker_main(task_q, out_q) -> None:
     """Loop of the compute process: run tasks until ``None`` arrives."""
     from gcodeproducer.core.runtime.runtime_constants import TASKS, CHUNK
-    from gcodeproducer.core.fdm.layer_threads import watch_parent
 
     watch_parent()  # not a daemon (it runs a worker pool): leave with the GUI
     while True:

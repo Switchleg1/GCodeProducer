@@ -4,6 +4,38 @@ Full-area clearing at each depth, protecting all model material above it."""
 
 from __future__ import annotations
 from .operation_generator import OperationGenerator
+from shapely.geometry import box
+from shapely.ops import unary_union
+from .operations_constants import STEP_UP_TALL_MARGIN
+from gcodeproducer.core.cam.wavefront import plan_levels
+from gcodeproducer.core.cam.paths import machining_areas
+from .pocket_generator import pocket_paths
+from .operations_constants import DEEP_CUT_MM2
+from .operations_constants import STEP_UP_SHORTEST, STEP_UP_CLEAR
+import numpy as np
+from shapely.geometry import LineString
+from .operations_constants import STEP_UP_LEAST_MM2
+from shapely.geometry.polygon import orient
+from gcodeproducer.core.geometry.polygon_parts import polygons
+from shapely.ops import linemerge
+from .operations_constants import SLOPE_PASSES, SLOPE_STEP_MIN, SLOPE_SAME
+from shapely import segmentize
+from gcodeproducer.core.cam.surface_paths import follow_heights
+from .operations_constants import SLOPE_AIR
+from shapely import STRtree
+from shapely.geometry import Point
+from gcodeproducer.core.jobs.path import Path
+from .operations_constants import SLOPE_JOIN_STEPS, SLOPE_SLANT
+from shapely.geometry import LineString as _Line
+from shapely import BufferJoinStyle
+from gcodeproducer.core.cam.engagement import plan_engagement
+from gcodeproducer.core.cam.planner.pass_scheduler import drop_air_paths
+from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
+from .surface_common import prepare_surface
+from .operations_constants import ADAPTIVE_STEP_UPS
+import math
+from .surface_common import drop_surface
+from gcodeproducer.core.cam.surface_simplifier import simplify3d
 
 
 class SurfacePocketGenerator(OperationGenerator):
@@ -15,8 +47,6 @@ class SurfacePocketGenerator(OperationGenerator):
     @staticmethod
     def free_at(run, region, limit, z, planning, edge=None):
         """(free region, active tabs) the cutter may work in at ``z``."""
-        from shapely.geometry import box
-        from shapely.ops import unary_union
 
         blocked = planning.shadow.at(z)
         active = [box(lo[0], lo[1], hi[0], hi[1]) for lo, hi in planning.tabs if z < hi[2] - 1e-6]
@@ -42,7 +72,6 @@ class SurfacePocketGenerator(OperationGenerator):
         cutter's edge may come up to it (plus Overcut), and no closer to the
         part than the stock to leave.
         """
-        from shapely.ops import unary_union
 
         free, active = self.free_at(run, region, limit, z, planning, edge)
         if part_stock and run.op.stock > 0:
@@ -59,7 +88,6 @@ class SurfacePocketGenerator(OperationGenerator):
     @staticmethod
     def blocked(z, active, planning):
         """The part's shadow at ``z`` and the tabs active there."""
-        from shapely.ops import unary_union
 
         shadow = planning.shadow.at(z)
         return unary_union([shadow, *active]) if active else shadow
@@ -74,7 +102,6 @@ class SurfacePocketGenerator(OperationGenerator):
         is kept out of this depth's area as a wall. It depends only on the two
         areas, not on the paths, so depths can still be planned ahead.
         """
-        from .operations_constants import STEP_UP_TALL_MARGIN
 
         free, active = self.level_free(run, region, limit, z, above, planning, edge, None, part_stock=True)
         if above < run.start - 1e-6 and not free.is_empty:
@@ -92,7 +119,6 @@ class SurfacePocketGenerator(OperationGenerator):
         and cutting one depth never changes the material below it, so the depths
         are independent. The loop still checks each plan's material before use.
         """
-        from gcodeproducer.core.cam.wavefront import plan_levels
 
         op = run.op
         if op.strategy != "adaptive" or run.count < 2:
@@ -127,9 +153,6 @@ class SurfacePocketGenerator(OperationGenerator):
         step_up: (level below, depth above) for an Adaptive step-up level
         between two depths: see step_up_paths.
         """
-        from gcodeproducer.core.cam.paths import machining_areas
-        from .pocket_generator import pocket_paths
-        from .operations_constants import DEEP_CUT_MM2, STEP_UP_TALL_MARGIN
 
         op = run.op
         above = run.start if above is None else above
@@ -201,7 +224,6 @@ class SurfacePocketGenerator(OperationGenerator):
         that depth (left there by the depth above) is treated as a wall and
         not approached.
         """
-        from .operations_constants import STEP_UP_TALL_MARGIN, STEP_UP_SHORTEST, STEP_UP_CLEAR
 
         ceiling = step_up[1]
         material = planning.material.planar_at(z)
@@ -233,9 +255,6 @@ class SurfacePocketGenerator(OperationGenerator):
         removes more than STEP_UP_LEAST_MM2 of the stock standing when its
         turn comes (after the passes before it).
         """
-        import numpy as np
-        from shapely.geometry import LineString
-        from .operations_constants import STEP_UP_LEAST_MM2
 
         kept = []
         for path in paths or []:
@@ -262,12 +281,6 @@ class SurfacePocketGenerator(OperationGenerator):
         before, so it takes only the step beside it and never cuts under a
         pass already made. Edges keep the stock on their right (climb).
         """
-        import numpy as np
-        from shapely.geometry import LineString
-        from shapely.geometry.polygon import orient
-        from gcodeproducer.core.geometry.polygon_parts import polygons
-        from shapely.ops import linemerge
-        from .operations_constants import SLOPE_PASSES, SLOPE_STEP_MIN, SLOPE_SAME
 
         op = run.op
         offset = run.radius  # stock to leave is already kept from the part (level_free)
@@ -320,11 +333,6 @@ class SurfacePocketGenerator(OperationGenerator):
         again between them. Split there, each patch is climbed and finished
         before the cutter moves on.
         """
-        import numpy as np
-        from shapely import segmentize
-        from shapely.geometry import LineString
-        from gcodeproducer.core.cam.surface_paths import follow_heights
-        from .operations_constants import SLOPE_AIR
 
         surface, floors = follow
         kept = []
@@ -356,11 +364,6 @@ class SurfacePocketGenerator(OperationGenerator):
         (stretches of slope, not loops) are joined by riding back along the pass
         before last, which has cleared everything beside it, and stepping up.
         """
-        import numpy as np
-        from shapely import STRtree
-        from shapely.geometry import LineString, Point
-        from gcodeproducer.core.jobs.path import Path
-        from .operations_constants import SLOPE_JOIN_STEPS, SLOPE_SLANT
 
         if not pieces:
             return []
@@ -407,8 +410,6 @@ class SurfacePocketGenerator(OperationGenerator):
             centre, rho = (here + start) / 2, size / 2
             turn = [centre + rho * (-u * np.cos(t) + bulge * np.sin(t)) for t in np.linspace(0.0, np.pi, 9)[1:-1]]
             if room is not None:
-                from shapely.geometry import LineString as _Line
-
                 if not room.buffer(1e-6).covers(_Line([here, *turn, start])):
                     return []
             return turn
@@ -453,14 +454,6 @@ class SurfacePocketGenerator(OperationGenerator):
         return paths
 
     def generate(self, run, selection, planning):
-        from shapely.geometry import box
-        from shapely import BufferJoinStyle
-        import numpy as np
-        from gcodeproducer.core.cam.engagement import plan_engagement
-        from gcodeproducer.core.cam.planner.pass_scheduler import drop_air_paths
-        from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
-        from .surface_common import prepare_surface
-        from .operations_constants import SLOPE_STEP_MIN, DEEP_CUT_MM2
 
         op, ctx, material = run.op, planning.ctx, planning.material
         validate_overcut(op)
@@ -494,7 +487,6 @@ class SurfacePocketGenerator(OperationGenerator):
                 # Adaptive's engagement is planned in a plane. So the slope between two depths is taken
                 # by step-up levels: after each depth, planar adaptive passes at heights between it and
                 # the depth above, each against the material left there (a band beside the model).
-                from .operations_constants import ADAPTIVE_STEP_UPS
 
                 if run.direction == "conventional":
                     ctx.log(f"  {op.name}: step-up levels on slopes are cut climb only; none added.")
@@ -604,9 +596,6 @@ class SurfacePocketGenerator(OperationGenerator):
     @staticmethod
     def follow_setup(run, region, planning):
         """(drop-height grid, tab floors) for following the model within each depth."""
-        import math
-        from shapely.geometry import box
-        from .surface_common import drop_surface
 
         surface = drop_surface(run, region.buffer(run.radius), planning)
         floors = [
@@ -629,12 +618,6 @@ class SurfacePocketGenerator(OperationGenerator):
         that stay flat are returned unchanged; a lifted closed contour is opened
         at its highest point so its lead ramps in down the slope.
         """
-        import numpy as np
-        from shapely import segmentize
-        from shapely.geometry import LineString
-        from gcodeproducer.core.jobs.path import Path
-        from gcodeproducer.core.cam.surface_simplifier import simplify3d
-        from gcodeproducer.core.cam.surface_paths import follow_heights
 
         surface, floors = follow
         xy = np.asarray(path.points, float)[:, :2]

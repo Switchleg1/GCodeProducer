@@ -18,6 +18,10 @@ from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
+from shapely import BufferJoinStyle
+from shapely.geometry import Polygon
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
 
 
 class FDMSkirtBrim(SliceStage):
@@ -54,10 +58,6 @@ class FDMSkirtBrim(SliceStage):
             # The brim goes round the first layer as a whole: parts (or teeth) closer together than
             # the brim is wide share its loops instead of each getting rings that cross the others.
             # Each loop is the true offset of that union, so the innermost touches the outer wall.
-            from shapely import BufferJoinStyle
-            from shapely.geometry import Polygon
-            from shapely.geometry.polygon import orient
-            from shapely.ops import unary_union
 
             part = unary_union([Polygon(c).buffer(0) for c in outers])
             loops = []

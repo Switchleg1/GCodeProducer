@@ -8,15 +8,24 @@ one :class:`MaterialModel` across operations and tool changes.
 
 from __future__ import annotations
 import math
+from gcodeproducer.core.cam.planning import cached_topology
+from gcodeproducer.core.cam.tabs import resolve_tabs
+from gcodeproducer.core.settings.preferences import pref
+from .material_model import MaterialModel
+from .planning_context import PlanningContext
+from gcodeproducer.core.cam.cam_constants import KINDS, AREA_KINDS
+from gcodeproducer.core.cam.depth import Depth
+from gcodeproducer.core.cam.cutting import resolve_cutting
+from gcodeproducer.core.cam.paths import direction_for
+from gcodeproducer.core.cam.operations import generator_for
+from .operation_run import OperationRun
+from .selection import Selection
+from ..work_datum import safe_height
+from gcodeproducer.core.cam.tool_reach import reach_problems
 
 
 class Sequencer:
     def run(self, job, ctx):
-        from gcodeproducer.core.cam.planning import cached_topology
-        from gcodeproducer.core.cam.tabs import resolve_tabs
-        from gcodeproducer.core.settings.preferences import pref
-        from .material_model import MaterialModel
-        from .planning_context import PlanningContext
 
         setup = job.cam_setup
         tabs = resolve_tabs(job.mesh, setup)
@@ -75,13 +84,6 @@ class Sequencer:
                 numbers[number] = tool.id
 
     def operation(self, job, planning, tool, gi, oi, op):
-        from gcodeproducer.core.cam.cam_constants import KINDS, AREA_KINDS
-        from gcodeproducer.core.cam.depth import Depth
-        from gcodeproducer.core.cam.cutting import resolve_cutting
-        from gcodeproducer.core.cam.paths import direction_for
-        from gcodeproducer.core.cam.operations import generator_for
-        from .operation_run import OperationRun
-        from .selection import Selection
 
         setup, topo, ctx = planning.setup, planning.topo, planning.ctx
         if op.kind not in KINDS or not op.geometry:
@@ -110,7 +112,6 @@ class Sequencer:
         count = max(1, math.ceil((start - end) / step))
         if count > 10000:
             raise ValueError(f"{op.name}: too many depth passes")
-        from ..work_datum import safe_height
 
         safe = safe_height(job)
         if safe <= max(float(job.mesh.bounds[1][2]), start, setup.stock.top if setup.stock.allocated else -math.inf):
@@ -119,7 +120,6 @@ class Sequencer:
         selection = Selection.resolve(op, topo, setup, generator.clearing)
         if op.area_order not in ("area", "depth"):
             raise ValueError(f"{op.name}: unknown area order '{op.area_order}'")
-        from gcodeproducer.core.cam.tool_reach import reach_problems
 
         top = setup.stock.top if setup.stock.allocated else float(job.mesh.bounds[1][2])
         _, too_deep = reach_problems(tool, op.name, 0.0, max(top, start) - end, job.machine)

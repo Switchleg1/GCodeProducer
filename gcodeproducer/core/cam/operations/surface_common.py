@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 import math
+from gcodeproducer.core.cam.drop_surface import DropSurface
+from gcodeproducer.core.cam.cam_constants import SURFACE_MIN_RESOLUTION, SURFACE_CELLS_PER_DIAMETER
+from gcodeproducer.core.settings.preferences import pref
+from gcodeproducer.core.cam.surface_paths import selection_region
 
 
 def drop_surface(run, region, planning):
     """The model's drop-height grid over ``region`` for this run's cutter (warns when the cell limit coarsens it)."""
-    from gcodeproducer.core.cam.drop_surface import DropSurface
-    from gcodeproducer.core.cam.cam_constants import SURFACE_MIN_RESOLUTION, SURFACE_CELLS_PER_DIAMETER
-    from gcodeproducer.core.settings.preferences import pref
 
     op, job = run.op, planning.job
     explicit = float(pref(job, "cam_surface_resolution"))
@@ -39,7 +40,6 @@ def prepare_surface(run, selection, planning):
     Returns ``(region, surface_top)``; ``run.start`` / ``run.count`` are raised to
     the material surface when the selected Start lies below uncut material.
     """
-    from gcodeproducer.core.cam.surface_paths import selection_region
 
     op, ctx, job = run.op, planning.ctx, planning.job
     if not 0 < op.stepover <= 100:

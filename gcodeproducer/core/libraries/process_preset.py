@@ -6,6 +6,7 @@ import gcodeproducer.core.workflows as wf
 from dataclasses import dataclass, field
 from pathlib import Path
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
+from gcodeproducer.core.libraries.processes import slugify
 
 
 @dataclass
@@ -17,7 +18,6 @@ class ProcessPreset:
     path: str | None = None
 
     def __post_init__(self):
-        from gcodeproducer.core.libraries.processes import slugify
 
         self.workflow = wf.normalize(self.workflow)
         if not self.id:

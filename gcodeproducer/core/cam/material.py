@@ -7,22 +7,28 @@ from gcodeproducer.core.cam.cam_constants import RAMP_ANGLE
 from gcodeproducer.core.cam.lead_angle import lead_slope
 from gcodeproducer.core.cam.planner.planner_constants import CLEARANCE_MARGIN
 import numpy as np
+from gcodeproducer.core.settings.preferences import pref
+from gcodeproducer.core.cam.tabs import resolve_tabs
+from gcodeproducer.core.gcode.simulation import simulate
+from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
+from .hybrid_stock import HybridStock
+from .cam_constants import HYBRID_SECTION_TOLERANCE, HYBRID_DISPLAY_LEVELS
+from .preview_sweeps import arc_segments, profile
+from .sweep_surface import surface
+from .live_material import LiveMaterial
+from .cam_constants import LIVE_MAX_CELLS
 
 
 def height_stock_for(job, stock):
-    from gcodeproducer.core.settings.preferences import pref
 
     state = HeightStock(stock, pref(job, "stock_resolution"), pref(job, "stock_max_cells"))
     if job.cam_setup is not None and job.cam_setup.tabs:
-        from gcodeproducer.core.cam.tabs import resolve_tabs
-
         state.tabs = resolve_tabs(job.mesh, job.cam_setup)
     return state
 
 
 def simulate_material(job, program, log=None, *, sim=None):
     """Execute emitted moves in order, preserving material across all operations."""
-    from gcodeproducer.core.gcode.simulation import simulate
 
     stock = getattr(job.cam_setup, "stock", None)
     if stock is None or not stock.allocated:
@@ -51,7 +57,6 @@ def simulate_material(job, program, log=None, *, sim=None):
     spindle = False
     last_op = None
     last_layer = -1
-    from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
 
     intended = CAM_CUT_FEATURES | {"plunge", "lead_in", "lead_out"}
 
@@ -64,11 +69,8 @@ def simulate_material(job, program, log=None, *, sim=None):
             f"Material grid coarsened from {state.requested:g} to {state.resolution:g} mm by the global cell limit; "
             "raise it in Settings for finer checks."
         )
-    from .hybrid_stock import HybridStock
-    from .cam_constants import HYBRID_SECTION_TOLERANCE, HYBRID_DISPLAY_LEVELS
 
     # A swept flat cutter has the same geometry for every CAM strategy.
-    from .preview_sweeps import arc_segments, profile
 
     detail = HybridStock.for_height_state(state)
     profiles = {}
@@ -80,8 +82,6 @@ def simulate_material(job, program, log=None, *, sim=None):
         if detail is None:
             positions = state.surface()
         else:
-            from .sweep_surface import surface
-
             levels = []
             for candidates in (sorted(floors), sorted(tip_levels - floors)):
                 count = min(len(candidates), HYBRID_DISPLAY_LEVELS - len(levels))
@@ -220,9 +220,6 @@ def simulate_material(job, program, log=None, *, sim=None):
                     (floors if start[2] == end[2] else tip_levels).add(float(zmin))
     if last_op is not None:
         snapshot(last_op)
-    from .live_material import LiveMaterial
-    from .cam_constants import LIVE_MAX_CELLS
-    from gcodeproducer.core.settings.preferences import pref
 
     job.material_live = LiveMaterial(
         stock,

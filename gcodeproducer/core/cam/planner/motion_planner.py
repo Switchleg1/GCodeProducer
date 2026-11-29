@@ -17,6 +17,25 @@ from .motion_plan import MotionPlan
 from .feed_policy import FeedPolicy
 from .entry_exit_planner import EntryExitPlanner
 from .link_planner import LinkPlanner
+from collections import Counter
+from gcodeproducer.core.settings.preferences import pref
+from .material_model import MaterialModel
+from .feed_smoother import FeedSmoother
+from ..work_datum import clearance_height, safe_height
+from gcodeproducer.core.cam.engagement import engagement_band
+from gcodeproducer.core.cam.tool_reach import chuck_contact
+from .height_sampler import HeightSampler
+from gcodeproducer.core.cam.surface_engagement import split_move
+from .planner_constants import MERGE_PHASES
+from copy import copy
+from ..hybrid_stock import HybridStock
+from .planner_constants import AIR_GAP_DIAMETERS
+from gcodeproducer.core.cam.operation import Operation
+from .planner_constants import INWARD_ROUTE_SAMPLE_PATHS, INWARD_ROUTE_SAMPLES
+from gcodeproducer.core.cam.cutting import resolve_cutting
+from .engagement_model import EngagementModel
+from .move_estimate import estimate_cut_segments
+from gcodeproducer.core.cam.tool_reach import chuck_of
 
 
 def _same_band(a, b):
@@ -49,20 +68,15 @@ def _nearest_order(runs, position):
 
 class MotionPlanner:
     def __init__(self, job, ctx, stock, position, rpm, *, consume=None):
-        from collections import Counter
-        from gcodeproducer.core.settings.preferences import pref
-        from .material_model import MaterialModel
 
         self.job, self.ctx, self.stock = job, ctx, stock
         self.position = np.asarray(position, float).copy()
         self.rpm = rpm
         self.material = MaterialModel(job, stock, log=ctx.log)
         self.policy = FeedPolicy(job.m("max_feed", 0), pref(job, "highlight_conflicts"))
-        from .feed_smoother import FeedSmoother
 
         self.smoother = FeedSmoother(pref(job, "cam_feed_smoothing"), bool(pref(job, "cam_merge_moves")))
         self.plan = MotionPlan(consume, smoother=self.smoother)
-        from ..work_datum import clearance_height, safe_height
 
         self.safe_z = safe_height(job)
         self.entry_plane = clearance_height(job) if job.m("cam_z0_at_bed", False) else None
@@ -78,7 +92,6 @@ class MotionPlanner:
         self.air_skipped = 0.0
         self.air_paths = 0
         self.machine = job.machine.resolved()
-        from gcodeproducer.core.cam.engagement import engagement_band
 
         engagement_band(0.5, self.machine)  # validate thresholds even for an all-air program
         self.lead_kinds = {}
@@ -113,8 +126,6 @@ class MotionPlanner:
         if end is not None and start is None:
             start = self.position.copy()
         if end is not None and self.chuck is not None:
-            from gcodeproducer.core.cam.tool_reach import chuck_contact
-
             stickout, chuck = self.chuck
             if chuck_contact(self.material.height, start, end, stickout, chuck):
                 e = np.asarray(end, float)
@@ -183,7 +194,6 @@ class MotionPlanner:
         return cached[1]
 
     def sampler(self, state):
-        from .height_sampler import HeightSampler
 
         return HeightSampler(state) if state is not None else None
 
@@ -203,8 +213,6 @@ class MotionPlanner:
 
         Returns False when ``cleared_only`` and the move would meet current material.
         """
-        from gcodeproducer.core.cam.surface_engagement import split_move
-        from .planner_constants import MERGE_PHASES
 
         target = np.asarray(target, float)
         sampler = self.sampler(state)
@@ -215,8 +223,6 @@ class MotionPlanner:
         bounded = state is not None and self.config is not None and endmill
         if bounded:
             if self.air_bound is None or self.air_bound[0] is not state:
-                from copy import copy
-
                 upper = copy(state)
                 upper.heights = np.full_like(state.heights, state.stock.top)
                 upper._last_sweep = None
@@ -227,8 +233,6 @@ class MotionPlanner:
             margin = 0.5 * math.hypot(state.dx, state.dy) + 0.002
         track = state is not None and not state.tabs and endmill
         if track and not hasattr(state, "hybrid"):
-            from ..hybrid_stock import HybridStock
-
             state.hybrid = HybridStock.for_height_state(state)
         adaptive = getattr(self.config, "strategy", None) == "adaptive"
         split = split and state is not None
@@ -348,8 +352,6 @@ class MotionPlanner:
         Material only ever decreases, so a sub-move clear of material now stays
         clear while this path cuts: skipping it cannot leave material behind.
         """
-        from gcodeproducer.core.cam.surface_engagement import split_move
-        from .planner_constants import AIR_GAP_DIAMETERS
 
         subs = []  # (start, end, ends an original vertex, touches material)
         for i in range(len(pts) - 1):
@@ -427,7 +429,6 @@ class MotionPlanner:
 
     # ------------------------------------------------- leads: one rule for every path
     def _lead_mode(self, which):
-        from gcodeproducer.core.cam.operation import Operation
 
         return Operation.lead_mode(getattr(self.config, which, False)) if self.config is not None else "none"
 
@@ -577,7 +578,6 @@ class MotionPlanner:
         return self.position[:2].copy()
 
     def cleared_planar_route(self, state, layer, index, floor):
-        from .planner_constants import INWARD_ROUTE_SAMPLE_PATHS, INWARD_ROUTE_SAMPLES
 
         if state is None or not self.links.short_retracts or abs(self.position[2] - floor) > 1e-9:
             return None
@@ -601,8 +601,6 @@ class MotionPlanner:
 
     # ----------------------------------------------------------------- loop
     def run(self, first_tool, first_data):
-        from gcodeproducer.core.cam.cutting import resolve_cutting
-        from .engagement_model import EngagementModel
 
         job, ctx = self.job, self.ctx
         tool_map = {t.id: t for t in job.tools}
@@ -614,7 +612,6 @@ class MotionPlanner:
         data = first_data
         rate_key = None
         previous_group = getattr(job.layers[0], "cam_group", None) if job.layers else None
-        from .move_estimate import estimate_cut_segments
 
         estimated = estimate_cut_segments(job.layers, tool_map, first_tool, self.material.height, self.sample_spacing)
         ctx.log(
@@ -655,7 +652,6 @@ class MotionPlanner:
                 previous_group = group
             tool = self.tool = next_tool
             self.radius = float(tool.get("diameter", 0)) / 2 if tool else 0.0
-            from gcodeproducer.core.cam.tool_reach import chuck_of
 
             stickout, chuck = float(tool.get("stickout", 0) or 0) if tool else 0.0, chuck_of(self.machine)
             self.chuck = (stickout, chuck) if stickout > 0 and chuck is not None else None

@@ -11,6 +11,7 @@ from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.core.pipeline.step_result import StepResult
 from gcodeproducer.core.pipeline.pipeline_result import PipelineResult
 from gcodeproducer.core.pipeline.pipeline_constants import DEFAULT_PIPELINES, DEFAULT_DISABLED, STAGE_OFF_PARAMS
+from gcodeproducer.stages.base.stage_context import StageContext
 
 
 class SlicePipeline:
@@ -105,7 +106,6 @@ class SlicePipeline:
         self, job: Job, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None
     ) -> PipelineResult:
         from gcodeproducer.core.pipeline.engine import _optional
-        from gcodeproducer.stages.base.stage_context import StageContext
 
         results = []
         # core stages always run, even if an older saved process has them switched off

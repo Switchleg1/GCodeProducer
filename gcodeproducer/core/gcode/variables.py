@@ -16,6 +16,11 @@ from gcodeproducer.core.gcode.gcode_constants import VARIABLES, DEFAULT_START, D
 import datetime
 import math
 import gcodeproducer.core.workflows as wf
+from gcodeproducer import __version__
+from gcodeproducer.core.cam.work_datum import clearance_height, safe_height
+from gcodeproducer.core.cam.stock import Stock
+import os
+from gcodeproducer.core.gcode.templates import render
 
 
 def variables_for(workflow: str) -> list:
@@ -44,7 +49,6 @@ def job_variables(job, temps: dict | None = None, extra: dict | None = None) -> 
 
     ``temps`` are the (capped) temperatures the emitter uses; ``extra`` adds or
     overrides values for a specific event (e.g. the layer being started)."""
-    from gcodeproducer import __version__
 
     m = job.machine
     now = datetime.datetime.now()
@@ -113,12 +117,9 @@ def job_variables(job, temps: dict | None = None, extra: dict | None = None) -> 
             current_layer_height=flh,
         )
     else:
-        from gcodeproducer.core.cam.work_datum import clearance_height, safe_height
-
         wx, wy = _num(m.get("work_x", 300)), _num(m.get("work_y", 300))
         center = m.get("origin") == "center"
         tool = job.tools[0] if job.tools else None
-        from gcodeproducer.core.cam.stock import Stock
 
         stock = getattr(job.cam_setup, "stock", None) or Stock(
             category=job.settings.get("machining_material", "soft_wood")
@@ -161,14 +162,12 @@ def job_variables(job, temps: dict | None = None, extra: dict | None = None) -> 
 def _file_name(path) -> str:
     if not path:
         return ""
-    import os
 
     return os.path.basename(str(path))
 
 
 def render_box(job, key: str, temps: dict | None = None, extra: dict | None = None, log=None) -> str:
     """Render the machine's G-code box ``key`` ('start_gcode' / 'end_gcode'); empty = the default."""
-    from gcodeproducer.core.gcode.templates import render
 
     text = job.m(key) or ""
     if not text.strip():

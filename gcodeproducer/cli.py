@@ -15,6 +15,13 @@ from gcodeproducer.core.pipeline.engine import parse_stage_spec
 from gcodeproducer.core.libraries.libraries_constants import KINDS
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
+import gcodeproducer.core.settings.preferences as app_settings
+from gcodeproducer.core.libraries.schemas import default_root
+from gcodeproducer.core.jobs.placement import Placement
+import json
+from gcodeproducer.core.fdm.support_block import SupportBlock
+from gcodeproducer.core.fdm.model_support import ModelSupport
+from gcodeproducer.core.cam.cam_constants import MATERIALS
 
 
 def _libset(args) -> LibrarySet:
@@ -76,7 +83,6 @@ def cmd_processes(args):
 
 
 def _preferences(args, root):
-    import gcodeproducer.core.settings.preferences as app_settings
 
     prefs = app_settings.load(root)
     for item in getattr(args, "pref", []) or []:
@@ -93,8 +99,6 @@ def _preferences(args, root):
 
 
 def cmd_settings(args):
-    import gcodeproducer.core.settings.preferences as app_settings
-    from gcodeproducer.core.libraries.schemas import default_root
 
     prefs = app_settings.load(default_root())
     for p in app_settings.SCHEMA:
@@ -120,8 +124,6 @@ def cmd_slice(args):
     else:
         tools = [_pick(ls["tool"], args.tool, "tool")]
 
-    from gcodeproducer.core.jobs.placement import Placement
-
     mesh = load_mesh(args.input)
     placement = Placement(
         x=args.x, y=args.y, z=args.z, scale=args.scale, z_anchor="top" if workflow == wf.CAM else "bottom"
@@ -134,13 +136,9 @@ def cmd_slice(args):
         placement.lay_flat(mesh)
     blocks = []
     if args.support_blocks:
-        import json
-        from gcodeproducer.core.fdm.support_block import SupportBlock
-
         with open(args.support_blocks, encoding="utf-8") as fh:
             data = json.load(fh)
         blocks = [SupportBlock.from_dict(b) for b in (data.get("blocks", []) if isinstance(data, dict) else data)]
-    from gcodeproducer.core.fdm.model_support import ModelSupport
 
     model_support = ModelSupport(
         mode=args.support, overhang_angle=args.overhang_angle, extend=args.support_extend, fill_holes=args.fill_holes
@@ -236,7 +234,6 @@ def build_parser():
     s.add_argument("--material")
     s.add_argument("--nozzle")
     s.add_argument("--tool")
-    from gcodeproducer.core.cam.cam_constants import MATERIALS
 
     s.add_argument(
         "--cam-material",

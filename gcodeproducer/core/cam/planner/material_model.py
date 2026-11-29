@@ -14,14 +14,16 @@ from __future__ import annotations
 from shapely.geometry import box
 from .planar_sampler import PlanarSampler
 from .height_sampler import HeightSampler
+from gcodeproducer.core.cam.planar_stock import PlanarStock
+from gcodeproducer.core.cam.material import height_stock_for
+from gcodeproducer.core.cam.stock import Stock
+import numpy as np
 
 
 class MaterialModel:
     def __init__(self, job, stock=None, estimate=False, log=None):
         """``estimate``: without allocated stock, use a conservative model-bounds blank
         for the height field (needed for XYZ entries); planar history stays absent."""
-        from gcodeproducer.core.cam.planar_stock import PlanarStock
-        from gcodeproducer.core.cam.material import height_stock_for
 
         self.job = job
         self.stock = stock if stock is not None else getattr(job.cam_setup, "stock", None)
@@ -39,9 +41,6 @@ class MaterialModel:
     def estimate_height(self):
         """Conservative model-bounds height field when no stock is allocated (logged once)."""
         if self.height is None and self.job.mesh is not None:
-            from gcodeproducer.core.cam.stock import Stock
-            from gcodeproducer.core.cam.material import height_stock_for
-
             estimate = Stock()
             estimate.auto(self.job.mesh)
             self.height = height_stock_for(self.job, estimate)
@@ -77,8 +76,6 @@ class MaterialModel:
             lo, hi = self.stock.bounds
             material = box(lo[0], lo[1], hi[0], hi[1])
         if material is None:
-            import numpy as np
-
             p = np.asarray(fallback_points, float)[:, :2]
             lo, hi = p.min(axis=0) - 2 * radius, p.max(axis=0) + 2 * radius
             material = box(lo[0], lo[1], hi[0], hi[1])

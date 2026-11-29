@@ -14,6 +14,8 @@ import math
 import numpy as np
 from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
+from gcodeproducer.core.geometry.kernel import signed_volume
+from gcodeproducer.core.geometry.kernel import ray_triangles
 
 
 def tab_bounds(mesh, stock, tab, outward_sign=None):
@@ -40,8 +42,6 @@ def tab_bounds(mesh, stock, tab, outward_sign=None):
         if np.linalg.norm(normal[:2]) < 1e-8:
             raise ValueError("Place holding tabs on a side wall, not a horizontal face")
         if outward_sign is None:
-            from gcodeproducer.core.geometry.kernel import signed_volume
-
             outward_sign = -1 if signed_volume(mesh) < 0 else 1
         normal = normal * outward_sign
         axis = int(np.argmax(np.abs(normal[:2])))
@@ -69,8 +69,6 @@ def resolve_bounds(mesh, stock, tabs):
     enabled = [t for t in tabs if t.enabled]
     sign = 1
     if any(t.direction == "auto" for t in enabled):
-        from gcodeproducer.core.geometry.kernel import signed_volume
-
         sign = -1 if signed_volume(mesh) < 0 else 1
     return [tab_bounds(mesh, stock, tab, sign) for tab in enabled]
 
@@ -167,7 +165,6 @@ def clip_paths(paths, mask):
 
 def tab_pick(mesh, setup, mode, origin, direction, *unused):
     """Worker-side side-wall placement or ray-box removal (no GUI geometry work)."""
-    from gcodeproducer.core.geometry.kernel import ray_triangles
 
     origin, direction = np.asarray(origin), np.asarray(direction)
     if mode == "tab_remove":

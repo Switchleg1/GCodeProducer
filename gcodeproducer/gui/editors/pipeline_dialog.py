@@ -19,6 +19,8 @@ from PyQt6.QtWidgets import (
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.gui.editors.widgets import small_button
+from gcodeproducer.gui.history.dialog_state import pipeline_history
+from gcodeproducer.gui.editors.process_forms import _stage
 
 
 class PipelineDialog(QDialog):
@@ -75,12 +77,10 @@ class PipelineDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
         self._reload(0)
-        from gcodeproducer.gui.history.dialog_state import pipeline_history
 
         self.history = pipeline_history(self)
 
     def _reload(self, row=0):
-        from gcodeproducer.gui.editors.process_forms import _stage
 
         self.lst.blockSignals(True)
         self.lst.clear()
@@ -96,7 +96,6 @@ class PipelineDialog(QDialog):
             self.lst.setCurrentRow(min(max(row, 0), self.lst.count() - 1))
 
     def _core(self, row) -> bool:
-        from gcodeproducer.gui.editors.process_forms import _stage
 
         cls = _stage(self.pipeline.steps[row].stage)
         return cls is not None and not cls.optional

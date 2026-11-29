@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 import gcodeproducer.core.settings.preferences as app_settings
 from gcodeproducer.gui.editors.param_editor import ParamEditor
 from gcodeproducer.gui.editors.section import Section
+from gcodeproducer.gui.history.dialog_state import settings_history
 
 
 class SettingsDialog(QDialog):
@@ -77,7 +78,6 @@ class SettingsDialog(QDialog):
         buttons.rejected.connect(self.reject)
         buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults).clicked.connect(self._defaults)
         layout.addWidget(buttons)
-        from gcodeproducer.gui.history.dialog_state import settings_history
 
         self.history = settings_history(self)
 

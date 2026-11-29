@@ -103,6 +103,32 @@ from gcodeproducer.gui.runtime.compute_service import ComputeService
 from gcodeproducer.gui.inspection.gcode_text_panel import GCodeTextPanel
 from gcodeproducer.gui.editors.widgets import small_button
 from gcodeproducer.gui.controls import NumberBox
+from gcodeproducer.gui.history.edit_history import EditHistory
+from gcodeproducer.gui.history.window_state import WindowState
+from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
+from gcodeproducer.gui.editors.stock_editor import StockEditor
+from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
+from gcodeproducer.gui.editors.cam_editor import CAMEditor
+from .work_session import restore
+from PyQt6.QtCore import QIODevice, QSaveFile
+from .work_session import capture
+from gcodeproducer.core.fdm.plate import reanchor_models
+from gcodeproducer.core.fdm.value_overrides import process_overrides
+from gcodeproducer.stages.fdm.fdm_emit import FDMEmit
+from gcodeproducer.core.fdm.plate_model import PlateModel
+from gcodeproducer.core.cam.planning import fingerprint
+from gcodeproducer.core.fdm.plate import free_position
+from gcodeproducer.core.cam.assembly import remove_model_references
+from gcodeproducer.core.cam.assembly import assembly_fingerprint
+from gcodeproducer.core.cam.two_sided import side_mesh
+from gcodeproducer.core.fdm.plate import combine_meshes
+from gcodeproducer.core.cam.registration_pins import recentre
+from gcodeproducer.core.cam.cutting import resolve_cutting
+from dataclasses import asdict
+from gcodeproducer.core.fdm.plate import overlapping_bounds
+import gc
+from gcodeproducer.core.cam.preview_tool import tool_solids
+from gcodeproducer.gui.history.history_constants import SHORTCUTS
 
 
 class MainWindow(QMainWindow):
@@ -199,8 +225,6 @@ class MainWindow(QMainWindow):
         for e in plugins.load_errors():
             self.log(f"Plugin load error: {e}")
         self._update_enabled()
-        from gcodeproducer.gui.history.edit_history import EditHistory
-        from gcodeproducer.gui.history.window_state import WindowState
 
         self._history_state = WindowState(self)
         self.history = EditHistory(
@@ -278,7 +302,6 @@ class MainWindow(QMainWindow):
         lv.addWidget(self.layer_slider, 1, Qt.AlignmentFlag.AlignHCenter)
 
         # Preview playback (shared by FDM and CAM): cursor, layer range, transport
-        from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
 
         self.playback = PlaybackBar()
         self.playback.cursorChanged.connect(self._on_cursor)
@@ -367,7 +390,6 @@ class MainWindow(QMainWindow):
         # A single movable slot: FDM support / CAM material always stay together.
         self.model_options = QStackedWidget()
         self.model_options.addWidget(self._build_support_box())
-        from gcodeproducer.gui.editors.stock_editor import StockEditor
 
         self.stock_editor = StockEditor()
         self.stock_editor.changed.connect(self._stock_changed)
@@ -376,7 +398,6 @@ class MainWindow(QMainWindow):
         self.model_options.currentChanged.connect(self._fit_model_options)
         pl.addWidget(self.model_options)
         # CAM construction geometry: model-owned, below the support / material panes.
-        from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
 
         self.reference_editor = ReferenceGeometryEditor(CAMSetup())
         self.reference_editor.confirm = lambda _parent, text: self.notify(
@@ -446,7 +467,6 @@ class MainWindow(QMainWindow):
         self.model_viewer.seamPicked.connect(self.process_editor.set_seam_target)
         prl.addWidget(self.process_editor, 1)
         pl.addWidget(proc, 1)
-        from gcodeproducer.gui.editors.cam_editor import CAMEditor
 
         self.cam_editor = CAMEditor()
         self.cam_editor.defaults = self.preferences
@@ -1026,7 +1046,6 @@ class MainWindow(QMainWindow):
                 self.log(f"Could not restore last work session: {exc}")
 
     def _restore_work_session(self, data, **options):
-        from .work_session import restore
 
         for warning in restore(self, data, **options):
             self.log(warning)
@@ -1045,8 +1064,6 @@ class MainWindow(QMainWindow):
                 self.notify("session_import_failed", "error", "Work session import failed", str(exc))
 
     def export_work_session(self):
-        from PyQt6.QtCore import QIODevice, QSaveFile
-        from .work_session import capture
 
         path, _ = QFileDialog.getSaveFileName(self, "Export work session", "workspace.gcpsession", WORK_SESSION_FILTER)
         if not path:
@@ -1068,13 +1085,11 @@ class MainWindow(QMainWindow):
         self.resizeDocks([self.dock_prepare, self.dock_process], [430, 520], Qt.Orientation.Vertical)
 
     def closeEvent(self, ev):
-        from gcodeproducer.gui.history.edit_history import EditHistory
 
         for history in self.findChildren(EditHistory):
             history.dispose()
         self._cam_highlight_timer.stop()
         s = self.settings
-        from .work_session import capture
 
         s.setValue(WORK_SESSION_KEY, json.dumps(capture(self)))
         s.setValue("geometry", self.saveGeometry())
@@ -1127,8 +1142,6 @@ class MainWindow(QMainWindow):
         choice = self.cb_workflow.currentData()
         workflow = wf.CAM if choice == TWO_SIDED_CHOICE else choice
         if workflow != self.workflow and self.plate_models:
-            from gcodeproducer.core.fdm.plate import reanchor_models
-
             reanchor_models(self.plate_models, "top" if workflow == wf.CAM else "bottom", self._auto_xy())
         self.workflow = workflow
         if self.material_results:
@@ -1211,7 +1224,6 @@ class MainWindow(QMainWindow):
 
     def _show_process_overrides(self):
         """Orange process settings the selected machine caps (FDM speeds, acceleration)."""
-        from gcodeproducer.core.fdm.value_overrides import process_overrides
 
         editor = getattr(self, "process_editor", None)
         if editor is None:
@@ -1221,7 +1233,6 @@ class MainWindow(QMainWindow):
         if step is None or machine is None or self.workflow != wf.FDM:
             editor.show_overrides({})
             return
-        from gcodeproducer.stages.fdm.fdm_emit import FDMEmit
 
         editor.show_overrides(process_overrides(FDMEmit.resolve(step.params), machine))
 
@@ -1465,7 +1476,6 @@ class MainWindow(QMainWindow):
             return
         self._face_task = None
         self._reset_material_outputs()
-        from gcodeproducer.core.fdm.plate_model import PlateModel
 
         self._save_placement()
         if replace:
@@ -1485,8 +1495,6 @@ class MainWindow(QMainWindow):
         self._insert_plate_model(model)
 
     def _load_cam_model(self, path, mesh):
-        from gcodeproducer.core.cam.cam_setup import CAMSetup
-        from gcodeproducer.core.cam.planning import fingerprint
 
         raw = self.settings.value(self._model_key("cam", path))
         try:
@@ -1621,7 +1629,6 @@ class MainWindow(QMainWindow):
         self._update_enabled()
 
     def _insert_plate_model(self, model):
-        from gcodeproducer.core.fdm.plate import free_position
 
         first = not self.plate_models
         if not first:
@@ -1657,7 +1664,6 @@ class MainWindow(QMainWindow):
     def copy_plate_model(self):
         if self.plate_row < 0 or self._worker is not None:
             return
-        from gcodeproducer.core.fdm.plate_model import PlateModel
 
         self._remember_plate_model()
         model = self.plate_models[self.plate_row]
@@ -1677,7 +1683,6 @@ class MainWindow(QMainWindow):
             return
         self._save_placement()
         row = self.plate_row
-        from gcodeproducer.core.cam.assembly import remove_model_references
 
         if not remove_model_references(self.cam_editor.setup, self.plate_models, row):
             self.notify(
@@ -1693,15 +1698,12 @@ class MainWindow(QMainWindow):
         self._plate_changed()
 
     def _plate_changed(self, fit=False):
-        from gcodeproducer.core.cam.assembly import assembly_fingerprint
 
         if self.plate_models:
             self.cam_editor.setup.fingerprint = assembly_fingerprint(self.plate_models)
             self.cam_editor.rebuild(self.cam_editor.indices())
             self._cam_changed()
         else:
-            from gcodeproducer.core.cam.cam_setup import CAMSetup
-
             self._show_cam_setup(CAMSetup())
         self._set_stale()
         self._update_scene()
@@ -1922,7 +1924,6 @@ class MainWindow(QMainWindow):
             self.lbl_size.setText("")
             self.model_viewer.set_scene(None, rect, (0, 0))
             return
-        from gcodeproducer.core.cam.two_sided import side_mesh
 
         turn = (lambda mesh: side_mesh(mesh, self.cam_editor.setup)) if self.workflow == wf.CAM else (lambda mesh: mesh)
         upright = self.placement.apply(self.mesh, self._auto_xy())
@@ -1939,8 +1940,6 @@ class MainWindow(QMainWindow):
         center = tuple(v if v is not None else a for v, a in zip((self.placement.x, self.placement.y), self._auto_xy()))
         self.assembly = self.placed
         if len(self.plate_models) > 1:
-            from gcodeproducer.core.fdm.plate import combine_meshes
-
             uprights = [
                 upright if i == self.plate_row else model.placement.apply(model.mesh, self._auto_xy())
                 for i, model in enumerate(self.plate_models)
@@ -1965,7 +1964,6 @@ class MainWindow(QMainWindow):
 
     # --------------------------------------------------------------- CAM
     def _stock_changed(self):
-        from gcodeproducer.core.cam.registration_pins import recentre
 
         if recentre(self.cam_editor.setup):  # registration pins stay centred on the stock
             self.reference_editor.refresh()
@@ -2064,9 +2062,6 @@ class MainWindow(QMainWindow):
                 else None
             )
             if op and tool and self._machine():
-                from gcodeproducer.core.cam.cutting import resolve_cutting
-                from dataclasses import asdict
-
                 try:
                     data = resolve_cutting(self._machine(), tool, self.cam_editor.setup.stock, op)
                     self.cam_editor.cutting_summary.setText(data.summary())
@@ -2478,8 +2473,6 @@ class MainWindow(QMainWindow):
             kw["nozzle"] = self._consumable("nozzle")
             self._remember_plate_model()
             if len(self.plate_models) > 1:
-                from gcodeproducer.core.fdm.plate import overlapping_bounds
-
                 placed_models = [m.placement.apply(m.mesh, self._auto_xy()) for m in self.plate_models]
                 if overlapping_bounds(placed_models) and not self.notify(
                     "plate_overlap",
@@ -2490,7 +2483,6 @@ class MainWindow(QMainWindow):
                     default_no=True,
                 ):
                     return
-                from gcodeproducer.core.fdm.plate_model import PlateModel
 
                 kw["plate_models"] = [
                     PlateModel(
@@ -2667,7 +2659,6 @@ class MainWindow(QMainWindow):
         # a big program is ~1M Python objects; Python's periodic full garbage collection
         # would scan them all (~0.2 s UI pauses). Freeze them out of the collector - they
         # hold no reference cycles, so they are still freed when the next slice replaces them.
-        import gc
 
         gc.freeze()
         tp = self.tp
@@ -2844,7 +2835,6 @@ class MainWindow(QMainWindow):
         if key == self._tool_shown:
             return
         self._tool_shown = key
-        from gcodeproducer.core.cam.preview_tool import tool_solids
 
         self.viewer.set_tool_solids(None if tool is None else tool_solids(tool, self.preview_tools["chuck"]))
 
@@ -3023,7 +3013,6 @@ class MainWindow(QMainWindow):
         return result
 
     def _show_help(self):
-        from gcodeproducer.gui.history.history_constants import SHORTCUTS
 
         QMessageBox.information(
             self,

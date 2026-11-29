@@ -5,6 +5,8 @@ import math
 import numpy as np
 from shapely.geometry import LineString, Point, box
 from .sweep_stock import SweepStock
+from .cam_constants import HYBRID_BLOCK_MM, HYBRID_TILE_MM
+from shapely import prepare
 
 
 class HybridStock(SweepStock):
@@ -24,7 +26,6 @@ class HybridStock(SweepStock):
 
     @classmethod
     def for_height_state(cls, state):
-        from .cam_constants import HYBRID_BLOCK_MM, HYBRID_TILE_MM
 
         lo, hi = state.stock.bounds
         return cls((*lo[:2], *hi[:2]), lo[2], hi[2], HYBRID_TILE_MM, max(HYBRID_BLOCK_MM, state.resolution))
@@ -111,7 +112,6 @@ class HybridStock(SweepStock):
         touched the tile since, only those new sweeps are taken away from the
         section kept, instead of working the whole tile out again.
         """
-        from shapely import prepare
 
         ids = self.index.get(key, ())
         entry = self.sections.get(key)

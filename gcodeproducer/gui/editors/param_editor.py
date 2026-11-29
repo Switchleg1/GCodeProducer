@@ -23,6 +23,9 @@ from .section import Section
 from .editors_constants import SECTION_BODY_MARGINS
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.gui.controls import ColorButton, IntegerBox, NumberBox
+from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
+from PyQt6.QtWidgets import QAbstractSpinBox
+from PyQt6.QtCore import QSignalBlocker
 
 
 class ParamEditor(QWidget):
@@ -199,8 +202,6 @@ class ParamEditor(QWidget):
             self._setters[p.name] = button.setColor
             return button
         if p.type == "gcode":
-            from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
-
             # an empty stored value means 'the default': show the default text to edit
             ed = GCodeTemplateEdit(
                 v if (v or "").strip() else (p.default or ""), p.default or "", self.context.get("workflow", "fdm")
@@ -276,7 +277,6 @@ class ParamEditor(QWidget):
         differ from value() until focus-out/Enter, which need not happen before
         a dialog accepts or switches its profile. Do not rely on Qt focus order.
         """
-        from PyQt6.QtWidgets import QAbstractSpinBox
 
         for spin in self.findChildren(QAbstractSpinBox):
             if spin.isEnabled():
@@ -288,7 +288,6 @@ class ParamEditor(QWidget):
 
     def set_numeric_values(self, **values):
         """Set plain numeric fields as one editor change (e.g. a picked XY pair)."""
-        from PyQt6.QtCore import QSignalBlocker
 
         updated = dict(self.values)
         for name, value in values.items():

@@ -8,6 +8,8 @@ from shapely.strtree import STRtree
 from gcodeproducer.core.geometry.kernel import slice_planes
 from gcodeproducer.core.geometry.mesh import Mesh
 from gcodeproducer.core.fdm.wall_regions import region_rings, slice_region
+from gcodeproducer.core.fdm.fdm_constants import SHELL_OVERLAP_AREA_EPS
+from gcodeproducer.core.geometry.geometry_constants import SLICE_PLANE_BATCH
 
 
 def _components(triangles, vertex_count):
@@ -108,8 +110,6 @@ def _solid_region(signed):
 
 def slice_with_shell_check(mesh, planes, merge, found):
     """Use the ordinary contours except on planes with confirmed solid overlap."""
-    from gcodeproducer.core.fdm.fdm_constants import SHELL_OVERLAP_AREA_EPS
-    from gcodeproducer.core.geometry.geometry_constants import SLICE_PLANE_BATCH
 
     shells = _shells(mesh)
     planes = np.asarray(planes)

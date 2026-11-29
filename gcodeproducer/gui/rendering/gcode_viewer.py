@@ -16,6 +16,8 @@ from gcodeproducer.gui.rendering.camera import Camera
 from gcodeproducer.gui.rendering.view_state import ViewState
 from gcodeproducer.gui.rendering.gl_mesh import _Mesh
 from PyQt6.QtGui import QSurfaceFormat
+from PyQt6.QtGui import QColor
+from gcodeproducer.gui.rendering.camera import perspective
 
 
 def default_surface_format() -> QSurfaceFormat:
@@ -147,7 +149,6 @@ class GCodeViewer(QOpenGLWidget):
 
     def set_tool_style(self, preferences) -> None:
         """Colours and transparency of the tool's parts from the global preferences."""
-        from PyQt6.QtGui import QColor
 
         style = {}
         for part, color, transparency, shown in shaders.TOOL_PARTS:
@@ -439,7 +440,6 @@ class GCodeViewer(QOpenGLWidget):
         GL.glClear(GL.GL_DEPTH_BUFFER_BIT)
         v = self.camera.view_matrix().copy()
         v[:3, 3] = (0, 0, -3.0)
-        from gcodeproducer.gui.rendering.camera import perspective
 
         mvp = (perspective(30, 1.0, 0.1, 10) @ v).astype(np.float32)
         GL.glUseProgram(self.p_flat)

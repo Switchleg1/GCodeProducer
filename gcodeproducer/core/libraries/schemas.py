@@ -34,6 +34,7 @@ from gcodeproducer.core.libraries.libraries_constants import (
 )
 from pathlib import Path
 import gcodeproducer.core.workflows as wf
+import os
 
 # Profile kinds and which workflow(s) they belong to
 
@@ -57,7 +58,6 @@ def slugify(name: str) -> str:
 
 
 def default_root() -> Path:
-    import os
 
     env = os.environ.get("GCODEPRODUCER_LIBRARY")
     if env:

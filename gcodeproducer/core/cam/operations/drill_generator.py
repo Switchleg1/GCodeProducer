@@ -3,6 +3,7 @@
 from __future__ import annotations
 import numpy as np
 from .operation_generator import OperationGenerator
+from gcodeproducer.core.jobs.path import Path
 
 
 class DrillGenerator(OperationGenerator):
@@ -10,7 +11,6 @@ class DrillGenerator(OperationGenerator):
     needs_closed = True
 
     def paths(self, run, selection, planning):
-        from gcodeproducer.core.jobs.path import Path
 
         op, diameter = run.op, run.diameter
         paths = []

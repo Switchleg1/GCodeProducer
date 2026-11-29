@@ -27,6 +27,10 @@ from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.libraries.schemas import schema
 from gcodeproducer.gui.editors.param_editor import ParamEditor
+from gcodeproducer.gui.history.dialog_state import library_history
+from gcodeproducer.core.cam.cam_constants import MATERIALS
+from gcodeproducer.core.fdm.value_overrides import material_overrides
+from gcodeproducer.core.cam.value_overrides import tool_overrides
 
 
 class LibraryDialog(QDialog):
@@ -80,7 +84,6 @@ class LibraryDialog(QDialog):
 
         self.tabs.setCurrentIndex(KINDS.index(kind) if kind in KINDS else 0)
         self._reload(profile_id)
-        from gcodeproducer.gui.history.dialog_state import library_history
 
         self.history = library_history(self)
 
@@ -134,8 +137,6 @@ class LibraryDialog(QDialog):
                 ctx[k] = [q.id for q in self.libset[k].all()]
         params = schema(p.kind, p.workflow)
         if p.kind == "tool":
-            from gcodeproducer.core.cam.cam_constants import MATERIALS
-
             parent = self.parent()
             setup = getattr(getattr(parent, "cam_editor", None), "setup", None)
             active = setup.stock.category if setup is not None and getattr(parent, "workflow", None) == wf.CAM else None
@@ -174,12 +175,8 @@ class LibraryDialog(QDialog):
 
             def show_overrides(values, kind=p.kind, machine=machine):
                 if kind == "material":
-                    from gcodeproducer.core.fdm.value_overrides import material_overrides
-
                     editor.set_warnings(material_overrides(values, machine))
                 else:
-                    from gcodeproducer.core.cam.value_overrides import tool_overrides
-
                     editor.set_warnings(tool_overrides(values, machine))
 
             show_overrides(editor.values)

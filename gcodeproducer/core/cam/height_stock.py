@@ -3,6 +3,8 @@
 from __future__ import annotations
 import math
 import numpy as np
+from gcodeproducer.core.cam.tabs import top_along
+from gcodeproducer.core.cam.tabs import contact
 
 
 class HeightStock:
@@ -94,7 +96,6 @@ class HeightStock:
         region, distance, _ = patch
         values = self.heights[region][distance <= radius * radius]
         height = float(values.max()) if len(values) else float(self.heights[region].max())
-        from gcodeproducer.core.cam.tabs import top_along
 
         return top_along(self.tabs, p, p, radius, height)
 
@@ -108,12 +109,10 @@ class HeightStock:
         region, distance, _ = patch
         values = self.heights[region][distance <= radius * radius]
         height = float(values.max()) if len(values) else float(self.bottom)
-        from gcodeproducer.core.cam.tabs import top_along
 
         return top_along(self.tabs, a, b, radius, height)
 
     def tab_contact(self, a, b, radius):
-        from gcodeproducer.core.cam.tabs import contact
 
         return bool(self.tabs) and contact(self.tabs, np.asarray(a), np.asarray(b), radius)
 

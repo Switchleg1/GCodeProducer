@@ -3,13 +3,13 @@
 from __future__ import annotations
 import numpy as np
 from OpenGL import GL
+import ctypes
 
 
 class _TriMesh:
     """VAO with position(3) + normal(3) + colour(4)."""
 
     def __init__(self):
-        import ctypes
 
         self.vao = GL.glGenVertexArrays(1)
         self.vbos = list(np.atleast_1d(GL.glGenBuffers(3)))

@@ -11,6 +11,14 @@ from __future__ import annotations
 import copy
 import math
 import numpy as np
+from shapely.geometry import LineString
+from shapely.geometry import Point
+from shapely.prepared import prep
+from gcodeproducer.core.cam.tabs import mask_at
+from gcodeproducer.core.cam.tabs import clip_paths
+from gcodeproducer.core.cam.paths import machining_areas
+from gcodeproducer.core.cam.planar_stock import PlanarStock
+from gcodeproducer.core.cam.engagement import plan_engagement
 
 
 def drop_air_paths(paths, remaining, radius, name, log=None):
@@ -19,9 +27,6 @@ def drop_air_paths(paths, remaining, radius, name, log=None):
     A path after a dropped one loses stay-down permission (its expected previous
     endpoint no longer exists); the emitter then enters from safe height.
     """
-    from shapely.geometry import LineString
-    from shapely.geometry import Point
-    from shapely.prepared import prep
 
     probe = prep(remaining)
     kept, dropped, broken = [], 0, False
@@ -52,9 +57,6 @@ def tab_schedule(areas, op, region, tabs, start, end, step, count, radius, log=N
     active its interrupted path sections are areas: finish a section to depth,
     or visit every section at each depth, following the operation's Area order.
     """
-    from gcodeproducer.core.cam.tabs import mask_at
-    from gcodeproducer.core.cam.tabs import clip_paths
-    from gcodeproducer.core.cam.paths import machining_areas
 
     records = []
     next_area = 0
@@ -114,9 +116,6 @@ def tab_schedule(areas, op, region, tabs, start, end, step, count, radius, log=N
 
 def schedule_planar(run, paths, region, planning):
     """Turn an operation's base XY paths into area/depth layers (shared by all planar kinds)."""
-    from gcodeproducer.core.cam.planar_stock import PlanarStock
-    from gcodeproducer.core.cam.paths import machining_areas
-    from gcodeproducer.core.cam.engagement import plan_engagement
 
     op, material, ctx = run.op, planning.material, planning.ctx
     start, end, step, count = run.start, run.end, run.step, run.count

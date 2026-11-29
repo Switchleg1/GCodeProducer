@@ -3,6 +3,10 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 import numpy as np
+from gcodeproducer.core.cam.planning import chains
+from gcodeproducer.core.cam.stock_geometry import vertices as stock_vertices
+from gcodeproducer.core.cam.stock_geometry import indices as stock_indices
+from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_FACES as FACES
 
 
 @dataclass
@@ -31,14 +35,11 @@ class Selection:
         ``clearing`` operations (Pocket) treat a face as its pocket
         boundary and one horizontal material edge as the whole blank rim.
         """
-        from gcodeproducer.core.cam.planning import chains
 
         selected_edges, stock_edges, keep_edges = set(), set(), set()
         cam_vertices = topo.vertices
         has_stock_bounds = any(ref.kind.startswith("stock_") for ref in op.geometry)
         if has_stock_bounds:
-            from gcodeproducer.core.cam.stock_geometry import vertices as stock_vertices
-
             cam_vertices = np.vstack((topo.vertices, stock_vertices(setup.stock)))
         for ref in op.geometry:
             if ref.kind == "drawing":
@@ -50,9 +51,6 @@ class Selection:
                 edges = list(zip(ids, ids[1:] + ids[:1] if closed else ids[1:]))
                 keep_edges.update(tuple(sorted(e)) for e in edges)
             elif ref.kind.startswith("stock_"):
-                from gcodeproducer.core.cam.stock_geometry import indices as stock_indices
-                from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_FACES as FACES
-
                 local_ids = stock_indices(ref)
                 if ref.kind == "stock_edge" and clearing:
                     if np.ptp(cam_vertices[[len(topo.vertices) + i for i in local_ids], 2]) > 1e-4:
@@ -86,6 +84,5 @@ class Selection:
         return cls(polys, cam_vertices, stock_edges, keep_edges)
 
     def edge_loops(self, edges):
-        from gcodeproducer.core.cam.planning import chains
 
         return [self.cam_vertices[p][:-1, :2] for p in chains(edges)]

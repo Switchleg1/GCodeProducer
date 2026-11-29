@@ -17,6 +17,8 @@ from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.gui.editors.param_editor import ParamEditor
 from gcodeproducer.gui.editors.widgets import small_button
 from gcodeproducer.gui.editors.section import Section
+from gcodeproducer.gui.editors.process_forms import _stage
+from gcodeproducer.gui.editors.process_forms import summary
 
 
 class ProcessEditor(QWidget):
@@ -98,20 +100,17 @@ class ProcessEditor(QWidget):
             sec.set_expanded(on)
 
     def _title(self, step: Step, n: int = 1) -> str:
-        from gcodeproducer.gui.editors.process_forms import _stage
 
         cls = _stage(step.stage)
         name = cls.name if cls else f"{step.stage} (missing plugin)"
         return name + (f" ({n})" if n > 1 else "")
 
     def _refresh_titles(self):
-        from gcodeproducer.gui.editors.process_forms import summary
 
         for sec, step, (_k, n) in zip(self.sections, self.pipeline.steps, self._keys()):
             sec.set_title(self._title(step, n), summary(step))
 
     def _page(self, step: Step) -> QWidget:
-        from gcodeproducer.gui.editors.process_forms import _stage
 
         cls = _stage(step.stage)
         page = QFrame()

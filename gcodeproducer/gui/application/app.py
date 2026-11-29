@@ -3,11 +3,17 @@
 from __future__ import annotations
 from .application_constants import THEME_COLORS, THEME_ROLES, THEME_STYLESHEET
 import sys
+from PyQt6.QtGui import QColor, QPalette
+import multiprocessing
+from PyQt6.QtGui import QSurfaceFormat
+from PyQt6.QtWidgets import QApplication
+from gcodeproducer.gui.rendering.gcode_viewer import default_surface_format
+from gcodeproducer.gui.application.main_window import MainWindow
+import traceback
 
 
 def apply_theme(app) -> None:
     """Apply the application's dark Fusion theme."""
-    from PyQt6.QtGui import QColor, QPalette
 
     app.setStyle("Fusion")
     palette = QPalette()
@@ -20,13 +26,8 @@ def apply_theme(app) -> None:
 
 
 def run_gui(path: str | None = None) -> int:
-    import multiprocessing
 
     multiprocessing.freeze_support()  # slicing runs in a spawned process (also when frozen)
-    from PyQt6.QtGui import QSurfaceFormat
-    from PyQt6.QtWidgets import QApplication
-
-    from gcodeproducer.gui.rendering.gcode_viewer import default_surface_format
 
     QSurfaceFormat.setDefaultFormat(default_surface_format())
     app = QApplication.instance() or QApplication(sys.argv)
@@ -34,12 +35,9 @@ def run_gui(path: str | None = None) -> int:
     app.setOrganizationName("GCodeProducer")
     apply_theme(app)
 
-    from gcodeproducer.gui.application.main_window import MainWindow
-
     win = MainWindow(resume_session=not path)
 
     def excepthook(etype, value, tb):
-        import traceback
 
         txt = "".join(traceback.format_exception(etype, value, tb))
         sys.stderr.write(txt)

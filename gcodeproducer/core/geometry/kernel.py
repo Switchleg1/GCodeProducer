@@ -15,6 +15,12 @@ from gcodeproducer.core.geometry.geometry_constants import _STL_RECORD, OFFSET_M
 import math
 import struct
 import numpy as np
+import re
+from functools import partial
+from gcodeproducer.core.fdm.layer_threads import layer_map, process_pool
+from shapely import BufferJoinStyle
+from shapely.geometry import Polygon
+from shapely.geometry.polygon import orient
 
 
 # ------------------------------------------------------------------ STL I/O
@@ -40,7 +46,6 @@ def _load_binary_stl(data: bytes) -> Mesh:
 
 def _load_ascii_stl(text: str) -> Mesh:
     # every 'vertex x y z' line, parsed in one go
-    import re
 
     nums = re.findall(r"^\s*vertex\s+(\S+)\s+(\S+)\s+(\S+)", text, flags=re.MULTILINE)
     verts = np.array(nums, dtype=np.float64).reshape(-1, 3) if nums else np.zeros((0, 3))
@@ -87,9 +92,6 @@ def slice_planes(mesh: Mesh, planes):
 
     planes = np.asarray(planes, float)
     if len(planes) >= SLICE_PARALLEL_MIN_PLANES and mesh.vertices.dtype == np.float64:
-        from functools import partial
-        from gcodeproducer.core.fdm.layer_threads import layer_map, process_pool
-
         if process_pool() is not None:
             v, t = mesh.vertices, mesh.triangles
             zt = v[:, 2][t]
@@ -326,9 +328,6 @@ def offset(poly: np.ndarray, delta: float) -> list:
     instead of crossing over each other as moving each corner along its
     bisector does.
     """
-    from shapely import BufferJoinStyle
-    from shapely.geometry import Polygon
-    from shapely.geometry.polygon import orient
 
     p = np.asarray(poly, float)
     if len(p) < 3:

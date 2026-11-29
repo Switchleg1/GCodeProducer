@@ -16,6 +16,7 @@ import math
 import numpy as np
 from dataclasses import asdict, dataclass
 from gcodeproducer.core.geometry.mesh import Mesh
+import gcodeproducer.core.workflows as wf
 
 
 def rot_x(a):
@@ -180,7 +181,6 @@ def overhang_faces(
 
 def bed_xy(machine, workflow: str):
     """Default model position: the bed / work-area centre (origin aware)."""
-    import gcodeproducer.core.workflows as wf
 
     if machine is None:
         return None
@@ -195,7 +195,6 @@ def bed_xy(machine, workflow: str):
 
 def bed_rect(machine, workflow: str):
     """(x0, y0, x1, y1, height) of the build plate / work area."""
-    import gcodeproducer.core.workflows as wf
 
     if wf.normalize(workflow) == wf.FDM:
         bx, by, h = machine.get("bed_x", 220), machine.get("bed_y", 220), machine.get("height", 250)

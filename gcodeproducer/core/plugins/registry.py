@@ -1,5 +1,6 @@
 """Registry — plugins subsystem."""
 from __future__ import annotations
+import gcodeproducer.core.workflows as wf
 
 class Registry:
     def __init__(self, kind: str):
@@ -15,7 +16,6 @@ class Registry:
 
     def _validate(self, cls):
         if self.kind == "stage":
-            import gcodeproducer.core.workflows as wf
             wfs = getattr(cls, "workflows", ()) or ()
             if not wfs:
                 raise ValueError(f"stage '{cls.id}' must declare workflows, e.g. workflows=(FDM,)")

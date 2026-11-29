@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import numpy as np
+from .geometry_constants import RASTER_SAMPLE_BATCH
 
 
 def pattern_families(pattern: str, layer_index: int, z: float, spacing: float, angle_deg: float) -> list:
@@ -127,7 +128,6 @@ def split_by_raster(segs: np.ndarray, raster, min_length: float) -> np.ndarray:
 
 def _raster_sample_batches(segs, step):
     """Keep the original sample spacing and segment order; batch grid lookups."""
-    from .geometry_constants import RASTER_SAMPLE_BATCH
 
     batch, size = [], 0
     for p0, p1 in segs:

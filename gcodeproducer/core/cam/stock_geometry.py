@@ -6,6 +6,8 @@ part. Resizing/repositioning the material therefore re-evaluates references.
 
 from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_EDGES as EDGES, BINARY_BOX_FACES as FACES
 import numpy as np
+from gcodeproducer.core.cam.reference import Reference
+from gcodeproducer.core.geometry.kernel import ray_triangles
 
 
 def vertices(stock):
@@ -32,8 +34,6 @@ def polylines(stock, ref):
 
 
 def pick(stock, mode, origin, direction, mvp, viewport, mouse):
-    from gcodeproducer.core.cam.reference import Reference
-    from gcodeproducer.core.geometry.kernel import ray_triangles
 
     try:
         v = vertices(stock)

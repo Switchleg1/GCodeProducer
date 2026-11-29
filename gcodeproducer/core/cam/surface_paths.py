@@ -20,6 +20,10 @@ from .cam_constants import (
 )
 from .surface_simplifier import simplify3d
 from .paths import _polygons, pocket_region
+from numpy.lib.stride_tricks import sliding_window_view
+from shapely.ops import substring
+from shapely import segmentize
+from shapely.geometry.polygon import orient
 
 
 def selection_region(loops, log=None, name=""):
@@ -65,7 +69,6 @@ def fill_dips(height, reach, depth=np.inf):
     A morphological closing (running maximum, then running minimum) along the
     path, limited so a real corner (a floor meeting a wall) is not filled.
     """
-    from numpy.lib.stride_tricks import sliding_window_view
 
     height = np.asarray(height, float)
     if len(height) < 3:
@@ -106,8 +109,6 @@ def _cutter_track(xy, surface, radius, allowance, floors, floor, top, area):
 
 def _along_the_wall(region, a, b, step):
     """XY points from a to b along the boundary of ``region`` they both lie on (the shorter way), or None."""
-    from shapely.ops import substring
-    from shapely import segmentize
 
     pa, pb = Point(a), Point(b)
     for polygon in _polygons(region):
@@ -176,8 +177,6 @@ def surface_contours(
     cutter's right) and clockwise round a hole in the area; Conventional the
     other way. Contours cannot alternate, so Meander cuts as Climb.
     """
-    from shapely import segmentize
-    from shapely.geometry.polygon import orient
 
     if region.is_empty or spacing <= 0:
         return []
@@ -325,8 +324,6 @@ def surface_spiral(
     # edge lies outside the area. One pass round each edge of the area takes those strips. The stock
     # left is inside the area: climb keeps it on the right (clockwise round the outside, the other
     # way round a hole).
-    from shapely import segmentize
-    from shapely.geometry.polygon import orient
 
     edges = 0
     for polygon in _polygons(region):

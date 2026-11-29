@@ -76,6 +76,9 @@ def test_slice_result_and_chunked_program(app, svc, libset, cube_stl, monkeypatc
 
     monkeypatch.setattr(simulation, "simulate", track_trace)
     monkeypatch.setattr(toolpath, "simulate", track_trace)
+    import gcodeproducer.core.runtime.compute as compute_module
+
+    monkeypatch.setattr(compute_module, "simulate", track_trace)
     local = run_slice(job(), SlicePipeline.default(wf.FDM))  # same job in this process
     assert len(traces) == 1  # toolpath and filament share a trace
     assert len(local["program"].lines) > CHUNK  # big enough to be chunked

@@ -8,6 +8,7 @@ from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
+from gcodeproducer.core.fdm.support import slice_layers
 
 
 class FDMSlice(SliceStage):
@@ -33,7 +34,6 @@ class FDMSlice(SliceStage):
 
         # every layer from the bed up - empty layers under a model lifted off the bed
         # are kept so support can be built underneath it
-        from gcodeproducer.core.fdm.support import slice_layers
 
         overlaps = []
         merge = params.get("merge_shells", False)

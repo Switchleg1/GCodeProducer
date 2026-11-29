@@ -9,6 +9,8 @@ from dataclasses import asdict, dataclass
 import math
 import re
 import numpy as np
+from gcodeproducer.core.gcode.simulation import simulate
+from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
 
 
 @dataclass
@@ -69,8 +71,6 @@ def _intersects(a, b, lo, hi):
 
 def check_stock(job, program, sim=None, progressive=False):
     """Warnings, with G-code line numbers. Intended cuts/plunges are not rapid collisions."""
-    from gcodeproducer.core.gcode.simulation import simulate
-    from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
 
     stock = getattr(job.cam_setup, "stock", None)
     if stock is None or not stock.allocated:

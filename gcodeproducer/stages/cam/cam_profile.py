@@ -12,6 +12,9 @@ from gcodeproducer.core.jobs.layer import Layer
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.workflows.workflows_constants import CAM
 from gcodeproducer.stages.base.slice_stage import SliceStage
+from gcodeproducer.core.cam.planning import generate
+from gcodeproducer.core.cam.paths import direction_for
+from gcodeproducer.core.cam.paths import orient_contour
 
 
 class CAMProfile(SliceStage):
@@ -30,8 +33,6 @@ class CAMProfile(SliceStage):
         if not job.tools:
             raise ValueError("no tool selected (CAM jobs need a tool from the tool library)")
         if job.cam_setup is not None:
-            from gcodeproducer.core.cam.planning import generate
-
             return generate(job, ctx)
         tool = job.tools[0]
         radius = (tool.get("diameter", 6.0) or 6.0) / 2.0
@@ -65,8 +66,6 @@ class CAMProfile(SliceStage):
             depths.append(round(z, 4))
             z -= step
         depths.append(round(final, 4))
-        from gcodeproducer.core.cam.paths import direction_for
-        from gcodeproducer.core.cam.paths import orient_contour
 
         direction = direction_for(job)
         flags = geometry.hole_flags(paths2d)

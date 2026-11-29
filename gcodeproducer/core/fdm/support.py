@@ -21,6 +21,8 @@ import math
 import numpy as np
 import gcodeproducer.core.geometry.kernel as geometry
 from collections import deque
+from gcodeproducer.core.jobs.layer import Layer
+from .shell_merge import slice_with_shell_check
 
 
 def make_grid(lo, hi, line_width: float, margin: float = 0.0) -> geometry.RegionMask:
@@ -337,7 +339,6 @@ def slice_layers(
     mesh, layer_height: float, first_layer_height: float | None = None, *, merge_shells=False, overlap_layers=None
 ) -> list:
     """Every layer from the bed to the top of the mesh (empty ones included)."""
-    from gcodeproducer.core.jobs.layer import Layer
 
     flh = first_layer_height or layer_height
     top = float(mesh.bounds[1][2])
@@ -349,8 +350,6 @@ def slice_layers(
         planes.append(z - h * 0.5)
         z += layer_height
     if merge_shells or overlap_layers is not None:
-        from .shell_merge import slice_with_shell_check
-
         contours_by_layer = slice_with_shell_check(
             mesh, planes, merge_shells, overlap_layers if overlap_layers is not None else []
         )

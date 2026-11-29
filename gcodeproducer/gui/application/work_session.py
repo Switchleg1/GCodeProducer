@@ -14,6 +14,8 @@ from gcodeproducer.core.jobs.placement import Placement
 from gcodeproducer.core.jobs.session import load_mesh
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from .application_constants import WORK_SESSION_VERSION
+from gcodeproducer.core.cam.assembly import assembly_fingerprint
+from gcodeproducer.core.fdm.plate import reanchor_models
 
 
 def _model_record(path, placement, blocks, support, persistent=True):
@@ -136,9 +138,6 @@ def restore(window, data, *, base=None, skip_missing=False):
         row = 0
     setup, cam_selection = CAMSetup(), None
     if plate:
-        from gcodeproducer.core.cam.assembly import assembly_fingerprint
-        from gcodeproducer.core.fdm.plate import reanchor_models
-
         current = assembly_fingerprint(plate)
         if cam is not None:
             setup = CAMSetup.from_dict(cam["setup"])

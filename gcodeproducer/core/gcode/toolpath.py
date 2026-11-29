@@ -11,6 +11,7 @@ from gcodeproducer.core.gcode.sim_result import SimResult
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.workflows.workflows_constants import FDM
 from .gcode_constants import EXTRUDE, TRAVEL, CUT, RAPID, RETRACT, UNRETRACT
+from gcodeproducer.core.gcode.time_estimate import estimate_time
 # point events
 
 
@@ -187,7 +188,6 @@ def compute_stats(tp: Toolpath, program: GCodeProgram, length=None, sim: SimResu
     t = nominal
     if program.machine == FDM:
         # FDM: acceleration, cornering and extruder-only moves (see time_estimate)
-        from gcodeproducer.core.gcode.time_estimate import estimate_time
 
         t = estimate_time(program, sim or simulate(program))
     lo, hi = tp.bounds()

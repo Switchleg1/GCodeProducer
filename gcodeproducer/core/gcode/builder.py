@@ -5,6 +5,7 @@ import math
 from gcodeproducer.core.gcode.line import GCodeLine
 from gcodeproducer.core.gcode.program import GCodeProgram
 from gcodeproducer.core.gcode.parsing import format_number
+import numpy as np
 
 
 def extrusion_per_mm(line_width: float, layer_height: float, filament_diameter: float, flow: float = 1.0) -> float:
@@ -18,7 +19,6 @@ def extrusion_per_mm(line_width: float, layer_height: float, filament_diameter: 
 
 def extrusion_per_mm_array(widths, layer_height: float, filament_diameter: float, flow: float = 1.0):
     """:func:`extrusion_per_mm` for an array of bead widths."""
-    import numpy as np
 
     w = np.asarray(widths, float)
     h = layer_height

@@ -25,6 +25,8 @@ from .wavefront_constants import (
     SPIRAL_SHARE,
     SPIRAL_LARGEST,
 )
+from functools import partial
+from gcodeproducer.core.fdm.layer_threads import process_pool
 
 
 def engagement_width(op):
@@ -166,8 +168,6 @@ def plan_levels(op, levels, diameter, direction="climb", stock_applied=False):
     Returns the results in order; an exception is returned in place of a
     result, so one level that cannot be planned does not stop the others.
     """
-    from functools import partial
-    from gcodeproducer.core.fdm.layer_threads import process_pool
 
     work = partial(_plan_level_safely, op, diameter, direction, stock_applied)
     pool = process_pool() if len(levels) > 1 else None

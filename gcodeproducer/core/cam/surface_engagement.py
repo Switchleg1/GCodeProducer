@@ -7,11 +7,11 @@ Classification: :class:`gcodeproducer.core.cam.planner.engagement_model.Engageme
 import math
 import numpy as np
 from .cam_constants import SURFACE_MOVE_STEP_RADIUS
+from .planner.height_sampler import HeightSampler
+from .planner.engagement_model import EngagementModel
 
 
 def condition(state, a, b, radius, operation, tool, machine):
-    from .planner.height_sampler import HeightSampler
-    from .planner.engagement_model import EngagementModel
 
     return EngagementModel(operation, tool, machine).condition(HeightSampler(state), a, b, radius)
 
