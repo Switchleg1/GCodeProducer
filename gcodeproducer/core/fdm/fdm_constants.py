@@ -49,3 +49,5 @@ LAYER_PROCESS_MIN = 4  # fewer layers than this run on threads (pool start-up is
 LAYER_WORKERS_ENV = "GCODEPRODUCER_WORKERS"  # environment override of the worker count (0 / 1 = threads)
 EMIT_REPLAN_DISTANCE = 1.0  # mm: re-plan a layer whose plan starts this far from the last end
 EMIT_REPLAN_PASSES = 2  # re-planning passes before the first travels are routed as planned
+
+BLOCK_ON_BED = 1e-3  # mm; a support block whose bottom is this near Z0 stands on the bed and keeps standing on it

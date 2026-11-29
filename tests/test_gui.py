@@ -503,8 +503,9 @@ def test_manual_support_blocks(win, app, tmp_path):
     # blocks follow the model when it moves...
     win.sp_x.setValue(win.sp_x.value() + 10)
     assert win.blocks[0].x0 == pytest.approx(x0 + 15)
-    win.sp_z.setValue(3)
-    assert win.blocks[0].z0 == pytest.approx(3)
+    top = win.blocks[0].z1
+    win.sp_z.setValue(3)  # a block standing on the bed keeps standing on it; its top goes up with the model
+    assert win.blocks[0].z0 == 0 and win.blocks[0].z1 == pytest.approx(top + 3)
     # ...are remembered with the model...
     path = win.model_path
     win.plate.open_model(path, replace=True)
@@ -513,9 +514,31 @@ def test_manual_support_blocks(win, app, tmp_path):
     win.slicing.run_slice()
     _wait(win, app)
     assert any(ln.feature == "support" for ln in win.program.lines)
-    # rotating the model removes them (they no longer match)
+    # Turning and scaling the model takes them with it, and back again exactly.
+    before = win.blocks[0].to_dict()
+    centre = np.array([win.placement.x, win.placement.y])
+    offset = np.array(win.blocks[0].center) - centre
+    size = win.blocks[0].size
     win.placing.rotate_model("z", 90)
-    assert win.blocks == []
+    assert len(win.blocks) == 1
+    np.testing.assert_allclose(np.array(win.blocks[0].center) - centre, [-offset[1], offset[0]], atol=1e-6)
+    assert win.blocks[0].size[:2] == pytest.approx((size[1], size[0]))
+    win.sp_scale.setValue(200)
+    np.testing.assert_allclose(np.array(win.blocks[0].center) - centre, [-2 * offset[1], 2 * offset[0]], atol=1e-6)
+    # (The model's lowest point stays 3 mm up; the block's top is twice as far above that.)
+    assert win.blocks[0].size == pytest.approx((2 * size[1], 2 * size[0], 2 * (size[2] - 3) + 3))
+    win.sp_rot["z"].setValue(win.sp_rot["z"].value() + 33)  # not a right angle: the box grows round its corners
+    assert win.blocks[0].size[0] > 2 * size[1]
+    win.sp_scale.setValue(100)
+    win.placing.rotate_model("z", -123)
+    after = win.blocks[0].to_dict()
+    assert {k: after[k] for k in ("x0", "y0", "z0", "x1", "y1", "z1")} == pytest.approx(
+        {k: before[k] for k in ("x0", "y0", "z0", "x1", "y1", "z1")}, abs=1e-3
+    )
+    # Editing a block makes it the new starting point; saved, it comes back with its anchor.
+    assert win.blocks[0].anchor is not None
+    win.blocks[0].set_geometry(0, 0, 0, 4, 4, 4)
+    assert win.blocks[0].anchor is None
 
 
 def _click_world(win, app, point):

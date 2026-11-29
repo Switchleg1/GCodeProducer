@@ -147,6 +147,7 @@ class SupportBlocks:
         if not 0 <= index < len(self.w.blocks) or self.w._block_origin is None:
             return
         blk, org = self.w.blocks[index], self.w._block_origin
+        blk.edited()
         blk.x0, blk.x1 = org.x0 + dx, org.x1 + dx
         blk.y0, blk.y1 = org.y0 + dy, org.y1 + dy
         self._sync_block_spins()

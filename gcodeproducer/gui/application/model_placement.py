@@ -85,30 +85,18 @@ class ModelPlacement:
         self._placement_changed()
 
     def _follow_model(self):
-        """Keep the support blocks attached to the model.
+        """Keep the support blocks attached to the model: they move, turn and scale with it.
 
-        Moving the model moves its blocks with it; rotating or scaling it makes
-        them meaningless, so they are removed (re-run Auto-generate).
+        Each block is taken from where it was last set (SupportBlock.follow),
+        so going back to an earlier placement gives the earlier blocks again.
         """
         old, new = self.w._pl_prev, self.w.placement
-        if old is not None and self.w.blocks:
-            if (old.rx, old.ry, old.rz, *old.scales()) != (new.rx, new.ry, new.rz, *new.scales()):
-                n = len(self.w.blocks)
-                self.w.blocks, self.w.sel_block = [], -1
-                self.w.supports._refresh_block_list()
-                self.w.statusBar().showMessage(
-                    f"{n} support block(s) removed because the model was rotated / scaled "
-                    f"\u2014 use Auto-generate to recreate them",
-                    8000,
-                )
-            else:
-                dx = (new.x or 0.0) - (old.x or 0.0)
-                dy = (new.y or 0.0) - (old.y or 0.0)
-                dz = new.z - old.z
-                if dx or dy or dz:
-                    for blk in self.w.blocks:
-                        blk.translate(dx, dy, dz)
-                    self.w.supports._refresh_block_list(keep=True)
+        if old is not None and self.w.blocks and self.w.mesh is not None and old != new:
+            auto = self.w.plate._auto_xy()
+            before, now = old.frame(self.w.mesh, auto), new.frame(self.w.mesh, auto)
+            for blk in self.w.blocks:
+                blk.follow(before, now)
+            self.w.supports._refresh_block_list(keep=True)
         self.w._pl_prev = copy.deepcopy(new)
 
     def _placement_changed(self):

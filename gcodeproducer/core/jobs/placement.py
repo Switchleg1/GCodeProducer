@@ -18,6 +18,7 @@ import math
 import numpy as np
 from dataclasses import asdict, dataclass
 from gcodeproducer.core.geometry.mesh import Mesh
+from gcodeproducer.core.jobs.model_frame import ModelFrame
 import gcodeproducer.core.workflows as wf
 
 
@@ -131,8 +132,8 @@ class Placement:
     def set_rotation(self, R: np.ndarray) -> None:
         self.rx, self.ry, self.rz = matrix_to_euler(R)
 
-    def apply(self, mesh: Mesh, auto_xy=None) -> Mesh:
-        """Return a transformed copy of ``mesh``.
+    def frame(self, mesh: Mesh, auto_xy=None) -> ModelFrame:
+        """Where this placement puts ``mesh``: the map from the model as drawn to the bed.
 
         ``auto_xy`` is used when ``x`` / ``y`` are None (e.g. the bed centre);
         if that is None too the model keeps its original XY centre.
@@ -140,7 +141,8 @@ class Placement:
         v = np.asarray(mesh.vertices, float)
         lo, hi = v.min(axis=0), v.max(axis=0)
         c = (lo + hi) / 2
-        out = ((v - c) * self.scales()) @ self.rotation().T
+        matrix = self.rotation() * self.scales()  # scale along the model's own axes, then rotate
+        out = (v - c) @ matrix.T
         lo2, hi2 = out.min(axis=0), out.max(axis=0)
         mid = (lo2 + hi2) / 2
         tx = self.x if self.x is not None else (auto_xy[0] if auto_xy is not None else c[0])
@@ -148,8 +150,11 @@ class Placement:
         anchor = hi2[2] if self.z_anchor == "top" else lo2[2]
         target = float(self.z) if self.z_anchor == "top" else max(0.0, float(self.z))
         tz = (target - anchor) if self.drop else c[2]
-        out = out + np.array([tx - mid[0], ty - mid[1], tz])
-        return Mesh(out, mesh.triangles)
+        return ModelFrame(matrix, np.array([tx - mid[0], ty - mid[1], tz]) - c @ matrix.T)
+
+    def apply(self, mesh: Mesh, auto_xy=None) -> Mesh:
+        """Return a transformed copy of ``mesh`` (see :meth:`frame`)."""
+        return Mesh(self.frame(mesh, auto_xy).to_world(mesh.vertices), mesh.triangles)
 
     # ---------------------------------------------------------- helpers
     def lay_flat(self, mesh: Mesh) -> None:

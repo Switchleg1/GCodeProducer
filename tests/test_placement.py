@@ -125,3 +125,71 @@ def test_scale_per_axis_follows_the_models_own_axes_and_the_lock():
     assert (p.scale, p.scale_y, p.scale_z) == (150, 150, 150) and size(p) == [15, 30, 45]
     assert Placement.from_dict(free.to_dict()) == free
     assert Placement.from_dict({"scale": 80.0}).scales().tolist() == [0.8, 0.8, 0.8]  # saved before per-axis scale
+
+
+def test_command_line_scale_is_one_number_or_numbers_by_axis(tmp_path, monkeypatch):
+    from gcodeproducer import cli
+
+    assert cli.scale_fields(["110"]) == {"scale": 110.0}
+    by_axis = {"scale": 110.0, "scale_y": 90.0, "scale_z": 100.0, "scale_lock": False}
+    assert cli.scale_fields(["X110.0", "Y90"]) == by_axis
+    assert cli.scale_fields(["x110, y=90"]) == by_axis  # one quoted word, lower case, commas
+    for wrong in (["110", "Y90"], ["X110", "X120"], ["Q5"], ["X0"], ["-5"]):
+        with pytest.raises(ValueError, match="--scale"):
+            cli.scale_fields(wrong)
+    # Through the command itself: a 20 mm cube printed 22 mm by 18 mm.
+    monkeypatch.setenv("GCODEPRODUCER_LIBRARY", str(tmp_path / "lib"))
+    out = tmp_path / "cube.gcode"
+    assert cli.main(["slice", "examples/cube20.stl", "--scale", "X110", "Y90", "-q", "-o", str(out)]) == 0
+    xs, ys = [], []
+    for line in out.read_text().splitlines():
+        words = line.split(";")[0].split()
+        if words[:1] == ["G1"] and any(w.startswith("E") for w in words):
+            xs += [float(w[1:]) for w in words if w.startswith("X")]
+            ys += [float(w[1:]) for w in words if w.startswith("Y")]
+    # (The skirt stands off the same distance all round: the difference is the cube's, 22 - 18.)
+    assert (max(xs) - min(xs)) - (max(ys) - min(ys)) == pytest.approx(4, abs=0.2)
+
+
+def test_support_blocks_follow_the_model_and_come_back():
+    import numpy as np
+    import pytest
+
+    from gcodeproducer.core.fdm.support_block import SupportBlock
+    from gcodeproducer.core.geometry.mesh import Mesh
+    from gcodeproducer.core.jobs.placement import Placement
+
+    corners = np.array([[x, y, z] for x in (0, 10) for y in (0, 20) for z in (0, 30)], float)
+    mesh = Mesh(corners, np.array([[0, 1, 2], [1, 3, 2], [4, 6, 5], [5, 6, 7]]))
+    start = Placement(x=100.0, y=100.0)
+    on_bed = SupportBlock(103, 105, 0, 105, 110, 12)  # under an overhang 12 mm up
+    on_model = SupportBlock(96, 92, 5, 98, 95, 9)  # a gap inside the model
+    home = start.frame(mesh)
+    for block in (on_bed, on_model):
+        block.follow(home, home)  # nothing moved: nothing changes
+    assert (on_bed.x0, on_bed.z1, on_model.z0) == (103, 12, 5)
+
+    def moved(placement):
+        for block in (on_bed, on_model):
+            block.follow(home, placement.frame(mesh))
+        return on_bed, on_model
+
+    a, b = moved(Placement(x=120.0, y=100.0, z=4.0))  # moved and lifted
+    assert (a.x0, a.x1, a.z0, a.z1) == pytest.approx((123, 125, 0, 16))  # still down to the bed
+    assert (b.x0, b.z0, b.z1) == pytest.approx((116, 9, 13))  # up with the model
+    a, b = moved(Placement(x=100.0, y=100.0, scale=200.0, scale_y=50.0, scale_z=150.0, scale_lock=False))
+    assert (a.x0, a.x1, a.y0, a.y1, a.z1) == pytest.approx((106, 110, 102.5, 105, 18))
+    a, b = moved(Placement(x=100.0, y=100.0, rz=90.0))  # a quarter turn: X becomes Y
+    assert (a.x0, a.x1, a.y0, a.y1) == pytest.approx((90, 95, 103, 105))
+    a, b = moved(Placement(x=100.0, y=100.0, rx=90.0))  # tipped over: still a box round the same part of the model
+    assert a.z0 == 0 and a.size[2] > 0.1 and b.z1 > b.z0 >= 0
+    a, b = moved(Placement(x=100.0, y=100.0, rz=37.0))
+    assert a.size[0] > 2 and a.size[1] > 5  # not a right angle: the box round the turned corners is larger
+    a, b = moved(start)  # and home again, exactly
+    assert (a.x0, a.y0, a.z0, a.x1, a.y1, a.z1) == pytest.approx((103, 105, 0, 105, 110, 12))
+    assert (b.x0, b.y0, b.z0, b.x1, b.y1, b.z1) == pytest.approx((96, 92, 5, 98, 95, 9))
+    again = SupportBlock.from_dict(a.to_dict())
+    assert again == a and len(again.anchor) == 18
+    a.translate(1, 0, 0)  # an edit: the box as it stands is the new starting point
+    assert a.anchor is None and "anchor" not in a.to_dict()
+    assert SupportBlock.from_dict({"x0": 0, "y0": 0, "z0": 0, "x1": 1, "y1": 1, "z1": 1}).anchor is None

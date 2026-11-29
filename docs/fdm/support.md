@@ -130,9 +130,29 @@ with model clearance and Z gaps. A box is not a solid printed cuboid and it
 is not a general “force extrusion everywhere” primitive. A box that misses
 relevant model regions can produce no support.
 
-Blocks move with model translation and are saved per model path. Rotation
-or scaling makes them geometrically unreliable and removes them; generate
-or place them again. Choosing another process never does this.
+### Blocks stay with the model
+
+Blocks are saved per model path and stay where they are **on the model** when
+it is moved, rotated or scaled (since 0.2.100; before, rotating or scaling
+removed them). Choosing another process never changes them.
+
+- Each block remembers the box as you last set it (drew, dragged, typed or
+  generated it) and where the model was then. Wherever the model goes, the
+  block is taken from there: turn the model 90° and back, or scale it and
+  undo the scale, and the block is exactly where it was, however many steps
+  lie between.
+- A block is always a box square to the bed. After a turn that is not a right
+  angle, or a tilt, it becomes the box round its eight corners as carried
+  along with the model, so it is **larger** than the volume it marked.
+  Support is still only made under the model inside it, but check the result;
+  where it reaches too far, resize the block (the resized box is then the new
+  starting point) or generate again.
+- A block that stood on the bed keeps standing on it: lifting the model
+  raises the block's top, not its bottom. A block that sat in a gap inside the
+  model moves up and down with it.
+- Tipping a model over (rotating about X or Y) changes what overhangs. The
+  blocks still mark the same part of the model, but that part may no longer
+  need support, and other parts may: generate again after a tilt.
 
 ## Inspection and failure modes
 

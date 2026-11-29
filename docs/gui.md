@@ -98,7 +98,7 @@ G-code is not saved in the session: regenerate it to return to Preview.
 | Z, CAM | Top of model; normally zero. Negative values recess the whole part below the surface |
 | Drop to bed / Top to Z0 | Restores the workflow's Z anchor to zero without resetting rotation or XY |
 | Rotate X/Y/Z | Euler angles; buttons rotate ±90° about world axes |
-| Scale X / Y / Z | Percentages; the displayed size updates from the transformed mesh. With **Lock scale** checked (the default) the three boxes move together and the model keeps its proportions. Unchecked, each axis has its own scale, along the model's **own** axes as it was drawn (before rotation), so turning the model afterwards does not change its shape. Checking the lock again gives Y and Z the scale of X. Scaling removes the model's support blocks, as rotating does |
+| Scale X / Y / Z | Percentages; the displayed size updates from the transformed mesh. With **Lock scale** checked (the default) the three boxes move together and the model keeps its proportions. Unchecked, each axis has its own scale, along the model's **own** axes as it was drawn (before rotation), so turning the model afterwards does not change its shape. Checking the lock again gives Y and Z the scale of X. The model's [support blocks](fdm/support.md#blocks-stay-with-the-model) are scaled with it |
 | Lay flat | Uses the largest grouped planar area to choose a downward orientation |
 | Place on face (Ctrl+L) | Click a face: point it down onto the FDM bed, or up toward the CAM cutting surface. Rotation and Z placement are applied together; Esc cancels |
 | Reset | Restores rotation, scale and Z, then centres XY using the active workflow convention |
@@ -109,8 +109,8 @@ lowest point rests on the FDM bed or its highest point is at CAM Z0. CAM stock
 and drawn references stay in work coordinates. Older sessions with separate
 model lists reopen the list for their saved workflow.
 Changing presets must not move a model or alter its
-support blocks. Moving FDM models moves their support blocks; rotation or
-scaling invalidates those blocks and removes them. CAM references use mesh
+support blocks. Moving, rotating or scaling an FDM model takes its support blocks
+with it ([how](fdm/support.md#blocks-stay-with-the-model)). CAM references use mesh
 indices and are re-evaluated after placement; an operation may become invalid
 if its selected cutting geometry is no longer horizontal.
 
@@ -138,7 +138,7 @@ not an analytic CAD surface. A recessed/concave face may not touch the plane;
 the whole part is anchored by its extreme so it does not cross the bed/cutting
 surface. Check the result, workholding and CAM geometry/depths after rotating.
 Stock and drawn reference outlines do not move with the part. Undo restores
-the prior placement and any support blocks invalidated by the rotation;
+the prior placement and the support blocks as they were before the rotation;
 Redo reapplies the face placement. Queued dock redraws do not create edits or
 consume this redo history.
 

@@ -10,6 +10,17 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.100 (2026-11-28)
+
+- **Support blocks stay with the model** when it is rotated or scaled
+  (they were removed). Each is taken from where it was last set, so going
+  back gives the same block again; after a turn that is not a right angle
+  the box is larger than the volume it marked
+  ([support](docs/fdm/support.md#blocks-stay-with-the-model)). A block on the
+  bed now stays on the bed when the model is lifted.
+- **Command line:** `--scale X110 Y90` scales by axis; one plain number
+  still scales the whole model.
+
 ## 0.2.99 (2026-11-28)
 
 - **Model scale per axis:** Scale has X, Y and Z boxes and a **Lock scale**

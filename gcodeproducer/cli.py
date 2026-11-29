@@ -112,6 +112,40 @@ def cmd_settings(args):
     return 0
 
 
+def scale_fields(words) -> dict:
+    """The Placement scale fields for the words after ``--scale``.
+
+    One plain number scales the whole model (``110``). Numbers with an axis
+    letter scale along that axis of the model as drawn (``X110 Y90``, also
+    as one quoted word or separated by commas); an axis not named stays at
+    100. The two forms cannot be mixed.
+    """
+    words = [w for word in words for w in str(word).replace(",", " ").split()]
+    plain = [w for w in words if w[:1].upper() not in ("X", "Y", "Z")]
+    try:
+        if plain:
+            if len(words) != 1:
+                raise ValueError
+            values = {"scale": float(words[0])}
+        else:
+            given = {w[0].upper(): float(w[1:].lstrip("=")) for w in words}
+            if not words or len(given) != len(words):
+                raise ValueError
+            values = {
+                "scale": given.get("X", 100.0),
+                "scale_y": given.get("Y", 100.0),
+                "scale_z": given.get("Z", 100.0),
+            }
+            values["scale_lock"] = False
+    except ValueError:
+        raise ValueError(
+            f"--scale takes one percentage (110) or percentages by axis (X110 Y90), not '{' '.join(words)}'"
+        ) from None
+    if not all(0 < v < float("inf") for k, v in values.items() if k != "scale_lock"):
+        raise ValueError("--scale percentages must be greater than 0")
+    return values
+
+
 def cmd_slice(args):
     """Slice a model with the chosen machine, consumables and process, and write the program."""
     ls = _libset(args)
@@ -133,7 +167,7 @@ def cmd_slice(args):
 
     mesh = load_mesh(args.input)
     placement = Placement(
-        x=args.x, y=args.y, z=args.z, scale=args.scale, z_anchor="top" if workflow == wf.CAM else "bottom"
+        x=args.x, y=args.y, z=args.z, z_anchor="top" if workflow == wf.CAM else "bottom", **scale_fields(args.scale)
     )
     for axis in ("x", "y", "z"):
         deg = getattr(args, f"rotate_{axis}")
@@ -265,7 +299,14 @@ def build_parser():
     g.add_argument("--rotate-x", type=float, default=0.0, metavar="DEG")
     g.add_argument("--rotate-y", type=float, default=0.0, metavar="DEG")
     g.add_argument("--rotate-z", type=float, default=0.0, metavar="DEG")
-    g.add_argument("--scale", type=float, default=100.0, metavar="PCT")
+    g.add_argument(
+        "--scale",
+        nargs="+",
+        default=["100"],
+        metavar="PCT",
+        help="scale in percent: one number for the whole model (--scale 110), or per axis of the model as drawn "
+        "(--scale X110 Y90; an axis not named stays 100). Give it after the model file",
+    )
     g.add_argument("--lay-flat", action="store_true", help="rest the largest flat face on the bed")
     g = s.add_argument_group("support (per model)")
     g.add_argument(
