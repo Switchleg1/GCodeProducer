@@ -5,7 +5,7 @@ illustrative, NOT manufacturer-qualified machining recommendations.
 """
 
 from gcodeproducer.core.cam.cutting_data import CuttingData
-from gcodeproducer.core.cam.cam_constants import MATERIAL_KEYS, PLUNGE_FEED_FIELD
+from gcodeproducer.core.cam.cam_constants import MATERIAL_KEYS, PLUNGE_FEED_FIELD, AXIAL_DEPTH_FOR
 import math
 
 
@@ -65,10 +65,7 @@ def resolve_cutting(machine, tool, stock=None, operation=None):
         if value <= 0 or not math.isfinite(value):
             raise ValueError("Cut, lead-in and plunge feeds must be positive and finite")
     kind = getattr(operation, "kind", "profile")
-    # A cutter running along the edge itself cuts its full width: the slot depth applies.
-    axial_kind = (
-        (kind if kind in ("pocket", "profile") else "slot") if getattr(operation, "side", "") != "middle" else "slot"
-    )
+    axial_kind = AXIAL_DEPTH_FOR[kind]  # Profile takes its own on every side; Drill takes Pocket's
     percent = float(tool.get(f"{key}_{axial_kind}_axial", 15))
     step = diameter * percent / 100
     depth_source = f"{axial_kind.title()} {percent:g}% D"

@@ -321,7 +321,8 @@ class CAMEditor(QWidget):
             "Profile: which side of the selected edge the cutter runs on. Outside / Inside: beside a "
             "closed edge, a cutter radius plus the roughing clearance away. Middle: on the edge itself "
             "(a slot along it, or an engraving); open edges, such as a drawn line, need Middle. "
-            "Middle takes the tool's Slot depth per pass."
+            "Every side takes the tool's Profile depth per pass: for Middle, where the cutter's whole "
+            "width is in the material, check it or unlock the depth of cut."
         )
         for k in OPERATION_SIDES:
             self.side.addItem(k.title(), k)

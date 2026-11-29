@@ -5,6 +5,10 @@ import math
 
 KINDS = ("pocket", "profile", "drill", "contour")
 
+# Which of a tool's per-material axial depths (``<material>_<name>_axial``, % of diameter) each kind takes
+# while its depth of cut is automatic. Profile takes its own whatever its side; Drill takes Pocket's for now.
+AXIAL_DEPTHS = (("pocket", 25.0), ("profile", 40.0), ("contour", 15.0))  # (name, default %)
+AXIAL_DEPTH_FOR = {"pocket": "pocket", "profile": "profile", "contour": "contour", "drill": "pocket"}
 V_ANGLE_TOOLS = ("vbit", "engraver")  # tool types whose V angle shapes the cutter (preview, material); others ignore it
 KIND_LABELS = {"pocket": "Pocket", "profile": "Profile", "drill": "Drill", "contour": "Contour"}
 # Profile: which side of the selected edge the cutter runs on. Middle follows the edge itself (a slot

@@ -24,15 +24,22 @@ In **Libraries → Tool**, each material category has its own:
 |---|---|---|
 | SFM | feet/minute | Requested surface-speed ceiling |
 | Chip load | mm/tooth | Nominal linear feed per flute revolution |
-| Slot axial depth | % of tool diameter | Default depth/pass for Profile side Middle (the full-width cut), Drill and Contour |
-| Pocket axial depth | % of tool diameter | Default depth/pass for Pocket operations |
-| Profile axial depth | % of tool diameter | Default depth/pass for Profile operations |
+| Pocket axial depth | % of tool diameter | Default depth/pass for Pocket (flat or limited by the model surface) and, for now, Drill |
+| Profile axial depth | % of tool diameter | Default depth/pass for Profile on every side: Outside, Inside and Middle |
+| Contour axial depth | % of tool diameter | Default depth/pass for Contour |
 
-Illustrative axial defaults are **15% D Slot, 25% D Pocket, 40% D Profile**.
-They can vary for every tool/material pair. For a 6 mm tool, these request
-0.9, 1.5 and 2.4 mm respectively, before the tool's positive **Max depth/pass**
-ceiling. Profile Middle and Drill use the Slot axial default when automatic depth is
-selected. Do not confuse these axial percentages with radial engagement.
+Illustrative axial defaults are **25% D Pocket, 40% D Profile, 15% D
+Contour**. They can vary for every tool/material pair. For a 6 mm tool, these
+request 1.5, 2.4 and 0.9 mm respectively, before the tool's positive **Max
+depth/pass** ceiling. Do not confuse these axial percentages with radial
+engagement.
+
+Since 0.2.104 Profile Middle takes the Profile depth like the other sides. It
+cuts the cutter's whole width, so 40% D may be more than you want there:
+lower the tool's Profile axial depth for that material, or unlock the
+operation's depth of cut. Contour has its own setting, which replaced *Slot
+axial depth*; a value saved in a tool's Slot axial depth is not carried over,
+so Contour starts from 15% until you set it.
 
 The initial SFM/chip-load values are **demonstration data**, not manufacturer
 recommendations for arbitrary endmills or material grades. Review them against

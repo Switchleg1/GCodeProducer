@@ -23,7 +23,7 @@ boundaries, or can be retained as per-selection height-only references.
 | Selection list | New picks checked | One row per pick: uncheck to keep it height-only, outside machining boundaries; select a row to link Start/End or **Remove** it |
 | Start | Pocket, Contour: machining selection maximum Z + 0; others: Model top + 0 | A flat Pocket selection falls back to material surface (model top without allocated stock); not safe approach height |
 | End | Pocket, Contour: machining selection minimum Z + 0; Profile/Drill: Model bottom + 0 | For engraving with Profile Middle, set a shallow End yourself |
-| Unlock depth of cut | Off for new GUI operations | Beside the normal-feed override. Off inherits material-specific Slot 15%, Pocket 25%, Profile 40% of diameter (model-limited Pocket uses Pocket; Profile Middle, Drill and Contour use Slot); on requests an independent operation depth in mm/pass. Tool Max depth/pass still caps it When the tool's **Max depth/pass** cuts the requested depth down, the value turns orange and its tooltip gives both depths (0.2.72) |
+| Unlock depth of cut | Off for new GUI operations | Beside the normal-feed override. Off inherits material-specific Pocket 25%, Profile 40%, Contour 15% of diameter (model-limited Pocket and, for now, Drill use Pocket; Profile uses Profile on every side); on requests an independent operation depth in mm/pass. Tool Max depth/pass still caps it When the tool's **Max depth/pass** cuts the requested depth down, the value turns orange and its tooltip gives both depths (0.2.72) |
 | Depth of cut (mm/pass) | Calculated while locked; editable while unlocked | Existing manual stepdowns reopen unlocked; automatic depths reopen locked |
 | Area order | Each area to full depth | Hidden in the operation editor since 0.2.65; saved operations keep their value. Model-limited Pocket always works each depth across all areas |
 | RPM / normal feed / lead feed unlocks | Off | Calculated or legacy tool bases unless independently unlocked |
@@ -435,9 +435,10 @@ The **Profile side** row is hidden for every other operation. Outside and
 Inside need closed edges; an open edge with either is refused with a message
 pointing to Middle.
 
-**Middle** cuts the cutter's full width, so its automatic depth per pass is
-the tool/material **Slot % D** (initially 15%), not the Profile percentage
-(Outside / Inside, initially 40%). Full-width contact is hand-neutral. For
+Every side takes the tool/material **Profile % D** (initially 40%) as its
+automatic depth per pass. **Middle** cuts the cutter's full width, so check
+that depth for it, or unlock the depth of cut (before 0.2.104 Middle took a
+separate, shallower Slot depth). Full-width contact is hand-neutral. For
 engraving, set a shallow End (for example *Model top − 0.2 mm*): new Profile
 operations take their depths like any other, there is no engraving default.
 A V-bit label and V angle do not calculate carving depth or width; this is

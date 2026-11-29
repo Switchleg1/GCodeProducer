@@ -83,14 +83,16 @@ def test_sfm_chipload_and_tool_machine_caps():
 @pytest.mark.parametrize(
     "kind,side,axial,step",
     [
-        ("profile", "middle", "slot", 0.9),
+        ("profile", "middle", "profile", 2.4),
         ("pocket", "outside", "pocket", 1.5),
         ("profile", "outside", "profile", 2.4),
-        ("drill", "outside", "slot", 0.9),
+        ("profile", "inside", "profile", 2.4),
+        ("contour", "outside", "contour", 0.9),
+        ("drill", "outside", "pocket", 1.5),
     ],
 )
 def test_material_axial_defaults_and_explicit_override(kind, side, axial, step):
-    # A profile in the middle of its edge cuts the cutter's full width: it takes the slot depth.
+    # Profile takes its own depth on every side, Contour its own, Drill Pocket's.
     machine, tool, stock = fixture()
     op = Operation(kind=kind, side=side, auto_stepdown=True)
     assert resolve_cutting(machine, tool, stock, op).stepdown == pytest.approx(step)

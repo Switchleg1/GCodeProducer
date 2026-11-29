@@ -10,6 +10,14 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.104 (2026-11-29)
+
+- **Automatic depth per pass:** Profile takes the tool's Profile axial depth on
+  every side (Middle took the Slot depth); Contour takes a new **Contour axial
+  depth** (15% D), which replaces Slot axial depth; Drill takes the Pocket
+  axial depth for now. Values saved in a tool's Slot axial depth are not
+  carried over.
+
 ## 0.2.103 (2026-11-29)
 
 - **Library → Tools:** V angle is shown only for V-bits and engravers, the

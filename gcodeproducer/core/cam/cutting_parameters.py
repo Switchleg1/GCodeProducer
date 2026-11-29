@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from gcodeproducer.core.parameters.param import Param
-from .cam_constants import MATERIALS
+from .cam_constants import AXIAL_DEPTH_FOR, AXIAL_DEPTHS, KIND_LABELS, MATERIALS
+
+
+def axial_users(name):
+    """Who takes the axial depth ``name``, for its help text: "Pocket and Drill operations"."""
+    return " and ".join(KIND_LABELS[kind] for kind, used in AXIAL_DEPTH_FOR.items() if used == name) + " operations"
 
 
 def material_parameters():
@@ -54,7 +59,7 @@ def material_parameters():
                 label="Chip load",
             ),
         ]
-        for process, percent in (("slot", 15.0), ("pocket", 25.0), ("profile", 40.0)):
+        for process, percent in AXIAL_DEPTHS:
             params.append(
                 Param(
                     f"{key}_{process}_axial",
@@ -65,8 +70,8 @@ def material_parameters():
                     unit="% D",
                     group=group,
                     label=f"{process.title()} axial depth",
-                    help=f"Automatic {process} stepdown for {label} only (choose the machining category in "
-                    "Material / stock). "
+                    help=f"Automatic depth per pass of {axial_users(process)} for {label} only (choose the "
+                    "machining category in Material / stock). "
                     "Percentage of tool diameter, capped by Max depth/pass; the operation depth override takes "
                     "precedence.",
                 )
