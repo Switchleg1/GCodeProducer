@@ -207,3 +207,64 @@ def test_public_classes_and_module_functions_have_docstrings():
                 if ast.get_docstring(node) is None:
                     missing.append(f"{path.relative_to(ROOT)}: {node.name}")
     assert not missing, missing
+
+
+# Size limits of AGENTS.md ("Adding code"). The exceptions are what stood when the limits were set; nothing may be
+# added to them without saying why.
+MAX_FUNCTION_LINES = 200
+MAX_MODULE_LINES = 900
+MAX_CLASS_METHODS = 40
+MAX_PARAMETERS = 14
+MAX_NESTED_FUNCTIONS = 4
+MANY_PARAMETERS = {  # the planner's options, passed through one call
+    ("core/cam/wavefront/planner.py", "clear_pocket"),
+    ("core/cam/wavefront/pocket_clearing.py", "__init__"),
+}
+BROAD_EXCEPT = {  # where anything may be raised and must not stop the program
+    "core/plugins/discovery.py": 2,
+    "core/runtime/compute.py": 1,
+    "gui/application/app.py": 1,
+    "gui/application/plate_models.py": 1,
+    "gui/rendering/gcode_viewer.py": 1,
+    "gui/rendering/model_viewer.py": 1,
+}
+
+
+def test_size_limits_hold():
+    over = []
+    for path in ROOT.rglob("*.py"):
+        name = path.relative_to(ROOT).as_posix()
+        source = path.read_text(encoding="utf-8")
+        if source.count("\n") + 1 > MAX_MODULE_LINES:
+            over.append(f"{name}: {source.count(chr(10)) + 1} lines")
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.ClassDef):
+                methods = sum(isinstance(m, ast.FunctionDef) for m in node.body)
+                if methods > MAX_CLASS_METHODS:
+                    over.append(f"{name}: class {node.name} has {methods} methods")
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                lines = node.end_lineno - node.lineno + 1
+                if lines > MAX_FUNCTION_LINES:
+                    over.append(f"{name}: {node.name} is {lines} lines")
+                a = node.args
+                count = len(a.args) + len(a.kwonlyargs) + len(a.posonlyargs)
+                if count > MAX_PARAMETERS and (name, node.name) not in MANY_PARAMETERS:
+                    over.append(f"{name}: {node.name} takes {count} parameters")
+                nested = sum(isinstance(m, ast.FunctionDef) for m in ast.walk(node)) - 1
+                if nested > MAX_NESTED_FUNCTIONS:
+                    over.append(f"{name}: {node.name} holds {nested} nested functions")
+    assert not over, over
+
+
+def test_broad_except_only_where_listed_and_with_its_reason():
+    found, bare = {}, []
+    for path in ROOT.rglob("*.py"):
+        name = path.relative_to(ROOT).as_posix()
+        for line in path.read_text(encoding="utf-8").splitlines():
+            text = line.strip()
+            if text.startswith("except:") or text.startswith("except BaseException"):
+                bare.append(name)
+            if text.startswith("except Exception"):
+                found[name] = found.get(name, 0) + 1
+    assert not bare, bare
+    assert found == BROAD_EXCEPT, found

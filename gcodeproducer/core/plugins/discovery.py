@@ -41,7 +41,7 @@ def _load_package(pkg_name: str) -> None:
             continue
         try:
             _scan(importlib.import_module(info.name))
-        except Exception:
+        except Exception:  # a plug-in may fail in any way: recorded, the rest still load
             _errors.append(f"{info.name}: {traceback.format_exc()}")
 
 
@@ -62,7 +62,7 @@ def _load_file(path: Path) -> None:
         sys.modules[name] = mod
         spec.loader.exec_module(mod)
         _scan(mod)
-    except Exception:
+    except Exception:  # a plug-in may fail in any way: recorded, the rest still load
         _errors.append(f"{path}: {traceback.format_exc()}")
 
 

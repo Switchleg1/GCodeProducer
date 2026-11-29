@@ -22,8 +22,13 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
     strategy = op.strategy
     paths = []
     if strategy == "contour":
-        contours = contour_pocket(loops, diameter / 2, op.stock, op.stepover, direction, log, region=region)
-        linked = link_contours(contours, loops, diameter / 2, op.stock, direction, op.stay_down, region=region)
+        order = []  # which contours must be cut before which
+        contours = contour_pocket(
+            loops, diameter / 2, op.stock, op.stepover, direction, log, region=region, after=order
+        )
+        linked = link_contours(
+            contours, loops, diameter / 2, op.stock, direction, op.stay_down, region=region, after=order
+        )
         paths = [
             Path(
                 "cut",

@@ -355,7 +355,7 @@ class ModelViewer(QOpenGLWidget):
         try:
             self.p_mesh = _compile({GL.GL_VERTEX_SHADER: shader("mesh_vs"), GL.GL_FRAGMENT_SHADER: shader("mesh_fs")})
             self.p_flat = _compile({GL.GL_VERTEX_SHADER: shader("flat_vs"), GL.GL_FRAGMENT_SHADER: shader("flat_fs")})
-        except Exception as exc:  # pragma: no cover
+        except Exception as exc:  # pragma: no cover (drivers raise their own types: shown, not a crash)
             self.glError.emit(f"OpenGL shader error: {exc}")
             return
         self.m_model = _TriMesh()

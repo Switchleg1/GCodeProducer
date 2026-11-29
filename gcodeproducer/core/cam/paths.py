@@ -8,11 +8,12 @@ Output remains polygonal G1 paths from STL, not fitted controller arcs.
 
 from __future__ import annotations
 
-from gcodeproducer.core.cam.cam_constants import DIRECTIONS
+from gcodeproducer.core.cam.cam_constants import DIRECTIONS, MEETING_OVER, MEETING_SHARE, MEETING_SHORTEST
 import numpy as np
 from shapely.geometry import Polygon, LineString, Point
 from shapely.prepared import prep
-from shapely import BufferJoinStyle
+from shapely import BufferJoinStyle, contains_xy, segmentize
+from shapely.ops import nearest_points
 from gcodeproducer.core.geometry.kernel import signed_orient
 from gcodeproducer.core.geometry.kernel import slice_z
 from shapely.geometry import MultiPoint
@@ -172,7 +173,7 @@ def _nearest_seam(points, position):
     return float(distance2[i]), phased
 
 
-def link_contours(contours, loops, radius, allowance, direction, enabled=True, region=None):
+def link_contours(contours, loops, radius, allowance, direction, enabled=True, region=None, after=None):
     """Nearby loops with short, region-checked same-Z cutting links.
 
     The caller must reset links at every depth/operation/tool boundary. A link
@@ -180,6 +181,10 @@ def link_contours(contours, loops, radius, allowance, direction, enabled=True, r
     not merely the XY box. If no direct visible link exists, retract instead
     of crossing an island, wall or disconnected gap. This is not cleared-stock
     routing: a feed link may intentionally cut remaining material.
+
+    after, if given, holds for each loop the loops (by index) that must be
+    cut before it (see contour_pocket): the nearest loop is then chosen among
+    those whose turn has come.
     """
     if not contours:
         return []
@@ -187,14 +192,16 @@ def link_contours(contours, loops, radius, allowance, direction, enabled=True, r
     centre = region.buffer(-(radius + allowance), join_style=BufferJoinStyle.round)
     # Only a sub-micron tolerance for GEOS boundary roundoff, not extra clearance.
     valid = prep(centre.buffer(1e-7))
-    remaining = [np.asarray(p, float) for p in contours]
+    remaining = {i: np.asarray(p, float) for i, p in enumerate(contours)}
     first = remaining.pop(0)
+    done = {0}
     result = [(first, False)]
     position = first[0]  # completed closed loop returns to its seam
     while remaining:
+        ready = [i for i in remaining if after is None or after[i] <= done] or list(remaining)
         candidates = []
-        for i, p in enumerate(remaining):
-            distance, phased = _nearest_seam(p, position)
+        for i in ready:
+            distance, phased = _nearest_seam(remaining[i], position)
             candidates.append((distance, i, phased))
         candidates.sort(key=lambda c: (c[0], c[1]))
         chosen = candidates[0]
@@ -208,6 +215,7 @@ def link_contours(contours, loops, radius, allowance, direction, enabled=True, r
                     break
         _, index, phased = chosen
         remaining.pop(index)
+        done.add(index)
         if direction == "meander":
             phased = signed_orient(phased, ccw=len(result) % 2 == 0)
             _, phased = _nearest_seam(phased, position)
@@ -216,12 +224,83 @@ def link_contours(contours, loops, radius, allowance, direction, enabled=True, r
     return result
 
 
-def contour_pocket(loops, radius, allowance, stepover, direction, log=None, region=None):
+def meeting_passes(poly, spacing, radius, deeper=None):
+    """Closed passes along the middle of the band between a front's outer ring and each of its holes.
+
+    The contours of a pocket with an island come in from the outer wall and
+    out from the island. The wall's family is cut first, ring after ring;
+    when the island's is begun, its first ring has the whole band left
+    between the two on one side and uncut stock on the other: up to two
+    stepovers wide, twice what was asked, where every other ring takes one. A
+    pass along the middle of that band, cut between the two, halves it: the
+    pass and the ring after it each take half the band.
+
+    ``poly`` is one polygon of one offset level and ``deeper`` what the
+    next level keeps. Returned per hole (by its index among the interiors):
+    the passes for the stretches of that hole where the band to the outer
+    ring is wider than MEETING_OVER stepovers, no wider than the cutter, and
+    has none of the next level in its middle. Narrower needs nothing, and
+    wider has room for the next level's rings (contour_pocket leaves out what
+    the next level would put in a band the cutter spans). A pass goes all the way round
+    where (nearly) the whole ring needs it; a shorter stretch is run out and
+    back. With a stepover under 50 % a band can be up to a cutter wide, and
+    the two halves then up to 50 % each.
+
+    The band between two islands gets none: neither side of it is cleared
+    when the first ring comes to it, so whichever pass goes first is a slot.
+    """
+    passes = {}
+    outer = LineString(poly.exterior.coords)
+    for j, hole in enumerate(poly.interiors):
+        ring = segmentize(LineString(hole.coords), spacing / 2)
+        here = np.asarray(ring.coords)[:-1]
+        across = np.array([nearest_points(Point(q), outer)[1].coords[0] for q in here])
+        width = np.linalg.norm(across - here, axis=1)
+        wanted = (width > MEETING_OVER * spacing) & (width <= 2 * radius + 1e-6)
+        middle = (here + across) / 2
+        if deeper is not None and not deeper.is_empty:
+            wanted &= ~contains_xy(deeper, middle[:, 0], middle[:, 1])
+        if wanted.mean() >= MEETING_SHARE:
+            passes[j] = [middle]
+            continue
+        if not wanted.any():
+            continue
+        # Stretches of the ring that need it, each run out and back along the middle of its band.
+        start = int(np.argmin(wanted))  # begin at a point outside every stretch
+        run, found = [], []
+        for i in [*np.roll(np.arange(len(here)), -start), None]:
+            if i is not None and wanted[i]:
+                run.append(middle[i])
+                continue
+            if len(run) > 2 and LineString(run).length >= MEETING_SHORTEST * spacing:
+                found.append(np.asarray(run + run[-2:0:-1]))
+            run = []
+        if found:
+            passes[j] = found
+    return passes
+
+
+def contour_pocket(loops, radius, allowance, stepover, direction, log=None, region=None, after=None):
     """Successive inward offsets of the whole pocket, including island fronts.
 
     Return closed XY loops. Fronts split into mixed-shape loops as islands meet
     the outside wall. At most 50% diameter spacing avoids a central uncut strip
     when two offset fronts disappear between consecutive sampled distances.
+    Where the fronts from a wall and an island meet, a pass is added along the
+    middle of the band between them (meeting_passes), and a speck of a front
+    that the ring round it has already swept is left out.
+
+    after, if a list, receives for each loop the set of loops (by index) that
+    must be cut before it, so that every loop finds the ground beside it
+    cleared and takes one stepover (link_contours keeps to it):
+
+    - an outer ring comes after the outer ring one level out that encloses it;
+    - a ring round an island comes after its front's outer ring, after
+      everything deeper inside that front, and after the middle pass of its
+      band: the island's family is cut from the middle of the pocket back
+      towards the island.
+
+    The loops are returned in an order that already keeps to this.
     """
     if not 0 < stepover <= 100:
         raise ValueError("Pocket stepover must be between 0 and 100 percent")
@@ -236,22 +315,59 @@ def contour_pocket(loops, radius, allowance, stepover, direction, log=None, regi
     spacing = min(requested, radius)
     if requested > spacing + 1e-9 and log:
         log("  contour pocket stepover capped at 50% to cover meeting offset fronts")
-    result = []
-    vertices = 0
+    levels = []  # per level: [(polygon, index of its outer ring, {hole: index}, {hole: [indices of middle passes]})]
+    result, vertices = [], 0
+    rules = []
+
+    def add(points, island, needs):
+        nonlocal vertices
+        vertices += len(points)
+        if vertices > 2_000_000:
+            raise ValueError("Contour pocket has too many vertices; increase stepover or simplify geometry")
+        result.append(orient_contour(points, direction, material_inside=island, index=len(result)))
+        rules.append(set(needs))
+        return len(result) - 1
+
     for k in range(10000):
         front = centre if k == 0 else centre.buffer(-k * spacing, join_style=BufferJoinStyle.round)
         if front.is_empty or front.area < 1e-9:
             break
-        contours = boundary_paths(front, direction, len(result))
-        if not contours:
+        polys = sorted(_polygons(front), key=lambda p: (-p.area, p.bounds))
+        if k and radius - spacing > 1e-6:
+            # The ring one level out is a stepover away all round and sweeps a cutter radius: a part of
+            # this level no deeper than the difference is cut by it already.
+            polys = [p for p in polys if not p.buffer(-(radius - spacing)).is_empty]
+        level = []
+        for poly in polys:
+            points = np.asarray(poly.exterior.coords, float)[:-1]
+            if len(points) < 3:
+                continue
+            parent = None
+            if levels:
+                inside = poly.representative_point()
+                parent = next((q for q in levels[-1] if q[0].contains(inside)), None)
+            level.append([poly, add(points, False, [] if parent is None else [parent[1]]), {}, {}, parent, []])
+        if not level:
             break
-        for points, _ in contours:
-            vertices += len(points)
-            if vertices > 2_000_000:
-                raise ValueError("Contour pocket has too many vertices; increase stepover or simplify geometry")
-            result.append(points)
+        levels.append(level)
     else:
         raise ValueError("Contour pocket needs too many offset passes; increase stepover")
+    # Everything deeper inside each front: its children's outer rings and, added below, their islands' rings.
+    for k in range(len(levels) - 1, -1, -1):
+        kept = unary_union([record[0] for record in levels[k + 1]]) if k + 1 < len(levels) else None
+        for record in levels[k]:
+            poly, outer, holes, middles, parent, deeper = record
+            needs = {outer, *deeper}
+            for j, found in meeting_passes(poly, spacing, radius, kept).items():
+                middles[j] = [add(points, False, needs) for points in found]
+            for j, hole in enumerate(poly.interiors):
+                points = np.asarray(hole.coords, float)[:-1]
+                if len(points) >= 3:
+                    holes[j] = add(points, True, needs | set(middles.get(j, ())))
+            if parent is not None:
+                parent[5].extend([outer, *deeper, *holes.values(), *(i for found in middles.values() for i in found)])
     if not result:
         raise ValueError("No wall-parallel pocket paths could be generated")
+    if after is not None:
+        after[:] = rules
     return result

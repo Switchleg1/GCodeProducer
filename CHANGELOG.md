@@ -10,6 +10,18 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.98 (2026-11-28)
+
+- **Pocket, wall-parallel contours, with an island:** where the contours from
+  the wall meet those from the island, one ring no longer takes up to two
+  stepovers (it looked as if a line had been skipped and a slot begun). The
+  island's rings wait their turn, a pass is cut along the middle of the band
+  between the two families, and specks of loops are left out
+  ([toolpaths](docs/cam/toolpaths.md#where-the-walls-contours-meet-an-islands)).
+  Open: a crescent-shaped band and channels between two islands.
+- AGENTS.md: rules for adding code, with size limits that
+  `tests/test_structure.py` enforces.
+
 ## 0.2.97 (2026-11-28)
 
 The code-quality work of `docs/code-quality-assessment.md`. What a user can notice:

@@ -138,7 +138,7 @@ def worker_main(task_q, out_q) -> None:
 
         try:
             result = run_task(kind, payload, log, progress)
-        except Exception:
+        except Exception:  # whatever a task raises goes back to the window as its error
             out_q.put((tid, "error", traceback.format_exc()))
             continue
         prog = result.program if isinstance(result, SliceResult) else None

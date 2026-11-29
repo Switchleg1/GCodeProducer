@@ -82,6 +82,11 @@ FEED_FIELDS = {
 # Plunge (moves down into material) as a % of the tool feed: machine default, operation override.
 PLUNGE_FEED_FIELD = ("plunge_feed_modifier", 30.0)
 
+# Wall-parallel Pocket contours, where the fronts from two walls meet (paths.meeting_passes):
+MEETING_OVER = 1.05  # a band left between them wider than this many stepovers gets a pass along its middle
+MEETING_SHARE = 0.9  # share of a ring that must need it for the pass to go all the way round
+MEETING_SHORTEST = 4.0  # stepovers; a shorter stretch needing it is left to the ring beside it
+
 MAX_POINTS = 20000  # guard against absurdly many laps on a microscopic contour
 
 RAMP_ANGLE = 10.0  # default for legacy setups

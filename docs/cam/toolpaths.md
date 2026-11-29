@@ -68,6 +68,41 @@ islands. The generator:
 5. Orders nearby loops together and moves each closed loop's seam to the
    nearest point without changing its cutting direction. Short same-depth
    links are checked against the complete cutter-clearance region.
+
+### Where the wall's contours meet an island's
+
+In a pocket with an island the contours come in from the outer wall and out
+from the island. They are cut one family at a time, so that the cutter does
+not cross the pocket for every ring: the wall's from the wall inwards, then
+the island's from the middle of the pocket back to the island. Since 0.2.98
+three things keep every ring to one stepover where the families meet:
+
+- **Order.** A ring round an island is cut only after everything deeper
+  inside its front, and after its front's outer ring; the nearest loop is
+  chosen among those whose turn has come. Before, the nearest loop was taken
+  whatever it was.
+- **A pass along the middle.** The band left between the last ring from the
+  wall and the first from the island is whatever the pocket's width leaves:
+  up to two stepovers. The island's first ring used to take all of it (80 %
+  of the cutter at a 40 % stepover, shown as High engagement or Slot, as if
+  a line had been skipped). A pass is now cut along the middle of a band
+  wider than 1.05 stepovers, and it and the ring after it take half each.
+  Where only a stretch of the ring needs it, the pass runs out and back
+  along that stretch (stretches under 4 stepovers long are left).
+- **No specks.** A part of a level so small that the ring round it has
+  already swept it (no deeper than the cutter radius less the stepover) is
+  left out, instead of being cut as a loop a few tenths of a millimetre long.
+
+Checked on a ring-shaped pocket like the operator's (90 mm across, island
+43.6 mm, 4 mm cutter, 40 %): the island family's first ring went from 80 %
+mean width to 40 %, with one more ring (13 instead of 12) and the same stock
+left. With the island 1.2 mm off centre: from 77 % to under 50 %.
+
+*Still open:* where the band is wider than the cutter in one place and
+narrower in another, the next level is a crescent, and the side of it facing
+the island still meets more than a stepover (about 60 % at worst in that
+check). A channel between two islands is a slot for whichever pass goes
+through first; no order avoids that.
 6. With **Stay down between contours** enabled (default), traverses valid links
    at cutting feed rather than retracting/replunging for each loop. Each new
    depth/operation/tool still begins with a safe-height entry.
@@ -99,7 +134,8 @@ square. Disconnected remaining regions are handled independently.
 ### Stay-down ordering and link checks
 
 The old offset-generation order alternated outer and inner boundary fronts.
-Execution now chooses nearby loops instead of jumping across the pocket width.
+Execution now chooses nearby loops (among those whose turn has come, see above)
+instead of jumping across the pocket width.
 Seams may be inserted along a contour segment to minimize the connection distance;
 closed-loop shape is retained. The subsequent engagement plan chooses winding
 from remaining material; Meander alternates successive one-sided hands rather

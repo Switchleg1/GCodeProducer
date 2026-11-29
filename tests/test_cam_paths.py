@@ -24,7 +24,58 @@ def test_annulus_produces_only_concentric_closed_contours():
         assert np.ptp(radii) < 0.02
         assert radii.min() >= 11.49 and radii.max() <= 18.51
         assert len(points) > 20
-    assert area(paths[0]) > 0 and area(paths[1]) < 0
+    # The wall's rings first, from the wall inwards; then the island's, from the middle back to the island.
+    assert area(paths[0]) > 0 and area(paths[-1]) < 0
+    assert np.linalg.norm(paths[0], axis=1).max() > 18.4 and np.linalg.norm(paths[-1], axis=1).min() < 11.6
+
+
+def test_where_the_fronts_from_wall_and_island_meet_no_ring_takes_two_stepovers():
+    """The first ring of the island's family used to meet the whole band left between the families."""
+    from shapely.geometry import LineString, Point
+
+    from gcodeproducer.core.cam.cut_contact import path_contact
+    from gcodeproducer.core.cam.paths import link_contours
+
+    radius, stepover = 2.0, 40
+    for offset in (0.0, 1.2):  # island in the middle, and off to one side
+        region = Point(0, 0).buffer(45, quad_segs=32).difference(Point(offset, 0).buffer(21.8, quad_segs=32))
+        loops = [np.asarray(region.exterior.coords)[:-1], np.asarray(region.interiors[0].coords)[:-1]]
+        order = []
+        contours = contour_pocket(loops, radius, 0, stepover, "climb", region=region, after=order)
+        assert len(order) == len(contours) and order[0] == set()
+        linked = link_contours(contours, loops, radius, 0, "climb", True, region=region, after=order)
+
+        # Every contour is cut after the ones it needs.
+        def around(points):
+            return round(float(np.linalg.norm(np.diff(np.vstack((points, points[:1])), axis=0), axis=1).sum()), 6)
+
+        by_length = {around(c): i for i, c in enumerate(contours)}
+        assert len(by_length) == len(contours)
+        done = []
+        for points, _ in linked:
+            index = by_length[around(points)]  # (the link may have moved or added the seam point)
+            assert order[index] <= set(done)
+            done.append(index)
+        assert sorted(done) == list(range(len(contours)))
+        stock, means = region, []
+        for points, _ in linked:
+            closed = np.vstack((points, points[:1]))
+            _, _, width, lengths = path_contact(points, True, stock, radius)
+            means.append(float((width * lengths).sum() / lengths.sum()))
+            stock = stock.difference(LineString(closed).buffer(radius))
+        assert means[0] > 0.95  # the first ring along the wall is the slot it has to be
+        assert max(means[1:]) < 0.5, means  # it was 0.8 for the island family's first ring
+        assert stock.area < 0.05  # and everything is cleared
+
+
+def test_a_speck_of_a_front_the_ring_round_it_sweeps_is_left_out():
+    from shapely.geometry import Point
+
+    region = Point(0, 0).buffer(45, quad_segs=32).difference(Point(0, 0).buffer(21.8, quad_segs=9))
+    loops = [np.asarray(region.exterior.coords)[:-1], np.asarray(region.interiors[0].coords)[:-1]]
+    paths = contour_pocket(loops, 2.0, 0, 40, "climb", region=region)
+    lengths = [float(np.linalg.norm(np.diff(np.vstack((p, p[:1])), axis=0), axis=1).sum()) for p in paths]
+    assert min(lengths) > 100 and len(paths) == 13  # six from the wall, six from the island, one along the middle
 
 
 def test_square_and_circle_fronts_merge_into_mixed_shape_contours():

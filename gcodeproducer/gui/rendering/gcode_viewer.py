@@ -186,7 +186,7 @@ class GCodeViewer(QOpenGLWidget):
             self.p_point = _compile({GL.GL_VERTEX_SHADER: shader("seg_vs"), GL.GL_FRAGMENT_SHADER: shader("point_fs")})
             self.p_flat = _compile({GL.GL_VERTEX_SHADER: shader("flat_vs"), GL.GL_FRAGMENT_SHADER: shader("flat_fs")})
             self.p_lit = _compile({GL.GL_VERTEX_SHADER: shader("lit_vs"), GL.GL_FRAGMENT_SHADER: shader("lit_fs")})
-        except Exception as exc:  # pragma: no cover
+        except Exception as exc:  # pragma: no cover (drivers raise their own types: shown, not a crash)
             self.glError.emit(f"OpenGL shader error: {exc}")
             return
         self.m_solid = _Mesh()
