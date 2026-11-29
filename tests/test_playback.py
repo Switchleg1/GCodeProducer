@@ -184,8 +184,8 @@ def test_preview_uses_the_shared_playback_in_both_workflows(app, tmp_path, monke
     monkeypatch.setenv("GCODEPRODUCER_LIBRARY", str(tmp_path / "lib"))
     win = fresh_window(tmp_path, monkeypatch)
     try:
-        win.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
-        win.run_slice()
+        win.plate.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
+        win.slicing.run_slice()
         deadline = time.time() + 60
         while win._worker is not None and time.time() < deadline:
             app.processEvents()
@@ -193,7 +193,7 @@ def test_preview_uses_the_shared_playback_in_both_workflows(app, tmp_path, monke
         assert win.program is not None, win.log_view.toPlainText()[-3000:]
         assert win.playback.program is win.program
         pb = win.playback
-        win.step_layer(-3)  # PgDown
+        win.inspection.step_layer(-3)  # PgDown
         assert win.layer_slider.value() == pb.layer_max == win.state.layer_max == win.program.num_layers - 4
         win.layer_slider.setValue(2)
         assert pb.layer_max == 2 and win.viewer.cursor == pb.cursor
@@ -203,7 +203,7 @@ def test_preview_uses_the_shared_playback_in_both_workflows(app, tmp_path, monke
         win.set_mode("prepare")  # leaving Preview stops playback
         assert not pb.is_playing() and not pb.isEnabled()
         line = len(win.program.lines) // 2
-        win._on_text_activate(line)
+        win.inspection._on_text_activate(line)
         assert pb.cursor == line and pb.layer_max == int(win.tp.line_layer[line])
         win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
         assert win.playback.program is None or win.playback.program is win.program

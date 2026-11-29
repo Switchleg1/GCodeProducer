@@ -15,19 +15,19 @@ QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
 def test_work_session_file_roundtrip(win, cube_stl, tmp_path, monkeypatch):
     from gcodeproducer.gui.application.work_session import capture
 
-    win.open_model(cube_stl)
-    win.copy_plate_model()
+    win.plate.open_model(cube_stl)
+    win.plate.copy_plate_model()
     win.sp_x.setValue(150.0)
-    win.select_process("0-30-mm-draft")
+    win.presets.select_process("0-30-mm-draft")
     win.pipelines["fdm"].step("fdm_slice").params["layer_height"] = 0.25
-    win._mark_dirty()
+    win.presets._mark_dirty()
     win.dock_view.hide()
     path = tmp_path / "plate.gcpsession"
     monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(path), ""))
     monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *a: (str(path), ""))
     win.export_work_session()
     assert json.loads(path.read_text(encoding="utf-8"))["processes"]["fdm"]["name"] == win.cb_process.currentText()
-    win.delete_plate_model()
+    win.plate.delete_plate_model()
     win.dock_view.show()
     win.import_work_session()
     assert win.model_list.count() == 2 and win.plate_row == 1
@@ -44,8 +44,8 @@ def test_work_session_file_roundtrip(win, cube_stl, tmp_path, monkeypatch):
 def test_default_work_session_resumes_cam_and_fdm_plate(win, cube_stl):
     from gcodeproducer.gui.application.main_window import MainWindow
 
-    win.open_model(cube_stl)
-    win.copy_plate_model()
+    win.plate.open_model(cube_stl)
+    win.plate.copy_plate_model()
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.sp_z.setValue(-3.0)
     win.close()
@@ -88,7 +88,7 @@ def test_preview_bridge_feature_distinguishes_absent_and_present(win):
     for feature, expected in [("infill", "Bridge (none in this slice)"), ("bridge", "Bridge")]:
         program.lines[-1].feature = feature
         win.tp = build_toolpath(program)
-        win._refresh_feature_list()
+        win.inspection._refresh_feature_list()
         names = [win.feature_list.item(i).text() for i in range(win.feature_list.count())]
         assert expected in names
         assert len([name for name in names if name.startswith("Bridge")]) == 1
@@ -101,7 +101,7 @@ def test_save_writes_one_file_per_tool_for_manual_changes(win, tmp_path, monkeyp
     win.program.machine = "cam"
     win.program.parts = [(0, "T1 6 mm"), (2, "T2 3 mm")]
     monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "job.nc"), ""))
-    win.save_gcode()
+    win.slicing.save_gcode()
     assert sorted(p.name for p in tmp_path.glob("job*")) == ["job_01_T1-6-mm.nc", "job_02_T2-3-mm.nc"]
     assert (tmp_path / "job_02_T2-3-mm.nc").read_text() == "; tool two\nG0 X2\n"
     assert "one per tool" in win.statusBar().currentMessage()
@@ -125,7 +125,7 @@ def test_save_stale_preview_can_cancel_or_keep_and_remember(win, tmp_path, monke
         editor.stock.setValue(editor.stock.value() + 1)
         assert editor.operation().stock == editor.stock.value()
     else:
-        win._set_stale()
+        win.slicing._set_stale()
     assert win.stale
     out = tmp_path / "job.nc"
     defaults = []
@@ -146,15 +146,15 @@ def test_save_stale_preview_can_cancel_or_keep_and_remember(win, tmp_path, monke
         return next(answers)
 
     monkeypatch.setattr(QtWidgets.QMessageBox, "exec", answer)
-    win.save_gcode()
+    win.slicing.save_gcode()
     assert not defaults and not out.exists()
     assert app_settings.load(win.libset.root)["messages"]["cam_stale_export"]
-    win.save_gcode()
+    win.slicing.save_gcode()
     assert defaults[0].endswith(".nc" if workflow == "cam" else ".gcode")
     assert out.read_text() == text
     assert not app_settings.load(win.libset.root)["messages"]["cam_stale_export"]
     out.unlink()
-    win.save_gcode()
+    win.slicing.save_gcode()
     assert out.read_text() == text and win.stale
     assert len(shown) == 2 and all("previous G-code unchanged" in t for t in shown)
     assert win.messages.texts().count(shown[0]) == 3
@@ -169,7 +169,7 @@ def test_cam_export_warning_is_configurable_for_generated_program(win, tmp_path,
     win.program = GCodeProgram.from_text("G0 X1\n")
     win.program.machine = "cam"
     win.cam_warnings = ["Check tool reach"]
-    win._set_stale()
+    win.slicing._set_stale()
     dialog = SettingsDialog(win.preferences, win)
     dialog.message_checks["cam_stale_export"].setChecked(False)
     win.preferences = dialog.result_values()
@@ -184,11 +184,11 @@ def test_cam_export_warning_is_configurable_for_generated_program(win, tmp_path,
     out = tmp_path / "job.nc"
     monkeypatch.setattr(QtWidgets.QMessageBox, "exec", decline)
     monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(out), ""))
-    win.save_gcode()
+    win.slicing.save_gcode()
     assert prompts == ["Export with CAM warnings?"] and not out.exists()
     dialog.message_checks["cam_warnings_export"].setChecked(False)
     win.preferences = dialog.result_values()
-    win.save_gcode()
+    win.slicing.save_gcode()
     assert out.read_text() == "G0 X1\n" and len(prompts) == 1
     assert sum("generated G-code has CAM warnings" in t for t in win.messages.texts()) == 2
     dialog.close()
@@ -256,13 +256,13 @@ def test_cam_multiple_models_auto_stock_and_session(win, cube_stl, monkeypatch):
     from gcodeproducer.gui.application.work_session import capture
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     win.copy_model_button.click()
     assert win.model_list.count() == 2 and win.plate_row == 1
     win.sp_x.setValue(195.0)
     win.sp_z.setValue(-2.0)
     lo, hi = win.assembly.bounds
-    win._auto_stock()
+    win.picking._auto_stock()
     stock = win.cam_editor.setup.stock
     np.testing.assert_allclose(stock.bounds[0], lo - stock.margin)
     np.testing.assert_allclose(stock.bounds[1], [hi[0] + stock.margin, hi[1] + stock.margin, hi[2]])
@@ -277,21 +277,21 @@ def test_cam_multiple_models_auto_stock_and_session(win, cube_stl, monkeypatch):
     assert win.model_list.count() == 2 and win.placement.z == -2.0
     op = win.cam_editor.setup.groups[0].operations[0]
     monkeypatch.setattr(win, "notify", lambda *args, **kwargs: None)
-    win.delete_plate_model()  # the referenced second model cannot be removed
+    win.plate.delete_plate_model()  # the referenced second model cannot be removed
     assert win.model_list.count() == 2
     win.model_list.setCurrentRow(0)
-    win.delete_plate_model()
+    win.plate.delete_plate_model()
     assert win.model_list.count() == 1
     assert op.geometry == [Reference("face", [0])]
 
 
 def test_cam_three_models_keep_relative_poses_in_fdm(win, cube_stl):
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
-    win.copy_plate_model()
+    win.plate.open_model(cube_stl)
+    win.plate.copy_plate_model()
     win.sp_rot["z"].setValue(25.0)
     win.sp_scale.setValue(75.0)
-    win.copy_plate_model()
+    win.plate.copy_plate_model()
     win.sp_z.setValue(-4.0)
     models = list(win.plate_models)
     before = win.assembly.vertices.copy()
@@ -311,7 +311,7 @@ def test_fdm_plate_copy_shortcut_selection_and_workflow(win, app, cube_stl):
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
 
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     x, y = win.placement.x, win.placement.y
     win.show()
     win.activateWindow()
@@ -344,16 +344,16 @@ def test_edit_save_revert_process(win):
     step.params["density"] = 55.0
     win.process_editor.changed.emit()
     assert win.dirty["fdm"]
-    win.process_revert()
+    win.presets.process_revert()
     assert not win.dirty["fdm"]
     assert win.pipelines["fdm"].step("fdm_infill").params.get("density") != 55.0
 
     win.pipelines["fdm"].step("fdm_infill").params["density"] = 55.0
-    win._mark_dirty()
-    win.process_save_as(name="Dense")
+    win.presets._mark_dirty()
+    win.presets.process_save_as(name="Dense")
     assert win.cb_process.currentText() == "Dense" and not win.dirty["fdm"]
-    win.select_process("0-20-mm-standard")
-    win.select_process("dense")
+    win.presets.select_process("0-20-mm-standard")
+    win.presets.select_process("dense")
     assert win.pipelines["fdm"].step("fdm_infill").params["density"] == 55.0
     # persisted to disk
     from gcodeproducer.core.libraries.library_set import LibrarySet
@@ -373,8 +373,8 @@ def test_section_summary_updates(win):
 
 
 def test_slice_in_gui(win, app):
-    win.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
-    win.run_slice()
+    win.plate.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
+    win.slicing.run_slice()
     t = time.time()
     while win._worker is not None and time.time() - t < 60:
         app.processEvents()
@@ -382,7 +382,7 @@ def test_slice_in_gui(win, app):
     assert win.program is not None and win.program.num_layers > 10
     assert win.layer_slider.maximum() == win.program.num_layers - 1
     assert win.feature_list.count() >= 4
-    win.step_layer(-5)
+    win.inspection.step_layer(-5)
     assert win.state.layer_max == win.program.num_layers - 6
 
 
@@ -401,11 +401,11 @@ def _wait(win, app):
 
 def test_prepare_preview_modes(win, app, tmp_path):
     assert win.mode == "prepare" and not win.act_preview.isEnabled()
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     assert win.stack.currentIndex() == 0 and win.placed is not None
     win.set_mode("preview")  # nothing sliced yet -> stays in prepare
     assert win.mode == "prepare"
-    win.run_slice()
+    win.slicing.run_slice()
     _wait(win, app)
     assert win.mode == "preview" and win.stack.currentIndex() == 1 and not win.stale
     win.set_mode("prepare")
@@ -415,7 +415,7 @@ def test_prepare_preview_modes(win, app, tmp_path):
     win.sp_x.setValue(win.sp_x.value() + 15)
     assert win.mode == "prepare" and win.stale and "out of date" in win.stale_lbl.text()
     # editing the process marks it stale too (after a fresh slice)
-    win.run_slice()
+    win.slicing.run_slice()
     _wait(win, app)
     win.pipelines["fdm"].step("fdm_infill").params["density"] = 30.0
     win.process_editor.changed.emit()
@@ -423,31 +423,31 @@ def test_prepare_preview_modes(win, app, tmp_path):
 
 
 def test_placement_controls(win, tmp_path):
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     assert win.sp_x.value() == 110 and win.sp_y.value() == 110  # bed centre
-    win.rotate_model("x", 90)
+    win.placing.rotate_model("x", 90)
     assert win.sp_rot["x"].value() == 90
     lo, hi = win.placed.bounds
     assert hi[2] - lo[2] == 30  # was 30 deep, now 30 tall
-    win.reset_placement()
+    win.placing.reset_placement()
     assert win.sp_rot["x"].value() == 0
     win.sp_scale.setValue(200)
     lo, hi = win.placed.bounds
     assert hi[2] - lo[2] == 36
-    win._on_model_dragged(80.0, 90.0)
+    win.placing._on_model_dragged(80.0, 90.0)
     win.model_viewer.moveFinished.emit()  # end of the drag saves it
     assert (win.sp_x.value(), win.sp_y.value()) == (80, 90)
     # placement is remembered per model
     path = win.model_path
-    win.open_model(path, replace=True)
+    win.plate.open_model(path, replace=True)
     assert (win.placement.x, win.placement.scale) == (80, 200)
-    win._on_face_clicked(np.array([0.0, 0.0, 1.0]))  # top face down = upside down
+    win.placing._on_face_clicked(np.array([0.0, 0.0, 1.0]))  # top face down = upside down
     assert abs(win.placement.rx) == 180 or abs(win.placement.ry) == 180
 
 
 def test_support_controls_are_model_state(win, tmp_path):
     """Model > Support edits the model's support settings and never the process."""
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     proc_before = json.dumps(win.pipelines["fdm"].to_dict(), sort_keys=True)
     assert win.cb_support.currentData() == "none" and win.model_support.mode == "none"
     win.cb_support.setCurrentIndex(win.cb_support.findData("everywhere"))
@@ -463,42 +463,42 @@ def test_support_controls_are_model_state(win, tmp_path):
 
 
 def test_z_position_and_drop(win, tmp_path):
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     win.sp_z.setValue(6.0)
     assert win.placement.z == 6.0 and win.placed.bounds[0][2] == 6.0
-    win.drop_model()
+    win.placing.drop_model()
     assert win.sp_z.value() == 0 and win.placed.bounds[0][2] == 0
 
 
 def test_manual_support_blocks(win, app, tmp_path):
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
-    assert win._support_mode() == "blocks" and win.blocks_box.isVisibleTo(win)
+    assert win.supports._support_mode() == "blocks" and win.blocks_box.isVisibleTo(win)
     win.sp_place_size.setValue(6.0)
-    win.generate_blocks(wait=True)
+    win.supports.generate_blocks(wait=True)
     n = len(win.blocks)
     assert n > 1 and win.lst_blocks.count() == n
     assert all(b.size[0] == pytest.approx(6.0) for b in win.blocks)
     assert win.model_viewer.show_blocks and len(win.model_viewer.blocks) == n
     win.sp_place_size.setValue(12.0)
-    win.generate_blocks(wait=True)
+    win.supports.generate_blocks(wait=True)
     assert 0 < len(win.blocks) < n
-    win.clear_blocks()
+    win.supports.clear_blocks()
     win.sp_place_size.setValue(40.0)  # one tile covers the whole support area
-    win.generate_blocks(wait=True)
+    win.supports.generate_blocks(wait=True)
     assert len(win.blocks) == 1
     # add / resize / remove
-    win.add_block()
+    win.supports.add_block()
     assert len(win.blocks) == 2 and win.sel_block == 1
     win.sp_block["w"].setValue(4.0)
     assert win.blocks[1].size[0] == pytest.approx(4.0)
-    win.remove_block()
+    win.supports.remove_block()
     assert len(win.blocks) == 1
     # drag a block in the view
     x0 = win.blocks[0].x0
-    win._on_block_pressed(0)
-    win._on_block_dragged(0, 5.0, 0.0)
-    win._on_block_released(0)
+    win.supports._on_block_pressed(0)
+    win.supports._on_block_dragged(0, 5.0, 0.0)
+    win.supports._on_block_released(0)
     assert win.blocks[0].x0 == pytest.approx(x0 + 5)
     # blocks follow the model when it moves...
     win.sp_x.setValue(win.sp_x.value() + 10)
@@ -507,14 +507,14 @@ def test_manual_support_blocks(win, app, tmp_path):
     assert win.blocks[0].z0 == pytest.approx(3)
     # ...are remembered with the model...
     path = win.model_path
-    win.open_model(path, replace=True)
+    win.plate.open_model(path, replace=True)
     assert len(win.blocks) == 1 and win.blocks[0].x0 == pytest.approx(x0 + 15)
     # ...and are used when slicing
-    win.run_slice()
+    win.slicing.run_slice()
     _wait(win, app)
     assert any(ln.feature == "support" for ln in win.program.lines)
     # rotating the model removes them (they no longer match)
-    win.rotate_model("z", 90)
+    win.placing.rotate_model("z", 90)
     assert win.blocks == []
 
 
@@ -538,7 +538,7 @@ def _click_world(win, app, point):
 def test_pick_and_place_blocks(win, app, tmp_path):
     win.resize(1400, 900)
     win.show()
-    win.open_model(_bracket(tmp_path))  # T: pillar 105..115, plate 95..125 at Z 15..18
+    win.plate.open_model(_bracket(tmp_path))  # T: pillar 105..115, plate 95..125 at Z 15..18
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     win.sp_place_size.setValue(4.0)
     win.b_place_block.setChecked(True)
@@ -576,7 +576,7 @@ def test_pick_and_place_blocks(win, app, tmp_path):
 
 
 def test_block_tools_are_exclusive(win, tmp_path):
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     mv = win.model_viewer
     win.b_place_block.setChecked(True)
@@ -599,11 +599,11 @@ def test_remove_blocks_by_clicking(win, app, tmp_path):
 
     win.resize(1400, 900)
     win.show()
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     win.blocks = [SupportBlock(96, 96, 0, 102, 102, 15), SupportBlock(118, 118, 0, 124, 124, 15)]
     win.sel_block = 0
-    win._blocks_changed()
+    win.supports._blocks_changed()
     win.b_remove_block.setChecked(True)
     app.processEvents()
     cam = win.camera
@@ -622,21 +622,21 @@ def test_switching_process_keeps_model_support_and_position(win, tmp_path):
     """Changing process never clears or changes the model (support, blocks, position)."""
     from gcodeproducer.core.fdm.support_block import SupportBlock
 
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     win.sp_extend.setValue(1.7)
     win.sp_overhang.setValue(55)
     win.sp_x.setValue(80)
     win.sp_z.setValue(3)
     win.blocks = [SupportBlock(90, 90, 0, 100, 100, 10)]
-    win._blocks_changed()
+    win.supports._blocks_changed()
     before = (win.model_support.to_dict(), win.placement.to_dict(), [b.to_dict() for b in win.blocks])
     for pid in ("0-30-mm-draft", "0-12-mm-fine", "strong-cubic-40", "0-20-mm-standard"):
-        win.select_process(pid)
+        win.presets.select_process(pid)
         after = (win.model_support.to_dict(), win.placement.to_dict(), [b.to_dict() for b in win.blocks])
         assert after == before, pid
         assert win.cb_support.currentData() == "blocks" and win.sp_extend.value() == pytest.approx(1.7)
-    win.process_save_as(name="Another")  # saving a process: same
+    win.presets.process_save_as(name="Another")  # saving a process: same
     assert win.model_support.to_dict() == before[0]
     # and it is used when slicing whatever the process
     assert win.model_support.mode == "blocks"
@@ -644,10 +644,10 @@ def test_switching_process_keeps_model_support_and_position(win, tmp_path):
 
 def test_model_support_saved_per_model(win, tmp_path):
     a = _bracket(tmp_path)
-    win.open_model(a)
+    win.plate.open_model(a)
     win.cb_support.setCurrentIndex(win.cb_support.findData("everywhere"))
     win.sp_extend.setValue(2.0)
-    win.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
+    win.plate.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
     assert win.model_support.mode == "none"  # a different model has its own settings
     win.model_list.setCurrentRow(0)
     assert win.model_support.mode == "everywhere" and win.model_support.extend == 2.0
@@ -682,21 +682,21 @@ def test_ampersand_group_titles_render_literally():
 
 
 def test_slice_button_cancels(win, app):
-    win.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
-    win.run_slice()
+    win.plate.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
+    win.slicing.run_slice()
     assert win._worker is not None and "Cancel" in win.slice_btn.text()
-    win.run_slice()  # the button now cancels
+    win.slicing.run_slice()  # the button now cancels
     assert win._worker is None and "Slice" in win.slice_btn.text() and win.program is None
-    win.run_slice()  # and slicing again works (fresh process)
+    win.slicing.run_slice()  # and slicing again works (fresh process)
     _wait(win, app)
     assert win.program is not None and win._filament_mm > 0
 
 
 def test_auto_generate_runs_in_background(win, app, tmp_path):
-    win.open_model(_bracket(tmp_path))
+    win.plate.open_model(_bracket(tmp_path))
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     win.sp_place_size.setValue(6.0)
-    win.generate_blocks()  # asynchronous
+    win.supports.generate_blocks()  # asynchronous
     assert win._blocks_task is not None and not win.b_gen_blocks.isEnabled()
     t = time.time()
     while win._blocks_task is not None and time.time() - t < 60:
@@ -716,10 +716,10 @@ def test_preview_uses_machine_plate_and_same_view(win, app):
     win._reload_machines(m.id)
     win.resize(1400, 900)
     win.show()
-    win.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
+    win.plate.open_model(os.path.join(os.path.dirname(__file__), "..", "examples", "cube20.stl"))
     assert win.viewer.bed_rect == bed_rect(m, "fdm") == win.model_viewer.rect
     cam = (tuple(win.camera.target), win.camera.distance, win.camera.yaw, win.camera.pitch)
-    win.run_slice()
+    win.slicing.run_slice()
     _wait(win, app)
     assert win.mode == "preview"
     assert (tuple(win.camera.target), win.camera.distance, win.camera.yaw, win.camera.pitch) == cam
@@ -766,7 +766,7 @@ def test_draw_reference_geometry_and_pick_it_in_compute_process(win, cube_stl, a
     from gcodeproducer.core.cam import Reference
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     editor = win.cam_editor
     refs = win.reference_editor
     refs.z.setValue(-3)
@@ -774,7 +774,7 @@ def test_draw_reference_geometry_and_pick_it_in_compute_process(win, cube_stl, a
     mode = win.model_viewer.cam_pick_mode
     assert mode == "sketch_draw_circle_center" and refs.draw.isChecked()
     for point in ([150, 150, 100], [155, 150, 100]):
-        win._cam_pick((mode, point, [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
+        win.picking._cam_pick((mode, point, [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
     assert len(editor.setup.reference_shapes) == 1
     shape = editor.setup.reference_shapes[0]
     editor.add_tool()
@@ -784,7 +784,7 @@ def test_draw_reference_geometry_and_pick_it_in_compute_process(win, cube_stl, a
     assert win.model_viewer.cam_pick_mode == "reference_edge" and not refs.draw.isChecked()
     mvp = np.diag([0.1, 0.1, 0.01, 1.0])
     mvp[0, 3] = mvp[1, 3] = -15
-    win._cam_pick(("reference_edge", [155, 150, 100], [0, 0, -1], mvp, [200, 200], [150, 100]))
+    win.picking._cam_pick(("reference_edge", [155, 150, 100], [0, 0, -1], mvp, [200, 200], [150, 100]))
     deadline = time.monotonic() + 15
     while win._cam_pick_task is not None and time.monotonic() < deadline:
         app.processEvents()
@@ -796,7 +796,7 @@ def test_draw_reference_geometry_and_pick_it_in_compute_process(win, cube_stl, a
     assert win._cam_pick_task is None
     editor.use_depth("end")
     saved = editor.setup.to_dict()
-    win.open_model(cube_stl, replace=True)
+    win.plate.open_model(cube_stl, replace=True)
     assert editor.setup.to_dict() == saved
     assert win.reference_editor.items.count() == 1
     assert win.reference_editor.setup is editor.setup
@@ -813,7 +813,7 @@ def test_reference_pane_lives_in_model_dock_and_tools_toggle(win, cube_stl, app)
     assert order.index(refs) == order.index(win.model_options) + 1  # directly under support / material
     assert not refs.isVisibleTo(win)  # FDM: CAM construction geometry hidden
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     assert refs.isVisibleTo(win) and refs.isEnabled()
     assert refs.draw.text() == "Draw" and refs.draw.isCheckable()
     assert not [b for b in refs.findChildren(QtWidgets.QPushButton) if "Stop" in b.text()]
@@ -828,7 +828,9 @@ def test_reference_pane_lives_in_model_dock_and_tools_toggle(win, cube_stl, app)
     refs.draw.click()
     assert not refs.draw.isChecked() and refs.mode == "" and win.model_viewer.cam_pick_mode == ""
     refs.draw.click()
-    win._cam_pick((win.model_viewer.cam_pick_mode, [150, 150, 100], [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
+    win.picking._cam_pick(
+        (win.model_viewer.cam_pick_mode, [150, 150, 100], [0, 0, -1], np.eye(4), [200, 200], [100, 100])
+    )
     assert refs.first is not None
     win.model_viewer.setFocus()
     QTest.keyClick(win.model_viewer, Qt.Key.Key_Escape)
@@ -841,7 +843,7 @@ def test_reference_move_resize_and_remembered_delete(win, cube_stl, app, monkeyp
     from gcodeproducer.core.cam.reference_shape import ReferenceShape
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     refs = win.reference_editor
     setup = win.cam_editor.setup
     setup.reference_shapes.append(ReferenceShape("rectangle", "edge", (140, 140), (150, 146), -2, "Pad"))
@@ -849,7 +851,7 @@ def test_reference_move_resize_and_remembered_delete(win, cube_stl, app, monkeyp
     shape = setup.reference_shapes[0]
     assert refs.fields["x"].value() == 145 and refs.fields["a"].value() == 10 and refs.fields["b"].value() == 6
     stale = []
-    win._set_stale = lambda *a: stale.append(True)
+    win.slicing._set_stale = lambda *a: stale.append(True)
     # Numeric move / resize keep the ID and construction method
     refs.fields["x"].setValue(160)
     refs.fields["b"].setValue(8)
@@ -861,11 +863,11 @@ def test_reference_move_resize_and_remembered_delete(win, cube_stl, app, monkeyp
     # Click tools: Move puts the centre at the click on the shape's Z plane, Resize keeps the centre
     refs.buttons["move"].click()
     assert win.model_viewer.cam_pick_mode == "sketch_move" and refs.buttons["move"].isChecked()
-    win._cam_pick(("sketch_move", [150, 150, 50], [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
+    win.picking._cam_pick(("sketch_move", [150, 150, 50], [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
     assert np.allclose(shape.dimensions()[0], (150, 150)) and shape.z == -2
     refs.buttons["resize"].click()
     assert refs.buttons["resize"].isChecked() and not refs.buttons["move"].isChecked()
-    win._cam_pick(("sketch_resize", [153, 157, 50], [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
+    win.picking._cam_pick(("sketch_resize", [153, 157, 50], [0, 0, -1], np.eye(4), [200, 200], [100, 100]))
     assert np.allclose(shape.dimensions()[0], (150, 150)) and np.allclose(shape.dimensions()[1], (3, 7))
     refs.buttons["resize"].click()
     assert refs.mode == ""
@@ -901,7 +903,7 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
     from gcodeproducer.core.cam import Reference
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     ed = win.cam_editor
     ed.add_tool()
     ed.add_operation()
@@ -920,7 +922,7 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
     lo, hi = win.placed.bounds
     xy = (lo[:2] + hi[:2]) / 2
     origin = np.array([*xy, hi[2] + 30])
-    win._cam_pick(("face", origin, np.array([0, 0, -1]), np.eye(4), (200, 200), (100, 100)))
+    win.picking._cam_pick(("face", origin, np.array([0, 0, -1]), np.eye(4), (200, 200), (100, 100)))
     deadline = time.monotonic() + 15
     while win._cam_pick_task is not None and time.monotonic() < deadline:
         app.processEvents()
@@ -934,11 +936,11 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
     ed.use_depth("end")
     assert op.end.source == "geometry" and op.end.reference == Reference("face", [0])
     saved = ed.setup.to_dict()
-    win.open_model(cube_stl, replace=True)
+    win.plate.open_model(cube_stl, replace=True)
     assert ed.setup.to_dict() == saved
     assert ed.feed_controls["standard_engagement_feed"].value() == 150
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("fdm"))
-    win.select_process("0-20-mm-standard")
+    win.presets.select_process("0-20-mm-standard")
     assert ed.setup.to_dict() == saved
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     ed.rebuild((0, 0))
@@ -954,7 +956,7 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
 def test_cam_stock_shared_slot_top_zero_and_workflow_placement(win, cube_stl):
     from gcodeproducer.core.jobs.placement import fits, bed_rect
 
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     win.sp_z.setValue(7)
     fdm_xy = (win.placement.x, win.placement.y)
     assert win.model_options.currentWidget() is win.support_box
@@ -973,7 +975,7 @@ def test_cam_stock_shared_slot_top_zero_and_workflow_placement(win, cube_stl):
     assert win.model_viewer.stock is stock and win.viewer.stock is stock
     win.sp_z.setValue(-2)
     assert win.placed.bounds[1][2] == -2
-    win.open_model(cube_stl, replace=True)
+    win.plate.open_model(cube_stl, replace=True)
     assert win.cam_editor.setup.stock.to_dict() == stock.to_dict()
     assert win.placement.z == -2
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("fdm"))
@@ -983,7 +985,7 @@ def test_cam_stock_shared_slot_top_zero_and_workflow_placement(win, cube_stl):
     assert win.model_viewer.stock is None and win.viewer.stock is None
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     assert win.placement.z == 0
-    win.drop_model()
+    win.placing.drop_model()
     assert win.placed.bounds[1][2] == 0
 
 
@@ -993,12 +995,12 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
 
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: QMessageBox.StandardButton.Ok)
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     assert win.show_material_cb.isChecked() and win.state.show_material
     assert win.stock_editor.category.count() == 6
     win.stock_editor.category.setCurrentIndex(win.stock_editor.category.findData("hard_plastic"))
     assert win.cam_editor.setup.stock.category == "hard_plastic"
-    win._auto_stock()
+    win.picking._auto_stock()
     ed = win.cam_editor
     ed.add_tool()
     ed.add_operation()
@@ -1017,7 +1019,7 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
     i = int(np.flatnonzero(np.all(np.isclose(t[:, :, 2], 0), axis=1))[0])
     op.geometry = [Reference("face", [i])]
     op.end = Depth("top", -1)
-    win.run_slice()
+    win.slicing.run_slice()
     deadline = time.monotonic() + 20
     while win._worker is not None and time.monotonic() < deadline:
         app.processEvents()
@@ -1032,12 +1034,12 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
     assert len(end)
     first = int(live.lines[0])
     win.playback.set_cursor(first - 1)
-    win._update_live_material()
+    win.inspection._update_live_material()
     whole = np.asarray(win.viewer.material_positions)
     assert np.all(live.heights == win.cam_editor.setup.stock.top)  # nothing cut yet at that line
     assert whole.shape != end.shape or not np.array_equal(whole, end)
     win.playback.set_cursor(len(win.program.lines) - 1)
-    win._update_live_material()
+    win.inspection._update_live_material()
     assert np.array_equal(np.asarray(win.viewer.material_positions), end)
     # The tool of the line under the cursor is given to the viewer; the library tool has a stickout.
     assert set(win.viewer.tool_solids) == {"flute", "stickout"}  # no chuck diameter on the machine: no chuck
@@ -1315,8 +1317,8 @@ def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_st
     from gcodeproducer.core.cam.planning import highlight_geometry
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
-    win._auto_stock()
+    win.plate.open_model(cube_stl)
+    win.picking._auto_stock()
     editor = win.stock_editor.tabs
     assert editor.setup is win.cam_editor.setup
     assert win.cam_editor.operation() is None  # tabs do not need an operation selected
@@ -1327,11 +1329,11 @@ def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_st
     result = tab_pick(win.placed, editor.setup, "tab", origin, [-1, 0, 0])
     editor.accept_pick(result)
     assert len(editor.setup.tabs) == 1 and editor.list.count() == 1
-    saved = json.loads(win.settings.value(win._model_key("cam", cube_stl)))
+    saved = json.loads(win.settings.value(win.plate._model_key("cam", cube_stl)))
     assert len(saved["tabs"]) == 1 and saved["groups"] == []
     out = highlight_geometry((win.placed, None, editor.setup.stock, None, editor.setup.tabs))
     assert len(out["tabs"]) == 1  # overlay is available even without any tool groups
-    win.open_model(cube_stl, replace=True)
+    win.plate.open_model(cube_stl, replace=True)
     assert len(editor.setup.tabs) == 1
     assert editor.setup is win.cam_editor.setup
     editor.list.setCurrentRow(0)
@@ -1339,11 +1341,11 @@ def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_st
     assert editor.setup.tabs[0].width == 6
     editor.remove.click()
     assert win.model_viewer.cam_pick_mode == "tab_remove"
-    win._cam_selection_exited()
+    win.picking._cam_selection_exited()
     assert not editor.remove.isChecked() and not win.model_viewer.cam_pick_mode
     editor.delete_selected()
     assert not editor.setup.tabs
-    assert json.loads(win.settings.value(win._model_key("cam", cube_stl)))["tabs"] == []
+    assert json.loads(win.settings.value(win.plate._model_key("cam", cube_stl)))["tabs"] == []
 
 
 def test_settings_dialog_messages_section(win):

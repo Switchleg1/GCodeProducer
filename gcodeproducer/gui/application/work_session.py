@@ -30,7 +30,7 @@ def _model_record(path, placement, blocks, support, persistent=True):
 
 def capture(window):
     w = window
-    w._remember_plate_model()
+    w.plate._remember_plate_model()
     cam = dict(setup=w.cam_editor.setup.to_dict(), selection=list(w.cam_editor.indices())) if w.plate_models else None
     processes = {}
     for workflow, pipeline in w.pipelines.items():
@@ -157,9 +157,9 @@ def restore(window, data, *, base=None, skip_missing=False):
     w._cam_highlight_timer.stop()
     w._face_task = w._blocks_task = w._cam_pick_task = w._cam_highlight_task = None
     w.b_face.setChecked(False)
-    w._end_block_tools()
+    w.supports._end_block_tools()
     w.model_viewer.set_seam_pick(False)
-    w._reset_material_outputs()
+    w.inspection._reset_material_outputs()
     w.program = w.tp = None
     w.playback.clear()
     w.viewer.set_toolpath(None)
@@ -176,10 +176,10 @@ def restore(window, data, *, base=None, skip_missing=False):
     with QSignalBlocker(w.cb_workflow):
         w.cb_workflow.setCurrentIndex(w.cb_workflow.findData(workflow))
     w._on_workflow()
-    w._show_cam_setup(setup)
+    w.plate._show_cam_setup(setup)
     if cam_selection is not None:
         w.cam_editor.rebuild(cam_selection)
-    w._refresh_model_list()
+    w.plate._refresh_model_list()
     w.set_mode("prepare")
     w.restoreGeometry(QByteArray(geometry))
     w.restoreState(QByteArray(layout))
@@ -193,7 +193,7 @@ def restore(window, data, *, base=None, skip_missing=False):
     with QSignalBlocker(w.ortho_cb):
         w.ortho_cb.setChecked(ortho)
     w.camera.changed.emit()
-    w._update_blocks_busy()
+    w.supports._update_blocks_busy()
     w._update_scene()
-    w._update_enabled()
+    w.slicing._update_enabled()
     return warnings

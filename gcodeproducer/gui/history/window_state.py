@@ -26,7 +26,7 @@ class WindowState:
         mesh_key = id(w.mesh) if w.mesh is not None else None
         if mesh_key is not None:
             self.meshes[mesh_key] = w.mesh
-        w._remember_plate_model()
+        w.plate._remember_plate_model()
         plate = []
         for model in w.plate_models:
             key = id(model.mesh)
@@ -105,9 +105,9 @@ class WindowState:
         for k, v in state["camera"].items():
             setattr(w.camera, k, np.array(v) if k == "target" else v)
         w.camera.changed.emit()
-        w._on_place_on_face(w.b_face.isChecked())
-        w._on_place_block_mode(w.b_place_block.isChecked())
-        w._on_remove_block_mode(w.b_remove_block.isChecked())
+        w.placing._on_place_on_face(w.b_face.isChecked())
+        w.supports._on_place_block_mode(w.b_place_block.isChecked())
+        w.supports._on_remove_block_mode(w.b_remove_block.isChecked())
         w.reference_editor.mode, w.reference_editor.first = state["reference_tool"]
         first = w.reference_editor.first
         w.model_viewer.set_reference_anchor(None if first is None else (*first, w.reference_editor.z.value()))
@@ -208,8 +208,8 @@ class WindowState:
             for key, path, pose, blocks, support, original in state["plate"]
         ]
         w.plate_row = state["plate_row"]
-        w._remember_plate_model()
-        w._refresh_model_list()
+        w.plate._remember_plate_model()
+        w.plate._refresh_model_list()
         w.sel_block = state["block_row"]
         setup = CAMSetup.from_dict(state["cam"])
         w.cam_editor.set_setup(setup)
@@ -217,10 +217,10 @@ class WindowState:
         w.reference_editor.set_setup(setup)
         w.stock_editor.set_stock(setup.stock)
         w.stock_editor.tabs.set_setup(setup)
-        w._sync_sides()  # one- or two-sided, and the side shown, as restored
-        w._sync_placement_controls()
-        w._sync_support_controls()
-        w._refresh_block_list(keep=True)
+        w.plate._sync_sides()  # one- or two-sided, and the side shown, as restored
+        w.placing._sync_placement_controls()
+        w.supports._sync_support_controls()
+        w.supports._refresh_block_list(keep=True)
         w.place_box.setEnabled(w.mesh is not None)
         # Selection handlers rebuild dependent forms; data itself was restored above.
         self.restore_controls(state, controls)
@@ -230,12 +230,12 @@ class WindowState:
             w.viewer.set_toolpath(None)
             w.text_panel.set_program(None)
             w.feature_list.clear()
-        w._save_placement()
+        w.placing._save_placement()
         w._save_selection()
-        w._update_dirty()
+        w.presets._update_dirty()
         w._refresh_recent()
-        w._update_blocks_busy()
+        w.supports._update_blocks_busy()
         w._update_scene()
-        w._cam_changed()  # saves restored CAM and invalidates generated material/output
+        w.picking._cam_changed()  # saves restored CAM and invalidates generated material/output
         w.set_mode(state["mode"])
-        w._update_enabled()
+        w.slicing._update_enabled()

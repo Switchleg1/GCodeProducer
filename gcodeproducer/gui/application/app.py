@@ -50,7 +50,7 @@ def run_gui(path: str | None = None) -> int:
     sys.excepthook = excepthook
     win.show()
     if path:
-        win.open_model(path)
+        win.plate.open_model(path)
     return app.exec()
 
 

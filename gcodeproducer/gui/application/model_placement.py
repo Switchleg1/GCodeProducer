@@ -1,0 +1,171 @@
+"""ModelPlacement — placement of the selected model: the position and rotation controls, dragging, and place-on-face."""
+
+from __future__ import annotations
+
+import copy
+import json
+import gcodeproducer.core.workflows as wf
+from gcodeproducer.core.jobs.placement import Placement
+
+
+class ModelPlacement:
+    """Placement of the selected model: the position and rotation controls, dragging, and place-on-face.
+
+    Owned by the main window (``window.placing``). The widgets and the state it works on are
+    the window's, reached through ``self.w``.
+    """
+
+    def __init__(self, window):
+        self.w = window
+
+    def _save_placement(self):
+        self.w.plate._remember_plate_model()
+        if 0 <= self.w.plate_row < len(self.w.plate_models):
+            if not self.w.plate_models[self.w.plate_row].persistent:
+                return
+        if self.w.model_path:
+            self.w.settings.setValue(
+                self.w.plate._model_key(
+                    "placement_cam" if self.w.workflow == wf.CAM else "placement", self.w.model_path
+                ),
+                json.dumps(self.w.placement.to_dict()),
+            )
+            self.w.settings.setValue(
+                self.w.plate._model_key("blocks", self.w.model_path), json.dumps([b.to_dict() for b in self.w.blocks])
+            )
+            self.w.settings.setValue(
+                self.w.plate._model_key("support", self.w.model_path), json.dumps(self.w.model_support.to_dict())
+            )
+
+    def _sync_placement_controls(self):
+        self.w.sp_z.blockSignals(True)
+        self.w.sp_z.setMinimum(-5000 if self.w.workflow == wf.CAM else 0)
+        self.w.sp_z.setToolTip(
+            "Model TOP Z; normally 0, with the part below the material surface"
+            if self.w.workflow == wf.CAM
+            else "Height of the model's lowest point above the bed (mm)"
+        )
+        self.w.sp_z.blockSignals(False)
+        self.w.b_drop.setText("Top to Z0" if self.w.workflow == wf.CAM else "Drop to bed")
+        pl = self.w.placement
+        vals = (
+            (self.w.sp_x, pl.x if pl.x is not None else self.w.plate._auto_xy()[0]),
+            (self.w.sp_y, pl.y if pl.y is not None else self.w.plate._auto_xy()[1]),
+            (self.w.sp_z, pl.z),
+            (self.w.sp_rot["x"], pl.rx),
+            (self.w.sp_rot["y"], pl.ry),
+            (self.w.sp_rot["z"], pl.rz),
+            (self.w.sp_scale, pl.scale),
+        )
+        for sb, v in vals:
+            sb.blockSignals(True)
+            sb.setValue(v)
+            sb.blockSignals(False)
+
+    def _on_placement_spin(self, field, value):
+        # Do not round the untouched coordinates to the displayed precision.
+        setattr(self.w.placement, field, value)
+        self._placement_changed()
+
+    def _follow_model(self):
+        """Keep the support blocks attached to the model.
+
+        Moving the model moves its blocks with it; rotating or scaling it makes
+        them meaningless, so they are removed (re-run Auto-generate).
+        """
+        old, new = self.w._pl_prev, self.w.placement
+        if old is not None and self.w.blocks:
+            if (old.rx, old.ry, old.rz, old.scale) != (new.rx, new.ry, new.rz, new.scale):
+                n = len(self.w.blocks)
+                self.w.blocks, self.w.sel_block = [], -1
+                self.w.supports._refresh_block_list()
+                self.w.statusBar().showMessage(
+                    f"{n} support block(s) removed because the model was rotated / scaled "
+                    f"\u2014 use Auto-generate to recreate them",
+                    8000,
+                )
+            else:
+                dx = (new.x or 0.0) - (old.x or 0.0)
+                dy = (new.y or 0.0) - (old.y or 0.0)
+                dz = new.z - old.z
+                if dx or dy or dz:
+                    for blk in self.w.blocks:
+                        blk.translate(dx, dy, dz)
+                    self.w.supports._refresh_block_list(keep=True)
+        self.w._pl_prev = copy.deepcopy(new)
+
+    def _placement_changed(self):
+        self._follow_model()
+        self._save_placement()
+        self.w._update_scene()
+        self.w.slicing._set_stale()
+        if self.w.mode != "prepare":
+            self.w.set_mode("prepare")
+
+    def _on_model_dragged(self, x, y):
+        self.w.placement.x, self.w.placement.y = round(x, 2), round(y, 2)
+        self._follow_model()
+        self._sync_placement_controls()
+        self.w._update_scene()
+        self.w.slicing._set_stale()
+
+    def center_model(self):
+        self.w.placement.x, self.w.placement.y = self.w.plate._auto_xy()
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def drop_model(self):
+        self.w.placement.z = 0.0
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def rotate_model(self, axis, degrees):
+        self.w.placement.rotate_by(axis, degrees)
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def lay_flat(self):
+        if self.w.mesh is None:
+            return
+        self.w.placement.lay_flat(self.w.mesh)
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def reset_placement(self):
+        x, y = self.w.plate._auto_xy()
+        self.w.placement = Placement(x=x, y=y, z_anchor="top" if self.w.workflow == wf.CAM else "bottom")
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def _on_place_on_face(self, on):
+        if on:
+            self.w.model_viewer.set_seam_pick(False)
+        if on and self.w.mode != "prepare":
+            self.w.set_mode("prepare")
+        self.w._face_task = None
+        if on:
+            self.w.picking._cam_pick_mode("")
+            self.w.cam_editor.pick.setCurrentIndex(0)
+            self.w.supports._end_block_tools()
+            self.w.model_viewer.setFocus()
+            self.w.statusBar().showMessage("Click a model face to place flat; Esc cancels", 6000)
+        self.w.model_viewer.set_place_on_face(on)
+
+    def _pick_placement_face(self, ray):
+        if self.w.placed is not None and self.w._worker is None:
+            self.w._face_task = self.w.compute.submit("placement_face", (self.w.placed, *ray))
+
+    def _on_face_clicked(self, normal):
+        self.w._face_task = None
+        if normal is not None:
+            cam = self.w.workflow == wf.CAM
+            self.w.placement.place_on_face(normal, upward=cam)
+            self.w.placement.drop = True
+            self.w.placement.z_anchor = "top" if cam else "bottom"
+            stock = self.w.cam_editor.setup.stock
+            self.w.placement.z = stock.top if cam and stock.allocated else 0.0
+            self._sync_placement_controls()
+            self._placement_changed()
+        self.w.b_face.setChecked(False)
+        if hasattr(self.w, "history"):
+            self.w.history.schedule()

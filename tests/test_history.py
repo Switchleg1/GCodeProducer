@@ -39,7 +39,7 @@ def flush(w):
 
 
 def model(w):
-    w.open_model("examples/cube20.stl")
+    w.plate.open_model("examples/cube20.stl")
     flush(w)
 
 
@@ -73,11 +73,11 @@ def test_placement_undo_redo_and_branch(win):
 
 def test_fdm_plate_copy_and_delete_undo(win):
     model(win)
-    win.copy_plate_model()
+    win.plate.copy_plate_model()
     flush(win)
     assert win.model_list.count() == 2 and win.plate_row == 1
     copy_x = win.placement.x
-    win.delete_plate_model()
+    win.plate.delete_plate_model()
     flush(win)
     assert win.model_list.count() == 1
     win.history.undo()
@@ -179,7 +179,7 @@ def test_reference_stock_tab_and_support_restore(win):
     shape = ReferenceShape("circle", "center", [100, 100], [105, 100], 0)
     ed.setup.reference_shapes.append(shape)
     win.reference_editor.refresh()
-    win._cam_changed()
+    win.picking._cam_changed()
     flush(win)
     win.history.undo()
     assert not ed.setup.reference_shapes
@@ -303,19 +303,19 @@ def test_face_place_rotation_anchor_and_undo(win, workflow, expected):
     model(win)
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData(workflow))
     win.placement.rx, win.placement.ry, win.placement.rz = 13, 27, 39
-    win._sync_placement_controls()
-    win._placement_changed()
+    win.placing._sync_placement_controls()
+    win.placing._placement_changed()
     flush(win)
     if workflow == "fdm":
         win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
-        win.add_block()
+        win.supports.add_block()
         flush(win)
     blocks_before = [b.to_dict() for b in win.blocks]
     before = win.placement.to_dict()
     normal = np.array([0.2, 0.7, 0.4])
     normal /= np.linalg.norm(normal)
     local_normal = win.placement.rotation().T @ normal
-    win._on_face_clicked(normal)
+    win.placing._on_face_clicked(normal)
     flush(win)
     assert np.allclose(win.placement.rotation() @ local_normal, [0, 0, expected], atol=1e-6)
     lo, hi = win.placed.bounds
@@ -383,10 +383,10 @@ def test_support_block_add_edit_delete_undo(win):
     model(win)
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     flush(win)
-    win.add_block()
+    win.supports.add_block()
     flush(win)
     before = win.blocks[0].to_dict()
-    win.remove_block()
+    win.supports.remove_block()
     flush(win)
     assert not win.blocks
     win.history.undo()
@@ -412,7 +412,7 @@ def test_global_profile_and_process_save_undo_restore_owned_files(win):
     win.history.redo()
     assert win.libset.machines.get(machine.id).get("bed_x") == 321
     before = set(win.libset.processes.ids())
-    win.process_save_as(name="Undoable process")
+    win.presets.process_save_as(name="Undoable process")
     flush(win)
     saved = win.process_id["fdm"]
     assert saved not in before
@@ -436,10 +436,10 @@ def test_undo_cancels_queued_pick_and_persists_restored_cam(win):
     win.history.undo()
     assert win._cam_pick_task is None and ed.operation() is not old_operation
     assert ed.setup.to_dict() == old
-    saved = json.loads(win.settings.value(win._model_key("cam", win.model_path)))
+    saved = json.loads(win.settings.value(win.plate._model_key("cam", win.model_path)))
     assert saved == old
     # A result for the old request cannot select geometry on the restored operation.
-    win._on_compute_done(123, {"error": "obsolete"})
+    win.slicing._on_compute_done(123, {"error": "obsolete"})
     assert ed.setup.to_dict() == old
 
 
@@ -477,7 +477,7 @@ def test_face_click_undo_redo_survives_deferred_ui_updates(win, app, monkeypatch
     monkeypatch.setattr(win, "notify", lambda *args, **kwargs: True)
     model(win)
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData(workflow))
-    win.rotate_model("x", 32)
+    win.placing.rotate_model("x", 32)
     win.fit_view()
     win.show()
     QTest.qWait(40)
@@ -489,7 +489,7 @@ def test_face_click_undo_redo_survives_deferred_ui_updates(win, app, monkeypatch
     def submit(kind, payload):
         result = run_placement_face(payload)
         picks.append((kind, result))
-        QTimer.singleShot(10, lambda: win._on_compute_done(789, result))
+        QTimer.singleShot(10, lambda: win.slicing._on_compute_done(789, result))
         return 789
 
     monkeypatch.setattr(win.compute, "submit", submit)
@@ -650,7 +650,7 @@ def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(
     assert win.workflow == "cam" and setup.two_sided and setup.side == "a"
     assert form.isRowVisible(win.cb_side) and form.isRowVisible(win.cb_flip)
     assert len(setup.groups) == 1 and len(setup.groups[0].operations) == 1
-    win._auto_stock()
+    win.picking._auto_stock()
     lo, hi = setup.stock.bounds
     upright = np.asarray(win.placed.vertices, float).copy()
     win.cb_side.setCurrentIndex(win.cb_side.findData("b"))
@@ -664,7 +664,7 @@ def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(
     ed.add_operation()
     flush(win)
     ed.operation().name = "underside"
-    win._auto_stock()  # fitted to Side A's model: unchanged
+    win.picking._auto_stock()  # fitted to Side A's model: unchanged
     assert np.allclose(setup.stock.bounds[0], lo) and np.allclose(setup.stock.bounds[1], hi)
     win.cb_flip.setCurrentIndex(win.cb_flip.findData("y"))
     flush(win)
@@ -688,7 +688,7 @@ def test_registration_pins_follow_the_stock_and_show_in_the_view(win):
     from gcodeproducer.gui.editors.editors_constants import REFERENCE_DRAW_MODES
 
     cam(win)
-    win._auto_stock()
+    win.picking._auto_stock()
     refs, view, setup = win.reference_editor, win.model_viewer, win.cam_editor.setup
     lo, hi = setup.stock.bounds
     centre = (lo[:2] + hi[:2]) / 2
@@ -706,6 +706,6 @@ def test_registration_pins_follow_the_stock_and_show_in_the_view(win):
     flush(win)
     assert len(setup.reference_shapes) == 4
     setup.stock.x += 5  # the stock is moved
-    win._stock_changed()
+    win.picking._stock_changed()
     assert np.allclose(np.mean([s.dimensions()[0] for s in setup.reference_shapes], axis=0), centre + (5.0, 0.0))
     assert refs.items.count() == 1 and refs.items.item(0).text() == "Pins"

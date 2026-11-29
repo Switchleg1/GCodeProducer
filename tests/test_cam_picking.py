@@ -18,7 +18,7 @@ def wait(app, condition):
 @pytest.mark.parametrize("mode", ["face", "edge"])
 def test_mouse_click_selects_geometry(win, cube_stl, app, mode):
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     ed = win.cam_editor
     ed.add_tool()
     ed.add_operation()
@@ -83,8 +83,8 @@ def test_mouse_selects_material_boundaries_instead_of_part(win, cube_stl, app, m
     from gcodeproducer.core.cam.topology import Topology
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
-    win._auto_stock()
+    win.plate.open_model(cube_stl)
+    win.picking._auto_stock()
     ed = win.cam_editor
     ed.add_tool()
     ed.add_operation()
@@ -146,9 +146,9 @@ def test_mixed_picker_selects_part_and_material_without_switching(win, cube_stl,
     from gcodeproducer.stages.base import StageContext
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     win.cam_editor.setup.stock.margin = 6
-    win._auto_stock()
+    win.picking._auto_stock()
     ed = win.cam_editor
     ed.add_tool()
     ed.add_operation()
@@ -210,7 +210,7 @@ def test_saved_pocket_can_explicitly_switch_to_selection_depths(win, cube_stl):
     from gcodeproducer.core.cam import CAMSetup, Depth
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
-    win.open_model(cube_stl)
+    win.plate.open_model(cube_stl)
     ed = win.cam_editor
     ed.add_tool()
     ed.add_operation()
