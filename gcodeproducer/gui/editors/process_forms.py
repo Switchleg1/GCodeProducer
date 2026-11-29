@@ -33,7 +33,7 @@ def summary(step: Step) -> str:
         return "off"
     try:
         p = cls.resolve(step.params)
-    except Exception:
+    except (ValueError, TypeError, KeyError):  # settings being edited: no summary until they resolve
         return ""
     g = p.get
     sid = step.stage

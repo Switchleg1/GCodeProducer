@@ -388,5 +388,5 @@ class FDMEmit(SliceStage):
 def _i(v) -> int:
     try:
         return int(round(float(v)))
-    except Exception:
+    except (TypeError, ValueError):
         return 0

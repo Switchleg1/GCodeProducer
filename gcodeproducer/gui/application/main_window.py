@@ -91,6 +91,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings("GCodeProducer", os.environ.get("GCODEPRODUCER_SETTINGS", "GCodeProducer"))
 
         self.libset = LibrarySet().load()
+        self._library_skipped = self.libset.unreadable()
         self.preferences = app_settings.load(self.libset.root)
         defaults.seed(self.libset)
         self.workflow = wf.FDM
@@ -178,6 +179,9 @@ class MainWindow(QMainWindow):
         self._restore(resume_session=resume_session)
         for e in plugins.load_errors():
             self.log(f"Plugin load error: {e}")
+        for file, error in self._library_skipped:
+            self.messages.add("warning", f"{file}: {error}", "Library file skipped (could not be read)")
+            self.log(f"Library file skipped: {file}: {error}")
         self.slicing._update_enabled()
 
         self._history_state = WindowState(self)
@@ -239,8 +243,8 @@ class MainWindow(QMainWindow):
                 try:
                     self.pipelines[w] = SlicePipeline.from_dict(json.loads(work)).ensure_defaults()
                     self.dirty[w] = True
-                except Exception:
-                    pass
+                except (ValueError, TypeError, KeyError) as exc:
+                    self.log(f"Unsaved {w} process edits of the last run could not be read ({exc}).")
         w = s.value("workflow") or wf.FDM
         if w == wf.CAM and str(s.value("cam_two_sided", "")).lower() in ("true", "1"):
             w = TWO_SIDED_CHOICE

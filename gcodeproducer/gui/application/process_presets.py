@@ -202,7 +202,7 @@ class ProcessPresets:
             return
         try:
             preset = ProcessPreset.import_file(path)
-        except Exception as exc:
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             self.w.notify("import_failed", "error", "Import failed", str(exc))
             return
         if not self._confirm_discard():

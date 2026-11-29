@@ -4,12 +4,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.depth import Depth
-from gcodeproducer.core.cam.cam_constants import KINDS, RAMP_ANGLE, LEAD_MODE_KEYS, STRATEGIES, PROFILE_SIDES
+from gcodeproducer.core.cam.cam_constants import (
+    KIND_LABELS,
+    KINDS,
+    LEAD_MODE_KEYS,
+    PROFILE_SIDES,
+    RAMP_ANGLE,
+    STRATEGIES,
+)
 
 
 @dataclass
 class Operation:
-    name: str = "Profile"
+    name: str = ""  # empty: named after its kind (Pocket, Profile, Drill, Contour)
     kind: str = "profile"
     geometry: list[Reference] = field(default_factory=list)
     start: Depth = field(default_factory=Depth)
@@ -19,7 +26,7 @@ class Operation:
     side: str = "outside"  # Profile: outside / inside / middle (on the edge itself)
     stock: float = 0.0
     enabled: bool = True
-    strategy: str = ""  # one of STRATEGIES[kind]; empty: the kind's first. Kinds without strategies keep ""
+    strategy: str | None = None  # one of STRATEGIES[kind]; unset: the kind's first. None for kinds without any
     cut_direction: str = "machine"  # inherit machine default, climb/conventional/meander
     stay_down: bool = True  # pocket contours: region-validated same-depth feed links
     stay_down_lines: bool = False  # Contour cut one way: come back along the line just cut instead of lifting
@@ -64,9 +71,11 @@ class Operation:
             raise ValueError(f"Unsupported CAM operation kind: {self.kind!r}")
         if self.kind == "profile" and self.side not in PROFILE_SIDES:
             raise ValueError(f"Unsupported profile side {self.side!r}")
+        if not self.name:
+            self.name = KIND_LABELS[self.kind]
         choices = STRATEGIES.get(self.kind, ())
         if not choices:
-            self.strategy = ""
+            self.strategy = None
         elif not self.strategy:
             self.strategy = choices[0]
         elif self.strategy not in choices:

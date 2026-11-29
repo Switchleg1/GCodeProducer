@@ -82,7 +82,7 @@ def _picklable(fn) -> bool:
     try:
         pickle.dumps(fn)
         return True
-    except Exception:
+    except (pickle.PicklingError, AttributeError, TypeError):
         return False
 
 

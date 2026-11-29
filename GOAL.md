@@ -64,8 +64,8 @@ each commit that touches code paths; no function over 200 lines anywhere in
 
 ## Low
 
-- [ ] **L1.** Narrow the over-broad `except Exception` blocks and log.
-- [ ] **L2.** `Operation` default name follows its kind; strategy is `None`
+- [x] **L1.** Narrow the over-broad `except Exception` blocks and log.
+- [x] **L2.** `Operation` default name follows its kind; strategy is `None`
   for kinds without one.
 - [x] **L3.** `tools/`: keep the scripts in use, delete the rest.
 - [ ] **L4.** A reproducible real-part check under `examples/` (model +

@@ -12,6 +12,7 @@ class ProcessLibrary:
     def __init__(self, directory: Path | None = None):
         self.directory = Path(directory) if directory else None
         self._items: dict[str, ProcessPreset] = {}
+        self.unreadable: list[tuple[str, str]] = []  # (file, error) of presets load_dir could not read
 
     def add(self, preset: ProcessPreset) -> ProcessPreset:
         self._items[preset.id] = preset
@@ -49,8 +50,8 @@ class ProcessLibrary:
             try:
                 self.add(ProcessPreset.load(str(f)))
                 n += 1
-            except Exception:
-                pass
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                self.unreadable.append((str(f), f"{type(exc).__name__}: {exc}"))
         return n
 
     def save_all(self, directory: Path | None = None) -> None:

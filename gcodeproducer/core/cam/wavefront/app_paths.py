@@ -29,6 +29,8 @@ from .wavefront_constants import (
     SPIRAL_SHARE,
     SPIRAL_LARGEST,
 )
+import pickle
+from concurrent.futures import BrokenExecutor
 from functools import partial
 from gcodeproducer.core.fdm.layer_threads import process_pool
 
@@ -217,8 +219,10 @@ def plan_levels(op, levels, diameter, direction="climb", stock_applied=False):
         return [work(level) for level in levels]
     try:
         return list(pool.map(work, levels))
-    except Exception:
-        return [work(level) for level in levels]  # a broken pool: plan here instead
+    except (BrokenExecutor, OSError, pickle.PicklingError):
+        # The pool itself failed (a worker died, or the work could not be sent): plan here instead.
+        # An error in planning a level is not caught here: it comes back as that level's result.
+        return [work(level) for level in levels]
 
 
 def _plan_level_safely(op, diameter, direction, stock_applied, level):

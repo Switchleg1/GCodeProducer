@@ -13,6 +13,7 @@ class Library:
         self.kind = kind
         self.directory = Path(directory) if directory else None
         self._items: dict[str, Profile] = {}
+        self.unreadable: list[tuple[str, str]] = []  # (file, error) of profiles load_dir could not read
 
     def add(self, profile: Profile) -> Profile:
         if profile.kind != self.kind:
@@ -51,8 +52,8 @@ class Library:
                 if p.kind == self.kind:
                     self.add(p)
                     n += 1
-            except Exception:
-                pass
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                self.unreadable.append((str(f), f"{type(exc).__name__}: {exc}"))
         return n
 
     def save_all(self, directory: Path | None = None) -> None:

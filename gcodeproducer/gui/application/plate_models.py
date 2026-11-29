@@ -49,7 +49,7 @@ class PlateModels:
         try:
             find_importer(path)
             mesh = load_mesh(path)
-        except Exception as exc:
+        except Exception as exc:  # importers are plug-ins: whatever one raises is shown, not a crash
             self.w.notify("import_failed", "error", "Import failed", str(exc))
             return
         self.w._face_task = None
@@ -308,7 +308,8 @@ class PlateModels:
         if raw:
             try:
                 placement = Placement.from_dict(json.loads(raw))
-            except Exception:
+            except (ValueError, TypeError, KeyError) as exc:
+                self.w.log(f"Saved placement of {Path(path).name} could not be read ({exc}); placed afresh.")
                 placement = None
         if placement is None:
             x, y = self._auto_xy()
@@ -319,13 +320,15 @@ class PlateModels:
         if raw:
             try:
                 blocks = [SupportBlock.from_dict(d) for d in json.loads(raw)]
-            except Exception:
+            except (ValueError, TypeError, KeyError) as exc:
+                self.w.log(f"Saved support blocks of {Path(path).name} could not be read ({exc}); none restored.")
                 blocks = []
         model_support = ModelSupport()
         raw = self.w.settings.value(self._model_key("support", path))
         if raw:
             try:
                 model_support = ModelSupport.from_dict(json.loads(raw))
-            except Exception:
+            except (ValueError, TypeError, KeyError) as exc:
+                self.w.log(f"Saved support settings of {Path(path).name} could not be read ({exc}); defaults used.")
                 model_support = ModelSupport()
         return placement, blocks, model_support

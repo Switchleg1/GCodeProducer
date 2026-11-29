@@ -183,3 +183,17 @@ def test_tests_share_builders_through_helpers_not_each_other():
                 if name.startswith("test_") or name == "conftest":
                     offenders.append(f"{path.name}: from {node.module}")
     assert not offenders, offenders
+
+
+def test_an_unreadable_library_file_is_skipped_and_named(tmp_path):
+    from gcodeproducer.core.libraries.library_set import LibrarySet
+
+    libset = LibrarySet(tmp_path / "lib").load()
+    libset.save()
+    assert libset.unreadable() == []
+    folder = next(lib.directory for lib in libset.libraries.values() if lib.directory)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "broken.json").write_text("{ not json", encoding="utf-8")
+    again = LibrarySet(tmp_path / "lib").load()
+    ((file, error),) = again.unreadable()
+    assert file.endswith("broken.json") and "JSONDecodeError" in error

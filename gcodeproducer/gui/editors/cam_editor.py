@@ -521,9 +521,7 @@ class CAMEditor(QWidget):
         kind = self.kind.currentData()
         tool = next((t for t in self.tools if t.id == self.setup.groups[gi].tool_id), None)
         op = Operation(
-            name=KIND_LABELS[kind],
-            kind=kind,
-            strategy="wall_parallel" if kind == "contour" else "contour",
+            kind=kind,  # named after its kind, with the kind's first cutting strategy
             limit_by_model=kind == "pocket",
             auto_stepdown=True,
             stepdown=float(tool.get("max_doc", 1) or 1) if tool else 1,

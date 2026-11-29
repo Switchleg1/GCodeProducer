@@ -44,7 +44,7 @@ def run_gui(path: str | None = None) -> int:
         try:
             win.log(txt)
             win.statusBar().showMessage(f"Error: {value}", 8000)
-        except Exception:
+        except Exception:  # the last resort must not raise: the error is already on stderr
             pass
 
     sys.excepthook = excepthook

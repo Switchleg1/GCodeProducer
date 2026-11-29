@@ -31,6 +31,10 @@ class LibrarySet:
         self.processes.load_dir()
         return self
 
+    def unreadable(self) -> list:
+        """(file, error) of every library file that was skipped when loading."""
+        return [item for lib in (*self.libraries.values(), self.processes) for item in lib.unreadable]
+
     def save(self) -> None:
         for lib in self.libraries.values():
             lib.save_all()

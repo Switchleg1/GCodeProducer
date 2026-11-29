@@ -269,7 +269,13 @@ def test_loading_a_setup_leaves_out_operations_this_version_does_not_have():
     with pytest.raises(ValueError, match="Unsupported cutting strategy"):
         Operation(kind="contour", strategy="contour")
     assert Operation(kind="contour").strategy == "wall_parallel" and Operation(kind="pocket").strategy == "contour"
-    assert Operation(kind="profile", strategy="contour").strategy == ""  # kinds without strategies keep none
+    assert Operation(kind="profile", strategy="contour").strategy is None  # kinds without strategies have none
+    assert [Operation(kind=k).name for k in ("pocket", "profile", "drill", "contour")] == [
+        "Pocket",
+        "Profile",
+        "Drill",
+        "Contour",
+    ]
 
 
 def _hands(paths, area):

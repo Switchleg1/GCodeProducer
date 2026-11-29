@@ -101,7 +101,7 @@ class ComputeService(QObject):
             try:
                 self._task_q.put(None)
                 self._proc.join(1)
-            except Exception:
+            except (OSError, ValueError):  # the queue or the process is already gone
                 pass
         self._stop_process()
         self.running.clear()
