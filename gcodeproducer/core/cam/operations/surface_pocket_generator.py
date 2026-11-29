@@ -28,7 +28,8 @@ from gcodeproducer.core.jobs.path import Path
 from .operations_constants import SLOPE_JOIN_STEPS, SLOPE_SLANT
 from shapely.geometry import LineString as _Line
 from shapely import BufferJoinStyle
-from gcodeproducer.core.cam.engagement import plan_engagement
+from gcodeproducer.core.cam.engagement import over_limit, plan_engagement
+from gcodeproducer.core.cam.wavefront.app_paths import engagement_width
 from gcodeproducer.core.cam.planner.pass_scheduler import drop_air_paths
 from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
 from .surface_common import prepare_surface
@@ -507,6 +508,7 @@ class SurfacePocketGenerator(OperationGenerator):
                 levels.extend((u, above, (lower, above)) for lower, u in zip(heights, heights[1:]))
             above = z
         raised = 0
+        measured = {}  # Adaptive: what the fronts, and the passes along the walls, came to on the shared measure
         for z, above, step_up in levels:
             if step_up is not None and z >= surface_top - 1e-6:
                 continue
@@ -561,6 +563,10 @@ class SurfacePocketGenerator(OperationGenerator):
                     if not planned:
                         continue
                 planning.add_warnings(plan_engagement(planned, planning.job, op, run.tool, None, remaining, floor=z))
+                if op.strategy == "adaptive":
+                    tally = measured.setdefault("walls" if ai >= len(areas) else "fronts", [0.0, 0.0, 0.0])
+                    widest, over, cutting = over_limit(planned, engagement_width(op))
+                    tally[:] = max(tally[0], widest), tally[1] + over, tally[2] + cutting
                 swept = material.remove_planar(planned, z, run.radius)
                 if tall is not None and swept is not None and not tall.is_empty:
                     deep += swept.intersection(tall).area
@@ -592,6 +598,13 @@ class SurfacePocketGenerator(OperationGenerator):
             + (f"; {lifted} paths follow the surface up to the depth above" if follow else "")
             + (f"; {raised} adaptive step-up levels on the slopes" if raised else "")
         )
+        for name, text in (("fronts", "fronts and links"), ("walls", "passes along the walls (not held to the limit)")):
+            if name in measured:
+                widest, over, cutting = measured[name]
+                ctx.log(
+                    f"  {op.name}: {text}: widest cut {widest * 100:.0f}% of the cutter, "
+                    f"{over:.0f} of {cutting:.0f} mm over the {engagement_width(op) * 100:g}% limit"
+                )
 
     @staticmethod
     def follow_setup(run, region, planning):

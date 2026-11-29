@@ -23,6 +23,23 @@ Neither representation models fixtures, holders, flute reach, undercuts,
 ballnose/V-bit shape, deformation or actual machine offsets. Height-field
 geometry is a **2.5D approximation**, not verified physical stock.
 
+### Which one decides what
+
+| Question | Decided by | Module |
+|---|---|---|
+| Where may a planar pass cut, which hand, which band and feed? | Planning history (polygons per depth) | `planar_stock.py`, through `planner/material_model.py` |
+| Band and feed of a Contour move, of leads and of links | Height field, in the order of the emitted moves | `height_stock.py` |
+| May a move be made as Air, or stay down across a gap? | Height field; a level move it reads as Air is also checked against the recorded sweeps, which can only refuse | `height_stock.py`, then `hybrid_stock.py` |
+| Warnings about rapids, plunges and tabs in the finished program | Height field, replayed from the program | `material_simulation.py` |
+| Material drawn in Preview after each operation | Recorded sweeps (falls back to the height field) | `hybrid_stock.py`, `sweep_surface.py` |
+| Material drawn at the playback position | A display-resolution height field replayed from the same sweeps | `live_material.py` |
+
+The planning history is the authority for planning; the height field for
+anything judged from the moves as emitted; the recorded sweeps and the live
+material are for display and may only veto, never permit. All of them are
+measured with the same function (`cut_contact.py`, see
+[engagement](engagement-and-feeds.md#estimation-method-and-links)).
+
 ## Showing calculated material
 
 **View → Show → Material** is checked **on by default**. It controls both the

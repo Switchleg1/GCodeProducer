@@ -2,7 +2,7 @@
 
 Source: [docs/code-quality-assessment.md](docs/code-quality-assessment.md).
 Every item below is to be fixed. Behaviour must not change unless an item
-says so; the test suite and the Mini Yoda replay (2,354.8 s, 10 layers,
+says so; the test suite and the Mini Yoda replay (2,356.2 s (2,354.8 s before item 3), 10 layers,
 complete) are the guard. Tick an item only when it is done and verified.
 **When every item is ticked, delete this file.**
 
@@ -21,7 +21,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   phases as methods (islands, wave, restarts, corners, wall profile, rest);
   `wave` split into choosing, shaping, cutting and advancing. No function
   over 200 lines; also `cam_editor.__init__` (300) and `_build_docks` (237).
-- [ ] **3. One engagement measurement.** A single module that answers
+- [x] **3. One engagement measurement.** A single module that answers
   "how wide / what angle is this move cutting against this stock", used by
   the Adaptive fronts, the wall pass after an Adaptive depth, the feed
   planner and `tools/audit_linear_air.py`. Document which material model is
@@ -43,7 +43,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
 - [x] **8. One code style.** Format the whole package once, in its own commit.
 - [ ] **9. Types for data that crosses boundaries.** Dataclasses for the
   compute result, a material output and the wavefront report.
-- [ ] **10. Function-local imports.** Move to module level; fix the cycles
+- [x] **10. Function-local imports.** Move to module level; fix the cycles
   that this exposes.
 - [ ] **11. Constants modules hold only constants.** Shaders, schema builders
   and helper functions move out; `cam_constants.py` split by user.

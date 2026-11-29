@@ -22,7 +22,8 @@ from .regions import (
     round_a_boss,
     channel_stretches,
 )
-from .contact import cutting_pieces, chunk_contact, cut
+from .contact import cutting_pieces, cut
+from gcodeproducer.core.cam.cut_contact import chunk_contact
 from .walls import (
     along_wall,
     walk_wall,

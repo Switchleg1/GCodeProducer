@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 from shapely.geometry import box
 
-from gcodeproducer.core.cam.engagement import measure_segments, engagement_band, feed_factor
+from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
+from gcodeproducer.core.cam.cut_contact import path_contact
 from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.geometry import area
@@ -51,12 +52,12 @@ def test_meander_counts_one_sided_passes_not_neutral_slot(libset):
 def test_radial_measurement_and_forward_slot_entry():
     points = np.array([[-5.0, 0.0], [5.0, 0.0]])
     # A 1 mm radius cutter: 0.8 mm occupied radial width = 40% diameter.
-    measured = measure_segments(points, False, box(-100, -100, 100, -0.2), 1)
+    measured = path_contact(points, False, box(-100, -100, 100, -0.2), 1)
     assert measured[2][0] == pytest.approx(0.4)
     assert measured[0][0] == 0 and measured[1][0] > 0  # uncut material to right: climb
     assert engagement_band(measured[2][0]) == "cut"
     # Centreline stays in air, but the cutter's leading edge enters full stock.
-    front = measure_segments(np.array([[-1.0, 0.0], [-0.1, 0.0]]), False, box(0, -100, 100, 100), 1)
+    front = path_contact(np.array([[-1.0, 0.0], [-0.1, 0.0]]), False, box(0, -100, 100, 100), 1)
     assert front[2][0] > 0.95
     assert engagement_band(front[2][0]) == "slot"
 

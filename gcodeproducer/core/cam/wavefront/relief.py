@@ -5,7 +5,7 @@ import numpy as np
 
 from shapely.geometry import LineString, box
 
-from .contact import chunk_contact
+from gcodeproducer.core.cam.cut_contact import chunk_contact
 from .wavefront_constants import CUT_SEGMENTS, RELIEF_GRID, RELIEF_MARGIN, RELIEF_RETURN, RELIEF_SLOPE, RELIEF_TARGET
 
 

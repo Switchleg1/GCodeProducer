@@ -22,7 +22,7 @@ from gcodeproducer.core.settings.preferences import pref
 from .material_model import MaterialModel
 from .feed_smoother import FeedSmoother
 from ..work_datum import clearance_height, safe_height
-from gcodeproducer.core.cam.engagement import engagement_band
+from gcodeproducer.core.cam.engagement_bands import engagement_band
 from gcodeproducer.core.cam.tool_reach import chuck_contact
 from .height_sampler import HeightSampler
 from gcodeproducer.core.cam.surface_engagement import split_move

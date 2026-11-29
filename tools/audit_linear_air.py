@@ -2,6 +2,8 @@
 
 Sample XY columns, not timesteps: solve the disk/segment intersection at each
 column to include ramps at their actual Z. An absence of hits is not proof.
+The width of a cut (--width-limit) is the planner's own measurement,
+gcodeproducer.core.cam.cut_contact, taken on this replay's stock.
 """
 
 import argparse
@@ -9,6 +11,8 @@ import math
 from collections import Counter
 
 import numpy as np
+
+from gcodeproducer.core.cam.cut_contact import grid_contact
 
 
 def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None, wide=None):
@@ -24,6 +28,14 @@ def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None
     layer = None
     over = {}  # layer: [feed mm cutting deeper than axial_limit, sampled mm2 of such stock, first line]
     axial = {}  # layer: deepest stock any feed move of that layer cut through (mm above the cutter's tip)
+
+    def occupied(px, py, t):
+        col = np.clip(((px - x0) / pitch).astype(int), 0, len(xs) - 1)
+        row = np.clip(((py - y0) / pitch).astype(int), 0, len(ys) - 1)
+        inside = (px >= x0) & (px < x1) & (py >= y0) & (py < y1)
+        return inside & (height[row, col] > tip[0] + t * (tip[1] - tip[0]) + 0.01)
+
+    tip = [0.0, 0.0]  # Z of the move being measured, at its start and end
     with open(path) as src:
         for n, raw in enumerate(src, 1):
             if raw.startswith(";LAYER:"):
@@ -38,6 +50,7 @@ def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None
             a, b, c = pos.values()
             pos.update((w[0], float(w[1:])) for w in words[1:] if w[0] in "XYZ")
             x, y, z = pos.values()
+            tip[:] = c, z
             if not all(map(math.isfinite, (a, b, c, x, y, z))) or min(c, z) >= top:
                 continue
             i, j = xs.searchsorted([min(a, x) - r, max(a, x) + r], side="left")
@@ -62,11 +75,10 @@ def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None
             if words[0] == "G1" and layer is not None:
                 axial[layer] = max(axial.get(layer, 0.0), float(delta.max(initial=0)))
                 if width_limit is not None and wide is not None and length:
-                    # Width of the stock this move removes, measured square to its travel.
+                    # The width this move cuts, as the planner measures it (cut_contact), on this stock.
                     fresh = delta > 0.01
                     if fresh.any():
-                        across = ((u * dy - v * dx) / math.sqrt(length))[fresh]
-                        span = float(across.max() - across.min()) + pitch
+                        span = grid_contact((a, b, c), (x, y, z), r, occupied)[2] * diameter
                         if span > width_limit:
                             entry = wide.setdefault((layer, kind), [0.0, 0.0, n, 0.0])
                             entry[0] += math.sqrt(length)
@@ -99,7 +111,9 @@ if __name__ == "__main__":
     p.add_argument("--diameter", type=float, required=True)
     p.add_argument("--pitch", type=float, default=0.2)
     p.add_argument(
-        "--width-limit", type=float, help="report feed moves removing stock wider than this across their travel (mm)"
+        "--width-limit",
+        type=float,
+        help="report feed moves cutting wider than this, as the planner measures width (mm)",
     )
     p.add_argument(
         "--axial-limit",

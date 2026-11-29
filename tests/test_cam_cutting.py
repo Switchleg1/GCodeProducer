@@ -9,7 +9,7 @@ from gcodeproducer.core.cam.cutting import resolve_cutting
 from gcodeproducer.core.cam import Operation, CAMSetup, ToolGroup
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.cam.stock import Stock
-from gcodeproducer.core.cam.engagement import engagement_band, feed_factor
+from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
 
 
 def fixture():

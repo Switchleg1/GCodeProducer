@@ -269,7 +269,7 @@ def test_loading_a_setup_leaves_out_operations_this_version_does_not_have():
 
 def _hands(paths, area):
     from shapely.geometry import LineString
-    from gcodeproducer.core.cam.engagement import measure_segments
+    from gcodeproducer.core.cam.cut_contact import path_contact
 
     stock, left, right = area, 0.0, 0.0
     for path in paths:
@@ -277,7 +277,7 @@ def _hands(paths, area):
         if path.closed:
             q = np.vstack((q, q[:1]))
         for a, b in zip(q, q[1:]):
-            l, r, e, lengths = measure_segments(np.array([a, b]), False, stock, 2.0)
+            l, r, e, lengths = path_contact(np.array([a, b]), False, stock, 2.0)
             if 1e-6 < e[0] < 0.9:  # one-sided cuts only, not slots or air
                 left += float(lengths[0]) * (l[0] > r[0])
                 right += float(lengths[0]) * (r[0] > l[0])

@@ -3,10 +3,10 @@
 import math
 import numpy as np
 
-from shapely import contains_xy, dwithin, points, prepare
+from shapely import dwithin, points, prepare
 from shapely.geometry import LineString, box
 
-from gcodeproducer.core.geometry.polygon_parts import polygons
+from gcodeproducer.core.cam.cut_contact import chunk_contact
 from .wavefront_constants import CUT_SEGMENTS
 
 
@@ -63,99 +63,6 @@ def cutting_pieces(path, stock, radius, *, run_out=1.0, closed=False, run_in=Non
         if len(piece) > 1 and LineString(piece).length >= 0.3:
             pieces.append(piece)
     return pieces
-
-
-def chunk_contact(chunk, stock, radius, step, *, widths=None):
-    """Contact angle in degrees at each sample along a short stretch of path: (angles, distances).
-
-    widths, if a list, receives the engaged width at each sample, as a share of
-    the cutter diameter: how far across the cutter, square to its travel, the
-    material it touches reaches. A straight cut of radial depth a has width
-    a/2r; a slot has 1. A thin crescent deep in a corner has a large angle but
-    a small width.
-
-    stock is the material before this stretch. The cutter has swept
-    everything behind it, so only the half of its edge facing forward can
-    touch material; that half is measured against stock, and the path's own
-    sweep never has to be subtracted sample by sample. The window reaches a
-    little past the half, by the angle the previous sample's disc leaves
-    uncovered, which is what a replay that subtracts each step would see. This
-    holds where the path turns no tighter than the cutter radius; a tighter
-    turn reads high, never low. hsm_contact_replay.indexed_contact is the
-    reference this is checked against.
-    """
-    poses, headings, lengths = [], [], []
-    for start, end in zip(chunk, chunk[1:]):
-        span = math.dist(start, end)
-        if not span:
-            continue
-        count = math.ceil(span / step)
-        heading = math.atan2(end[1] - start[1], end[0] - start[0])
-        for k in range(1, count + 1):
-            t = k / count
-            poses.append((start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t))
-            headings.append(heading)
-            lengths.append(span / count)
-    angles = np.zeros(len(poses))
-    if widths is not None:
-        widths[:] = [0.0] * len(poses)
-    if stock.is_empty or not poses:
-        return angles.tolist(), lengths
-    a, b = [], []
-    for part in polygons(stock):
-        for ring in (part.exterior, *part.interiors):
-            coords = np.asarray(ring.coords)[:, :2]
-            a.append(coords[:-1])
-            b.append(coords[1:])
-    if not a:
-        return angles.tolist(), lengths
-    a, b = np.concatenate(a), np.concatenate(b)
-    delta = (b - a) / radius
-    norm2 = (delta * delta).sum(axis=1)
-    a, delta, norm2 = a[norm2 > 0], delta[norm2 > 0], norm2[norm2 > 0]
-    centres, heading = np.asarray(poses), np.asarray(headings)
-    half = math.pi / 2 + np.arcsin(np.minimum(1.0, np.asarray(lengths) / (2 * radius)))
-    # Every sample against every edge at once: where the cutter circle crosses the stock outline.
-    p = (a[None, :, :] - centres[:, None, :]) / radius
-    t = -(p * delta[None, :, :]).sum(axis=2) / norm2[None, :]
-    closest = p + t[:, :, None] * delta[None, :, :]
-    h2 = 1.0 - (closest * closest).sum(axis=2)
-    reach = np.sqrt(np.maximum(0.0, h2) / norm2[None, :])
-    sample, angle = [np.arange(len(poses)), np.arange(len(poses))], [-half, half]
-    for sense in (-1, 1):
-        at = t + sense * reach
-        on = (h2 >= -1e-12) & (at >= -1e-12) & (at <= 1.0 + 1e-12)
-        rows, cols = np.nonzero(on)
-        q = p[rows, cols] + np.clip(at[rows, cols], 0.0, 1.0)[:, None] * delta[cols]
-        phi = (np.arctan2(q[:, 1], q[:, 0]) - heading[rows] + math.pi) % math.tau - math.pi
-        inside = np.abs(phi) < half[rows]
-        sample.append(rows[inside])
-        angle.append(phi[inside])
-    sample, angle = np.concatenate(sample), np.concatenate(angle)
-    order = np.lexsort((angle, sample))
-    sample, angle = sample[order], angle[order]
-    # Between neighbouring crossings the edge is either all in stock or all out: test the middle.
-    pair = (sample[1:] == sample[:-1]) & (angle[1:] - angle[:-1] > 1e-12)
-    owner, lo, hi = sample[:-1][pair], angle[:-1][pair], angle[1:][pair]
-    middle = heading[owner] + (lo + hi) / 2
-    inside = contains_xy(
-        stock, centres[owner, 0] + radius * np.cos(middle), centres[owner, 1] + radius * np.sin(middle)
-    )
-    np.add.at(angles, owner[inside], np.degrees((hi - lo)[inside]))
-    if widths is not None:
-        # Across the cutter: sin of the angle from the heading. Over each touched stretch of edge the
-        # extremes are at its ends, or at a quarter turn either side where the stretch passes one.
-        owner, lo, hi = owner[inside], lo[inside], hi[inside]
-        top = np.maximum(np.sin(lo), np.sin(hi))
-        top = np.where((lo < math.pi / 2) & (hi > math.pi / 2), 1.0, top)
-        low = np.minimum(np.sin(lo), np.sin(hi))
-        low = np.where((lo < -math.pi / 2) & (hi > -math.pi / 2), -1.0, low)
-        high = np.full(len(poses), -np.inf)
-        least = np.full(len(poses), np.inf)
-        np.maximum.at(high, owner, top)
-        np.minimum.at(least, owner, low)
-        widths[:] = np.where(np.isfinite(high), (high - least) / 2, 0.0).tolist()
-    return angles.tolist(), lengths
 
 
 def cut(path, stock, radius, sample_step, *, where=None, tally=None, stop_above=None, measure="angle", ends=None):

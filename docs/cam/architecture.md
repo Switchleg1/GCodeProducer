@@ -153,7 +153,8 @@ base(phase) = lead/plunge base for approach, plunge, lead_in, lead_out; cut base
 | Generator services | `planner/planning_context.py`, `planner/operation_run.py`, `planner/selection.py` |
 | Shared planar scheduling, air paths, tab bands | `planner/pass_scheduler.py` |
 | Material interface + samplers | `planner/material_model.py`, `planar_sampler.py`, `height_sampler.py`, `engagement_sampler.py` |
-| Engagement classification | `planner/engagement_model.py` |
+| Engagement measurement (the one definition) | `cut_contact.py` |
+| Engagement classification | `planner/engagement_model.py`, `engagement_bands.py` |
 | Program loop | `planner/motion_planner.py` |
 | Entries/exits, links, feeds | `planner/entry_exit_planner.py`, `link_planner.py`, `feed_policy.py` |
 | Records | `planner/motion_segment.py`, `motion_plan.py`, `planner_constants.py` |
@@ -161,10 +162,8 @@ base(phase) = lead/plunge base for approach, plunge, lead_in, lead_out; cut base
 | Per-kind geometry | `operations/pocket_generator.py`, `surface_pocket_generator.py` (Pocket with *Limit by the model surface*; `generator_for(op)` picks it from `Operation.limit_by_model`), `profile_generator.py` (outside, inside and middle; formerly also `open_path_generator.py` for Slot and Engrave), `drill_generator.py`, `contour_generator.py`, `surface_common.py` |
 | Serialization, templates, output checks | `stages/cam/cam_emit.py` |
 
-Compatibility: `planning.generate`, `_pocket_paths`, `_drop_air_paths`,
-`_tab_schedule`, `engagement.plan_engagement` / `_conditions` /
-`measure_segments` and `surface_engagement.condition` / `split_move` remain
-available and delegate to the new modules.
+`engagement.plan_engagement` orients and labels the paths of a pass;
+`surface_engagement.condition` / `split_move` do the same for one XYZ move.
 
 ## 5. Migration status
 

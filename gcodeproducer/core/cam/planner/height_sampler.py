@@ -1,34 +1,27 @@
-"""HeightSampler — engagement on the height-field material at the moving tip (XYZ moves).
-
-Occupied transverse cutter chords at several stations / forward offsets give
-the peak radial engagement; newly swept area outside the starting cutter disc
-keeps short incremental full-slot moves from reading as light cuts. A grid
-estimate, not tooth-level or swept-solid simulation.
-"""
+"""HeightSampler — engagement on the height-field material at the moving tip (XYZ moves)."""
 
 from __future__ import annotations
+
 import math
-from functools import lru_cache
+
 import numpy as np
-from gcodeproducer.core.cam.cam_constants import (
-    SURFACE_ENGAGEMENT_STATIONS,
-    SURFACE_ENGAGEMENT_FORWARD,
-    SURFACE_CHORD_SAMPLES_MIN,
-    SURFACE_CHORD_SAMPLES_MAX,
-)
+
+from gcodeproducer.core.cam.cam_constants import CONTACT_FLOOR
+from gcodeproducer.core.cam.cut_contact import grid_contact
 from .engagement_sampler import EngagementSampler
 
 
-@lru_cache(maxsize=32)
-def _chord_grid(radius, n):
-    """Sampling offsets that depend on the cutter and resolution, not the move."""
-    forward = radius * np.asarray(SURFACE_ENGAGEMENT_FORWARD)
-    half_width = np.sqrt(np.maximum(radius * radius - forward * forward, 0))
-    radial = (np.arange(n) + 0.5) / n
-    return forward, half_width, half_width[:, None] * radial[None, :], np.asarray(SURFACE_ENGAGEMENT_STATIONS)
-
-
 class HeightSampler(EngagementSampler):
+    """Measures moves against the height field: the shared contact measurement, on grid cells.
+
+    Material counts where it stands above the tip at the moment the cutter
+    reaches it, so a ramp is measured at its own height. Two things the edge
+    of the cutter alone cannot see are added: a plunge (no travel in plan)
+    is a full-width cut, and newly swept area outside the starting disc keeps
+    a short move into stock the edge has stepped over from reading as light.
+    A grid estimate, not tooth-level or swept-solid simulation.
+    """
+
     def __init__(self, state):
         self.state = state  # HeightStock
 
@@ -44,23 +37,15 @@ class HeightSampler(EngagementSampler):
             return np.zeros(1), np.zeros(1), np.zeros(1), lengths
         if distance < 1e-9:
             return np.array([radius]), np.array([radius]), np.ones(1), lengths
-        tangent = delta[:2] / distance
-        normal = np.array([-tangent[1], tangent[0]])
-        n = max(SURFACE_CHORD_SAMPLES_MIN, min(SURFACE_CHORD_SAMPLES_MAX, int(math.ceil(radius / state.resolution))))
-        forward, half_width, chord_offsets, stations = _chord_grid(radius, n)
-        centers = (a[:2] + stations[:, None] * delta[:2])[:, None, :] + forward[None, :, None] * tangent
-        offsets = chord_offsets[..., None] * normal
-        xy = np.stack((centers[:, :, None, :] + offsets[None], centers[:, :, None, :] - offsets[None]), axis=2)
-        ix = np.floor((xy[..., 0] - state.stock.x) / state.dx).astype(int)
-        iy = np.floor((xy[..., 1] - state.stock.y) / state.dy).astype(int)
-        valid = (ix >= 0) & (ix < state.nx) & (iy >= 0) & (iy < state.ny)
-        heights = state.heights[np.clip(iy, 0, state.ny - 1), np.clip(ix, 0, state.nx - 1)]
-        z = a[2] + stations * delta[2]
-        occupied = valid & (heights > z[:, None, None, None] + 1e-3) & (heights > state.bottom + 1e-3)
-        widths = occupied.sum(axis=-1) * half_width[None, :, None] / n
-        peak = int(np.argmax(widths.sum(axis=-1)))
-        left, right = widths.reshape(-1, 2)[peak]
-        engagement = float(np.clip((left + right) / (2 * radius), 0, 1))
+
+        def occupied(x, y, t):
+            ix = np.floor((x - state.stock.x) / state.dx).astype(int)
+            iy = np.floor((y - state.stock.y) / state.dy).astype(int)
+            valid = (ix >= 0) & (ix < state.nx) & (iy >= 0) & (iy < state.ny)
+            heights = state.heights[np.clip(iy, 0, state.ny - 1), np.clip(ix, 0, state.nx - 1)]
+            return valid & (heights > a[2] + t * delta[2] + 1e-3) & (heights > state.bottom + 1e-3)
+
+        left, right, engagement, _ = grid_contact(a, b, radius, occupied)
         patch = state._patch(a, b, radius)
         if patch is not None:
             region, swept_distance, tip = patch
@@ -73,11 +58,15 @@ class HeightSampler(EngagementSampler):
                 & (state.heights[region] > tip + 1e-3)
                 & (state.heights[region] > state.bottom + 1e-3)
             )
-            area_fraction = float(fresh.sum()) * state.dx * state.dy / (2 * radius * distance)
-            engagement = max(engagement, min(1.0, area_fraction))
+            area_fraction = min(1.0, float(fresh.sum()) * state.dx * state.dy / (2 * radius * distance))
+            if area_fraction > engagement:
+                # More was swept than the edge met: spread it over the sides as the edge saw them.
+                share = left / (left + right) if left + right > 1e-9 else 0.5
+                engagement = area_fraction
+                left, right = 2 * radius * engagement * share, 2 * radius * engagement * (1 - share)
         if engagement <= 1e-6:
             # Do not call a sub-cell grazing cap contact air.
-            engagement = 0.01
+            engagement = CONTACT_FLOOR
             left = right = engagement * radius
         return np.array([left]), np.array([right]), np.array([engagement]), lengths
 

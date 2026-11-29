@@ -1,19 +1,22 @@
-"""PlanarSampler — engagement on a planar material region at one depth (Shapely chords)."""
+"""PlanarSampler — engagement on a planar material region at one depth."""
 
 from __future__ import annotations
+
 import numpy as np
 from shapely.geometry import LineString, Point
+
+from gcodeproducer.core.cam.cut_contact import path_contact
 from .engagement_sampler import EngagementSampler
 
 
 class PlanarSampler(EngagementSampler):
+    """Measures moves against polygons of remaining material, and takes their sweeps out of it."""
+
     def __init__(self, material):
         self.material = material  # remaining XY material at the cutting depth
 
     def measure_path(self, points, closed, radius):
-        from gcodeproducer.core.cam.engagement import measure_segments
-
-        return measure_segments(np.asarray(points, float)[:, :2], closed, self.material, radius)
+        return path_contact(points, closed, self.material, radius)
 
     def measure_move(self, a, b, radius):
         return self.measure_path(np.array([np.asarray(a)[:2], np.asarray(b)[:2]]), False, radius)

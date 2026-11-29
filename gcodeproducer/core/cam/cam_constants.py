@@ -37,11 +37,13 @@ CONTOUR_STEP_ACROSS = 2.5  # stepovers: staying down, the furthest a straight st
 SPIRAL_ON_WALL = 1e-4  # mm: a spiral stretch ends on an edge of the area when this close to it
 SURFACE_WALL_SLOPE = 5.0  # Contour rises/descends vertically where the cutter climbs steeper than this
 SURFACE_MAX_POINTS = 2_000_000
-SURFACE_ENGAGEMENT_STATIONS = (0.25, 0.75, 1.0)
-SURFACE_ENGAGEMENT_FORWARD = (0.0, 0.25, 0.5, 0.75)
-SURFACE_CHORD_SAMPLES_MIN = 16
-SURFACE_CHORD_SAMPLES_MAX = 64
 SURFACE_MOVE_STEP_RADIUS = 0.5
+
+# cut_contact: the one measurement of how a moving cutter meets material
+CONTACT_STEP_SHARE = 0.25  # a move is measured every this share of the cutter radius
+CONTACT_CHUNK = 6.0  # mm of path measured against one local clip of the stock
+CONTACT_ARC_SAMPLES = 64  # points tested along the forward half of the edge over height-field material
+CONTACT_FLOOR = 0.01  # least width a move that touches material reads: it is never called air
 
 ADAPTIVE_ENGAGEMENT_BATCH_DIAMETERS = 4.0
 SLOT_ADVANCE_REACH = 3.0  # cutter radii to each side searched for the stock a full-width cut advances into

@@ -10,7 +10,6 @@ axial engagement, holders and fixtures are not modelled.
 from __future__ import annotations
 
 from gcodeproducer.core.cam.cam_constants import (
-    FEED_FIELDS,
     ADAPTIVE_ENGAGEMENT_BATCH_DIAMETERS,
     SLOT_ADVANCE_REACH,
     SLOT_ADVANCE_SHARE,
@@ -19,133 +18,11 @@ from gcodeproducer.core.cam.cam_constants import (
 from collections import Counter
 import math
 import numpy as np
-from shapely import covers, intersection, intersects, length, linestrings, prepare, total_bounds
-from shapely.geometry import LineString, box
 from gcodeproducer.core.cam.paths import direction_for
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.cam.planner.engagement_model import EngagementModel
 from gcodeproducer.core.cam.planner.material_model import MaterialModel
 from gcodeproducer.core.cam.planner.planar_sampler import PlanarSampler
-
-
-def engagement_band(value, machine=None):
-    """Machine-set radial bands; no automatic chip-thinning speed increase."""
-    if value <= 1e-6:
-        return "air"
-    percent = round(float(np.clip(value, 0, 1)) * 100, 6)
-    low = float(machine.get("hsm_engagement_threshold", 15)) if machine else 15
-    high = float(machine.get("high_engagement_threshold", 80)) if machine else 80
-    slot = float(machine.get("slot_engagement_threshold", 95)) if machine else 95
-    if not 0 < low < high < slot <= 100:
-        raise ValueError("Engagement boundaries must satisfy 0 < HSM < High < Slot <= 100")
-    if percent >= slot:
-        return "slot"
-    if percent > high:
-        return "high"
-    if percent >= low:
-        return "cut"
-    return "hsm"
-
-
-def feed_factor(regime, operation, tool, machine=None):
-    if regime == "air":
-        return 1.0
-    regime = {"low": "hsm", "standard": "cut"}.get(regime, regime)
-    field, default = FEED_FIELDS[regime]
-    override = float(getattr(operation, field, 0) or 0)
-    inherited = (
-        machine.get(field, default) if machine is not None and regime in ("slot", "high") else tool.get(field, default)
-    )
-    percent = override if override else float(inherited)
-    if not math.isfinite(percent) or not 0 < percent <= 300:
-        raise ValueError(f"{field} must be 1–300% (operation 0 inherits tool)")
-    return percent / 100
-
-
-def _occupied(lines, material):
-    """Measure equal-size batches of left and right chords together."""
-    result = np.zeros(lines.shape)
-    if material.is_empty or not lines.size:
-        return result
-    # Clip each side independently: enlarging either clip to the combined
-    # bounds can change GEOS overlay rounding at the chord intersections.
-    local = np.empty((len(lines), 1), dtype=object)
-    for i, side in enumerate(lines):
-        low_x, low_y, high_x, high_y = total_bounds(side)
-        if not np.isfinite((low_x, low_y, high_x, high_y)).all():
-            local[i, 0] = None
-        else:
-            local[i, 0] = material.intersection(box(low_x - 1e-6, low_y - 1e-6, high_x + 1e-6, high_y + 1e-6))
-    prepare(local)
-    inside = covers(local, lines)
-    result[inside] = length(lines[inside])
-    crossing = ~inside & intersects(local, lines)
-    if crossing.any():
-        result[crossing] = length(intersection(lines[crossing], local[np.nonzero(crossing)[0], 0]))
-    return result
-
-
-def measure_segments(points, closed, material, radius):
-    """Peak occupied cutter chord at several stations/forward offsets per move.
-
-    Forward chords detect frontal entry from cleared space: a link can have an
-    empty centre cross-section but still be slotting at its leading edge.
-    Returns left width, right width, engagement and segment length arrays.
-    """
-    p = np.asarray(points, float)
-    q = np.vstack((p, p[0])) if closed else p
-    a, b = q[:-1], q[1:]
-    delta = b - a
-    lengths = np.linalg.norm(delta, axis=1)
-    tangent = delta / np.maximum(lengths[:, None], 1e-20)
-    normal = np.column_stack((-tangent[:, 1], tangent[:, 0]))
-    left = np.zeros(len(a))
-    right = np.zeros(len(a))
-    forward = radius * np.array([0.0, 0.25, 0.5, 0.75])
-    chord = np.sqrt(np.maximum(radius * radius - forward * forward, 0))
-    stations = np.array([0.25, 0.75, 1.0])
-    for start in range(0, len(a), 64):
-        end = start + 64
-        centres = (
-            a[start:end, None, None, :]
-            + delta[start:end, None, None, :] * stations[None, :, None, None]
-            + tangent[start:end, None, None, :] * forward[None, None, :, None]
-        )
-        offsets = normal[start:end, None, None, :] * chord[None, None, :, None]
-        chords = np.empty((2, *centres.shape[:-1], 2, 2))
-        chords[..., 0, :] = centres
-        chords[0, ..., 1, :] = centres + offsets
-        chords[1, ..., 1, :] = centres - offsets
-        count = len(a[start:end])
-        lw, rw = _occupied(linestrings(chords.reshape(2, -1, 2, 2)), material).reshape(2, count, -1)
-        best = np.argmax(lw + rw, axis=1)
-        left[start:end] = lw[np.arange(count), best]
-        right[start:end] = rw[np.arange(count), best]
-    engagement = np.clip((left + right) / (2 * radius), 0, 1)
-    # Sampling must not call a grazing leading-cap contact an air move.
-    for i in np.flatnonzero((engagement <= 1e-6) & (lengths > 1e-9)):
-        line = LineString((a[i], b[i]))
-        # A polygonal buffer is inscribed in the true round end cap. Even
-        # an empty overlay cannot certify air: test centreline distance first,
-        # allowing for independent 0.001 mm XY rounding of both sweeps.
-        if material.is_empty or line.distance(material) > radius + 0.002:
-            continue
-        fresh = material.intersection(line.buffer(radius)).area
-        engagement[i] = max(0.01, min(1.0, fresh / (2 * radius * lengths[i])))
-        left[i] = right[i] = engagement[i] * radius
-    return left, right, engagement, lengths
-
-
-def _hand(left, right, engagement, machine=None):
-    if engagement <= 1e-6:
-        return "air"
-    if engagement_band(engagement, machine) == "slot":
-        return "neutral"
-    difference = right - left
-    if abs(difference) <= 0.2 * max(left + right, 1e-12):
-        return "mixed"
-    # M3 spindle: uncut material on the right of tool travel is climb.
-    return "climb" if difference > 0 else "conventional"
 
 
 def _side_of(points, closed, others):
@@ -169,6 +46,24 @@ def _side_of(points, closed, others):
         if abs(cross) > 1e-9:
             votes += 1.0 if cross > 0 else -1.0
     return votes / len(sample) if abs(votes) > SLOT_ADVANCE_SHARE * len(sample) else 0.0
+
+
+def over_limit(paths, limit):
+    """(widest engagement, mm of feed wider than ``limit``, mm of feed in material) of measured paths.
+
+    For paths plan_engagement has been through: their cut conditions hold the
+    width the shared contact measurement gave each segment.
+    """
+    widest = over = cutting = 0.0
+    for path in paths:
+        points = np.asarray(path.points, float)[:, :2]
+        if path.closed:
+            points = np.vstack((points, points[:1]))
+        for condition, length in zip(path.cut_conditions, np.linalg.norm(np.diff(points, axis=0), axis=1)):
+            widest = max(widest, condition.engagement)
+            cutting += float(length) if condition.engagement > 1e-6 else 0.0
+            over += float(length) if condition.engagement > limit + 1e-9 else 0.0
+    return widest, over, cutting
 
 
 def _conditions(measured, operation, tool, neutral=False, machine=None):

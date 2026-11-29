@@ -74,8 +74,8 @@ Surface-limited operations (`_surface_operation` in `core/cam/planning.py`) plan
 each level against `ModelShadow.at(z)`; Contour stores `(n, 3)` path points,
 which the emitter writes as XYZ moves and which the planar material history
 deliberately ignores. `surface_leads.py` constructs bounded, surface-protected
-XYZ entries/exits. `surface_engagement.py` classifies local moves from current
-height-field chords and fresh sweep area during emission, including feed
+XYZ entries/exits. `surface_engagement.py` classifies local moves from the current
+height field (the shared contact measurement plus fresh sweep area) during emission, including feed
 factors and line metadata. XYZ cutting does update that emitted material state,
 so subsequent Contour paths/leads use actual prior removal. Do not document these representations as complete 3D solid simulation. The emitter marks program lines with layer and
 operation information so Preview preserves execution order across tool changes.
@@ -84,12 +84,13 @@ operation information so Preview preserves execution order across tool changes.
 
 The current CAM paths are partially unified:
 
-- Planar and XYZ estimators share `engagement_band`, `feed_factor` and `_hand`
-  in `core/cam/engagement.py`, the `CutCondition` record and the emitter's
+- Planar and XYZ estimators share the measurement (`core/cam/cut_contact.py`),
+  `engagement_band`, `feed_factor` and `cutting_hand` in
+  `core/cam/engagement_bands.py`, the `CutCondition` record and the emitter's
   `ENGAGEMENT_FEATURES` mapping.
 - Planar planning measures depth-tagged Shapely material; XYZ emission measures
-  current height-field chords and newly swept area. These are different
-  geometry adapters, not separate definitions of Slot/High/Cut/HSM thresholds.
+  the current height field. These are two evaluators of one definition, held
+  together by `tests/test_cut_contact.py`.
 - Since 0.1.10 the planner section owns both loops: `Sequencer` (operations →
   passes, calling one generator per kind) and `MotionPlanner` (passes →
   `job.motion_plan`). `CAMEmit` only serializes. Material is one

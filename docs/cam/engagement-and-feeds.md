@@ -22,8 +22,10 @@ aliases; the reference tables show their current labels.
 
 Contour uses the same bands and feed modifiers, but measures current
 **height-field** material at the moving tip height instead of a planar slice.
-Short XYZ subdivisions use transverse cutter chords and newly swept area;
-previous cutter-disc removal must not incorrectly turn a full slot into HSM.
+Short XYZ subdivisions are measured the same way as planar moves (see
+*Estimation method* below), on grid cells instead of polygons; newly swept
+area is added so that previous cutter-disc removal cannot turn a full slot
+into HSM.
 This estimate includes actual emitted leads and prior operation removal.
 
 The engagement feed controls are enabled for Contour. Normal cuts receive
@@ -131,10 +133,46 @@ and controlled tests when increasing any band above 100%.
 
 ## Estimation method and links
 
-The planner samples occupied cutter chords at multiple stations and forward
-offsets along each move. Leading-edge samples catch heavy entry even when a
-connector's centreline is in previously cleared space. A swept-area fallback
-avoids treating a missed grazing contact as air.
+There is **one measurement** of how a move cuts, in
+`core/cam/cut_contact.py`, and everything uses it: the Adaptive fronts (which
+are held to a limit), the passes along the walls after them, the feed planner
+(band and cutting hand of every move) and `tools/audit_linear_air.py` (the
+replay of a finished program).
+
+The cutter is a circle moving along a heading. It has already swept everything
+behind it, so only the half of its edge that faces forward can touch material.
+On that half:
+
+- the **width** is how far across the cutter, square to its travel, the
+  touched edge reaches, as a share of the diameter. A straight cut of radial
+  depth *a* has width *a* / diameter; a slot has 100 %. The bands (Slot, High,
+  Cut, HSM) and the Adaptive limit (its Stepover) are both stated in this
+  width, so a move the Adaptive planner held to 20 % is not labelled wider by
+  the feed planner;
+- **left** and **right** are the parts of that width either side of the
+  travel; they decide the cutting hand;
+- the **contact angle** is how much of the edge is in material.
+
+Material kept as polygons at one depth is measured exactly, from where the
+cutter circle crosses its outline, every quarter of a cutter radius along the
+move. Material kept as a height field (Contour, the audit tool) is measured by
+testing 64 points along the same half of the edge. `tests/test_cut_contact.py`
+holds the two to the same answers on the same cuts (within the grid's cell
+size). Leading-edge contact catches heavy entry even when a connector's
+centreline is in previously cleared space, and a move that only grazes
+material reads 1 %, never Air.
+
+Until 0.2.97 the feed planner used a different estimate (occupied chords
+across the cutter at a few stations) from the one the Adaptive planner limits.
+On the Mini Yoda check (4 mm cutter, 20 % limit) the replay found 274 mm of
+feed labelled HSM that cut wider than 0.9 mm, up to 3.7 mm; with the one
+measurement it finds 0.2 mm. About 2,000 of 38,000 moves changed from HSM to
+Cut, and the estimated machine time from 2,354.8 to 2,356.2 s.
+
+After a model-limited Adaptive Pocket the log states what the fronts and the
+passes along the walls came to on this measure, for example *passes along the
+walls (not held to the limit): widest cut 100% of the cutter, 484 of 707 mm
+over the 20% limit*. The wall passes are measured, not yet limited.
 
 Peak sampled contact is used conservatively. Balanced frontal entry is neutral
 even when classified High rather than Slot. One-sided feed links opposing the
