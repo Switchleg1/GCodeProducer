@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import numpy as np
 from shapely import BufferJoinStyle, area, coverage_union_all, is_valid, polygons
+from shapely.errors import GEOSException
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from .cam_constants import SHADOW_COVERAGE_AREA, SHADOW_COVERAGE_LEAST, SHADOW_SEAL, SURFACE_TOLERANCE
@@ -63,8 +64,11 @@ class ModelShadow:
             # Neighbouring triangles of a surface share whole edges, and where the surface does not fold
             # over itself they do not overlap: then merging them along shared edges is their union, at a
             # tenth of the cost. Overlaps would make the merged area fall short of the sum, so it is checked.
-            merged = coverage_union_all(pieces)
-            if abs(merged.area - total) <= SHADOW_COVERAGE_AREA * total and merged.is_valid:
+            try:
+                merged = coverage_union_all(pieces)
+            except GEOSException:  # triangles that cross each other: not a surface that can be merged this way
+                merged = None
+            if merged is not None and abs(merged.area - total) <= SHADOW_COVERAGE_AREA * total and merged.is_valid:
                 pieces = np.array([merged], dtype=object)
         pieces = pieces.tolist()
         for triangle in self.triangles[chosen & ~whole]:

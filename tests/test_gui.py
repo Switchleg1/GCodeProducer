@@ -1551,3 +1551,48 @@ def test_tool_v_angle_is_shown_only_for_tools_it_shapes(win):
         "engraver": True,
     }
     dialog.reject()
+
+
+def test_a_large_model_is_drawn_from_a_reduced_copy_and_used_whole(win):
+    from tools import check_example_part
+
+    path = str(check_example_part.MODEL)  # 5,080 triangles
+    win.preferences.update(view_reduce=True, view_max_triangles=600)
+    win.plate.open_model(path)
+    assert len(win.mesh.triangles) == 5080 and len(win.placed.triangles) == 5080  # what is placed, picked, sliced
+    drawn = win.model_viewer.triangles
+    assert 300 < len(drawn) <= 600
+    # The copy lies where the model does, and follows it.
+    lo, hi = win.placed.bounds
+    assert np.allclose(win.model_viewer.vertices.min(axis=0), lo, atol=1.5)
+    assert np.allclose(win.model_viewer.vertices.max(axis=0), hi, atol=1.5)
+    win.sp_x.setValue(win.sp_x.value() + 25)
+    win.placing.rotate_model("z", 90)
+    lo, hi = win.placed.bounds
+    assert np.allclose(win.model_viewer.vertices.min(axis=0), lo, atol=1.5)
+    assert np.allclose(win.model_viewer.vertices.max(axis=0), hi, atol=1.5)
+    assert len(win.view_meshes._kept) == 1  # made once, not at every move
+    win.plate.copy_plate_model()  # two on the plate: each drawn reduced, and still told apart
+    assert len(win.model_viewer.triangles) <= 1200 and len(win.model_viewer.model_ends) == 2
+    assert len(win.assembly.triangles) == 2 * 5080
+    win.plate.delete_plate_model()
+    win.preferences["view_reduce"] = False
+    win._update_scene()
+    assert len(win.model_viewer.triangles) == 5080  # switched off: the model itself is drawn
+
+
+def test_models_are_reduced_on_loading_only_when_asked(tmp_path):
+    from gcodeproducer.core.jobs.session import load_mesh
+    from tools import check_example_part
+
+    path = str(check_example_part.MODEL)
+    said = []
+    assert len(load_mesh(path).triangles) == 5080
+    assert (
+        len(load_mesh(path, {"process_reduce": False, "process_reduce_tolerance": 2.0}, said.append).triangles) == 5080
+    )
+    assert said == []
+    reduced = load_mesh(path, {"process_reduce": True, "process_reduce_tolerance": 2.0}, said.append)
+    assert len(reduced.triangles) < 5080 and "reduced from 5,080" in said[0] and "within 2 mm" in said[0]
+    untouched = load_mesh(path, {"process_reduce": True, "process_reduce_tolerance": 0.01}, said.append)
+    assert len(untouched.triangles) == 5080 and "no triangles closer" in said[1]

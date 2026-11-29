@@ -1,3 +1,3 @@
 """GCodeProducer - a slicer / CAM app that *produces* G-code through a stage pipeline."""
 
-__version__ = "0.3.2"
+__version__ = "0.3.3"

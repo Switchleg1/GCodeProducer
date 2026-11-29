@@ -32,3 +32,6 @@ SLICE_PARALLEL_MIN_PLANES = 32
 SLICE_PARALLEL_GROUPS = 32
 
 OFFSET_MITRE_LIMIT = 10.0  # sharp corners of an offset outline are clamped at this many times the offset distance
+REDUCE_ROUNDS = 4  # tries at a cell size when a mesh is reduced to a triangle count for drawing
+REDUCE_NEAR = 0.8  # a count this share of the limit, or more, is near enough
+REDUCE_AIM = 0.9  # the share of the limit the next try aims at

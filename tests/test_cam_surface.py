@@ -836,7 +836,13 @@ def test_model_shadow_levels_in_any_order_and_merged_bands_give_one_answer(monke
         np.vstack([v + [k * 1e-3, 0, 0] for k in range(1)]), np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]])
     )
     monkeypatch.setattr(module, "SHADOW_COVERAGE_LEAST", 1)
-    assert ModelShadow(folded).at(0.0).area == pytest.approx(150 + 2 * 15 * 0.0, rel=0.02)
+    assert ModelShadow(folded).at(0.0).area == pytest.approx(150, abs=0.01)  # (sealed: a hair over)
+    # Triangles crossing each other without sharing edges cannot be merged along edges at all: still right.
+    v = np.array([[0, 0, 5], [10, 0, 5], [5, 10, 5], [0, 6, 8], [10, 6, 8], [5, -4, 8]], float)
+    crossing = Mesh(v, np.array([[0, 1, 2], [3, 5, 4]]))
+    star = ModelShadow(crossing).at(0.0)
+    both = Polygon(v[:3, :2]).union(Polygon(v[[3, 5, 4], :2])).area
+    assert star.is_valid and 50 < both < 100 and star.area == pytest.approx(both, abs=0.01)
 
 
 def test_drop_surface_is_the_same_for_small_and_large_triangles():

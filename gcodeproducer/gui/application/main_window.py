@@ -70,6 +70,7 @@ from gcodeproducer.gui.application.model_placement import ModelPlacement
 from gcodeproducer.gui.application.plate_models import PlateModels
 from gcodeproducer.gui.application.process_presets import ProcessPresets
 from gcodeproducer.gui.application.session_keeper import SessionKeeper
+from gcodeproducer.gui.application.view_meshes import ViewMeshes
 
 
 class MainWindow(QMainWindow):
@@ -82,6 +83,7 @@ class MainWindow(QMainWindow):
     def __init__(self, *, resume_session=True):
         super().__init__()
         self.session_keeper = SessionKeeper(self)
+        self.view_meshes = ViewMeshes(self)
         # The parts of the window, each in its own class; they share the window's widgets and state.
         self.presets = ProcessPresets(self)
         self.plate = PlateModels(self)
@@ -215,8 +217,11 @@ class MainWindow(QMainWindow):
                 new.get(key) != self.preferences.get(key)
                 for key in ("fdm_travel_simplification", "fdm_min_segment_length", "fdm_max_deviation")
             )
+            redraw = any(new.get(key) != self.preferences.get(key) for key in ("view_reduce", "view_max_triangles"))
             self.preferences = new
             self.cam_editor.defaults = new
+            if redraw:
+                self._update_scene()
             self.viewer.set_tool_style(new)
             try:
                 app_settings.save(new, self.libset.root)
@@ -527,26 +532,40 @@ class MainWindow(QMainWindow):
             v if v is not None else a for v, a in zip((self.placement.x, self.placement.y), self.plate._auto_xy())
         )
         self.assembly = self.placed
+        auto = self.plate._auto_xy()
+        self.view_meshes.forget([self.mesh, *(model.mesh for model in self.plate_models)])
+        # The picture: a large model is drawn from a reduced copy, placed where the real one is.
         if len(self.plate_models) > 1:
             uprights = [
-                upright if i == self.plate_row else model.placement.apply(model.mesh, self.plate._auto_xy())
+                upright if i == self.plate_row else model.placement.apply(model.mesh, auto)
                 for i, model in enumerate(self.plate_models)
             ]
             meshes = [turn(mesh) for mesh in uprights]
-            ends = np.cumsum([len(mesh.triangles) for mesh in meshes])
             self.assembly = combine_meshes(meshes)
             self._upright = combine_meshes(uprights)
+            drawn = [
+                turn(
+                    self.view_meshes.placed(
+                        model.mesh, self.placement if i == self.plate_row else model.placement, auto
+                    )
+                )
+                for i, model in enumerate(self.plate_models)
+            ]
             self.model_viewer.set_scene(
-                self.assembly,
+                combine_meshes(drawn),
                 rect,
                 center,
                 angle,
                 all(fits(m, rect) for m in meshes),
-                model_ends=ends,
+                model_ends=np.cumsum([len(mesh.triangles) for mesh in drawn]),
                 active_model=self.plate_row,
             )
         else:
-            self.model_viewer.set_scene(self.placed, rect, center, angle, inside)
+            drawn = self.view_meshes.drawn(self.mesh)
+            shown = (
+                self.placed if drawn is self.mesh else turn(self.view_meshes.placed(self.mesh, self.placement, auto))
+            )
+            self.model_viewer.set_scene(shown, rect, center, angle, inside)
         self._cam_pick_task = None
         self.picking._cam_highlight()
 

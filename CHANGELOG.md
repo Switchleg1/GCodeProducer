@@ -10,6 +10,20 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.3 (2026-11-29)
+
+- **Large models are drawn from a reduced copy** in the Prepare view
+  (Settings → Large models, on by default, 250,000 triangles per model). On
+  the 2-million-triangle cat-paw relief, what is rebuilt at every step of a
+  drag falls from about 1.2 s and 244 MB to 0.15 s and 26 MB. Placement,
+  picking, slicing and CAM still use the model as loaded.
+- **Optional: reduce models when they are loaded**, to a tolerance, for
+  slicing and CAM too. Off by default. Measured on the same part it does not
+  shorten CAM planning (planning time follows the program and the grids, not
+  the triangle count), and the surface then deviates by up to the tolerance.
+- Fixed in passing: the footprint merge added in 0.3.2 raised an error on a
+  mesh whose triangles cross one another; it now falls back to the plain union.
+
 ## 0.3.2 (2026-11-29)
 
 - **CAM slicing of large models is faster.** The cat-paw relief (2 million

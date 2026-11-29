@@ -118,6 +118,44 @@ cell) trigger a warning because sub-cell contacts can be missed. Finer grids
 are slower and use more memory: a 300 × 300 mm blank at 0.1 mm is 9 million
 cells and is coarsened by the default cell limit. Raise the limit knowingly.
 
+## Large models
+
+A scanned or sculpted relief can have millions of triangles. Two settings deal
+with that, and they do different jobs.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Draw large models with fewer triangles | On | In the **Prepare** view a model with more triangles than the limit is drawn from a reduced copy. Only the picture: placement, size, picking, slicing and CAM use the model as loaded |
+| Most triangles drawn per model | 250,000 | Size of that copy. It is made once when the model is first shown (under a second for 2 million triangles) and the log says how many are drawn |
+| Reduce models when they are loaded | Off | Merges vertices closer together than the tolerance as the file is read, for everything: the picture, slicing and CAM |
+| Reduction tolerance | 0.05 mm | No vertex moves further than this, in the model's own units (before it is scaled). Nothing is removed until it is about the size of the model's triangles |
+
+**The picture.** Every step of dragging or turning a model rebuilds what is
+drawn. On a 2-million-triangle relief that is about 1.2 s and 244 MB a step
+from the full model and 0.15 s and 26 MB from a 250,000-triangle copy. The
+copy is made by merging the vertices in each cell of a grid, so detail smaller
+than a cell (about 0.45 mm in that case) is not drawn, and a CAM selection
+highlight, which is drawn from the real model, can sit a little above or
+below the picture's surface.
+
+**Reducing on load** is off for a reason. Measured on that same relief (a
+Pocket limited by the model, 308,000 program lines), halving the triangles
+did not shorten CAM planning at all: its time follows the length of the
+program and the material and surface grids, not the triangle count (see
+[CAM generation is slow](troubleshooting.md#cam-generation-is-slow)). What it
+costs: the surface deviates from the file by up to the tolerance, downwards
+as well as upwards, so a cut can go that far into the true model; the faceting
+of the reduced surface adds path points; and a CAM setup saved for the model
+as it was no longer fits and is cleared when the model is next opened. It
+helps where the model itself is handed about: opening, and each CAM pick,
+which sends the model to the compute process. Use it for roughing a relief
+you will finish from the full model, or for a model far finer than the
+machine can show.
+
+The reduction is vertex clustering: fast, with a hard bound on how far a
+vertex moves, but it does not keep more triangles where the surface curves.
+A closed solid stays closed.
+
 ## Preview: tool and spindle
 
 How the tool is drawn at the playback position in CAM Preview (see

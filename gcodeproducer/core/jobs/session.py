@@ -17,6 +17,8 @@ from gcodeproducer.core.fdm.plate import combine_meshes
 from gcodeproducer.core.cam.assembly import fingerprint
 from gcodeproducer.core.cam.assembly import assembly_fingerprint
 from gcodeproducer.core.cam.work_datum import apply_bed_datum
+from pathlib import Path
+from gcodeproducer.core.geometry.mesh_reduction import within
 
 
 def find_importer(path: str):
@@ -27,9 +29,26 @@ def find_importer(path: str):
     raise ValueError(f"no importer for '{path}'")
 
 
-def load_mesh(path: str):
-    """Read a model file with the importer that handles it."""
-    return find_importer(path)().load(path)
+def load_mesh(path: str, preferences: dict | None = None, log=None):
+    """Read a model file with the importer that handles it.
+
+    With ``preferences`` whose *Reduce models when they are loaded* is on, the
+    mesh is reduced to the set tolerance (mesh_reduction.within) and ``log``
+    is told how many triangles went.
+    """
+    mesh = find_importer(path)().load(path)
+    if preferences and preferences.get("process_reduce"):
+        tolerance = float(preferences.get("process_reduce_tolerance", 0.0) or 0.0)
+        reduced = within(mesh, tolerance)
+        if log is not None:
+            before, after = len(mesh.triangles), len(reduced.triangles)
+            log(
+                f"{Path(path).name}: reduced from {before:,} to {after:,} triangles within {tolerance:g} mm"
+                if after < before
+                else f"{Path(path).name}: no triangles closer than the {tolerance:g} mm reduction tolerance"
+            )
+        mesh = reduced
+    return mesh
 
 
 def build_job(
