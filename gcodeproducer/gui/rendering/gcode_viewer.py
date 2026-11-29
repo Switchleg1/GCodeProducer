@@ -3,7 +3,8 @@
 from __future__ import annotations
 import math
 import numpy as np
-import gcodeproducer.gui.rendering.rendering_constants as shaders
+from gcodeproducer.gui.rendering.shader_source import shader
+from gcodeproducer.gui.rendering.rendering_constants import CAMERA_SHORTCUTS, TOOL_PARTS
 from OpenGL import GL
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
@@ -151,7 +152,7 @@ class GCodeViewer(QOpenGLWidget):
         """Colours and transparency of the tool's parts from the global preferences."""
 
         style = {}
-        for part, color, transparency, shown in shaders.TOOL_PARTS:
+        for part, color, transparency, shown in TOOL_PARTS:
             if preferences.get(shown, True):
                 c = QColor(str(preferences.get(color, "#808080")))
                 alpha = 1.0 - min(95.0, max(0.0, float(preferences.get(transparency, 0.0)))) / 100.0
@@ -173,15 +174,15 @@ class GCodeViewer(QOpenGLWidget):
         try:
             self.p_tube = _compile(
                 {
-                    GL.GL_VERTEX_SHADER: shaders.SEG_VS,
-                    GL.GL_GEOMETRY_SHADER: shaders.TUBE_GS,
-                    GL.GL_FRAGMENT_SHADER: shaders.TUBE_FS,
+                    GL.GL_VERTEX_SHADER: shader("seg_vs"),
+                    GL.GL_GEOMETRY_SHADER: shader("tube_gs"),
+                    GL.GL_FRAGMENT_SHADER: shader("tube_fs"),
                 }
             )
-            self.p_line = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_FRAGMENT_SHADER: shaders.LINE_FS})
-            self.p_point = _compile({GL.GL_VERTEX_SHADER: shaders.SEG_VS, GL.GL_FRAGMENT_SHADER: shaders.POINT_FS})
-            self.p_flat = _compile({GL.GL_VERTEX_SHADER: shaders.FLAT_VS, GL.GL_FRAGMENT_SHADER: shaders.FLAT_FS})
-            self.p_lit = _compile({GL.GL_VERTEX_SHADER: shaders.LIT_VS, GL.GL_FRAGMENT_SHADER: shaders.LIT_FS})
+            self.p_line = _compile({GL.GL_VERTEX_SHADER: shader("seg_vs"), GL.GL_FRAGMENT_SHADER: shader("line_fs")})
+            self.p_point = _compile({GL.GL_VERTEX_SHADER: shader("seg_vs"), GL.GL_FRAGMENT_SHADER: shader("point_fs")})
+            self.p_flat = _compile({GL.GL_VERTEX_SHADER: shader("flat_vs"), GL.GL_FRAGMENT_SHADER: shader("flat_fs")})
+            self.p_lit = _compile({GL.GL_VERTEX_SHADER: shader("lit_vs"), GL.GL_FRAGMENT_SHADER: shader("lit_fs")})
         except Exception as exc:  # pragma: no cover
             self.glError.emit(f"OpenGL shader error: {exc}")
             return
@@ -189,7 +190,7 @@ class GCodeViewer(QOpenGLWidget):
         self.m_thin = _Mesh()
         self.m_events = _Mesh()
         self.m_tool = _Mesh()
-        self.m_tool_parts = {part: _Mesh(False) for part, *_ in shaders.TOOL_PARTS}
+        self.m_tool_parts = {part: _Mesh(False) for part, *_ in TOOL_PARTS}
         self._tool_dirty = True
         self.m_grid = _Mesh(False)
         self.bed = BedRenderer(_Mesh)
@@ -380,7 +381,7 @@ class GCodeViewer(QOpenGLWidget):
                 )
         parts = [
             (self.m_tool_parts[part], self.tool_style[part])
-            for part, *_ in shaders.TOOL_PARTS
+            for part, *_ in TOOL_PARTS
             if part in self.tool_style and self.m_tool_parts[part].count
         ]
         if not parts:
@@ -479,8 +480,8 @@ class GCodeViewer(QOpenGLWidget):
         k = ev.key()
         if k == Qt.Key.Key_F:
             self.fit()
-        elif k in shaders.CAMERA_SHORTCUTS:
-            self.camera.set_view(shaders.CAMERA_SHORTCUTS[k])
+        elif k in CAMERA_SHORTCUTS:
+            self.camera.set_view(CAMERA_SHORTCUTS[k])
         else:
             super().keyPressEvent(ev)
 

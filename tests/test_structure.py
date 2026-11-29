@@ -35,6 +35,32 @@ def test_named_module_constants_live_in_local_constants_files():
                 assert path.name == path.parent.name + "_constants.py", (path, names)
 
 
+def test_constants_modules_hold_only_constants():
+    """Builders, helpers and GLSL sources live in modules (or files) of their own."""
+    offenders = []
+    for path in ROOT.rglob("*_constants.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                offenders.append(f"{path.relative_to(ROOT)}: {node.name}")
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+                if isinstance(node.value.value, str) and "#version" in node.value.value:
+                    offenders.append(f"{path.relative_to(ROOT)}: shader source {node.targets[0].id}")
+    assert not offenders, offenders
+
+
+def test_shader_sources_load_with_their_includes():
+    from gcodeproducer.gui.rendering.shader_source import shader
+
+    names = sorted(p.stem for p in (ROOT / "gui" / "rendering" / "shaders").glob("*.glsl"))
+    assert "seg_vs" in names and "clip" in names
+    for name in names:
+        source = shader(name)
+        assert "#include" not in source
+        assert name == "clip" or "#version 330 core" in source
+    assert "bool clipped(vec3 w)" in shader("tube_fs")
+
+
 def test_schema_names_and_defaults_are_consistent():
     lists = [
         schema(kind, workflow)

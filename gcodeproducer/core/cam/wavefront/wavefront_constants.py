@@ -118,3 +118,8 @@ RELIEF_LEAVE = 4.0  # cutter radii; a longer stretch is not left standing: the w
 WALL_SCRAP_LENGTH = (
     5.0  # cutter radii; a shorter stretch of front cutting only in the wall band is left for the wall pass
 )
+
+ADAPTIVE_PEEL_CHORD_ERROR = 0.01
+ADAPTIVE_PEEL_MIN_SEGMENTS = 24
+ADAPTIVE_ENTRY_RADIUS_FACTOR = 0.9  # less than cutter radius: the flat lap must cover the core
+ADAPTIVE_ENTRY_LIMIT = 20_000

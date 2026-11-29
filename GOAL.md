@@ -45,7 +45,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   compute result, a material output and the wavefront report.
 - [x] **10. Function-local imports.** Move to module level; fix the cycles
   that this exposes.
-- [ ] **11. Constants modules hold only constants.** Shaders, schema builders
+- [x] **11. Constants modules hold only constants.** Shaders, schema builders
   and helper functions move out; `cam_constants.py` split by user.
 - [ ] **12. Tuning constants.** Lengths that are physically shares of the
   cutter or limit become shares; evidence recorded beside tuned values; a

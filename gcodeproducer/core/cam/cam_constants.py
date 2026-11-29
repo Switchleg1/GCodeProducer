@@ -1,7 +1,6 @@
 """Shared cam constants and declarative tables."""
 
 from __future__ import annotations
-from gcodeproducer.core.parameters.param import Param
 import math
 
 KINDS = ("pocket", "profile", "drill", "contour")
@@ -28,8 +27,6 @@ STRATEGIES = {
 
 SURFACE_TOLERANCE = 1e-3  # mm: model material this far above a level blocks the cutter at that level
 SHADOW_SEAL = 1e-5  # mm: closes hairline gaps between projected triangles
-SURFACE_MIN_RESOLUTION = 0.05  # mm: finest drop-cutter height grid
-SURFACE_CELLS_PER_DIAMETER = 40
 SURFACE_REUSE_MIN_POINTS = 16  # cache simplification only for longer spans
 SURFACE_SIMPLIFY = 0.005  # mm: 3D polyline simplification tolerance
 CONTOUR_CORNER_STEPOVER = 70  # %: above this, contours a stepover apart leave a pip at a square corner (1/sqrt 2)
@@ -55,10 +52,6 @@ HYBRID_SECTION_TOLERANCE = 0.005
 HYBRID_DISPLAY_LEVELS = 12
 HYBRID_PROFILE_BANDS = 12
 
-ADAPTIVE_PEEL_CHORD_ERROR = 0.01
-ADAPTIVE_PEEL_MIN_SEGMENTS = 24
-ADAPTIVE_ENTRY_RADIUS_FACTOR = 0.9  # less than cutter radius: the flat lap must cover the core
-ADAPTIVE_ENTRY_LIMIT = 20_000
 
 REFERENCE_KINDS = ("circle", "rectangle", "line")  # a line is open: picked as an edge, followed by Profile Middle
 REFERENCE_CHORD_ERROR = 0.01  # mm; circles are polygonal, not fitted G2/G3 arcs
@@ -94,76 +87,6 @@ LEAD_OUT_ANGLE_RANGE = (0.0, 89.0)  # 0: the lead-out stays on the path's own he
 RAMP_TAN = math.tan(math.radians(RAMP_ANGLE))
 
 DIRECTIONS = ("climb", "conventional", "meander")
-
-
-FACE_NAMES = ("bottom", "top", "Y minimum", "Y maximum", "X minimum", "X maximum")
-
-
-def material_parameters():
-    params = [
-        Param(
-            "auto_cutting_data",
-            "bool",
-            False,
-            label="Calculate from SFM / chip load",
-            group="Cutting calculation",
-            help="Enable after calibrating the per-material data. Legacy tools retain fixed feeds/RPM.",
-        ),
-        Param(
-            "max_spindle_rpm",
-            "float",
-            24000.0,
-            min=1,
-            unit="rpm",
-            group="Cutting calculation",
-            help="Tool RPM ceiling, also respected for manual RPM requests.",
-        ),
-        Param(
-            "lead_feed_percent",
-            "float",
-            35.0,
-            min=1,
-            max=100,
-            unit="%",
-            group="Cutting calculation",
-            label="Lead-in feed",
-            help="Automatic lead-in/ramp feed as a percentage of calculated normal feed. "
-            "The plunge feed is the machine's Plunge feed modifier.",
-        ),
-    ]
-    for key, label, sfm, chip in MATERIALS:
-        group = f"Cut data: {label}"
-        params += [
-            Param(f"{key}_sfm", "float", sfm, min=0.1, unit="ft/min", group=group, label="SFM"),
-            Param(
-                f"{key}_chip_load",
-                "float",
-                chip,
-                min=0.0001,
-                unit="mm/tooth",
-                decimals=4,
-                group=group,
-                label="Chip load",
-            ),
-        ]
-        for process, percent in (("slot", 15.0), ("pocket", 25.0), ("profile", 40.0)):
-            params.append(
-                Param(
-                    f"{key}_{process}_axial",
-                    "float",
-                    percent,
-                    min=1,
-                    max=200,
-                    unit="% D",
-                    group=group,
-                    label=f"{process.title()} axial depth",
-                    help=f"Automatic {process} stepdown for {label} only (choose the machining category in "
-                    "Material / stock). "
-                    "Percentage of tool diameter, capped by Max depth/pass; the operation depth override takes "
-                    "precedence.",
-                )
-            )
-    return params
 
 
 # Surface-following paths (Contour, a model-limited Pocket following the surface): dips narrower

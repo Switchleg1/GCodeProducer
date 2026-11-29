@@ -39,7 +39,8 @@ from gcodeproducer.gui.rendering.rendering_constants import (
 )
 import math
 import numpy as np
-import gcodeproducer.gui.rendering.rendering_constants as shaders
+from gcodeproducer.gui.rendering.shader_source import shader
+from gcodeproducer.gui.rendering.rendering_constants import CAMERA_SHORTCUTS, CAM_PICK_HINTS, CAM_PICK_PREFIX_HINTS
 from OpenGL import GL
 from PyQt6.QtCore import QPoint, Qt, pyqtSignal
 from PyQt6.QtOpenGLWidgets import QOpenGLWidget
@@ -314,9 +315,9 @@ class ModelViewer(QOpenGLWidget):
 
     @staticmethod
     def _cam_pick_hint(mode):
-        if mode in shaders.CAM_PICK_HINTS:
-            return shaders.CAM_PICK_HINTS[mode]
-        for prefix, hint in shaders.CAM_PICK_PREFIX_HINTS:
+        if mode in CAM_PICK_HINTS:
+            return CAM_PICK_HINTS[mode]
+        for prefix, hint in CAM_PICK_PREFIX_HINTS:
             if mode.startswith(prefix):
                 return hint.format(suffix=mode.removeprefix(prefix))
         return f"CAM: select {mode}s • Shift-drag to pan, drag to orbit • Esc = navigate"
@@ -349,8 +350,8 @@ class ModelViewer(QOpenGLWidget):
     # ---------------------------------------------------------------- GL
     def initializeGL(self):
         try:
-            self.p_mesh = _compile({GL.GL_VERTEX_SHADER: shaders.MESH_VS, GL.GL_FRAGMENT_SHADER: shaders.MESH_FS})
-            self.p_flat = _compile({GL.GL_VERTEX_SHADER: shaders.FLAT_VS, GL.GL_FRAGMENT_SHADER: shaders.FLAT_FS})
+            self.p_mesh = _compile({GL.GL_VERTEX_SHADER: shader("mesh_vs"), GL.GL_FRAGMENT_SHADER: shader("mesh_fs")})
+            self.p_flat = _compile({GL.GL_VERTEX_SHADER: shader("flat_vs"), GL.GL_FRAGMENT_SHADER: shader("flat_fs")})
         except Exception as exc:  # pragma: no cover
             self.glError.emit(f"OpenGL shader error: {exc}")
             return
@@ -748,8 +749,8 @@ class ModelViewer(QOpenGLWidget):
         k = ev.key()
         if k == Qt.Key.Key_F:
             self.fit()
-        elif k in shaders.CAMERA_SHORTCUTS:
-            self.camera.set_view(shaders.CAMERA_SHORTCUTS[k])
+        elif k in CAMERA_SHORTCUTS:
+            self.camera.set_view(CAMERA_SHORTCUTS[k])
         elif k == Qt.Key.Key_Escape and self.pick_seam:
             self.set_seam_pick(False)
         elif k == Qt.Key.Key_Escape and self.cam_pick_mode:

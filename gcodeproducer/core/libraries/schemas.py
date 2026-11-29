@@ -34,6 +34,7 @@ from gcodeproducer.core.libraries.libraries_constants import (
     _SLUG_RE,
 )
 from pathlib import Path
+from gcodeproducer.core.cam.cutting_parameters import material_parameters
 from gcodeproducer.core.gcode.gcode_constants import DEFAULT_END, DEFAULT_START
 from gcodeproducer.core.parameters.param import Param
 import gcodeproducer.core.workflows as wf
@@ -74,9 +75,10 @@ def schema(kind: str, workflow: str = wf.FDM) -> list:
     if kind == "machine":
         return machine_schema(workflow)
     try:
-        return list(PROFILE_SCHEMAS[kind])
+        params = list(PROFILE_SCHEMAS[kind])
     except KeyError:
         raise ValueError(f"unknown profile kind '{kind}'") from None
+    return params + material_parameters() if kind == "tool" else params
 
 
 def slugify(name: str) -> str:

@@ -26,3 +26,6 @@ RASTER_LINK_STEPS = 2.5  # Meander raster lines join the next without lifting wh
 STEP_UP_LEAST_MM2 = (
     1.0  # a step-in or wall pass taking no more stock than this is not made (a lap through air, a dot at a corner)
 )
+
+SURFACE_MIN_RESOLUTION = 0.05  # mm: finest drop-cutter height grid
+SURFACE_CELLS_PER_DIAMETER = 40

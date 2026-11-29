@@ -3,7 +3,7 @@
 from __future__ import annotations
 import math
 from gcodeproducer.core.cam.drop_surface import DropSurface
-from gcodeproducer.core.cam.cam_constants import SURFACE_MIN_RESOLUTION, SURFACE_CELLS_PER_DIAMETER
+from .operations_constants import SURFACE_MIN_RESOLUTION, SURFACE_CELLS_PER_DIAMETER
 from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.cam.surface_paths import selection_region
 

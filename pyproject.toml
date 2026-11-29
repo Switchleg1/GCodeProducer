@@ -28,6 +28,9 @@ gcodeproducer-gui = "gcodeproducer.gui.application.app:run_gui"
 [tool.setuptools.packages.find]
 include = ["gcodeproducer*"]
 
+[tool.setuptools.package-data]
+"gcodeproducer.gui.rendering" = ["shaders/*.glsl"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # No test may hang: a stuck test is killed and reported with every thread's stack.

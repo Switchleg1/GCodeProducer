@@ -10,16 +10,16 @@ from shapely.geometry import LineString
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import polylabel
 
-from gcodeproducer.core.cam.cam_constants import (
+from gcodeproducer.core.cam.cam_constants import RAMP_ANGLE
+from gcodeproducer.core.cam.lead_angle import lead_slope
+from gcodeproducer.core.cam.planner.planner_constants import CLEARANCE_MARGIN
+from gcodeproducer.core.geometry.polygon_parts import polygons
+from .wavefront_constants import (
     ADAPTIVE_ENTRY_LIMIT,
     ADAPTIVE_ENTRY_RADIUS_FACTOR,
     ADAPTIVE_PEEL_CHORD_ERROR,
     ADAPTIVE_PEEL_MIN_SEGMENTS,
-    RAMP_ANGLE,
 )
-from gcodeproducer.core.cam.lead_angle import lead_slope
-from gcodeproducer.core.cam.planner.planner_constants import CLEARANCE_MARGIN
-from gcodeproducer.core.geometry.polygon_parts import polygons
 
 
 @dataclass(frozen=True)

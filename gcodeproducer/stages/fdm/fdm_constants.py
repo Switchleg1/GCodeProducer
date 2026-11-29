@@ -19,25 +19,35 @@ _FEATURE_SPEED = {
 }
 
 
-def _speed(name, default, label, help=""):
-    return Param(
-        name, "float", default, label=label, unit="mm/s", min=1, max=2000, decimals=1, group="Speeds", help=help
-    )
-
+_SPEED = {"unit": "mm/s", "min": 1, "max": 2000, "decimals": 1, "group": "Speeds"}
 
 FDMEMIT_PARAMS = [
-    _speed("outer_wall_speed", 30.0, "Outer wall"),
-    _speed("inner_wall_speed", 45.0, "Inner walls"),
-    _speed("infill_speed", 60.0, "Infill"),
-    _speed("solid_infill_speed", 40.0, "Solid infill", "Bottom / internal solid layers."),
-    _speed("top_infill_speed", 30.0, "Top solid infill"),
-    _speed("support_speed", 50.0, "Support"),
-    _speed("support_interface_speed", 35.0, "Support interface"),
-    _speed("skirt_speed", 30.0, "Skirt / brim"),
-    _speed("gap_fill_speed", 30.0, "Gap fill", "Extra perimeters that fill gaps too small for infill."),
-    _speed("print_speed", 50.0, "Other features", "Anything not listed above."),
-    _speed("first_layer_speed", 20.0, "First layer", "Every printing move on the first layer."),
-    _speed("travel_speed", 150.0, "Travel"),
+    Param("outer_wall_speed", "float", 30.0, label="Outer wall", **_SPEED),
+    Param("inner_wall_speed", "float", 45.0, label="Inner walls", **_SPEED),
+    Param("infill_speed", "float", 60.0, label="Infill", **_SPEED),
+    Param("solid_infill_speed", "float", 40.0, label="Solid infill", help="Bottom / internal solid layers.", **_SPEED),
+    Param("top_infill_speed", "float", 30.0, label="Top solid infill", **_SPEED),
+    Param("support_speed", "float", 50.0, label="Support", **_SPEED),
+    Param("support_interface_speed", "float", 35.0, label="Support interface", **_SPEED),
+    Param("skirt_speed", "float", 30.0, label="Skirt / brim", **_SPEED),
+    Param(
+        "gap_fill_speed",
+        "float",
+        30.0,
+        label="Gap fill",
+        help="Extra perimeters that fill gaps too small for infill.",
+        **_SPEED,
+    ),
+    Param("print_speed", "float", 50.0, label="Other features", help="Anything not listed above.", **_SPEED),
+    Param(
+        "first_layer_speed",
+        "float",
+        20.0,
+        label="First layer",
+        help="Every printing move on the first layer.",
+        **_SPEED,
+    ),
+    Param("travel_speed", "float", 150.0, label="Travel", **_SPEED),
     Param(
         "acceleration",
         "float",
