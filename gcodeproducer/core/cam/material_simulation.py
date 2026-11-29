@@ -4,7 +4,14 @@ import numpy as np
 
 from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
 from gcodeproducer.core.settings.preferences import pref
-from .cam_constants import HYBRID_DISPLAY_LEVELS, HYBRID_SECTION_TOLERANCE, LIVE_MAX_CELLS, RAMP_ANGLE
+from .cam_constants import (
+    HYBRID_MAX_SWEEPS,
+    HYBRID_DISPLAY_LEVELS,
+    HYBRID_SECTION_TOLERANCE,
+    LIVE_DISPLAY_CELLS,
+    LIVE_MAX_CELLS,
+    RAMP_ANGLE,
+)
 from .hybrid_stock import HybridStock
 from .lead_angle import lead_slope
 from .live_material import LiveMaterial
@@ -46,6 +53,7 @@ class MaterialSimulation:
         self.plane, self.incremental_centres = "G17", True
         self.floors, self.tip_levels = set(), set()
         self.rows = []  # every cutting sweep in order, for the material at the playback position
+        self.note = None  # a line for the log about how the outputs are drawn
 
     def warn(self, text):
         if len(self.warnings) < 100 and text not in self.warnings:
@@ -55,7 +63,7 @@ class MaterialSimulation:
         """Record the material as it stands as the output of the operation ``label``."""
         state = self.state
         if self.detail is None:
-            positions = state.surface()
+            positions = state.surface(LIVE_DISPLAY_CELLS)  # as fine as the material at the playback position
         else:
             levels = []
             for candidates in (sorted(self.floors), sorted(self.tip_levels - self.floors)):
@@ -87,6 +95,8 @@ class MaterialSimulation:
             state.tabs,
             np.asarray(self.rows, np.float64).reshape(-1, 8),
         )
+        if log and self.note:
+            log(self.note)
         if log:
             log(
                 f"  current material: {state.nx} x {state.ny} cells, {state.resolution:g} mm, "
@@ -202,6 +212,15 @@ class MaterialSimulation:
         if not bands or chords is None:
             self.detail = None
             self.warn("Material Preview uses the grid: cutter profile or arc format not modeled.")
+            return
+        if len(self.rows) > HYBRID_MAX_SWEEPS:
+            # Sectioning every sweep of a very long program for the picture costs minutes: the grid is drawn.
+            self.detail = None
+            self.note = (
+                f"  material after each operation is drawn from the {self.state.resolution:g} mm grid: the program "
+                f"has more than {HYBRID_MAX_SWEEPS:,} cutting moves (the material at the playback position is "
+                "unaffected)"
+            )
             return
         for start, end, error in chords:
             for h, r in bands:

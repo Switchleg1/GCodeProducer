@@ -10,6 +10,30 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.2 (2026-11-29)
+
+- **CAM slicing of large models is faster.** The cat-paw relief (2 million
+  triangles, 190 mm square, Pocket by wall-parallel contours limited by the
+  model and following the surface, 0.05 mm material grid) did not finish in
+  15 minutes; it now plans in about 3.5 minutes (308,000 lines). Three causes:
+  - the model's footprint above each depth was rebuilt from the top every
+    time a depth asked for the depth above it (following the surface does,
+    twice per depth). Each level is now kept and a new one adds only its band;
+  - the height grid of the model was filled one triangle at a time in Python
+    (100 s here); it is filled in batches (under 2 s, the same grid);
+  - the picture of the material after each operation sectioned every cutter
+    sweep (97 s here). Past 120,000 cutting moves it is drawn from the
+    material grid instead, at the detail of the playback material; a line in
+    the log says so. The checks and the playback material are unchanged.
+- The Mini Yoda check plans the same program as 0.2.99 again: 0.2.100 had
+  rearranged how a placed model's vertices are computed, which moved them by
+  a rounding error and the Adaptive plan with them (2,356 s to 2,397 s of
+  machine time). The old order of operations is back.
+- `examples/relief-part`: the model was inside-out, so its check passed while
+  cutting through the relief. Corrected; the check now also records that the
+  model is left standing, and shows two open defects it could not see before
+  (see its README).
+
 ## 0.3.1 (2026-11-29)
 
 - New minor version, at the operator's request. Nothing changed in the

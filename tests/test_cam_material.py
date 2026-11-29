@@ -224,3 +224,27 @@ def test_entry_depth_check_distinguishes_helix_ramp_from_plunge():
     plunge_line = program.lines.index(plunge) + 1
     assert entry == [w for w in entry if w.startswith(f"Line {plunge_line}:")] and entry  # only the plunge
     assert "plunge" in entry[0]
+
+
+def test_a_very_long_program_draws_its_outputs_from_the_grid(libset, monkeypatch):
+    """Sectioning every sweep for the picture is skipped past a limit; everything else is as before."""
+    import gcodeproducer.core.cam.material_simulation as module
+
+    def sliced(limit):
+        monkeypatch.setattr(module, "HYBRID_MAX_SWEEPS", limit)
+        mesh = stepped_part()
+        job, _ = job_for(mesh, [floor_ref(mesh)], libset)
+        messages = []
+        generate(job, StageContext())
+        CAMEmit().run(job, CAMEmit.defaults(), StageContext(log=messages.append))
+        return job, messages
+
+    exact, quiet = sliced(10**9)
+    grid, said = sliced(5)
+    assert not any("drawn from the" in m for m in quiet) and any("drawn from the" in m for m in said)
+    assert [o.label for o in grid.material_results] == [o.label for o in exact.material_results]
+    for a, b in zip(grid.material_results, exact.material_results):
+        np.testing.assert_array_equal(a.heights, b.heights)  # the checks' material is the same
+        assert len(a.positions) > 0
+    assert grid.program.to_text() == exact.program.to_text() and grid.warnings == exact.warnings
+    assert len(grid.material_live.cuts) == len(exact.material_live.cuts)  # the playback material too

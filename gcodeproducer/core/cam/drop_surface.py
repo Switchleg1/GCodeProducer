@@ -3,7 +3,7 @@
 from __future__ import annotations
 import math
 import numpy as np
-from .cam_constants import SURFACE_FOLLOW_SPREAD
+from .cam_constants import DROP_BATCH_CELLS, SURFACE_FOLLOW_SPREAD
 
 
 class DropSurface:
@@ -31,38 +31,54 @@ class DropSurface:
         normal = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
         length = np.linalg.norm(normal, axis=1)
         keep = normal[:, 2] > 1e-7 * np.maximum(length, 1e-30)
+        self._rasterise(triangles[keep], normal[keep], low)
+
+    def _rasterise(self, triangles, normals, low):
+        """Raise ``top`` to the upper bound of every triangle over the cells it touches.
+
+        Triangles are taken in batches of equal footprint (cells wide by cells
+        deep), each batch in one array operation: a mesh of two million small
+        triangles is a few dozen batches, not two million loops.
+        """
+        resolution, shape = self.resolution, np.asarray(self.shape)
         half = resolution * math.sqrt(0.5)
-        for triangle, n in zip(triangles[keep], normal[keep]):
-            lo = np.floor((triangle[:, :2].min(axis=0) - low) / resolution).astype(int)
-            hi = np.floor((triangle[:, :2].max(axis=0) - low) / resolution).astype(int)
-            lo, hi = np.maximum(lo, 0), np.minimum(hi, np.asarray(self.shape) - 1)
-            if np.any(hi < lo):
-                continue
-            x = low[0] + (np.arange(lo[0], hi[0] + 1) + 0.5) * resolution
-            y = low[1] + (np.arange(lo[1], hi[1] + 1) + 0.5) * resolution
-            gx, gy = np.meshgrid(x, y, indexing="ij")
-            inside = np.ones(gx.shape, bool)
-            for a, b in ((0, 1), (1, 2), (2, 0)):
-                edge = triangle[b, :2] - triangle[a, :2]
-                norm = math.hypot(*edge)
-                if norm < 1e-15:
-                    continue
-                # Upward triangles are counter-clockwise in XY: inside is to the left.
-                distance = (edge[0] * (gy - triangle[a, 1]) - edge[1] * (gx - triangle[a, 0])) / norm
-                inside &= distance >= -half
-            if not inside.any():
-                continue
-            slope = np.array([-n[0] / n[2], -n[1] / n[2]])
-            z = (
-                triangle[0, 2]
-                + slope[0] * (gx - triangle[0, 0])
-                + slope[1] * (gy - triangle[0, 1])
-                + math.hypot(*slope) * half
-            )
-            z = np.minimum(z, triangle[:, 2].max())
-            z = np.maximum(z, triangle[:, 2].min())
-            patch = self.top[lo[0] : hi[0] + 1, lo[1] : hi[1] + 1]
-            np.maximum(patch, np.where(inside, z, -np.inf), out=patch)
+        xy = triangles[:, :, :2]
+        lo = np.maximum(np.floor((xy.min(axis=1) - low) / resolution).astype(np.int64), 0)
+        hi = np.minimum(np.floor((xy.max(axis=1) - low) / resolution).astype(np.int64), shape - 1)
+        on_grid = np.all(hi >= lo, axis=1)
+        span = hi - lo + 1
+        zmin, zmax = triangles[:, :, 2].min(axis=1), triangles[:, :, 2].max(axis=1)
+        slope = -normals[:, :2] / normals[:, 2:3]
+        rise = np.hypot(slope[:, 0], slope[:, 1]) * half
+        flat = self.top.reshape(-1)
+        sizes, group = np.unique(span[on_grid], axis=0, return_inverse=True)
+        members = np.flatnonzero(on_grid)
+        for g, (sx, sy) in enumerate(sizes):
+            chosen = members[group.ravel() == g]
+            cells = int(sx) * int(sy)
+            ox, oy = np.meshgrid(np.arange(sx), np.arange(sy), indexing="ij")
+            ox, oy = ox.ravel(), oy.ravel()
+            for start in range(0, len(chosen), max(1, DROP_BATCH_CELLS // cells)):
+                part = chosen[start : start + max(1, DROP_BATCH_CELLS // cells)]
+                t = triangles[part]
+                ix, iy = lo[part, 0, None] + ox, lo[part, 1, None] + oy
+                gx, gy = low[0] + (ix + 0.5) * resolution, low[1] + (iy + 0.5) * resolution
+                inside = np.ones(gx.shape, bool)
+                for i, j in ((0, 1), (1, 2), (2, 0)):
+                    edge = t[:, j, :2] - t[:, i, :2]
+                    norm = np.hypot(edge[:, 0], edge[:, 1])
+                    # Upward triangles are counter-clockwise in XY: inside is to the left.
+                    distance = edge[:, 0, None] * (gy - t[:, i, 1, None]) - edge[:, 1, None] * (gx - t[:, i, 0, None])
+                    usable = norm >= 1e-15
+                    inside &= ~usable[:, None] | (distance >= -half * np.where(usable, norm, 1.0)[:, None])
+                z = (
+                    t[:, 0, 2, None]
+                    + slope[part, 0, None] * (gx - t[:, 0, 0, None])
+                    + slope[part, 1, None] * (gy - t[:, 0, 1, None])
+                    + rise[part, None]
+                )
+                z = np.clip(z, zmin[part, None], zmax[part, None])
+                np.maximum.at(flat, (ix * shape[1] + iy)[inside], z[inside])
 
     def smooth(self, radius):
         """The cutter grid with each cell raised to the highest of its 3 x 3 neighbourhood (cached)."""

@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT))
 
 import gcodeproducer.core.libraries.defaults as defaults  # noqa: E402
 from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, ToolGroup  # noqa: E402
+from gcodeproducer.core.cam.model_shadow import ModelShadow  # noqa: E402
 from gcodeproducer.core.gcode.toolpath import build_toolpath  # noqa: E402
 from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job  # noqa: E402
 from gcodeproducer.core.libraries.library_set import LibrarySet  # noqa: E402
@@ -75,12 +76,12 @@ def write_model(path):
         for i, side in ((0, -1), (nx, 1)):
             a, b = (xs[i], ys[j], top[j, i] + lift), (xs[i], ys[j + 1], top[j + 1, i] + lift)
             a0, b0 = (a[0], a[1], lift), (b[0], b[1], lift)
-            quad(*((a, a0, b0, b) if side > 0 else (b, b0, a0, a))[::-1])
+            quad(*((a, a0, b0, b) if side > 0 else (b, b0, a0, a)))  # every face looks out of the solid
     for i in range(nx):
         for j, side in ((0, -1), (ny, 1)):
             a, b = (xs[i], ys[j], top[j, i] + lift), (xs[i + 1], ys[j], top[j, i + 1] + lift)
             a0, b0 = (a[0], a[1], lift), (b[0], b[1], lift)
-            quad(*((b, b0, a0, a) if side > 0 else (a, a0, b0, b))[::-1])
+            quad(*((b, b0, a0, a) if side > 0 else (a, a0, b0, b)))
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as out:
         out.write(b"GCodeProducer example: relief part".ljust(80, b" "))
@@ -89,6 +90,32 @@ def write_model(path):
             normal = np.cross(np.subtract(b, a), np.subtract(c, a))
             size = float(np.linalg.norm(normal)) or 1.0
             out.write(struct.pack("<12fH", *(normal / size), *a, *b, *c, 0))
+
+
+def model_height(x, y):
+    """Height of the model's own (faceted) top surface at points inside its outline."""
+    nx, ny = CELLS
+    xs, ys = np.linspace(0, SIZE[0], nx + 1), np.linspace(0, SIZE[1], ny + 1)
+    top = BASE + relief(*np.meshgrid(xs, ys))
+    top = top - top.max()
+    u, v = np.clip(x / SIZE[0] * nx, 0, nx - 1e-9), np.clip(y / SIZE[1] * ny, 0, ny - 1e-9)
+    i, j = u.astype(int), v.astype(int)
+    u, v = u - i, v - j
+    z00, z10, z11, z01 = top[j, i], top[j, i + 1], top[j + 1, i + 1], top[j + 1, i]
+    # Each cell is two triangles, split along the diagonal from its first corner (see write_model).
+    return np.where(u >= v, z00 + u * (z10 - z00) + v * (z11 - z10), z00 + u * (z11 - z01) + v * (z01 - z00))
+
+
+def cut_below_model(stock, output):
+    """Deepest the final material stands below the model's surface (0 if nowhere), at the material grid's cells."""
+    lo, hi = stock.bounds
+    heights = output.heights
+    ny, nx = heights.shape
+    xs = lo[0] + (np.arange(nx) + 0.5) * (hi[0] - lo[0]) / nx
+    ys = lo[1] + (np.arange(ny) + 0.5) * (hi[1] - lo[1]) / ny
+    gx, gy = np.meshgrid(xs, ys)
+    inside = (gx > 0) & (gx < SIZE[0]) & (gy > 0) & (gy < SIZE[1])
+    return float(np.max(np.where(inside, model_height(gx, gy) - heights, 0.0)).clip(min=0.0))
 
 
 def run(log=None):
@@ -130,6 +157,10 @@ def run(log=None):
         "air_or_rapid_moves_touching_stock": sum(hits.values()),
         "deepest_cut_mm": round(max(deepest.values()), 2),
         "lowest_material_mm": round(float(heights.min()), 2),
+        # The hill's top is the top of the blank: left standing shows the model was kept out of.
+        "highest_material_mm": round(float(heights.max()), 2),
+        "model_faces_looking_up": int(ModelShadow(mesh).triangles.shape[0]),
+        "material_cut_below_the_model_mm": round(cut_below_model(setup.stock, job.material_results[-1]), 2),
     }
 
 

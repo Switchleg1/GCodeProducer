@@ -104,6 +104,25 @@ works. CPU tests passing does not validate your graphics driver.
 - **A selection row cannot be removed:** it defines Start or End Z. Choose
   another depth source, then **Remove**.
 
+### CAM generation is slow
+
+Time goes with the length of the program and the fineness of the grids, not
+only with the model. On a large relief (2 million triangles, 190 mm square,
+308,000 program lines) planning takes about 3.5 minutes at a 0.05 mm material
+grid. To shorten it:
+
+- **Material grid resolution** (Settings → Material simulation): every feed
+  move is checked against this grid. 0.05 mm over a 190 mm blank is 10
+  million cells; 0.1 or 0.2 mm is several times faster and is still far finer
+  than a 3 mm cutter needs.
+- **Surface tolerance** and stepover: a Pocket or Contour over a relief makes
+  one path point per grid cell it crosses.
+- **Depth of cut**: each depth is planned and checked on its own.
+
+Past 120,000 cutting moves the material shown after each operation is drawn
+from the material grid instead of exact cutter sweeps (the log says so); the
+checks, and the material at the playback position, are the same either way.
+
 ## CAM stock warnings
 
 Use [the full warning guide](cam/stock-and-safety.md). A rapid collision warning

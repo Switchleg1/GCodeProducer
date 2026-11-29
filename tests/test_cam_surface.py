@@ -794,3 +794,78 @@ def test_step_in_passes_that_take_no_stock_are_not_made():
         SurfacePocketGenerator.worth_cutting([], material, 2.0) == []
         and SurfacePocketGenerator.worth_cutting(None, material, 2.0) == []
     )
+
+
+def test_model_shadow_levels_in_any_order_and_merged_bands_give_one_answer(monkeypatch):
+    """Asking for a depth, then the depth above again, builds nothing twice and changes nothing."""
+    import gcodeproducer.core.cam.model_shadow as module
+    from tools import check_example_part
+
+    from gcodeproducer.core.jobs.session import load_mesh
+
+    mesh = load_mesh(str(check_example_part.MODEL))  # 2,400 triangles of curved surface
+    levels = [-2.0, -4.0, -6.0, -8.0]
+    in_order = ModelShadow(mesh)
+    expected = [in_order.at(z) for z in levels]
+    assert all(a.area < b.area for a, b in zip(expected, expected[1:]))  # deeper: more of the model above
+    # As following the surface asks: each depth, then the depth above it again; and from the bottom up.
+    built = []
+    real = ModelShadow.band
+    monkeypatch.setattr(ModelShadow, "band", lambda self, low, high: built.append((low, high)) or real(self, low, high))
+    mixed = ModelShadow(mesh)
+    for k, z in enumerate(levels):
+        assert mixed.at(z).equals(expected[k])
+        if k:
+            assert mixed.at(levels[k - 1]) is mixed.at(levels[k - 1])  # kept, not rebuilt
+    assert len(built) == len(levels)
+    upwards = ModelShadow(mesh)
+    for k in reversed(range(len(levels))):
+        assert upwards.at(levels[k]).symmetric_difference(expected[k]).area < 1e-6
+    # Merging a band's triangles along shared edges is their union.
+    monkeypatch.setattr(module, "SHADOW_COVERAGE_LEAST", 10**9)
+    plain = ModelShadow(mesh)
+    monkeypatch.setattr(module, "SHADOW_COVERAGE_LEAST", 10)
+    merged = ModelShadow(mesh)
+    for z in levels:
+        assert merged.at(z).symmetric_difference(plain.at(z)).area < 1e-9
+    # A surface folded over itself (two layers above the same ground) is not merged that way: still right.
+    v = np.array(
+        [[0, 0, 5], [10, 0, 5], [10, 10, 5], [0, 10, 5], [5, 0, 8], [15, 0, 8], [15, 10, 8], [5, 10, 8]], float
+    )
+    folded = Mesh(
+        np.vstack([v + [k * 1e-3, 0, 0] for k in range(1)]), np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]])
+    )
+    monkeypatch.setattr(module, "SHADOW_COVERAGE_LEAST", 1)
+    assert ModelShadow(folded).at(0.0).area == pytest.approx(150 + 2 * 15 * 0.0, rel=0.02)
+
+
+def test_drop_surface_is_the_same_for_small_and_large_triangles():
+    """Rasterised in batches by footprint: one large triangle and the same area as many small ones agree."""
+    whole = Mesh(np.array([[0, 0, 0], [8, 0, 4], [0, 8, 2]], float), np.array([[0, 1, 2]]))
+    n = 16
+    points, faces = [], []
+    index = {}
+    for i in range(n + 1):
+        for j in range(n + 1 - i):
+            index[i, j] = len(points)
+            x, y = 8 * i / n, 8 * j / n
+            points.append((x, y, x / 2 + y / 4))
+    for i in range(n):
+        for j in range(n - i):
+            faces.append((index[i, j], index[i + 1, j], index[i, j + 1]))
+            if j < n - i - 1:
+                faces.append((index[i + 1, j], index[i + 1, j + 1], index[i, j + 1]))
+    pieces = Mesh(np.asarray(points, float), np.asarray(faces))
+    a = DropSurface(whole, (-1, -1), (9, 9), 0.25, 10**6)
+    b = DropSurface(pieces, (-1, -1), (9, 9), 0.25, 10**6)
+    inside = np.isfinite(a.top) & np.isfinite(b.top)
+    assert inside.sum() > 400 and np.isfinite(a.top).sum() >= np.isfinite(b.top).sum() > 0.9 * np.isfinite(a.top).sum()
+    # One plane: the small triangles bound it at least as tightly (each is capped by its own top), never looser.
+    assert np.all(b.top[inside] <= a.top[inside] + 1e-9) and np.abs(a.top[inside] - b.top[inside]).max() < 0.2
+    # Never below the true surface, never above the triangle's top.
+    xs = -1 + (np.arange(a.shape[0]) + 0.5) * 0.25
+    gx, gy = np.meshgrid(xs, xs, indexing="ij")
+    true = gx / 2 + gy / 4
+    core = (gx > 0.3) & (gy > 0.3) & (gx + gy < 7.4)
+    assert np.all(a.top[core] >= true[core] - 1e-9) and a.top[np.isfinite(a.top)].max() <= 4 + 1e-9
+    assert np.all(b.top[core] >= true[core] - 1e-9)

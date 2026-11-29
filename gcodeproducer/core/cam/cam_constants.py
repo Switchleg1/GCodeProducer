@@ -32,6 +32,14 @@ STRATEGIES = {
 
 SURFACE_TOLERANCE = 1e-3  # mm: model material this far above a level blocks the cutter at that level
 SHADOW_SEAL = 1e-5  # mm: closes hairline gaps between projected triangles
+# ModelShadow merges the triangles of a band along shared edges when there are at least this many and
+# the merged area equals their summed area to this share (no overlaps). Set on the cat-paw relief
+# (2 million triangles, 266,000 in one band): 0.55 s instead of 5 s, identical outline.
+SHADOW_COVERAGE_LEAST = 2000
+SHADOW_COVERAGE_AREA = 1e-9
+# Operation outputs are drawn from exact cutter sweeps up to this many; a longer program is drawn from the
+# material grid instead. Set on the same part: 300,000 sweeps took 97 s to section for a picture.
+HYBRID_MAX_SWEEPS = 120_000
 SURFACE_REUSE_MIN_POINTS = 16  # cache simplification only for longer spans
 SURFACE_SIMPLIFY = 0.005  # mm: 3D polyline simplification tolerance
 CONTOUR_CORNER_STEPOVER = 70  # %: above this, contours a stepover apart leave a pip at a square corner (1/sqrt 2)
@@ -39,6 +47,9 @@ CONTOUR_STEP_ACROSS = 2.5  # stepovers: staying down, the furthest a straight st
 SPIRAL_ON_WALL = 1e-4  # mm: a spiral stretch ends on an edge of the area when this close to it
 SURFACE_WALL_SLOPE = 5.0  # Contour rises/descends vertically where the cutter climbs steeper than this
 SURFACE_MAX_POINTS = 2_000_000
+DROP_BATCH_CELLS = (
+    2_000_000  # grid cells rasterised in one array operation (a few hundred MB of working arrays at most)
+)
 SURFACE_MOVE_STEP_RADIUS = 0.5
 
 # cut_contact: the one measurement of how a moving cutter meets material

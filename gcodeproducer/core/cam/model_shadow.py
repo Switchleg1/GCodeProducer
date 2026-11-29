@@ -3,10 +3,10 @@
 from __future__ import annotations
 import math
 import numpy as np
-from shapely import BufferJoinStyle
+from shapely import BufferJoinStyle, area, coverage_union_all, is_valid, polygons
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
-from .cam_constants import SURFACE_TOLERANCE, SHADOW_SEAL
+from .cam_constants import SHADOW_COVERAGE_AREA, SHADOW_COVERAGE_LEAST, SHADOW_SEAL, SURFACE_TOLERANCE
 
 
 def clip_band(triangle, low, high):
@@ -34,7 +34,11 @@ class ModelShadow:
 
     For a closed solid that projection equals the projection of its upward-facing
     surface above Z, so undercuts/overhangs are covered without sampling slices.
-    Levels are normally requested top-down; each request only adds the new band.
+
+    Every level asked for is kept. A new level starts from the nearest kept
+    level above it and adds only the band between the two, so asking for
+    levels in any order (a depth, then the depth above it again, as following
+    the surface does) never builds a footprint twice.
     """
 
     def __init__(self, mesh):
@@ -44,26 +48,43 @@ class ModelShadow:
         self.triangles = triangles[normal[:, 2] > 1e-7 * np.maximum(length, 1e-30)]
         self.low = self.triangles[:, :, 2].min(axis=1) if len(self.triangles) else np.empty(0)
         self.high = self.triangles[:, :, 2].max(axis=1) if len(self.triangles) else np.empty(0)
-        self._level = math.inf
-        self._raw = Polygon()
-        self._sealed = Polygon()
+        self._levels = {}  # level: (footprint, sealed footprint)
+
+    def band(self, low, high):
+        """XY footprint of the upward-facing surface between two heights (``high`` may be infinite)."""
+        chosen = (self.high > low) & (self.low < high)
+        whole = chosen & (self.low >= low) & (self.high <= high)
+        # A triangle wholly inside the band is its own projection; only those crossing an end are cut.
+        pieces = polygons(self.triangles[whole][:, [0, 1, 2, 0], :2])
+        sizes = area(pieces)
+        keep = is_valid(pieces) & (sizes > 1e-12)
+        pieces, total = pieces[keep], float(sizes[keep].sum())
+        if len(pieces) > SHADOW_COVERAGE_LEAST:
+            # Neighbouring triangles of a surface share whole edges, and where the surface does not fold
+            # over itself they do not overlap: then merging them along shared edges is their union, at a
+            # tenth of the cost. Overlaps would make the merged area fall short of the sum, so it is checked.
+            merged = coverage_union_all(pieces)
+            if abs(merged.area - total) <= SHADOW_COVERAGE_AREA * total and merged.is_valid:
+                pieces = np.array([merged], dtype=object)
+        pieces = pieces.tolist()
+        for triangle in self.triangles[chosen & ~whole]:
+            piece = clip_band(triangle, low, high)
+            if piece is not None:
+                pieces.append(piece)
+        return pieces
 
     def at(self, z):
         """Footprint of material more than the surface tolerance above ``z``."""
         level = float(z) + SURFACE_TOLERANCE
         if not math.isfinite(level):
             raise ValueError("Model shadow level must be finite")
-        if level > self._level + 1e-12:
-            self._level, self._raw, self._sealed = math.inf, Polygon(), Polygon()
-        if level < self._level - 1e-12:
-            pieces = [] if self._raw.is_empty else [self._raw]
-            for triangle in self.triangles[(self.high > level) & (self.low < self._level)]:
-                piece = clip_band(triangle, level, self._level)
-                if piece is not None:
-                    pieces.append(piece)
-            self._raw = unary_union(pieces) if pieces else Polygon()
-            self._level = level
-            self._sealed = (
-                self._raw if self._raw.is_empty else self._raw.buffer(SHADOW_SEAL, join_style=BufferJoinStyle.mitre)
-            )
-        return self._sealed
+        key = round(level, 9)
+        if key not in self._levels:
+            above = min((k for k in self._levels if k > key), default=None)
+            raw = Polygon() if above is None else self._levels[above][0]
+            pieces = self.band(level, math.inf if above is None else above)
+            if pieces:
+                raw = unary_union(pieces if raw.is_empty else [raw, *pieces])
+            sealed = raw if raw.is_empty else raw.buffer(SHADOW_SEAL, join_style=BufferJoinStyle.mitre)
+            self._levels[key] = raw, sealed
+        return self._levels[key][1]

@@ -15,7 +15,7 @@ import numpy as np
 from gcodeproducer.core.cam.cut_contact import grid_contact
 
 
-def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None, wide=None):
+def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None, wide=None, where=None):
     x0, y0, x1, y1 = bounds
     xs = np.arange(x0 + pitch / 2, x1, pitch)
     ys = np.arange(y0 + pitch / 2, y1, pitch)
@@ -96,6 +96,9 @@ def audit(path, bounds, top, diameter, pitch, axial_limit=None, width_limit=None
             if tag in ("air", "rapid") and delta.max(initial=0) > 0.001:
                 hits[tag] += 1
                 peak = float(delta.max())
+                if where is not None:  # every hit: (line, x, y, mm of stock above the tip, cells touched)
+                    row, col = np.unravel_index(delta.argmax(), delta.shape)
+                    where.append((n, float(xs[i + col]), float(ys[k + row]), peak, int((delta > 0.001).sum())))
                 if peak > worst.get(tag, (0,))[0]:
                     row, col = np.unravel_index(delta.argmax(), delta.shape)
                     worst[tag] = (peak, n, float(xs[i + col]), float(ys[k + row]))
