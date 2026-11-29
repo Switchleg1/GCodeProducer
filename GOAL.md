@@ -50,7 +50,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
 - [ ] **12. Tuning constants.** Lengths that are physically shares of the
   cutter or limit become shares; evidence recorded beside tuned values; a
   benchmark tool prints the shape table.
-- [ ] **13. One Pocket region builder** shared by the planar and the
+- [x] **13. One Pocket region builder** shared by the planar and the
   model-limited generator.
 - [ ] **14. Contour strategies share one band object** instead of twelve
   arguments each.

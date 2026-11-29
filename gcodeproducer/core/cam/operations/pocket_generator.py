@@ -10,11 +10,7 @@ from gcodeproducer.core.cam.paths import contour_pocket, link_contours, boundary
 from shapely.geometry import LineString
 from .operations_constants import RASTER_LINK_STEPS
 from gcodeproducer.core.cam.wavefront import wavefront_paths
-from shapely.geometry import box as shapely_box, Polygon
-from shapely import BufferJoinStyle
-from shapely.ops import unary_union
-from gcodeproducer.core.cam.paths import pocket_region
-from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
+from .clearing_region import pocket_area
 
 
 def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_options):
@@ -82,51 +78,11 @@ class PocketGenerator(OperationGenerator):
 
     def paths(self, run, selection, planning):
 
-        op, setup, ctx = run.op, planning.setup, planning.ctx
+        op, ctx = run.op, planning.ctx
         if not 0 < op.stepover <= 100:
             raise ValueError("Pocket stepover must be between 0 and 100 percent")
-        validate_overcut(op)
-        if not math.isfinite(op.material_limit):
-            raise ValueError(f"{op.name}: material boundary limit must be finite")
         loops = selection.loops
-        stock_loops = selection.edge_loops(selection.stock_edges) if selection.stock_edges else []
-        region = pocket_region(stock_loops if stock_loops else loops)
-        limit = None
-        if setup.stock.allocated:
-            # contour_pocket insets every boundary by radius + roughing clearance. At the blank
-            # edge the clearance protects nothing, so add it back: the cutter's outer edge then
-            # lands exactly at blank edge + material_limit (0 touches, -1 leaves 1 mm, +1 passes).
-            lo_s, hi_s = setup.stock.bounds
-            reach_out = op.material_limit + op.stock
-            limit = shapely_box(lo_s[0], lo_s[1], hi_s[0], hi_s[1])
-            if abs(reach_out) > 1e-12:
-                limit = limit.buffer(reach_out, join_style=BufferJoinStyle.mitre)
-        if limit is not None and limit.is_empty:
-            raise ValueError(f"{op.name}: material boundary limit removes the whole blank")
-        protected = None
-        if op.overcut > 0 or selection.stock_edges:
-            protected = clearing_part_section(run, planning)
-        if selection.stock_edges:
-            # Material references define the exterior removal envelope, never permission
-            # to machine through the model or automatically bore its internal holes.
-            # Fill section holes conservatively; use a separate part-selected operation
-            # for those features. Part references can still supply the end Z.
-            sections = [protected] if protected.geom_type == "Polygon" else list(getattr(protected, "geoms", ()))
-            protect = [Polygon(p.exterior) for p in sections if p.geom_type == "Polygon"]
-            # Selected part rims/face footprints are retained inner boundaries,
-            # not just depth hints. Honour them even above/below that model rim.
-            protect.extend(pocket_region([loop]) for loop in selection.edge_loops(selection.keep_edges))
-            protected = unary_union(protect)
-            region = (limit if limit is not None else region).difference(protected).buffer(0)
-            if region.is_empty:
-                raise ValueError(f"{op.name}: no material outside the protected part at these depths")
-            ctx.log(f"  {op.name}: material-boundary pocket; part sections protected")
-        if op.overcut > 0:
-            region = apply_overcut(region, op, protected, limit, ctx)
-        elif limit is not None and not limit.is_empty and not limit.covers(region):
-            region = region.intersection(limit).buffer(0)
-            if region.is_empty:
-                raise ValueError(f"{op.name}: material boundary limit removes the whole pocket")
+        region, _, _ = pocket_area(run, selection, planning, by_model=False)
         return pocket_paths(
             op,
             loops,

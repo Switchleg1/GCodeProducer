@@ -31,7 +31,7 @@ from shapely import BufferJoinStyle
 from gcodeproducer.core.cam.engagement import over_limit, plan_engagement
 from gcodeproducer.core.cam.wavefront.app_paths import engagement_width
 from gcodeproducer.core.cam.planner.pass_scheduler import drop_air_paths
-from .clearing_region import apply_overcut, clearing_part_section, validate_overcut
+from .clearing_region import pocket_area
 from .surface_common import prepare_surface
 from .operations_constants import ADAPTIVE_STEP_UPS
 import math
@@ -457,21 +457,11 @@ class SurfacePocketGenerator(OperationGenerator):
     def generate(self, run, selection, planning):
 
         op, ctx, material = run.op, planning.ctx, planning.material
-        validate_overcut(op)
         region, surface_top = prepare_surface(run, selection, planning)
-        limit = edge = None
-        setup = planning.setup
-        if setup.stock.allocated:
-            lo_s, hi_s = setup.stock.bounds
-            blank = box(lo_s[0], lo_s[1], hi_s[0], hi_s[1])
-            limit = blank
-            grow = op.material_limit + op.stock
-            if abs(grow) > 1e-12:
-                limit = blank.buffer(grow, join_style=BufferJoinStyle.mitre)
-        if op.overcut > 0:
-            # Expand the selected boundary, not the per-depth holes left by part shadow or tabs.
-            region = apply_overcut(region, op, clearing_part_section(run, planning), limit, ctx)
-        if setup.stock.allocated and grow > 1e-12 and op.strategy != "adaptive":
+        region, limit, blank = pocket_area(run, selection, planning, by_model=True, region=region)
+        edge = None
+        grow = op.material_limit + op.stock
+        if blank is not None and grow > 1e-12 and op.strategy != "adaptive":
             # Clearing paths are offset by radius + stock to leave from every boundary. Stock
             # to leave protects the part, not the blank: where the region reaches the blank
             # edge, extend it by the same amount so the cutter edge still meets that edge
