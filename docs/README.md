@@ -65,7 +65,7 @@ for a particular printer, material, cutter, or machine.
   migration issues, geometry problems, missing settings and recovery.
 - [Development and extensions](development.md): subsystem directories, one-class
   modules, local configuration tables, stages/importers and compute tasks.
-- [Code quality assessment](code-quality-assessment.md): what a review at 0.2.96 found, by priority, with fixes.
+- [Code quality assessment](code-quality-assessment.md): what a review at 0.2.96 found, by priority, and what 0.2.97 did about each finding.
 - [Cleanup and UI audit](cleanup-and-ui-audit.md): shared default loading,
   removed unused code and retained inactive/overlapping controls.
 

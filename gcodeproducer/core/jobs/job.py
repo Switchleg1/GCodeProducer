@@ -8,6 +8,10 @@ from gcodeproducer.core.libraries.profile import Profile
 
 @dataclass
 class Job:
+    """Everything one slice works on and produces: machine, consumables, mesh and placement, the layers, the program,
+    warnings.
+    """
+
     workflow: str
     machine: Profile
     material: Profile | None = None

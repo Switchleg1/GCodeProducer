@@ -24,6 +24,7 @@ def op_color(name: str) -> tuple:
 
 
 def ramp(t: np.ndarray) -> np.ndarray:
+    """Colours (N, 3) for values 0 to 1 along the viewer's colour ramp."""
     t = np.clip(np.nan_to_num(t), 0.0, 1.0) * (len(_RAMP) - 1)
     i = np.minimum(t.astype(int), len(_RAMP) - 2)
     f = (t - i)[:, None]
@@ -31,6 +32,8 @@ def ramp(t: np.ndarray) -> np.ndarray:
 
 
 class ViewState(QObject):
+    """The display options the viewers share (colour mode, layer range, section plane, visible features)."""
+
     #: 'colors' -> colours must be recomputed, 'view' -> repaint only
     changed = pyqtSignal(str)
 

@@ -10,6 +10,8 @@ from .cam_constants import REFERENCE_CHORD_ERROR, REFERENCE_MIN_SEGMENTS, REFERE
 
 @dataclass
 class ReferenceShape:
+    """A drawn reference outline at one Z: a circle, a rectangle or a line, with how it was constructed."""
+
     kind: str = "circle"
     construction: str = "center"
     first: tuple = (0.0, 0.0)

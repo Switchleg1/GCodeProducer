@@ -15,6 +15,10 @@ from .planner_constants import SETTLE_PASSES
 
 
 class EntryExitPlanner:
+    """Leads: how the tool comes down onto a path (ramp, helix, zigzag) and leaves it, for flat and surface-following
+    paths alike.
+    """
+
     def __init__(self, safe_z, lead_clearance, radius, lead_angle=RAMP_ANGLE, lead_out_angle=0.0):
         self.lead_angle = lead_angle
         self.lead_out_angle = max(0.0, float(lead_out_angle or 0))

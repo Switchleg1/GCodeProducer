@@ -16,6 +16,8 @@ from .work_datum import safe_height
 
 @dataclass
 class Stock:
+    """The rectangular blank: its size and position, material category, and the checks of a program against it."""
+
     category: str = "soft_wood"  # machining material, independent of FDM filament
     material: str = "Unspecified"
     density: float = 0.0  # g/cm³; descriptive, not a feed/speed calculator

@@ -67,6 +67,10 @@ def _nearest_order(runs, position):
 
 
 class MotionPlanner:
+    """Turns the sequenced passes of a job into the complete plan of moves: entries, cuts, links, retracts, tool
+    changes.
+    """
+
     def __init__(self, job, ctx, stock, position, rpm, *, consume=None):
 
         self.job, self.ctx, self.stock = job, ctx, stock

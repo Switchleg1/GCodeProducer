@@ -19,10 +19,12 @@ from gcodeproducer.core.parameters.type_conversion import coerce_bool
 
 
 def settings_path(root: Path | None = None) -> Path:
+    """The global settings file in the library folder."""
     return Path(root or default_root()) / "settings.json"
 
 
 def load(root: Path | None = None) -> dict:
+    """The global settings: the stored values over the defaults, validated; the defaults if the file cannot be read."""
     path = settings_path(root)
     data = dict(DEFAULTS)
     try:
@@ -42,12 +44,14 @@ def load(root: Path | None = None) -> dict:
 
 
 def save(data: dict, root: Path | None = None) -> None:
+    """Write the global settings, validated."""
     path = settings_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(validated(data), indent=2), encoding="utf-8")
 
 
 def validated(data: dict) -> dict:
+    """Settings with every value coerced to its type and range, unknown keys dropped, bad values set to defaults."""
     out = dict(DEFAULTS)
     stored = data.get("messages")
     out["messages"] = {
@@ -90,4 +94,5 @@ def pref(job, key):
 
 
 def message_enabled(prefs: dict, key: str) -> bool:
+    """Whether the pop-up of a message key is switched on."""
     return bool((prefs.get("messages") or {}).get(key, True))

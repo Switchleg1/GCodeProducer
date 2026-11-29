@@ -22,6 +22,8 @@ from gcodeproducer.core.gcode.templates import check, render
 
 
 class GCodeTemplateEdit(QWidget):
+    """A start or end G-code editor with a variable picker, a reset to the default and a rendered preview."""
+
     changed = pyqtSignal(str)
 
     def __init__(self, text: str = "", default: str = "", workflow: str = "fdm", parent=None):

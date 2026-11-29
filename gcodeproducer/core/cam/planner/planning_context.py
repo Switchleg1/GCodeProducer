@@ -10,6 +10,10 @@ from gcodeproducer.core.cam.tool_reach import reach_problems
 
 
 class PlanningContext:
+    """What the planner offers an operation generator: the job, the material, the model's shadow, tabs, logging and
+    warnings.
+    """
+
     def __init__(self, job, ctx, topo, material, tabs, skip_air):
         self.job = job
         self.ctx = ctx

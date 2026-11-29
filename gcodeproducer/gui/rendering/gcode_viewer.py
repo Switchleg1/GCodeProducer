@@ -22,6 +22,7 @@ from gcodeproducer.gui.rendering.camera import perspective
 
 
 def default_surface_format() -> QSurfaceFormat:
+    """The OpenGL surface the viewers need: 3.3 core, 24-bit depth, 4x multisampling."""
     fmt = QSurfaceFormat()
     fmt.setVersion(3, 3)
     fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
@@ -57,6 +58,8 @@ def _pairs(a0, a1):
 
 
 class GCodeViewer(QOpenGLWidget):
+    """The Preview view: the tool path, the bed, the calculated material and the tool at the playback position."""
+
     lineSelected = pyqtSignal(int)
     glError = pyqtSignal(str)
 

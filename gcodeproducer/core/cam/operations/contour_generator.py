@@ -14,6 +14,8 @@ from gcodeproducer.core.cam.surface_band import SurfaceBand
 
 
 class ContourGenerator(OperationGenerator):
+    """Contour: finishing passes that follow the model surface over the selected area, in depth bands."""
+
     kinds = ("contour",)
     needs_closed = True
     allows_sloped = True

@@ -20,21 +20,25 @@ import gcodeproducer.core.workflows as wf
 
 
 def rot_x(a):
+    """Rotation matrix about X by ``a`` radians."""
     c, s = math.cos(a), math.sin(a)
     return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
 
 
 def rot_y(a):
+    """Rotation matrix about Y by ``a`` radians."""
     c, s = math.cos(a), math.sin(a)
     return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
 def rot_z(a):
+    """Rotation matrix about Z by ``a`` radians."""
     c, s = math.cos(a), math.sin(a)
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
 def euler_matrix(rx: float, ry: float, rz: float) -> np.ndarray:
+    """Rotation matrix for rotations in degrees about X, then Y, then Z."""
     return rot_z(math.radians(rz)) @ rot_y(math.radians(ry)) @ rot_x(math.radians(rx))
 
 
@@ -85,6 +89,8 @@ def face_normals(vertices: np.ndarray, triangles: np.ndarray):
 
 @dataclass
 class Placement:
+    """Where a model sits: position, rotation, scale, and whether Z is measured from its bottom (FDM) or top (CAM)."""
+
     x: float | None = None  # bounding-box centre X on the bed (None = auto)
     y: float | None = None  # bounding-box centre Y on the bed (None = auto)
     rx: float = 0.0  # rotation about X (deg)
@@ -208,6 +214,7 @@ def bed_rect(machine, workflow: str):
 
 
 def fits(mesh: Mesh, rect, tol: float = 1e-3) -> bool:
+    """Whether a mesh lies inside the build volume ``rect`` = (x0, y0, x1, y1, height)."""
     lo, hi = mesh.bounds
     x0, y0, x1, y1, h = rect
     return (

@@ -11,6 +11,7 @@ from gcodeproducer.core.geometry.kernel import ray_triangles
 
 
 def vertices(stock):
+    """The eight corners of the allocated blank, bottom four then top four."""
     if stock is None or not stock.allocated:
         raise ValueError("Allocate material before selecting its boundaries")
     lo, hi = stock.bounds
@@ -18,6 +19,7 @@ def vertices(stock):
 
 
 def indices(ref):
+    """The corner indices of a stock face or edge reference; raises on a reference that is not one."""
     table = FACES if ref.kind == "stock_face" else EDGES if ref.kind == "stock_edge" else ()
     if (
         len(ref.indices) != 1
@@ -29,11 +31,13 @@ def indices(ref):
 
 
 def polylines(stock, ref):
+    """A stock face (closed) or edge reference as a polyline."""
     p = vertices(stock)[list(indices(ref))]
     return [np.vstack((p, p[0])) if ref.kind == "stock_face" else p]
 
 
 def pick(stock, mode, origin, direction, mvp, viewport, mouse):
+    """The stock face or edge under the mouse, as a reference with what to draw for it."""
 
     try:
         v = vertices(stock)

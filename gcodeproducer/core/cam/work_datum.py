@@ -7,6 +7,7 @@ import numpy as np
 
 
 def bed_offset(machine, stock):
+    """How far Z is shifted so that Z0 is the bed instead of the stock top (0 unless the machine asks for it)."""
     if machine is None or not machine.get("cam_z0_at_bed", False):
         return 0.0
     if stock is None or not stock.allocated:
@@ -24,14 +25,19 @@ def _machine_plane(job, key, default):
 
 
 def safe_height(job):
+    """Safe Z in program coordinates: as entered above the stock top, plus the stock's thickness with Z0 at the bed."""
     return _machine_plane(job, "safe_z", 15.0)
 
 
 def clearance_height(job):
+    """Clearance Z in program coordinates (see safe_height)."""
     return _machine_plane(job, "clearance_z", 5.0)
 
 
 def apply_bed_datum(job):
+    """With Z0 at the bed: check that Clearance Z and Safe Z fit the stock and the machine's travel, then shift the
+    job's geometry by bed_offset.
+    """
     if not job.m("cam_z0_at_bed", False):
         return
     offset = bed_offset(job.machine, getattr(job.cam_setup, "stock", None))

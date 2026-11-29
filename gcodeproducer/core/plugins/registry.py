@@ -3,6 +3,8 @@ from __future__ import annotations
 import gcodeproducer.core.workflows as wf
 
 class Registry:
+    """The plug-ins of one kind (stages or importers) by id."""
+
     def __init__(self, kind: str):
         self.kind = kind
         self._items: dict = {}

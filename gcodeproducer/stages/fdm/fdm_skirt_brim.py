@@ -25,6 +25,8 @@ from shapely.ops import unary_union
 
 
 class FDMSkirtBrim(SliceStage):
+    """FDM stage: skirt and brim round the first layer."""
+
     id = "fdm_skirt_brim"
     name = "Skirt / brim"
     description = "Bed adhesion: a skirt around the part and / or a brim attached to it."

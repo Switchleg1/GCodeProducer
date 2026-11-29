@@ -26,6 +26,7 @@ def apply_theme(app) -> None:
 
 
 def run_gui(path: str | None = None) -> int:
+    """Start the application (optionally opening a model); returns the exit code."""
 
     multiprocessing.freeze_support()  # slicing runs in a spawned process (also when frozen)
 

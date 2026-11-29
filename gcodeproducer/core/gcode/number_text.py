@@ -4,6 +4,7 @@ from __future__ import annotations
 
 
 def format_number(value: float, decimals: int = 6) -> str:
+    """A number as G-code text: no trailing zeros, no '-0'."""
     if value == int(value) and abs(value) < 1e15:
         return str(int(value))
     s = f"{value:.{decimals}f}".rstrip("0").rstrip(".")

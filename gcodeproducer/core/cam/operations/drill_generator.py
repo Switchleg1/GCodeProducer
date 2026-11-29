@@ -7,6 +7,8 @@ from gcodeproducer.core.jobs.path import Path
 
 
 class DrillGenerator(OperationGenerator):
+    """Drill: one drilling point at the centre of each selected circular rim."""
+
     kinds = ("drill",)
     needs_closed = True
 

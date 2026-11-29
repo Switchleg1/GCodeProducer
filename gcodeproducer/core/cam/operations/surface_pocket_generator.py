@@ -40,6 +40,8 @@ from gcodeproducer.core.cam.surface_simplifier import simplify3d
 
 
 class SurfacePocketGenerator(OperationGenerator):
+    """Pocket limited by the model surface: each depth clears what stands free of the model there."""
+
     kinds = ("pocket",)
     clearing = True
     needs_closed = True

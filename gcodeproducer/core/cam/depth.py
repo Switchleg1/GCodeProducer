@@ -8,6 +8,10 @@ from gcodeproducer.core.cam.reference import Reference
 
 @dataclass
 class Depth:
+    """A start or end height of an operation: a typed value, the stock top or bottom, or a picked edge or face
+    (``resolve`` gives the Z).
+    """
+
     source: str = "top"  # top, bottom, absolute, geometry
     value: float = 0.0  # absolute Z, or offset from source
     reference: Reference | None = None

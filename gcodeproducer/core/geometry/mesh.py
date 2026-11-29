@@ -7,6 +7,8 @@ import numpy as np
 
 @dataclass
 class Mesh:
+    """A triangle mesh: vertices (N, 3) and triangles (M, 3) of vertex indices."""
+
     vertices: np.ndarray  # (n, 3) float
     triangles: np.ndarray  # (m, 3) int indices
 

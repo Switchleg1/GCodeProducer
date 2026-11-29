@@ -16,6 +16,10 @@ from gcodeproducer.core.cam.cam_constants import (
 
 @dataclass
 class Operation:
+    """One machining operation of a tool change: its kind, the geometry picked for it, depths, and every cutting
+    setting.
+    """
+
     name: str = ""  # empty: named after its kind (Pocket, Profile, Drill, Contour)
     kind: str = "profile"
     geometry: list[Reference] = field(default_factory=list)

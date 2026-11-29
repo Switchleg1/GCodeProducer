@@ -47,6 +47,8 @@ def mark_collisions(program, warnings):
 
 
 class CAMEmit(SliceStage):
+    """CAM output stage: plans the motion of the operations and writes the program, then checks it against the stock."""
+
     id = "cam_emit"
     name = "Output"
     description = "Turn the milling toolpaths into G-code with rapids, plunges and spindle control."

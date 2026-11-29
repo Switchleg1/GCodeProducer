@@ -21,6 +21,8 @@ from gcodeproducer.gui.history.dialog_state import settings_history
 
 
 class SettingsDialog(QDialog):
+    """The global settings dialog; ``result_values`` gives the edited, validated settings."""
+
     def __init__(self, values: dict, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Settings")

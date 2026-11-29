@@ -6,6 +6,10 @@ from dataclasses import dataclass
 
 @dataclass
 class HoldingTab:
+    """A holding tab placed on the model: where it is attached (a triangle and barycentric point), its size and the
+    stock edge it runs to.
+    """
+
     triangle: int
     barycentric: list
     width: float = 4.0

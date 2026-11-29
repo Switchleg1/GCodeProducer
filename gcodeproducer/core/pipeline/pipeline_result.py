@@ -7,6 +7,8 @@ from gcodeproducer.core.jobs.job import Job
 
 @dataclass
 class PipelineResult:
+    """What running a pipeline gives: the job, and what each stage reported."""
+
     job: Job
     steps: list
 

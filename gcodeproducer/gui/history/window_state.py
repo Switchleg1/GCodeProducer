@@ -17,6 +17,8 @@ from . import widget_state
 
 
 class WindowState:
+    """What undo and redo save and restore of the main window: models, both workflows, libraries and settings."""
+
     def __init__(self, window):
         self.window = window
         self.meshes = {}  # immutable source meshes shared, never copied per keystroke

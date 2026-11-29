@@ -27,6 +27,7 @@ from .geometry_constants import SLICE_PLANE_BATCH
 
 # ------------------------------------------------------------------ STL I/O
 def load_stl(path: str) -> Mesh:
+    """Read a binary or ASCII STL file as a Mesh."""
     with open(path, "rb") as fh:
         head = fh.read(5)
         fh.seek(0)
@@ -306,11 +307,13 @@ def ray_triangles(origin, direction, tris: np.ndarray):
 
 # ------------------------------------------------------------- polygons
 def area(poly: np.ndarray) -> float:
+    """Signed area of a polygon (N, 2): positive counter-clockwise."""
     x, y = poly[:, 0], poly[:, 1]
     return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
 
 
 def signed_orient(poly: np.ndarray, ccw: bool = True) -> np.ndarray:
+    """The polygon turned counter-clockwise (or clockwise), reversed if need be."""
     a = area(poly)
     if (a < 0 and ccw) or (a > 0 and not ccw):
         return poly[::-1].copy()
@@ -344,6 +347,7 @@ def offset(poly: np.ndarray, delta: float) -> list:
 
 
 def point_in_polygon(pt, poly: np.ndarray) -> bool:
+    """Whether a point lies inside a polygon (even-odd rule)."""
     x, y = float(pt[0]), float(pt[1])
     p = np.asarray(poly, float)
     x0, y0 = p[:, 0], p[:, 1]
@@ -442,6 +446,7 @@ def dilate_round(grid: np.ndarray, r: int) -> np.ndarray:
 
 
 def erode(grid: np.ndarray, r: int) -> np.ndarray:
+    """A boolean raster shrunk by r cells."""
     return ~dilate(~grid, r)
 
 

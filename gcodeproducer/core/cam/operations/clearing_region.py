@@ -13,11 +13,15 @@ from gcodeproducer.core.cam.surface_paths import selection_region
 
 
 def validate_overcut(op):
+    """Raise unless the operation's Overcut is a finite, non-negative length."""
     if op.overcut < 0 or not math.isfinite(op.overcut):
         raise ValueError(f"{op.name}: overcut must be finite and zero or positive")
 
 
 def clearing_part_section(run, planning):
+    """The part's cross-sections at every depth of the run (and at the tab tops), merged: what a clearing region must
+    keep out of.
+    """
     depths = [run.depth(i) for i in range(run.count)] + [run.start]
     depths.extend(
         math.ceil(float(hi[2]) * 1000 - 1e-9) / 1000 for _, hi in planning.tabs if run.end < hi[2] < run.start
@@ -27,6 +31,9 @@ def clearing_part_section(run, planning):
 
 
 def apply_overcut(region, op, protected, limit, ctx):
+    """The region grown by the operation's Overcut into void material, keeping out of the part and inside the limit;
+    logs the area added.
+    """
     grown = overcut_region(region, op.overcut, protected, limit)
     ctx.log(
         f"  {op.name}: overcut {op.overcut:g} mm into void material adds "

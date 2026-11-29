@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 
 def perspective(fovy_deg, aspect, near, far):
+    """OpenGL perspective projection matrix."""
     f = 1.0 / math.tan(math.radians(fovy_deg) / 2)
     m = np.zeros((4, 4), np.float32)
     m[0, 0] = f / aspect
@@ -19,6 +20,7 @@ def perspective(fovy_deg, aspect, near, far):
 
 
 def ortho(l, r, b, t, n, f):
+    """OpenGL orthographic projection matrix."""
     m = np.eye(4, dtype=np.float32)
     m[0, 0] = 2 / (r - l)
     m[1, 1] = 2 / (t - b)
@@ -30,6 +32,7 @@ def ortho(l, r, b, t, n, f):
 
 
 def look_at(eye, target, up):
+    """OpenGL view matrix looking from ``eye`` at ``target``."""
     f = target - eye
     f = f / np.linalg.norm(f)
     s = np.cross(f, up)
@@ -48,6 +51,8 @@ def look_at(eye, target, up):
 
 
 class Camera(QObject):
+    """The orbit camera (Z up) shared by the Prepare and Preview views."""
+
     changed = pyqtSignal()
 
     def __init__(self):

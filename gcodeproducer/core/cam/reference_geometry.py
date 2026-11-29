@@ -5,6 +5,7 @@ from .reference import Reference
 
 
 def plane_point(origin, direction, z):
+    """Where a view ray meets the horizontal plane at ``z``, or None if it is parallel or behind the eye."""
     origin, direction = np.asarray(origin, float), np.asarray(direction, float)
     if not np.isfinite(np.r_[origin, direction, z]).all() or abs(direction[2]) < 1e-10:
         return None
@@ -13,6 +14,7 @@ def plane_point(origin, direction, z):
 
 
 def line_segments(shapes):
+    """The outlines of reference shapes as line-segment end points (N, 3) for drawing."""
     segments = []
     for shape in shapes:
         p = shape.polyline()
@@ -33,6 +35,9 @@ def filled_shapes(shapes):
 
 
 def pick(shapes, mode, origin, direction, mvp, viewport, mouse):
+    """The reference shape under the mouse: by its face (the ray lands inside it) or its outline (nearest within 10
+    px).
+    """
     best, result = 10.0, None
     for shape in shapes:
         points = shape.polyline()

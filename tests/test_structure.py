@@ -197,3 +197,13 @@ def test_an_unreadable_library_file_is_skipped_and_named(tmp_path):
     again = LibrarySet(tmp_path / "lib").load()
     ((file, error),) = again.unreadable()
     assert file.endswith("broken.json") and "JSONDecodeError" in error
+
+
+def test_public_classes_and_module_functions_have_docstrings():
+    missing = []
+    for path in ROOT.rglob("*.py"):
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and not node.name.startswith("_"):
+                if ast.get_docstring(node) is None:
+                    missing.append(f"{path.relative_to(ROOT)}: {node.name}")
+    assert not missing, missing

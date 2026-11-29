@@ -13,6 +13,8 @@ from gcodeproducer.core.runtime.slice_result import SliceResult
 
 
 class ComputeService(QObject):
+    """The window's side of the compute process: sends tasks, and reports log lines, progress and results as signals."""
+
     log = pyqtSignal(int, str)
     progressed = pyqtSignal(int, float)
     done = pyqtSignal(int, object)

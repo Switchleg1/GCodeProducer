@@ -33,6 +33,8 @@ from gcodeproducer.core.fdm.bridges import support_footprint
 
 
 class FDMSupport(SliceStage):
+    """FDM stage: support under overhangs and on the model's support blocks."""
+
     id = "fdm_support"
     name = "Support"
     description = (

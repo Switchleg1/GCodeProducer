@@ -18,6 +18,8 @@ from gcodeproducer.core.cam.paths import orient_contour
 
 
 class CAMProfile(SliceStage):
+    """CAM stage that runs the setup's operations (or, without a setup, a profile round the part's outline)."""
+
     id = "cam_profile"
     name = "Profile"
     description = "Cut around the part outline, offset by the tool radius, in depth steps."

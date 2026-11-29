@@ -24,15 +24,18 @@ from gcodeproducer.core.gcode.templates import render
 
 
 def variables_for(workflow: str) -> list:
+    """The template variables available in a workflow."""
     w = wf.normalize(workflow)
     return [v for v in VARIABLES if w in v.workflows]
 
 
 def names_for(workflow: str) -> list:
+    """The names of the template variables available in a workflow."""
     return [v.name for v in variables_for(workflow)]
 
 
 def example_values(workflow: str) -> dict:
+    """Example values of a workflow's template variables, for the editor's preview."""
     return {v.name: v.example for v in variables_for(workflow)}
 
 

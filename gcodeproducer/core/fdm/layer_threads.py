@@ -71,6 +71,7 @@ def process_pool():
 
 
 def shutdown_pool():
+    """Stop the worker processes without waiting for queued work."""
     global _pool
     with _pool_lock:
         pool, _pool = _pool, None

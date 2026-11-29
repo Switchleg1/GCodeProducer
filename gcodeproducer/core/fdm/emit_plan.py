@@ -77,6 +77,7 @@ def travel_to(head, start, router, detour, cfg):
 
 
 def make_router(outline, cfg):
+    """The layer's TravelRouter, or None when travel is neither routed nor classified."""
     if not cfg["route_or_classify"]:
         return None
     return TravelRouter(outline, cfg["decimals"], simplification=cfg["simplification"])

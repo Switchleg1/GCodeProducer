@@ -2,6 +2,7 @@
 
 
 def polygons(shape):
+    """Every non-empty Polygon in a shapely geometry, whatever it is a collection of."""
     if shape.geom_type == "Polygon":
         if not shape.is_empty:
             yield shape

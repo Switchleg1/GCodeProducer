@@ -13,6 +13,8 @@ from gcodeproducer.stages.base.slice_stage import SliceStage
 
 
 class FDMPerimeters(SliceStage):
+    """FDM stage: the wall loops of each layer."""
+
     id = "fdm_perimeters"
     name = "Walls"
     description = "Outer and inner wall loops, offset inward from each layer contour."

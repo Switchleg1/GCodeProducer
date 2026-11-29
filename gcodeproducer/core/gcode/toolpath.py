@@ -17,6 +17,8 @@ from gcodeproducer.core.gcode.time_estimate import estimate_time
 
 @dataclass
 class Toolpath:
+    """The moves of a program as arrays (ends, layer, feature, speed, ...), for the viewer and the statistics."""
+
     p0: np.ndarray  # (N,3) float32 segment start
     p1: np.ndarray  # (N,3) float32 segment end
     line: np.ndarray  # (N,) int32 program line index
@@ -98,6 +100,7 @@ def _arc_points(x0, y0, x1, y1, line, cw: bool, max_seg: float = 0.5):
 
 
 def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolpath:
+    """The moves of a program as a Toolpath for the viewer, with its statistics."""
     sim = sim or simulate(program)
     lines = program.lines
     fff = program.machine == FDM
@@ -179,6 +182,9 @@ def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolp
 
 
 def compute_stats(tp: Toolpath, program: GCodeProgram, length=None, sim: SimResult | None = None) -> dict:
+    """Totals of a tool path: lines, layers, cutting or printing and travel lengths, retractions, estimated time,
+    bounds.
+    """
     if length is None:
         length = np.linalg.norm(tp.p1 - tp.p0, axis=1)
     solid = np.isin(tp.kind, SOLID_KINDS)
@@ -207,6 +213,7 @@ def compute_stats(tp: Toolpath, program: GCodeProgram, length=None, sim: SimResu
 
 
 def format_duration(seconds: float) -> str:
+    """Seconds as '1h 02m 03s' or '2m 03s'."""
     s = int(round(seconds))
     h, s = divmod(s, 3600)
     m, s = divmod(s, 60)

@@ -29,6 +29,7 @@ def _model_record(path, placement, blocks, support, persistent=True):
 
 
 def capture(window):
+    """The window's work as a session record: models, both workflows' processes, the CAM setup, layout and camera."""
     w = window
     w.plate._remember_plate_model()
     cam = dict(setup=w.cam_editor.setup.to_dict(), selection=list(w.cam_editor.indices())) if w.plate_models else None

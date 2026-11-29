@@ -1,6 +1,6 @@
 [Documentation](README.md)
 
-# Code quality assessment (0.2.96)
+# Code quality assessment (0.2.96) and what was done (0.2.97)
 
 A read-only review of the repository as it stands at 0.2.96. Nothing was
 changed for it. Figures come from walking the source with Python's `ast`
@@ -10,6 +10,98 @@ this environment, so those results are absent rather than clean.
 Each finding says what was seen, why it matters and what would fix it.
 Priorities: **High** = a defect risk or something that slows every change;
 **Medium** = worth doing when the area is next touched; **Low** = tidiness.
+
+## What was done about it (0.2.97)
+
+Every finding below was worked through in 0.2.97. The findings are kept as
+written, as the record of what was wrong; this section says what became of
+each and what is still open.
+
+| Measure | 0.2.96 | 0.2.97 |
+|---|---|---|
+| Package | 323 files, 30,761 lines | 278 files, 34,385 lines (formatted; 52 re-export modules and the old Adaptive code gone) |
+| Tests | 989 cases, about 8 minutes | 834 cases, about 6 minutes (tests of deleted code went with it) |
+| Functions over 200 lines | 4 | 0 (longest 182) |
+| Functions over 100 lines | 19 | 14 |
+| `MainWindow` | 2,703 lines, 159 methods | 614 lines; eight more classes of 160 to 840 lines |
+| Function-local imports | 371 | 0 |
+| `except Exception` | 19 | 7: plug-in loading, the worker loop, shader compilation, importers, the last-resort hook |
+| Lines over 120 characters | 171 | 0 |
+| Re-export modules | 79 | 3, the plug-in API, with `__all__` |
+| Public classes and module functions without a docstring | 192 | 0 |
+
+**High**
+
+1. `MainWindow`: split into `WindowDocks`, `ProcessPresets`, `PlateModels`,
+   `ModelPlacement`, `CamPicking`, `SupportBlocks`, `Slicing` and
+   `PreviewInspection` (one file each), plus `SessionKeeper`. *Open:* the
+   split is by responsibility, not by state. The classes still work on the
+   window's widgets and fields through `self.w`; none can be built or tested
+   without a window. `WindowDocks` is 842 lines of widget construction.
+2. `clear_pocket`: now `PocketClearing` (its phases as methods) and
+   `IslandWave`, with identical output on 25 shape and option cases. No
+   function in the package is over 200 lines.
+3. Engagement: one measurement, `core/cam/cut_contact.py`, used by the
+   Adaptive fronts, the feed planner, Contour and `tools/audit_linear_air.py`;
+   which material model decides what is written down in
+   [material state](cam/material-state-and-leads.md#which-one-decides-what).
+   This changed output: feed bands now agree with the Adaptive limit (see
+   [engagement](cam/engagement-and-feeds.md#estimation-method-and-links)).
+   *Open:* the passes along the walls after an Adaptive depth are measured
+   and reported, not limited. There are still four material models; they are
+   now measured the same way, not merged.
+4. Checks: `ruff` (lint and format), `mypy` on the typed parts, coverage and
+   a Windows CI workflow are configured, and the tree passes them. *Not
+   verified:* the workflow has not run on GitHub; it was only run step by
+   step here. `mypy` covers three packages, not the whole tree.
+5. Hanging GUI tests: any modal dialog in a test raises `UnexpectedDialog`;
+   a hang is stopped after 300 s with a stack dump.
+6. Superseded Adaptive code: deleted with its tools and tests (71 files);
+   the helix entry it still supplied moved to `wavefront/entry.py`.
+
+**Medium**
+
+7. Re-export modules removed; imports name the defining module.
+8. One format (`ruff format`), checked in CI.
+9. `SliceResult`, `MaterialOutput`, `ClearingReport`, `LevelSummary`
+   replace dicts across boundaries. *Open:* 26 % annotation coverage is
+   little changed; the nested records inside `ClearingReport` are still dicts.
+10. Imports at module level; the cycles this exposed were broken.
+11. Constants modules hold only constants (a test enforces it); shaders are
+    `.glsl` files; `cam_constants.py` lost what only a sub-package used.
+12. Tuning constants: every cutter is planned at the size the lengths were
+    tuned for, so each acts as a share of the cutter
+    ([wavefront clearing](cam/wavefront-clearing.md#every-cutter-is-planned-at-one-size));
+    the evidence that exists is recorded in `wavefront_constants.py`;
+    `tools/benchmark_shapes.py` prints the table. This changed output for
+    every cutter that is not 4 mm. *Open:* for about half the constants no
+    figure was ever kept, and the file says so.
+13. One Pocket area builder (`clearing_region.pocket_area`) for both
+    generators. *Open:* they are still two generators.
+14. Contour strategies take one `SurfaceBand`.
+15. Shared test builders are in `tests/helpers.py`; operations are built
+    through the constructor.
+16. A saved setup carries a format number; a partial read is reported and
+    the stored copy kept until something changes
+    ([profiles and state](profiles-and-state.md#when-a-saved-setup-or-session-cannot-be-read-in-full)).
+17. Live material: only the cut rows cross the process boundary (3.5 MB
+    instead of about 36 MB on the Mini Yoda); the window replays them a
+    moment at a time.
+
+**Low**: `except` blocks narrowed and what they catch logged; unreadable
+library files named; `Operation` named after its kind; `requirements.txt`
+removed; AGENTS.md versioning rule changed; `PROGRESS.md` became
+`CHANGELOG.md` and the working notes; three captures retaken and four
+historical pictures dropped; `examples/relief-part` with a check that needs
+no one's settings; docstrings on every public class and module-level
+function. *Open:* 390 public methods still have no docstring; the Prepare
+and Preview screenshots that predate the current layout could not be retaken
+without a display and are still marked as earlier captures.
+
+**Found on the way, and left open:** the relief-part check has two feed
+descents typed air whose edge overlaps a sliver of stock a few hundredths of
+a millimetre wide that the planner's material grid does not resolve
+(`examples/relief-part/README.md`).
 
 ## The numbers
 

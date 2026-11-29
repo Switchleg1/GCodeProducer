@@ -15,6 +15,7 @@ from .cutting import resolve_cutting
 
 
 def operation_overrides(machine, tool, stock, op):
+    """For each operation value that will not be used as entered, the message saying what is used instead and why."""
     messages = {}
     data = resolve_cutting(machine, tool, stock, op)
     if data.requested_stepdown > data.stepdown + 1e-9:

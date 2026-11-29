@@ -15,6 +15,10 @@ from .cam_constants import FLIP_AXES
 
 @dataclass
 class CAMSetup:
+    """Everything CAM that belongs to a model: tool changes with their operations, stock, holding tabs, reference
+    geometry and the two sides of two-sided work.
+    """
+
     groups: list[ToolGroup] = field(default_factory=list)
     fingerprint: str = ""
     stock: Stock = field(default_factory=Stock)

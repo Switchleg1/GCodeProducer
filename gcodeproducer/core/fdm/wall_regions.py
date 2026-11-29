@@ -67,6 +67,7 @@ def _symmetric_region(rings):
 
 
 def region_rings(region):
+    """The rings of a region as point arrays, outer rings counter-clockwise."""
     for poly in polygons(region):
         poly = orient(poly, sign=1.0)
         for ring in (poly.exterior, *poly.interiors):

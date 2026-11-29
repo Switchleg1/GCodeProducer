@@ -11,6 +11,8 @@ from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
 
 
 class EditHistory(QObject):
+    """Undo and redo for a window or dialog: snapshots of its state, taken when its controls change."""
+
     changed = pyqtSignal()
 
     def __init__(self, root, capture=lambda: None, restore=lambda state: None, *, restore_widgets=True):

@@ -34,6 +34,7 @@ IncompatibleMachineError = IncompatibleWorkflowError
 
 
 def normalize(value: str) -> str:
+    """The workflow id for a name or alias; raises on an unknown one."""
     try:
         return _ALIASES[str(value).strip().lower()]
     except KeyError:
@@ -41,6 +42,7 @@ def normalize(value: str) -> str:
 
 
 def normalize_all(values) -> tuple:
+    """Workflow ids for one name or several, without repeats."""
     if isinstance(values, str):
         values = (values,)
     out = []
@@ -52,10 +54,12 @@ def normalize_all(values) -> tuple:
 
 
 def short(workflow: str) -> str:
+    """The short tag of a workflow ('FDM', 'CAM')."""
     return SHORT.get(workflow, str(workflow).upper())
 
 
 def label(workflow: str) -> str:
+    """The display name of a workflow."""
     return LABELS.get(workflow, str(workflow))
 
 

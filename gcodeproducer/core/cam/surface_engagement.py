@@ -12,6 +12,7 @@ from .planner.engagement_model import EngagementModel
 
 
 def condition(state, a, b, radius, operation, tool, machine):
+    """The CutCondition of one XYZ move over the height-field material."""
 
     return EngagementModel(operation, tool, machine).condition(HeightSampler(state), a, b, radius)
 

@@ -34,6 +34,8 @@ from gcodeproducer.core.cam.value_overrides import tool_overrides
 
 
 class LibraryDialog(QDialog):
+    """The library editor: machines, materials, nozzles and tools, each a list with a form beside it."""
+
     def __init__(self, libset: LibrarySet, parent=None, kind: str = "machine", profile_id: str | None = None):
         super().__init__(parent)
         self.libset = libset

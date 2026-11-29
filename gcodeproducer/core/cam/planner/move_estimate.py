@@ -6,6 +6,7 @@ from gcodeproducer.core.cam.surface_engagement import sample_step
 
 
 def estimate_cut_segments(layers, tool_map, first_tool, height, spacing=0.0):
+    """Roughly how many sub-moves the layers will be measured in, for the progress bar."""
     count = 0
     tool = first_tool
     radius = 0.0

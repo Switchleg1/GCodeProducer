@@ -7,6 +7,8 @@ from gcodeproducer.core.gcode.program import GCodeProgram
 
 
 class GCodeModel(QAbstractListModel):
+    """The program as a list model, one row a line, for the G-code panel."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.prog: GCodeProgram | None = None

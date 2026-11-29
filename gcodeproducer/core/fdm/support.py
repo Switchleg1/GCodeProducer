@@ -55,6 +55,7 @@ def support_polys(layer, fill_holes: float = 0.0) -> list:
 
 
 def model_masks(layers, base: geometry.RegionMask, fill_holes: float = 0.0) -> list:
+    """Per layer, the raster of where the model is (holes up to ``fill_holes`` wide filled)."""
     out = []
     for layer in layers:
         rm = base.like()
@@ -77,6 +78,7 @@ def margin_cells(edge_margin: float, res: float, line_width: float = 0.45) -> in
 
 
 def overhangs(masks, layers, res: float, angle_deg: float, min_area: float) -> list:
+    """Per layer, cells overhanging the layer below by more than the angle allows, less specks below ``min_area``."""
     tan_a = math.tan(math.radians(angle_deg))
     min_cells = min_area / (res * res)
     over = [np.zeros_like(masks[0])]

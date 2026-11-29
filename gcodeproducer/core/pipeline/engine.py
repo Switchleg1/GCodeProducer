@@ -11,6 +11,7 @@ from gcodeproducer.core.pipeline.step import Step
 
 
 def parse_stage_spec(spec: str) -> Step:
+    """A Step from command-line text ``stage:key=value,key=value``."""
     if ":" in spec:
         sid, rest = spec.split(":", 1)
     else:

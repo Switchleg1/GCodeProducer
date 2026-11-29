@@ -8,6 +8,12 @@ from gcodeproducer.core.cam.tabs import contact
 
 
 class HeightStock:
+    """The material as a height field: one column of stock per grid cell, lowered by every cutter sweep.
+
+    Used to check moves as they are emitted (contact, plunges, tabs) and to draw the material.
+    It holds no undercuts and nothing finer than a cell.
+    """
+
     def __init__(self, stock, resolution=0.2, max_cells=2_000_000):
         self.stock = stock
         self.tabs = []  # exact tab boxes, independent of grid sampling

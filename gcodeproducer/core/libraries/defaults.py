@@ -11,6 +11,7 @@ from gcodeproducer.core.libraries.profile import Profile
 
 
 def builtin_profiles() -> list:
+    """Fresh copies of the built-in machines, materials, nozzles and tools."""
     return [Profile(**deepcopy(spec)) for spec in BUILTIN_PROFILE_SPECS]
 
 
@@ -41,6 +42,7 @@ def _fdm_process(
 
 
 def builtin_processes() -> list:
+    """Fresh copies of the built-in process presets."""
     return [_fdm_process(**spec) for spec in BUILTIN_FDM_PROCESSES] + [
         ProcessPreset(name, wf.CAM) for name in BUILTIN_CAM_PROCESSES
     ]

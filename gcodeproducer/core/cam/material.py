@@ -10,6 +10,7 @@ from .material_simulation import MaterialSimulation
 
 
 def height_stock_for(job, stock):
+    """A fresh height-field model of the job's blank at the configured resolution, with its holding tabs."""
 
     state = HeightStock(stock, pref(job, "stock_resolution"), pref(job, "stock_max_cells"))
     if job.cam_setup is not None and job.cam_setup.tabs:

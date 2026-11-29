@@ -5,6 +5,8 @@ import gcodeproducer.core.workflows as wf
 
 
 class Importer:
+    """What a model importer plug-in provides: the file extensions it reads and ``load``."""
+
     id: str = ""
     name: str = ""
     extensions: tuple = ()  # e.g. (".stl",)

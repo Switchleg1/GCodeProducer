@@ -66,6 +66,7 @@ def tab_bounds(mesh, stock, tab, outward_sign=None):
 
 
 def resolve_bounds(mesh, stock, tabs):
+    """The boxes (lo, hi) of the enabled holding tabs on a mesh inside a blank."""
     enabled = [t for t in tabs if t.enabled]
     sign = 1
     if any(t.direction == "auto" for t in enabled):
@@ -74,6 +75,7 @@ def resolve_bounds(mesh, stock, tabs):
 
 
 def resolve_tabs(mesh, setup):
+    """The boxes (lo, hi) of a setup's enabled holding tabs."""
     return resolve_bounds(mesh, setup.stock, setup.tabs)
 
 
@@ -101,6 +103,7 @@ def contact(bounds, a, b, radius):
 
 
 def top_along(bounds, a, b, radius, default):
+    """The highest tab top a cutter of ``radius`` passes over between a and b, or ``default`` if none."""
     if not bounds:
         return default
     segment = Point(a[:2]) if np.linalg.norm(np.asarray(a[:2]) - b[:2]) < 1e-10 else LineString((a[:2], b[:2]))

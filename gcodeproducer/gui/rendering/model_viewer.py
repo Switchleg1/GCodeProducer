@@ -54,6 +54,7 @@ from gcodeproducer.gui.rendering.gl_mesh import _Mesh
 
 
 def box_corners(b):
+    """The eight corners of a box, bottom four then top four."""
     return np.array(
         [
             [b.x0, b.y0, b.z0],
@@ -84,6 +85,8 @@ def ray_box(o, d, b):
 
 
 class ModelViewer(QOpenGLWidget):
+    """The Prepare view: the bed with the placed models, stock, tabs and reference geometry; picking and dragging."""
+
     camPickRequested = pyqtSignal(object)
     camHovered = pyqtSignal(object)  # (mode, ray origin, ray direction) while a sketch tool is active
     camSelectionExited = pyqtSignal()

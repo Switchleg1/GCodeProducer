@@ -20,6 +20,7 @@ from shapely.ops import unary_union
 
 
 def direction_for(job, operation=None):
+    """The cutting direction of an operation: its own, or the machine's when it says 'machine'."""
     value = getattr(operation, "cut_direction", "machine")
     if value == "machine":
         value = job.m("cut_direction", "climb")
@@ -44,6 +45,9 @@ def orient_contour(points, direction, *, material_inside, index=0):
 
 
 def pocket_region(loops):
+    """The region enclosed by closed loops, nested loops alternating (a loop inside another is an island); overlapping
+    loops are refused.
+    """
     region = Polygon()
     polygons = []
     for loop in loops:

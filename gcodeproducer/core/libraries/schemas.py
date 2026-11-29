@@ -82,11 +82,13 @@ def schema(kind: str, workflow: str = wf.FDM) -> list:
 
 
 def slugify(name: str) -> str:
+    """A file-name-safe id from a profile name."""
     s = _SLUG_RE.sub("-", str(name).strip().lower()).strip("-")
     return s or "profile"
 
 
 def default_root() -> Path:
+    """The library folder: ``GCODEPRODUCER_LIBRARY`` if set, else ``~/.gcodeproducer``."""
 
     env = os.environ.get("GCODEPRODUCER_LIBRARY")
     if env:

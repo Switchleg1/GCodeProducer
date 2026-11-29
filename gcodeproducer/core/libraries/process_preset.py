@@ -11,6 +11,8 @@ from gcodeproducer.core.libraries.processes import slugify
 
 @dataclass
 class ProcessPreset:
+    """A named process: a slice pipeline with its settings, stored as a file in the process library."""
+
     name: str
     workflow: str
     pipeline: dict = field(default_factory=dict)  # SlicePipeline.to_dict()

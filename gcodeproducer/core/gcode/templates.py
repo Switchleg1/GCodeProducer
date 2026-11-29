@@ -82,6 +82,7 @@ def evaluate(expr: str, variables: dict):
 
 
 def format_value(value, spec: str = "") -> str:
+    """A template value as text: by the format spec if given, booleans as 1/0, whole floats without a decimal point."""
     if spec:
         return format(value, spec)
     if isinstance(value, bool):

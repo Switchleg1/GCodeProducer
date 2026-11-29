@@ -8,6 +8,11 @@ from gcodeproducer.core.cam.cam_constants import PLANAR_SWEEP_CHUNK
 
 
 class PlanarStock:
+    """The material as polygons per depth: what earlier passes have swept at and below each Z.
+
+    The authority for planning flat passes (where to cut, which hand, which feed band).
+    """
+
     def __init__(self, stock):
         lo, hi = stock.bounds
         self.blank = box(lo[0], lo[1], hi[0], hi[1])

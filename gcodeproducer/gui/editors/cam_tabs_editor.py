@@ -17,6 +17,8 @@ from gcodeproducer.gui.controls import NumberBox
 
 
 class CAMTabsEditor(Section):
+    """The Holding tabs pane: the list of tabs, placing and removing them, and the fields of the selected one."""
+
     changed = pyqtSignal()
     modeRequested = pyqtSignal(str)
 

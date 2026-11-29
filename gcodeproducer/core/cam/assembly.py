@@ -6,6 +6,7 @@ import numpy as np
 
 
 def assembly_fingerprint(models):
+    """Fingerprint of the models on the plate taken together ('' for none)."""
     if not models:
         return ""
     if len(models) == 1:
@@ -43,6 +44,7 @@ def remove_model_references(setup, models, row):
 
 
 def fingerprint(mesh):
+    """SHA-256 of a mesh's vertices and triangles: a saved CAM setup is only applied to the geometry it was made on."""
     h = hashlib.sha256()
     h.update(np.ascontiguousarray(mesh.vertices).tobytes())
     h.update(np.ascontiguousarray(mesh.triangles).tobytes())

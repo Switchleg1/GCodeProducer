@@ -21,6 +21,10 @@ import numpy as np
 
 
 class MaterialModel:
+    """The planner's one door to the material: the polygons per depth for planning and the height field for emitted
+    moves.
+    """
+
     def __init__(self, job, stock=None, estimate=False, log=None):
         """``estimate``: without allocated stock, use a conservative model-bounds blank
         for the height field (needed for XYZ entries); planar history stays absent."""

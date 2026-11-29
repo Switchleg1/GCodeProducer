@@ -27,6 +27,10 @@ def extrusion_per_mm_array(widths, layer_height: float, filament_diameter: float
 
 
 class GCodeBuilder:
+    """Writes a program line by line, keeping track of position, feed and extrusion so that only what changes is
+    output.
+    """
+
     def __init__(self, relative_e: bool = True, decimals_xyz: int = 3, decimals_e: int = 5):
         self.lines: list[GCodeLine] = []
         self.relative_e = relative_e

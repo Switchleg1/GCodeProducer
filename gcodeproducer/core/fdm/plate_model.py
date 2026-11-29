@@ -8,6 +8,8 @@ from gcodeproducer.core.jobs.placement import Placement
 
 @dataclass(eq=False)
 class PlateModel:
+    """One model placed on the plate: file, mesh, placement, and its own support settings and blocks."""
+
     path: str
     mesh: object
     placement: Placement

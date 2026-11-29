@@ -24,6 +24,8 @@ from .wavefront_constants import (
 
 @dataclass(frozen=True)
 class HelixEntry:
+    """A helical entry into fresh stock: its points, and the stock that remains once its last lap has cut the floor."""
+
     points: np.ndarray  # XYZ; first point is at supplied stock top, not safe Z
     remaining: BaseGeometry  # only credits the flat lap at cut depth
 

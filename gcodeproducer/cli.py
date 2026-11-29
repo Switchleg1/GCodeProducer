@@ -45,11 +45,13 @@ def _pick(lib, ident, kind):
 
 # ---------------------------------------------------------------- commands
 def cmd_workflows(args):
+    """List the workflows and the libraries each uses."""
     for w in wf.ALL:
         print(f"{wf.short(w):4}  {wf.label(w)}   libraries: {', '.join(wf.LIBRARIES[w])}")
 
 
 def cmd_stages(args):
+    """List the pipeline stages, with their settings when verbose."""
     for cls in plugins.stages.all():
         if args.workflow and not cls.applies_to(args.workflow):
             continue
@@ -60,6 +62,7 @@ def cmd_stages(args):
 
 
 def cmd_libraries(args):
+    """List the profiles of every library."""
     ls = _libset(args)
     for kind in KINDS:
         lib = ls[kind]
@@ -70,10 +73,12 @@ def cmd_libraries(args):
 
 
 def cmd_describe(args):
+    """Print the help text of one stage."""
     print(plugins.stages.get(args.stage).help_text())
 
 
 def cmd_processes(args):
+    """List the process presets, with their stages when verbose."""
     ls = _libset(args)
     for p in ls.processes.all(args.workflow or None):
         steps = [s["stage"] for s in p.pipeline.get("steps", []) if s.get("enabled", True)]
@@ -99,6 +104,7 @@ def _preferences(args, root):
 
 
 def cmd_settings(args):
+    """Print the global settings with their labels and defaults."""
 
     prefs = app_settings.load(default_root())
     for p in app_settings.SCHEMA:
@@ -107,6 +113,7 @@ def cmd_settings(args):
 
 
 def cmd_slice(args):
+    """Slice a model with the chosen machine, consumables and process, and write the program."""
     ls = _libset(args)
     workflow = wf.normalize(args.workflow)
     machine = _pick(ls.machines, args.machine, "machine")
@@ -206,6 +213,7 @@ def cmd_slice(args):
 
 
 def build_parser():
+    """The command line: one sub-command per ``cmd_`` function."""
     p = argparse.ArgumentParser(prog="gcodeproducer", description="Produce G-code from geometry.")
     p.add_argument("--version", action="version", version=f"GCodeProducer {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -307,6 +315,7 @@ def build_parser():
 
 
 def main(argv=None) -> int:
+    """Run the command line; returns the exit code (2 for a setup error)."""
     args = build_parser().parse_args(argv)
     try:
         args.func(args)

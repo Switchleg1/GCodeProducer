@@ -25,6 +25,8 @@ from gcodeproducer.core.cam.tool_reach import reach_problems
 
 
 class Sequencer:
+    """The planner's loop over tool changes and operations: resolves each, calls its generator, collects the passes."""
+
     def run(self, job, ctx):
 
         setup = job.cam_setup

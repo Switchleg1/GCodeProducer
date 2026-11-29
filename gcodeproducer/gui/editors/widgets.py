@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QPushButton
 
 
 def small_button(text: str, tip: str = "", width: int = 34) -> QPushButton:
+    """A fixed-width push button with a tooltip."""
     b = QPushButton(text)
     b.setToolTip(tip)
     b.setFixedWidth(width)

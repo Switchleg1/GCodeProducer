@@ -49,6 +49,8 @@ from gcodeproducer.gui.controls import NumberBox
 
 
 class CAMEditor(QWidget):
+    """The CAM setup pane: the tree of tool changes and operations, and the form of the selected operation."""
+
     changed = pyqtSignal()
     selectionChanged = pyqtSignal()
     pickModeChanged = pyqtSignal(str)

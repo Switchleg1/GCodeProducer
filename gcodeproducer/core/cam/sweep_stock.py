@@ -8,6 +8,8 @@ from shapely.ops import unary_union
 
 
 class SweepStock:
+    """The material as the record of every flat-cutter sweep over a rectangular blank, indexed by tile."""
+
     def __init__(self, bounds, bottom, top, tile_size):
         self.blank = box(*bounds)
         if bottom >= top or tile_size <= 0:

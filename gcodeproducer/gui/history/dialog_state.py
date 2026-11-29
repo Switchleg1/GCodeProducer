@@ -9,6 +9,8 @@ from .window_state import WindowState
 
 
 def settings_history(dialog):
+    """Undo and redo for the settings dialog."""
+
     def capture():
         return copy.deepcopy(dialog.values)
 
@@ -20,6 +22,8 @@ def settings_history(dialog):
 
 
 def pipeline_history(dialog):
+    """Undo and redo for the pipeline dialog."""
+
     def restore(state):
         dialog.pipeline = SlicePipeline.from_dict(state)
         dialog._reload(dialog.lst.currentRow())
@@ -28,6 +32,8 @@ def pipeline_history(dialog):
 
 
 def library_history(dialog):
+    """Undo and redo for the library dialog: profiles, deletions and the selection."""
+
     def capture():
         return (
             {k: [p.to_dict() for p in dialog.libset[k].all()] for k in KINDS},

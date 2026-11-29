@@ -16,6 +16,8 @@ from .planner_constants import FEED_SMOOTH_PHASES, MERGE_PHASES
 
 
 class FeedSmoother:
+    """Merges short stretches of different feed along one continuous cut into fewer, longer feed zones."""
+
     def __init__(self, length=0.0, merge=True):
         self.length = max(0.0, float(length or 0))
         self.merge = bool(merge)

@@ -20,6 +20,8 @@ from gcodeproducer.stages.base.slice_stage import SliceStage
 
 
 class FDMInfill(SliceStage):
+    """FDM stage: sparse infill inside the walls of each layer."""
+
     id = "fdm_infill"
     name = "Infill"
     description = "Fill the region inside the innermost perimeter with a pattern (sparse)."

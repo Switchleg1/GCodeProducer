@@ -24,6 +24,8 @@ from gcodeproducer.stages.base.slice_stage import SliceStage
 
 
 class FDMTopBottom(SliceStage):
+    """FDM stage: solid fill of top and bottom surfaces."""
+
     id = "fdm_top_bottom"
     name = "Top / bottom shells"
     description = "Fill the top and bottom surfaces with solid infill; detect them per layer."

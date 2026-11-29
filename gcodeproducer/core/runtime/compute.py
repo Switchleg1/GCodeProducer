@@ -66,11 +66,13 @@ def run_slice(job, pipeline, log=None, progress=None) -> SliceResult:
 
 
 def run_blocks(kwargs: dict) -> list:
+    """Compute-process task: generate support blocks."""
 
     return generate_blocks(**kwargs)
 
 
 def run_cam_pick(payload):
+    """Compute-process task: resolve a click to CAM geometry."""
 
     return pick_geometry(payload)
 
@@ -87,11 +89,13 @@ def run_placement_face(payload):
 
 
 def run_tab_pick(payload):
+    """Compute-process task: resolve a click to a holding-tab position."""
 
     return tab_pick(*payload)
 
 
 def run_cam_highlight(payload):
+    """Compute-process task: what to draw for an operation's selection."""
 
     return highlight_geometry(payload)
 

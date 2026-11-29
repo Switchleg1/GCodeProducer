@@ -73,6 +73,12 @@ from gcodeproducer.gui.application.session_keeper import SessionKeeper
 
 
 class MainWindow(QMainWindow):
+    """The application window.
+
+    It owns the widgets and the state of the work; what is done with them lives in the classes it
+    creates first thing (docks, presets, plate, placing, picking, supports, slicing, inspection).
+    """
+
     def __init__(self, *, resume_session=True):
         super().__init__()
         self.session_keeper = SessionKeeper(self)

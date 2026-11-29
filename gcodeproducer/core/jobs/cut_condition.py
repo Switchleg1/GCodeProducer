@@ -6,6 +6,10 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class CutCondition:
+    """How a move cuts: engagement as a share of the cutter width, its band, the cutting hand and the feed factor of
+    that band.
+    """
+
     engagement: float  # estimated radial engagement 0..1
     regime: str  # air / hsm / cut / high / slot
     hand: str  # climb / conventional / neutral / mixed / air (M3)

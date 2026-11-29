@@ -15,6 +15,8 @@ from .planner_constants import NON_MOTION
 
 @dataclass
 class MotionSegment:
+    """One planned step of the CAM program: a move with its phase, feed and engagement, or a command or comment."""
+
     phase: str  # see planner_constants.PHASES (+ "comment" / "command")
     start: np.ndarray | None  # XYZ before the move (None for non-motion)
     end: np.ndarray | None  # XYZ after the move

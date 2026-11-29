@@ -10,6 +10,9 @@ import math
 
 
 def resolve_cutting(machine, tool, stock=None, operation=None):
+    """The CuttingData of an operation: calculated from the tool's data for the stock's material, or the tool's fixed
+    values, with the operation's unlocked values on top.
+    """
     key = getattr(stock, "category", "soft_wood")
     if key not in MATERIAL_KEYS:
         raise ValueError(f"Unknown machining material '{key}'")

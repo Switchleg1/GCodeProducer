@@ -6,6 +6,7 @@ from gcodeproducer.core.geometry.mesh import Mesh
 
 
 def combine_meshes(meshes):
+    """One mesh of several, triangle indices shifted to match."""
     meshes = list(meshes)
     offset = 0
     triangles = []

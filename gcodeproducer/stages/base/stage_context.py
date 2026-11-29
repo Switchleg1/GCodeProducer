@@ -5,6 +5,8 @@ from collections.abc import Callable
 
 
 class StageContext:
+    """What a stage is given to report with: ``log`` and ``progress``."""
+
     def __init__(self, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None):
         self._log = log
         self._progress = progress

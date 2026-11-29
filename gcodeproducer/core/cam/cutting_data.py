@@ -7,6 +7,8 @@ from gcodeproducer.core.cam.cam_constants import MATERIALS
 
 @dataclass
 class CuttingData:
+    """The spindle speed, feeds and depth of cut resolved for one operation, with where each value came from."""
+
     rpm: float
     feed: float
     lead_feed: float

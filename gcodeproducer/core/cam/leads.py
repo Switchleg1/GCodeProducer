@@ -22,6 +22,10 @@ def _xy_length(a, b):
 
 
 def walk(points, closed, distance, entry):
+    """The stretch of a path, ``distance`` long, that a lead runs along: for an entry it ends at the path's start
+    (coming round the end of a closed path, back along the start of an open one); for an exit it starts at the
+    path's end. None if the path is shorter.
+    """
     p = np.asarray(points, float)
     if len(p) < 2:
         return None

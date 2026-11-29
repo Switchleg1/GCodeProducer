@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Step:
+    """One stage in a pipeline: its id, its settings and whether it is enabled."""
+
     stage: str
     params: dict = field(default_factory=dict)
     enabled: bool = True

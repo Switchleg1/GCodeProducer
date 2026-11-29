@@ -8,6 +8,7 @@ from gcodeproducer.core.jobs.layer import Layer
 
 
 def plate_columns(job, params, base, width, ctx):
+    """Per layer, the cells that need support under each model on the plate, by that model's own support settings."""
     layers = job.layers
     plate = support.model_masks(layers, base)
     result = [np.zeros_like(mask) for mask in plate]

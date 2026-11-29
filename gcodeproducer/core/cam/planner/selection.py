@@ -11,6 +11,8 @@ from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_FACES as F
 
 @dataclass
 class Selection:
+    """The geometry picked for an operation, resolved to closed and open polylines in machine coordinates."""
+
     polys: list  # (n,3) vertex polylines, closed ones repeat their first point
     cam_vertices: np.ndarray  # mesh + stock + drawn vertices addressed by the edge sets
     stock_edges: set = field(default_factory=set)

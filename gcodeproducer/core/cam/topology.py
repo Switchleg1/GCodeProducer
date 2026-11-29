@@ -148,6 +148,7 @@ _cached = (None, None)
 
 
 def cached_topology(mesh, reference_shapes=()):
+    """The mesh's Topology (kept for the last mesh), with the given reference shapes attached."""
     global _cached
     key = fingerprint(mesh)
     if key != _cached[0]:

@@ -24,6 +24,7 @@ from gcodeproducer.core.cam.topology import cached_topology
 
 
 def pick_geometry(payload):
+    """Resolve a click in the Prepare view to model, stock or reference geometry (runs in the compute process)."""
     mesh, mode, origin, direction, mvp, viewport, mouse, *stocks = payload
     shapes = stocks[1] if len(stocks) > 1 else ()
     if mode.startswith("reference_"):
@@ -93,6 +94,9 @@ def pick_geometry(payload):
 
 
 def highlight_geometry(payload):
+    """Everything the Prepare view draws for an operation's selection: faces, edges, references, tabs, the depth and
+    cutting summaries (runs in the compute process).
+    """
     mesh, op, *stocks = payload
     op_stock = stocks[0] if stocks else None
     shapes = stocks[3] if len(stocks) > 3 else ()

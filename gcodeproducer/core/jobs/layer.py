@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Layer:
+    """One layer of a job: its height and the outlines and paths planned at it."""
+
     index: int
     z: float  # top Z of the layer
     height: float

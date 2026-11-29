@@ -63,6 +63,7 @@ def bridge_fill(fill, supported, width, growth, min_area, support_material=None)
 
 
 def exclude_bridges(segs, region, minimum):
+    """The segments less what lies inside ``region``; pieces no longer than ``minimum`` are dropped."""
     if region is None or not len(segs):
         return segs
     out = []

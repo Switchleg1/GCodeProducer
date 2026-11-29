@@ -18,6 +18,10 @@ from .planner_constants import (
 
 
 class FeedPolicy:
+    """The feed rate and the Preview feature of every move, from its phase and measured engagement, capped by the
+    machine.
+    """
+
     def __init__(self, max_feed=0.0, highlight_conflicts=True):
         max_feed = float(max_feed or 0)
         if not math.isfinite(max_feed) or max_feed < 0:

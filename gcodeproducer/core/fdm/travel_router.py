@@ -49,6 +49,8 @@ def _visible_edges(poly, coords, points, i, ids, cache):
 
 
 class TravelRouter:
+    """Routes a travel move within a layer round holes and concave outlines instead of across them."""
+
     def __init__(self, outline, decimals, *, simplification=0.0):
         self.decimals = decimals
         self.simplification = simplification

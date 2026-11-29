@@ -12,6 +12,8 @@ from gcodeproducer.core.fdm.support import slice_layers
 
 
 class FDMSlice(SliceStage):
+    """FDM stage: cuts the placed models into layers."""
+
     id = "fdm_slice"
     name = "Layers"
     description = "Layer height; slices the placed model into layer contours."

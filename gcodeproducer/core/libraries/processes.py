@@ -13,5 +13,6 @@ from gcodeproducer.core.libraries.libraries_constants import _SLUG_RE
 
 
 def slugify(name: str) -> str:
+    """A file-name-safe id from a process name."""
     s = _SLUG_RE.sub("-", str(name).strip().lower()).strip("-")
     return s or "process"

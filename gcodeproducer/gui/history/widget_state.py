@@ -52,6 +52,8 @@ def widgets(root):
 
 
 def tree_items(tree):
+    """(path, item) for every item of a tree widget, depth first."""
+
     def walk(parent, path=()):
         for i in range(parent.childCount()):
             item = parent.child(i)
@@ -63,6 +65,7 @@ def tree_items(tree):
 
 
 def index_path(index):
+    """A model index as a tuple of (row, column) from the root."""
     path = ()
     while index.isValid():
         path = ((index.row(), index.column()),) + path
@@ -71,6 +74,7 @@ def index_path(index):
 
 
 def model_index(model, path):
+    """The model index a path from ``index_path`` names."""
     index = QModelIndex()
     for row, column in path:
         index = model.index(row, column, index)
@@ -78,6 +82,7 @@ def model_index(model, path):
 
 
 def capture(root):
+    """The values of the input widgets under ``root``, by widget key, for undo."""
     out = {}
     for key, w in widgets(root).items():
         for types, kind, getter in SIMPLE_WIDGET_STATES:

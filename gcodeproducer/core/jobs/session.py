@@ -20,6 +20,7 @@ from gcodeproducer.core.cam.work_datum import apply_bed_datum
 
 
 def find_importer(path: str):
+    """The importer plug-in that reads this file; raises if none does."""
     for cls in plugins.importers.all():
         if cls.handles(path):
             return cls
@@ -27,6 +28,7 @@ def find_importer(path: str):
 
 
 def load_mesh(path: str):
+    """Read a model file with the importer that handles it."""
     return find_importer(path)().load(path)
 
 
@@ -47,6 +49,7 @@ def build_job(
     preferences: dict | None = None,
     plate_models=None,
 ) -> Job:
+    """A Job from its parts; raises if the machine does not belong to the workflow."""
     workflow = wf.normalize(workflow)
     if machine.workflow != workflow:
         raise ValueError(f"machine '{machine.name}' is a {machine.workflow} machine, not {workflow}")
@@ -101,6 +104,7 @@ def slice_job(
     log: Callable[[str], None] | None = None,
     progress: Callable[[float], None] | None = None,
 ) -> PipelineResult:
+    """Run a job through a pipeline (the workflow's default if none): the PipelineResult."""
     pipeline = pipeline or SlicePipeline.default(job.workflow)
     if job.cam_setup is not None and job.cam_setup.fingerprint:
         current = (

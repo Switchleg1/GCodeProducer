@@ -72,6 +72,8 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
 
 
 class PocketGenerator(OperationGenerator):
+    """Pocket to a flat floor: clears the selected closed region depth by depth."""
+
     kinds = ("pocket",)
     clearing = True
     needs_closed = True

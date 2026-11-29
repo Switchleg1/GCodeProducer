@@ -138,4 +138,5 @@ def estimate_times(program, sim, motion=None) -> np.ndarray:
 
 
 def estimate_time(program, sim, motion=None) -> float:
+    """Estimated seconds to run a program, with acceleration."""
     return float(estimate_times(program, sim, motion).sum())

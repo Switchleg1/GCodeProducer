@@ -46,6 +46,7 @@ def _load_package(pkg_name: str) -> None:
 
 
 def plugin_dirs() -> list:
+    """The folders searched for plug-ins: beside the package, in the user's folder, and ``GCODEPRODUCER_PLUGINS``."""
     dirs = [Path(__file__).resolve().parents[3] / "plugins", Path.home() / ".gcodeproducer" / "plugins"]
     env = os.environ.get("GCODEPRODUCER_PLUGINS")
     if env:
@@ -66,6 +67,7 @@ def _load_file(path: Path) -> None:
 
 
 def ensure_loaded() -> None:
+    """Import the built-in and user plug-ins, once."""
     global _loaded
     if _loaded:
         return
@@ -80,5 +82,6 @@ def ensure_loaded() -> None:
 
 
 def load_errors() -> list:
+    """The tracebacks of plug-ins that failed to load."""
     ensure_loaded()
     return list(_errors)

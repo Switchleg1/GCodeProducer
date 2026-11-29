@@ -26,6 +26,7 @@ import copy
 
 
 def default_confirm(parent, text):
+    """Ask whether to delete reference geometry; True for Yes."""
     return (
         QMessageBox.question(
             parent,

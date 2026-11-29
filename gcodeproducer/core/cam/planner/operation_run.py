@@ -7,6 +7,8 @@ from gcodeproducer.core.jobs.layer import Layer
 
 @dataclass
 class OperationRun:
+    """One enabled operation being planned, with its resolved tool, depths and cutting data."""
+
     op: object
     tool: object
     group: int

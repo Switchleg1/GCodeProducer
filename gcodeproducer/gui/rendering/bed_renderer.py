@@ -34,6 +34,7 @@ def bed_geometry(rect):
 
 
 def tab_geometry(bounds):
+    """Line and triangle vertices for drawing holding-tab boxes."""
     edges, faces = [], []
     for lo, hi in bounds:
         c = np.array([[x, y, z] for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])])

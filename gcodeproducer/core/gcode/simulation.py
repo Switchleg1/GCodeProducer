@@ -15,6 +15,7 @@ from gcodeproducer.core.gcode.program import GCodeProgram
 
 
 def simulate(program: GCodeProgram) -> SimResult:
+    """Walk a program keeping the machine's modal state; per-line arrays of position, feed, extrusion and tool."""
     lines = program.lines
     n = len(lines)
     X = np.empty(n)

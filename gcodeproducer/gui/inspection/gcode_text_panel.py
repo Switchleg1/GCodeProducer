@@ -9,6 +9,8 @@ from gcodeproducer.gui.controls import IntegerBox
 
 
 class GCodeTextPanel(QWidget):
+    """The G-code panel: the program's text, following the playback cursor and reporting clicked lines."""
+
     lineClicked = pyqtSignal(int)
     lineActivated = pyqtSignal(int)
 

@@ -35,6 +35,8 @@ from gcodeproducer.core.gcode.variables import render_box
 
 
 class FDMEmit(SliceStage):
+    """FDM output stage: orders each layer's paths, plans travel and retraction, and writes the program."""
+
     id = "fdm_emit"
     name = "Speed & travel"
     description = (

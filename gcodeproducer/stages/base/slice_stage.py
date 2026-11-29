@@ -9,6 +9,8 @@ from gcodeproducer.stages.base.stage_context import StageContext
 
 
 class SliceStage:
+    """What a pipeline stage plug-in provides: an id, its settings (``params``) and ``run(job, params, ctx)``."""
+
     id: str = ""
     name: str = ""
     description: str = ""

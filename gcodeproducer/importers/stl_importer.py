@@ -7,6 +7,8 @@ from gcodeproducer.importers.importer import Importer
 
 
 class STLImporter(Importer):
+    """Reads binary and ASCII STL files."""
+
     id = "stl"
     name = "STL mesh"
     extensions = (".stl",)

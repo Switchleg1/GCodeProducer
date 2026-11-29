@@ -10,6 +10,11 @@ from shapely import prepare
 
 
 class HybridStock(SweepStock):
+    """SweepStock with a coarse grid of blocks that says quickly where no cutter has been.
+
+    Used to draw the material after each operation and as a second opinion that can only refuse an air move.
+    """
+
     def __init__(self, bounds, bottom, top, tile_size, block_size):
         super().__init__(bounds, bottom, top, tile_size)
         self.x0, self.y0, self.x1, self.y1 = bounds

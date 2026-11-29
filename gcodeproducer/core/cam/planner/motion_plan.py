@@ -6,6 +6,8 @@ from .planner_constants import MOTION_CHUNK_SIZE
 
 
 class MotionPlan:
+    """The moves of a CAM job in order, with totals per phase; can hand them on in chunks while planning continues."""
+
     def __init__(self, consume=None, chunk_size=None, smoother=None):
         chunk_size = MOTION_CHUNK_SIZE if chunk_size is None else chunk_size
         if chunk_size < 1:

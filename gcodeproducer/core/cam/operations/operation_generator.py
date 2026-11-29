@@ -12,6 +12,8 @@ from gcodeproducer.core.cam.planner.pass_scheduler import schedule_planar
 
 
 class OperationGenerator:
+    """What every operation kind implements for the planner: validate the selection, then give paths or whole layers."""
+
     kinds: tuple[str, ...] = ()  # Operation.kind values handled
     clearing = False  # face = pocket boundary; material edge = whole blank rim
     needs_closed = False  # selection must be closed loops

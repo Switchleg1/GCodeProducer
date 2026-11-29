@@ -22,6 +22,8 @@ def _optional(stage_id: str) -> bool:
 
 
 class SlicePipeline:
+    """The ordered stages of a workflow with their settings; ``run`` slices a job through them."""
+
     def __init__(self, workflow: str, steps: list | None = None):
         self.workflow = wf.normalize(workflow)
         self.steps: list[Step] = steps if steps is not None else []

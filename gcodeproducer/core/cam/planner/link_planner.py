@@ -17,6 +17,10 @@ from .planner_constants import (
 
 
 class LinkPlanner:
+    """How the tool gets from the end of one path to the start of the next: staying down, a short retract, or up to the
+    travel height.
+    """
+
     def __init__(self, safe_z, travel_clearance, lead_clearance, short_retracts, radius):
         self.safe_z = float(safe_z)
         self.travel_clearance = float(travel_clearance)

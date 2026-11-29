@@ -11,10 +11,12 @@ import hashlib
 
 
 def feature_label(fid: str) -> str:
+    """The display name of a feature id."""
     return FEATURE_LABELS.get(fid, fid)
 
 
 def feature_color(fid: str) -> tuple:
+    """The RGB colour of a feature; a stable generated one for names without a fixed colour."""
     c = _FEATURE_COLORS.get(fid)
     if c is not None:
         return c
