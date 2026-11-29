@@ -31,6 +31,7 @@ from gcodeproducer.gui.history.dialog_state import library_history
 from gcodeproducer.core.cam.cam_constants import MATERIALS
 from gcodeproducer.core.fdm.value_overrides import material_overrides
 from gcodeproducer.core.cam.value_overrides import tool_overrides
+from gcodeproducer.core.cam.cam_constants import V_ANGLE_TOOLS
 
 
 class LibraryDialog(QDialog):
@@ -183,6 +184,13 @@ class LibraryDialog(QDialog):
 
             show_overrides(editor.values)
             editor.changed.connect(show_overrides)
+        if p.kind == "tool":
+
+            def show_tool_fields(values):
+                editor.set_field_visible("vangle", values.get("type") in V_ANGLE_TOOLS)
+
+            show_tool_fields(editor.values)
+            editor.changed.connect(show_tool_fields)
         if p.kind == "machine" and "auto_tool_change" in editor.values:
 
             def show_changer_fields(values):

@@ -6,6 +6,7 @@ import math
 import numpy as np
 
 from .cam_constants import PREVIEW_TOOL_SEGMENTS, PREVIEW_BALL_RINGS
+from gcodeproducer.core.cam.cam_constants import V_ANGLE_TOOLS
 
 
 def revolve(outline, segments=PREVIEW_TOOL_SEGMENTS):
@@ -42,7 +43,7 @@ def tip_outline(tool):
         steps = np.linspace(0, math.pi / 2, PREVIEW_BALL_RINGS + 1)
         return [(radius * math.sin(t), radius * (1 - math.cos(t))) for t in steps]
     angle = float(tool.get("vangle", 0) or 0)
-    if kind in ("vbit", "engraver") and 0 < angle < 180:
+    if kind in V_ANGLE_TOOLS and 0 < angle < 180:
         return [(0.0, 0.0), (radius, radius / math.tan(math.radians(angle / 2)))]
     return [(radius, 0.0)]
 

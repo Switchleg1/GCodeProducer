@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 from ..gcode.toolpath import _arc_points
 from .cam_constants import HYBRID_SECTION_TOLERANCE, HYBRID_PROFILE_BANDS
+from gcodeproducer.core.cam.cam_constants import V_ANGLE_TOOLS
 
 
 def profile(tool, radius):
@@ -16,7 +17,7 @@ def profile(tool, radius):
     if kind == "ballnose":
         return [(h, math.sqrt(h * (2 * radius - h))) for h in np.linspace(0, radius, HYBRID_PROFILE_BANDS + 1)[1:]]
     angle = tool.get("vangle", 0)
-    if kind in ("vbit", "engraver") and 0 < angle < 180:
+    if kind in V_ANGLE_TOOLS and 0 < angle < 180:
         return [
             (r / math.tan(math.radians(angle / 2)), r) for r in np.linspace(0, radius, HYBRID_PROFILE_BANDS + 1)[1:]
         ]

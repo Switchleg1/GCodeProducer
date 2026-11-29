@@ -1528,3 +1528,26 @@ def test_typing_into_a_number_box_replaces_its_number(win, app, cube_stl):
     QTest.mouseClick(win.sp_x.lineEdit(), Qt.MouseButton.LeftButton)
     app.processEvents()
     assert win.sp_x.lineEdit().selectedText() == ""
+
+
+def test_tool_v_angle_is_shown_only_for_tools_it_shapes(win):
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
+
+    tool = win.libset["tool"].all()[0]
+    dialog = LibraryDialog(win.libset, win, "tool", tool.id)
+    editor = dialog.editor_area.widget()
+    angle = editor._widgets["vangle"]
+    shown = {}
+    for kind in ("endmill", "ballnose", "vbit", "drill", "chamfer", "facemill", "engraver"):
+        editor._setters["type"](kind)
+        shown[kind] = not angle.isHidden()
+    assert shown == {
+        "endmill": False,
+        "ballnose": False,
+        "vbit": True,
+        "drill": False,
+        "chamfer": False,
+        "facemill": False,
+        "engraver": True,
+    }
+    dialog.reject()

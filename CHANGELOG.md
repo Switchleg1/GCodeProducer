@@ -10,6 +10,11 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.103 (2026-11-29)
+
+- **Library → Tools:** V angle is shown only for V-bits and engravers, the
+  tool types whose shape it sets in Preview and the material simulation.
+
 ## 0.2.102 (2026-11-29)
 
 - **Units in every number box.** Number boxes take a unit (`unit=`), shown

@@ -469,7 +469,7 @@ _TOOL_SCHEMA = [
         unit="\u00b0",
         group="General",
         label="V angle",
-        help="Included angle for v-bits / engravers.",
+        help="Included angle of the point. Shown for V-bits and engravers, the tools it shapes.",
     ),
     Param(
         "feed",

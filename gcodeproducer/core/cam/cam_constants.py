@@ -5,6 +5,7 @@ import math
 
 KINDS = ("pocket", "profile", "drill", "contour")
 
+V_ANGLE_TOOLS = ("vbit", "engraver")  # tool types whose V angle shapes the cutter (preview, material); others ignore it
 KIND_LABELS = {"pocket": "Pocket", "profile": "Profile", "drill": "Drill", "contour": "Contour"}
 # Profile: which side of the selected edge the cutter runs on. Middle follows the edge itself (a slot
 # along it, or an engraving) and is the only side an open edge allows.
