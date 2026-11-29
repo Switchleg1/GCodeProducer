@@ -10,6 +10,7 @@ from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.cam.surface_simplifier import SurfaceSimplifier
 from gcodeproducer.core.settings.preferences import pref
 from .surface_common import drop_surface, prepare_surface
+from gcodeproducer.core.cam.surface_band import SurfaceBand
 
 
 class ContourGenerator(OperationGenerator):
@@ -21,37 +22,7 @@ class ContourGenerator(OperationGenerator):
         """XYZ paths for one depth band — pure geometry on the drop surface."""
 
         op = run.op
-        if op.strategy == "wall_parallel":
-            return surface_contours(
-                region,
-                surface,
-                run.radius,
-                run.diameter * op.stepover / 100,
-                z,
-                op.stock,
-                planning.ctx.log,
-                floors,
-                ceiling,
-                simplifier=simplifier,
-                direction=run.direction,
-                stay_down=op.stay_down_lines,
-            )
-        if op.strategy == "spiral":
-            return surface_spiral(
-                region,
-                surface,
-                run.radius,
-                run.diameter * op.stepover / 100,
-                z,
-                op.stock,
-                planning.ctx.log,
-                floors,
-                ceiling,
-                simplifier=simplifier,
-                direction=run.direction,
-                stay_down=op.stay_down_lines,
-            )
-        return surface_raster(
+        band = SurfaceBand(
             region,
             surface,
             run.radius,
@@ -61,11 +32,15 @@ class ContourGenerator(OperationGenerator):
             planning.ctx.log,
             floors,
             ceiling,
-            strategy=op.strategy,
             simplifier=simplifier,
             direction=run.direction,
             stay_down=op.stay_down_lines,
         )
+        if op.strategy == "wall_parallel":
+            return surface_contours(band)
+        if op.strategy == "spiral":
+            return surface_spiral(band)
+        return surface_raster(band, op.strategy)
 
     @staticmethod
     def centre_region(run, region, planning):

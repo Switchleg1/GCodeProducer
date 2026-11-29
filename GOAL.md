@@ -52,7 +52,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   benchmark tool prints the shape table.
 - [x] **13. One Pocket region builder** shared by the planar and the
   model-limited generator.
-- [ ] **14. Contour strategies share one band object** instead of twelve
+- [x] **14. Contour strategies share one band object** instead of twelve
   arguments each.
 - [ ] **15. Test helpers** live in `tests/helpers.py` / `conftest.py`; tests
   build operations through the constructor.

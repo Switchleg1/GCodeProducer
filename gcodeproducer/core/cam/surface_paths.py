@@ -142,21 +142,7 @@ def _with_middle(inward, spacing):
     return inward if middle.is_empty else [*inward, middle]
 
 
-def surface_contours(
-    region,
-    surface,
-    radius,
-    spacing,
-    floor,
-    allowance,
-    log=None,
-    floors=(),
-    ceiling=math.inf,
-    *,
-    simplifier=None,
-    direction="climb",
-    stay_down=False,
-):
+def surface_contours(band):
     """One depth band of Contour as contours in the shape of the area's walls, from its centre outwards.
 
     The contours are the edge of the area (where the cutter's centre may go)
@@ -178,6 +164,9 @@ def surface_contours(
     other way. Contours cannot alternate, so Meander cuts as Climb.
     """
 
+    region, surface, radius, spacing, floor = band.region, band.surface, band.radius, band.spacing, band.floor
+    allowance, log, floors, ceiling = band.allowance, band.log, band.floors, band.ceiling
+    simplifier, direction, stay_down = band.simplifier, band.direction, band.stay_down
     if region.is_empty or spacing <= 0:
         return []
     if direction not in ("climb", "conventional", "meander"):
@@ -241,21 +230,7 @@ def surface_contours(
     return [p for p in result if len(p) >= 2]
 
 
-def surface_spiral(
-    region,
-    surface,
-    radius,
-    spacing,
-    floor,
-    allowance,
-    log=None,
-    floors=(),
-    ceiling=math.inf,
-    *,
-    simplifier=None,
-    direction="climb",
-    stay_down=False,
-):
+def surface_spiral(band):
     """One depth band of Contour as a spiral out from the centre of the area.
 
     The spiral starts at the centre of the area's bounds and grows by
@@ -274,6 +249,10 @@ def surface_spiral(
     cutter's right), Conventional clockwise. A spiral cannot alternate, so
     Meander turns as Climb.
     """
+
+    region, surface, radius, spacing, floor = band.region, band.surface, band.radius, band.spacing, band.floor
+    allowance, log, floors, ceiling = band.allowance, band.log, band.floors, band.ceiling
+    simplifier, direction, stay_down = band.simplifier, band.direction, band.stay_down
     if region.is_empty or spacing <= 0:
         return []
     if direction not in ("climb", "conventional", "meander"):
@@ -343,22 +322,7 @@ def surface_spiral(
     return [p for p in result if len(p) >= 2]
 
 
-def surface_raster(
-    region,
-    surface,
-    radius,
-    spacing,
-    floor,
-    allowance,
-    log=None,
-    floors=(),
-    ceiling=math.inf,
-    strategy="raster_x",
-    *,
-    simplifier=None,
-    direction="climb",
-    stay_down=False,
-):
+def surface_raster(band, strategy="raster_x"):
     """One depth band of Contour: XYZ raster lines along X or Y, in order across the area.
 
     Every line runs the whole width of the selected area, from where it first
@@ -378,6 +342,10 @@ def surface_raster(
     line, the cutter lifting at the end of each and going back to the start
     of the next. The order is never changed and nothing is skipped.
     """
+
+    region, surface, radius, spacing, floor = band.region, band.surface, band.radius, band.spacing, band.floor
+    allowance, log, floors, ceiling = band.allowance, band.log, band.floors, band.ceiling
+    simplifier, direction, stay_down = band.simplifier, band.direction, band.stay_down
     if region.is_empty or spacing <= 0:
         return []
     if strategy not in ("raster_x", "raster_y"):

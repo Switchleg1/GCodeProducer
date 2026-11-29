@@ -16,6 +16,7 @@ from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from tests.test_pocket_bounds import job_for
+from gcodeproducer.core.cam.surface_band import SurfaceBand
 
 RADIUS = 1.5  # the library's 3 mm endmill
 MODEL_POCKET = "pocket+model"  # in these tests: a Pocket with 'Limit by the model surface' on
@@ -360,7 +361,9 @@ def test_surface_following_heights_are_smooth_and_never_below_the_safe_grid():
 def test_3d_contour_follows_the_same_smoothed_heights_as_the_model_pocket():
     """Contour samples its rasters with follow_heights, the rule a model-limited Pocket's lifted paths use."""
     surface = DropSurface(wedge_pocket(), (-2, -2), (42, 32), 0.3, 10**7)
-    (path,) = surface_raster(box(14, 10, 26, 20), surface, 1.5, 1.5, -20, 0.0, strategy="raster_x", direction="meander")
+    (path,) = surface_raster(
+        SurfaceBand(box(14, 10, 26, 20), surface, 1.5, 1.5, -20, 0.0, direction="meander"), strategy="raster_x"
+    )
     rows = np.flatnonzero(np.abs(np.diff(path[:, 1])) > 1e-9)
     lines = [line for line in np.split(path, rows + 1) if len(line) > 1]
     assert len(lines) > 3
@@ -577,22 +580,22 @@ def test_planner_resolution_preferences_reach_contour_geometry(libset):
 def test_contour_raises_floor_over_retained_areas_and_leaves_stock():
     surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 2_000_000)
     region = box(12, 10, 28, 20)
-    plain = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.0))
-    stocked = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.5))
+    plain = np.vstack(surface_raster(SurfaceBand(region, surface, RADIUS, 1.2, -10, 0.0)))
+    stocked = np.vstack(surface_raster(SurfaceBand(region, surface, RADIUS, 1.2, -10, 0.5)))
     assert stocked[:, 2].min() == pytest.approx(plain[:, 2].min() + 0.5, abs=0.05)
     tab = box(18, 10, 22, 20)
     checked = 0
-    for path in surface_raster(region, surface, RADIUS, 1.2, -10, 0.0, None, [(tab, -3.0)]):
+    for path in surface_raster(SurfaceBand(region, surface, RADIUS, 1.2, -10, 0.0, None, [(tab, -3.0)])):
         # Simplified flat runs keep only their ends: check along the segments.
         dense = np.vstack([a + (b - a) * np.linspace(0, 1, 40)[:, None] for a, b in zip(path, path[1:])])
         over = (dense[:, 0] > 18.2) & (dense[:, 0] < 21.8)
         assert np.all(dense[over, 2] >= -3 - 0.01)
         checked += int(over.sum())
     assert checked
-    assert surface_raster(Polygon(), surface, RADIUS, 1.2, -10, 0.0) == []
+    assert surface_raster(SurfaceBand(Polygon(), surface, RADIUS, 1.2, -10, 0.0)) == []
     # The lines cross the whole area even where the cutter rides at or above the ceiling (on material
     # an earlier depth already traced): a Contour band does not stop and lift there.
-    whole = np.vstack(surface_raster(region, surface, RADIUS, 1.2, -10, 0.0, ceiling=-5))
+    whole = np.vstack(surface_raster(SurfaceBand(region, surface, RADIUS, 1.2, -10, 0.0, ceiling=-5)))
     assert whole[:, 0].min() < 12.01 and whole[:, 0].max() > 27.99 and whole[:, 2].max() > -5
 
 

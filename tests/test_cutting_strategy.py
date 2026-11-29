@@ -14,6 +14,7 @@ from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.surface_paths import surface_raster
 from gcodeproducer.stages.base import StageContext
 from tests.test_cam_surface import MODEL_POCKET, surface_job, assert_program_clear
+from gcodeproducer.core.cam.surface_band import SurfaceBand
 
 
 @pytest.fixture(scope="module")
@@ -119,7 +120,7 @@ def test_planar_clearing_raster_axis(libset, kind, strategy, axis):
 def test_contour_one_way_lines_cut_the_same_way_in_order_across_the_whole_width(strategy, axis, direction):
     """One path per line (the cutter lifts back to the start of the next), never reordered."""
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.full(len(xy), -2.0))
-    paths = surface_raster(box(0, 0, 10, 6), surface, 1, 1, -5, 0, strategy=strategy, direction=direction)
+    paths = surface_raster(SurfaceBand(box(0, 0, 10, 6), surface, 1, 1, -5, 0, direction=direction), strategy=strategy)
     assert len(paths) > 5
     across = [float(p[0, 1 - axis]) for p in paths]
     assert np.all(np.diff(across) > 0)  # in order, stepping one way
@@ -136,8 +137,10 @@ def test_contour_one_way_lines_cut_the_same_way_in_order_across_the_whole_width(
 def test_contour_one_way_staying_down_returns_over_the_cut_line_without_lifting(strategy, axis):
     """Stay down between contours: one path, each line cut one way and travelled back over exactly."""
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.full(len(xy), -2.0))
-    lifting = surface_raster(box(0, 0, 10, 6), surface, 1, 1, -5, 0, strategy=strategy, direction="climb")
-    (p,) = surface_raster(box(0, 0, 10, 6), surface, 1, 1, -5, 0, strategy=strategy, direction="climb", stay_down=True)
+    lifting = surface_raster(SurfaceBand(box(0, 0, 10, 6), surface, 1, 1, -5, 0, direction="climb"), strategy=strategy)
+    (p,) = surface_raster(
+        SurfaceBand(box(0, 0, 10, 6), surface, 1, 1, -5, 0, direction="climb", stay_down=True), strategy=strategy
+    )
     p = p[np.r_[True, np.any(np.abs(np.diff(p, axis=0)) > 1e-9, axis=1)]]
     across = p[:, 1 - axis]
     assert np.all(np.diff(across) >= -1e-9)  # same order, stepping one way
@@ -154,7 +157,7 @@ def test_contour_one_way_staying_down_returns_over_the_cut_line_without_lifting(
 @pytest.mark.parametrize("strategy,axis", [("raster_x", 0), ("raster_y", 1)])
 def test_contour_meander_alternates_and_links_without_lifting(strategy, axis):
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.full(len(xy), -2.0))
-    paths = surface_raster(box(0, 0, 10, 6), surface, 1, 1, -5, 0, strategy=strategy, direction="meander")
+    paths = surface_raster(SurfaceBand(box(0, 0, 10, 6), surface, 1, 1, -5, 0, direction="meander"), strategy=strategy)
     assert len(paths) == 1
     delta = np.diff(paths[0][:, :2], axis=0)
     assert delta[:, axis].min() < -1 and delta[:, axis].max() > 1
@@ -167,7 +170,9 @@ def test_contour_lines_cross_cleared_ground_and_gaps_without_stopping():
     at the top of the material (rising and descending vertically), never cutting outside the selection."""
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.where(xy[:, 0] < 5, -6.0, 1.0))
     region = box(0, 0, 4, 6).union(box(6, 0, 10, 6))  # a 2 mm gap in the selection at x 4..6
-    paths = surface_raster(region, surface, 1, 1, -5, 0, strategy="raster_x", direction="meander", ceiling=0.0)
+    paths = surface_raster(
+        SurfaceBand(region, surface, 1, 1, -5, 0, direction="meander", ceiling=0.0), strategy="raster_x"
+    )
     assert len(paths) == 1
     p = paths[0]
     gap = (p[:, 0] > 4 + 1e-6) & (p[:, 0] < 6 - 1e-6)
@@ -357,7 +362,7 @@ def test_contour_spiral_starts_at_the_centre_and_covers_the_area(direction):
 
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.full(len(xy), -2.0))
     region = box(0, 0, 10, 6)
-    paths = surface_spiral(region, surface, 1, 1, -5, 0, direction=direction)
+    paths = surface_spiral(SurfaceBand(region, surface, 1, 1, -5, 0, direction=direction))
     *paths, edge = paths
     # The last pass goes round the edge of the area, the stock inside it on the climb side.
     from shapely.geometry import LinearRing
@@ -389,8 +394,8 @@ def test_contour_spiral_staying_down_walks_the_wall_instead_of_lifting():
 
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.where(xy[:, 0] > 8, -1.0, -2.0))
     region = box(0, 0, 10, 6)
-    lifting = surface_spiral(region, surface, 1, 1, -5, 0)[:-1]
-    path, _ = surface_spiral(region, surface, 1, 1, -5, 0, stay_down=True)
+    lifting = surface_spiral(SurfaceBand(region, surface, 1, 1, -5, 0))[:-1]
+    path, _ = surface_spiral(SurfaceBand(region, surface, 1, 1, -5, 0, stay_down=True))
     assert region.buffer(1e-6).covers(LineString(path[:, :2]))  # never outside the area
     assert LineString(path[:, :2]).length > sum(LineString(p[:, :2]).length for p in lifting)
     for piece in lifting:  # the same cuts, joined along the edge
@@ -445,7 +450,7 @@ def test_contour_wall_parallel_grows_from_the_centre_in_the_shape_of_the_area(di
         resolution=0.1, heights=lambda xy, radius: np.where(contains_xy(boss, xy[:, 0], xy[:, 1]), -1.0, -9.0)
     )
     region = box(0, 0, 20, 20)
-    paths = surface_contours(region, surface, 1, 1, -5, 0, direction=direction)
+    paths = surface_contours(SurfaceBand(region, surface, 1, 1, -5, 0, direction=direction))
     assert len(paths) == 11  # 0.5, 1 ... 9 mm from the centre, and the edge
     reach = [np.abs(p[:, :2] - (10, 10)).max(axis=1) for p in paths]  # a square about the centre: constant
     for r in reach:
@@ -467,12 +472,12 @@ def test_contour_wall_parallel_grows_from_the_centre_in_the_shape_of_the_area(di
     assert region.difference(swept).area < 1e-6
     # An L-shaped area gives L-shaped contours, and a hole in it is gone round the other way.
     ell = box(0, 0, 20, 20).difference(box(10, 10, 21, 21))
-    for p in surface_contours(ell, surface, 1, 2, -5, 0, direction=direction)[:-1]:
+    for p in surface_contours(SurfaceBand(ell, surface, 1, 2, -5, 0, direction=direction))[:-1]:
         from shapely.geometry import Polygon
 
         assert len(Polygon(p[:, :2]).simplify(1e-6).exterior.coords) == 7  # six corners
     holed = box(0, 0, 20, 20).difference(box(8, 8, 12, 12))
-    last = surface_contours(holed, surface, 1, 2, -5, 0, direction=direction)[-2:]
+    last = surface_contours(SurfaceBand(holed, surface, 1, 2, -5, 0, direction=direction))[-2:]
     assert sorted(LinearRing(p[:-1, :2]).is_ccw for p in last) == [False, True]
 
 
@@ -482,9 +487,9 @@ def test_contour_wall_parallel_staying_down_steps_across_to_the_next_contour():
 
     surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.where(xy[:, 0] > 8, -1.0, -2.0))
     region = box(0, 0, 10, 6)
-    lifting = surface_contours(region, surface, 1, 1, -5, 0)
+    lifting = surface_contours(SurfaceBand(region, surface, 1, 1, -5, 0))
     assert [round(LineString(p[:, :2]).distance(region.exterior), 2) for p in lifting] == [2.5, 2.0, 1.0, 0.0]
-    down = surface_contours(region, surface, 1, 1, -5, 0, stay_down=True)
+    down = surface_contours(SurfaceBand(region, surface, 1, 1, -5, 0, stay_down=True))
     assert len(down) == 1  # one path, out to the edge
     path = down[0]
     for piece in lifting:
@@ -496,4 +501,4 @@ def test_contour_wall_parallel_staying_down_steps_across_to_the_next_contour():
     assert set(np.round(path[:, 2], 6)) <= {-2.0, -1.0}  # following the model on the steps too
     # A ring riding on the top of the material all the way cuts nothing and is left out.
     high = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.where(np.abs(xy[:, 1] - 3) < 1.2, 0.0, -2.0))
-    assert len(surface_contours(region, high, 1, 1, -5, 0, ceiling=0.0)) == 2
+    assert len(surface_contours(SurfaceBand(region, high, 1, 1, -5, 0, ceiling=0.0))) == 2
