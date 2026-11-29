@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.4 (2026-11-29)
+
+- **Reducing models on load is removed** (the two settings, and the
+  tolerance-based reduction behind them): it did not shorten planning.
+  Models are always sliced and machined as loaded.
+- The limit on triangles drawn in the Prepare view (250,000 by default) is
+  now for **everything on the plate together**; each model is drawn with its
+  share by size.
+
 ## 0.3.3 (2026-11-29)
 
 - **Large models are drawn from a reduced copy** in the Prepare view

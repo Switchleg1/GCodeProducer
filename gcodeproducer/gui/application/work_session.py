@@ -71,7 +71,7 @@ def restore(window, data, *, base=None, skip_missing=False):
     camera = _camera(data["camera"])
     processes = _processes(window, data["processes"])
     warnings = []
-    plate, row, cam = _plate(data, workflow, base, skip_missing, warnings, window.preferences)
+    plate, row, cam = _plate(data, workflow, base, skip_missing, warnings)
     setup, cam_selection = _cam_setup(plate, cam, len(_records(data, workflow)[0]), workflow, warnings)
     _apply(window, workflow, processes, plate, row, setup, cam_selection)
     _apply_view(window, geometry, layout, camera)
@@ -124,7 +124,7 @@ def _records(data, workflow, warnings=None):
     return records, selected, cam
 
 
-def _plate(data, workflow, base, skip_missing, warnings, preferences=None):
+def _plate(data, workflow, base, skip_missing, warnings):
     """Load the saved models: (plate models, selected row, CAM record)."""
     meshes = {}
 
@@ -135,7 +135,7 @@ def _plate(data, workflow, base, skip_missing, warnings, preferences=None):
         path = str(path.resolve())
         if path not in meshes:
             try:
-                meshes[path] = load_mesh(path, preferences)
+                meshes[path] = load_mesh(path)
             except (OSError, ValueError) as exc:
                 if not skip_missing:
                     raise ValueError(f"Cannot load model {path}: {exc}") from exc

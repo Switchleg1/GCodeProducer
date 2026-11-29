@@ -197,7 +197,7 @@ def test_support_blocks_follow_the_model_and_come_back():
 
 def test_a_mesh_is_reduced_by_merging_vertices_and_stays_a_closed_solid(tmp_path):
     from gcodeproducer.core.geometry.kernel import signed_volume
-    from gcodeproducer.core.geometry.mesh_reduction import cluster, to_count, within
+    from gcodeproducer.core.geometry.mesh_reduction import cluster, to_count
     from tools import check_example_part
 
     mesh = geometry.load_stl(str(check_example_part.MODEL))  # 5,080 triangles: a relief on a base
@@ -208,18 +208,18 @@ def test_a_mesh_is_reduced_by_merging_vertices_and_stays_a_closed_solid(tmp_path
         return len(seen) == len(e) and all((b, a) in seen for a, b in seen)
 
     assert closed(mesh)
-    assert within(mesh, 0.01).triangles.shape == mesh.triangles.shape  # nothing that close together: untouched
+    assert cluster(mesh, 0.005).triangles.shape == mesh.triangles.shape  # nothing that close together: untouched
     assert to_count(mesh, 10_000) is mesh  # already few enough
     for most in (2_000, 600):
         small = to_count(mesh, most)
         assert 0.5 * most < len(small.triangles) <= most and closed(small)
         assert signed_volume(small) == pytest.approx(signed_volume(mesh), rel=0.1)  # coarse cells shave the corners
         assert np.allclose(small.bounds, mesh.bounds, atol=2.5)
-    # No vertex goes further than the tolerance: every reduced vertex is within it of an original one's cell mates.
-    coarse = within(mesh, 2.0)
+    # No vertex goes further than the diagonal of a cell.
+    coarse = cluster(mesh, 2.5)
     assert len(coarse.triangles) < len(mesh.triangles) and closed(coarse)
     distance = np.linalg.norm(coarse.vertices[:, None, :] - mesh.vertices[None, :, :], axis=2).min(axis=1)
-    assert distance.max() <= 2.0 + 1e-9
+    assert distance.max() <= 2.5 * 3**0.5 + 1e-9
     # A wall thinner than a cell closes up into a sheet and goes; what is left is still closed.
     thin = geometry.load_stl(write_boxes(tmp_path / "thin.stl", [(0, 0, 0, 10, 10, 0.2)]))
     assert len(cluster(thin, 5.0).triangles) == 0

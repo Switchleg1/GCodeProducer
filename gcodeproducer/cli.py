@@ -165,8 +165,7 @@ def cmd_slice(args):
     else:
         tools = [_pick(ls["tool"], args.tool, "tool")]
 
-    reading = _preferences(args, ls.root)
-    mesh = load_mesh(args.input, reading, None if args.quiet else (lambda m: print(m, file=sys.stderr)))
+    mesh = load_mesh(args.input)
     placement = Placement(
         x=args.x, y=args.y, z=args.z, z_anchor="top" if workflow == wf.CAM else "bottom", **scale_fields(args.scale)
     )

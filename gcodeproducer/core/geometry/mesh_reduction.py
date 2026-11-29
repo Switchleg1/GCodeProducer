@@ -1,4 +1,4 @@
-"""Fewer triangles for a mesh that has far more than its use needs (vertex clustering)."""
+"""Fewer triangles for a mesh that has far more than a picture of it needs (vertex clustering)."""
 
 from __future__ import annotations
 
@@ -46,11 +46,6 @@ def cluster(mesh: Mesh, cell: float) -> Mesh:
         faces = faces[~np.isin(code, back)]
     used, remap = np.unique(faces, return_inverse=True)
     return Mesh(merged[used], remap.reshape(-1, 3).astype(np.int64))
-
-
-def within(mesh: Mesh, tolerance: float) -> Mesh:
-    """``mesh`` with fewer triangles, no vertex moved further than ``tolerance`` (mm)."""
-    return cluster(mesh, tolerance / math.sqrt(3.0))
 
 
 def to_count(mesh: Mesh, most: int) -> Mesh:

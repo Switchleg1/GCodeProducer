@@ -48,7 +48,7 @@ class PlateModels:
             return
         try:
             find_importer(path)
-            mesh = load_mesh(path, self.w.preferences, self.w.log)
+            mesh = load_mesh(path)
         except Exception as exc:  # importers are plug-ins: whatever one raises is shown, not a crash
             self.w.notify("import_failed", "error", "Import failed", str(exc))
             return

@@ -533,7 +533,7 @@ class MainWindow(QMainWindow):
         )
         self.assembly = self.placed
         auto = self.plate._auto_xy()
-        self.view_meshes.forget([self.mesh, *(model.mesh for model in self.plate_models)])
+        self.view_meshes.share([model.mesh for model in self.plate_models] or [self.mesh])
         # The picture: a large model is drawn from a reduced copy, placed where the real one is.
         if len(self.plate_models) > 1:
             uprights = [

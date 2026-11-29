@@ -120,41 +120,29 @@ cells and is coarsened by the default cell limit. Raise the limit knowingly.
 
 ## Large models
 
-A scanned or sculpted relief can have millions of triangles. Two settings deal
-with that, and they do different jobs.
+A scanned or sculpted relief can have millions of triangles, and every step of
+dragging or turning a model rebuilds what is drawn.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Draw large models with fewer triangles | On | In the **Prepare** view a model with more triangles than the limit is drawn from a reduced copy. Only the picture: placement, size, picking, slicing and CAM use the model as loaded |
-| Most triangles drawn per model | 250,000 | Size of that copy. It is made once when the model is first shown (under a second for 2 million triangles) and the log says how many are drawn |
-| Reduce models when they are loaded | Off | Merges vertices closer together than the tolerance as the file is read, for everything: the picture, slicing and CAM |
-| Reduction tolerance | 0.05 mm | No vertex moves further than this, in the model's own units (before it is scaled). Nothing is removed until it is about the size of the model's triangles |
+| Draw large models with fewer triangles | On | When the models on the plate have more triangles between them than the limit, the **Prepare** view draws them from reduced copies |
+| Most triangles drawn | 250,000 | For everything on the plate together; each model is drawn with its share by size |
 
-**The picture.** Every step of dragging or turning a model rebuilds what is
-drawn. On a 2-million-triangle relief that is about 1.2 s and 244 MB a step
-from the full model and 0.15 s and 26 MB from a 250,000-triangle copy. The
-copy is made by merging the vertices in each cell of a grid, so detail smaller
-than a cell (about 0.45 mm in that case) is not drawn, and a CAM selection
-highlight, which is drawn from the real model, can sit a little above or
-below the picture's surface.
+Only the picture changes. Placement, size, picking, slicing and CAM use the
+models as loaded, and nothing in the program is planned from a reduced model
+(reducing for planning was tried in 0.3.3 and removed in 0.3.4: on a
+2-million-triangle relief it did not shorten CAM planning, whose time follows
+the length of the program and the grids, see
+[CAM generation is slow](troubleshooting.md#cam-generation-is-slow)).
 
-**Reducing on load** is off for a reason. Measured on that same relief (a
-Pocket limited by the model, 308,000 program lines), halving the triangles
-did not shorten CAM planning at all: its time follows the length of the
-program and the material and surface grids, not the triangle count (see
-[CAM generation is slow](troubleshooting.md#cam-generation-is-slow)). What it
-costs: the surface deviates from the file by up to the tolerance, downwards
-as well as upwards, so a cut can go that far into the true model; the faceting
-of the reduced surface adds path points; and a CAM setup saved for the model
-as it was no longer fits and is cleared when the model is next opened. It
-helps where the model itself is handed about: opening, and each CAM pick,
-which sends the model to the compute process. Use it for roughing a relief
-you will finish from the full model, or for a model far finer than the
-machine can show.
-
-The reduction is vertex clustering: fast, with a hard bound on how far a
-vertex moves, but it does not keep more triangles where the surface curves.
-A closed solid stays closed.
+On that relief a step of a drag rebuilds about 1.2 s and 244 MB from the full
+model, and 0.15 s and 26 MB from a 250,000-triangle copy. A copy is made once
+(under a second for 2 million triangles; the log says how many triangles are
+drawn) and again only if the limit or the models on the plate change. It is
+made by merging the vertices in each cell of a grid, so detail smaller than a
+cell (about 0.45 mm in that case) is not drawn, and a CAM selection highlight,
+which is drawn from the real model, can sit a little above or below the
+picture's surface. A closed solid stays closed.
 
 ## Preview: tool and spindle
 

@@ -97,9 +97,9 @@ SCHEMA = [
         True,
         group="Large models",
         label="Draw large models with fewer triangles",
-        help="In the Prepare view a model with more triangles than the limit below is drawn from a reduced copy, "
-        "so moving and turning it stays quick. Only the picture: placement, picking, slicing and CAM use the "
-        "model as it was loaded.",
+        help="When the models on the plate have more triangles between them than the limit below, the Prepare "
+        "view draws them from reduced copies, so moving and turning them stays quick. Only the picture: "
+        "placement, picking, slicing and CAM use the models as they were loaded.",
     ),
     Param(
         "view_max_triangles",
@@ -109,33 +109,10 @@ SCHEMA = [
         max=20_000_000,
         unit="triangles",
         group="Large models",
-        label="Most triangles drawn per model",
-        help="The reduced copy has about this many triangles or fewer. Detail smaller than the merged cells "
-        "is not drawn (on a 190 mm relief of 2 million triangles, 250,000 gives cells of about 0.45 mm).",
-    ),
-    Param(
-        "process_reduce",
-        "bool",
-        False,
-        group="Large models",
-        label="Reduce models when they are loaded",
-        help="Merge vertices closer together than the tolerance below as a model is loaded, for slicing and CAM "
-        "as well as the picture. Off by default: the surface then deviates from the file by up to the "
-        "tolerance, including downwards, so CAM may cut that much into the true model. Applies from the next "
-        "time a model is loaded; a CAM setup saved for the model as it was no longer fits it and is cleared.",
-    ),
-    Param(
-        "process_reduce_tolerance",
-        "float",
-        0.05,
-        min=0.001,
-        max=5,
-        unit="mm",
-        decimals=3,
-        group="Large models",
-        label="Reduction tolerance",
-        help="No vertex moves further than this, in the model's own units (before it is scaled). Nothing is "
-        "removed until this is about the size of the model's triangles.",
+        label="Most triangles drawn",
+        help="For everything on the plate together; each model gets a share by its size. Detail smaller than "
+        "the merged cells is not drawn (a 190 mm relief of 2 million triangles drawn with 250,000 has cells "
+        "of about 0.45 mm).",
     ),
     Param(
         "stock_resolution",
@@ -340,8 +317,6 @@ SCHEMA = [
 DISPLAY_ONLY = (
     "view_reduce",
     "view_max_triangles",
-    "process_reduce",
-    "process_reduce_tolerance",
     "preview_show_tool",
     "preview_show_chuck",
     "preview_flute_color",
