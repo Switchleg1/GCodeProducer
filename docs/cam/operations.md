@@ -406,7 +406,7 @@ entries a depth and 2,855 s estimated; staying down, 2 entries a depth and
 stepover from helical starts and marks the result incomplete if it cannot
 cover the pass. See [Adaptive clearing](toolpaths.md#adaptive-clearing).
 
-Historical captures (the clearing menu predates Adaptive clearing):
+The choices of a Pocket and of a Contour (0.2.97):
 
 ![Clearing strategy choices](../pictures/cam-cutting-strategy-clearing.png)
 
@@ -444,7 +444,7 @@ A V-bit label and V angle do not calculate carving depth or width; this is
 line-following, not variable-depth V-carving. Not implemented: text/font
 import, projected curves over 3D surfaces, variable-Z engraving.
 
-![Profile side choices (earlier capture: Outside and Inside, before Middle was added)](../pictures/cam-profile-side-choices.png)
+![Profile side choices: Outside, Inside, Middle](../pictures/cam-profile-side-choices.png)
 
 The outside/inside meaning is based on loop nesting/material, not merely
 clockwise versus counterclockwise input. Multiple selected cube edges can

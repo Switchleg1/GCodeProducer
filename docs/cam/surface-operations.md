@@ -262,9 +262,3 @@ All tools are treated as flat cutters of their diameter. Tool type and V angle
 do not provide cutter-shape compensation. Preview, grid checks and warnings
 remain approximate; independently verify reach, shanks, holders, fixtures and
 workholding. A warning-free program is not collision certification.
-
-Older captures `cam-model-pocket-terraces.png`, `cam-model-pocket-historical.png`,
-`cam-contour-single-pass.png` and `cam-pocket-then-contour.png` predate this change:
-they show an earlier Pocket toggle, the old wall-only *3D Pocket* or a single-pass
-*3D Contour*, and are retained as historical pictures, not current workflow
-instructions.
