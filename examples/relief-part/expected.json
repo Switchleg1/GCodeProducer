@@ -1,0 +1,10 @@
+{
+  "complete": true,
+  "warnings": 1,
+  "layers": 21,
+  "program_lines": 59411,
+  "machine_s": 4451,
+  "air_or_rapid_moves_touching_stock": 2,
+  "deepest_cut_mm": 1.0,
+  "lowest_material_mm": -7.0
+}

@@ -68,7 +68,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
 - [x] **L2.** `Operation` default name follows its kind; strategy is `None`
   for kinds without one.
 - [x] **L3.** `tools/`: keep the scripts in use, delete the rest.
-- [ ] **L4.** A reproducible real-part check under `examples/` (model +
+- [x] **L4.** A reproducible real-part check under `examples/` (model +
   session), not one user's settings and a network path.
 - [x] **L5.** `requirements.txt` no longer duplicates `pyproject.toml`.
 - [x] **L6.** AGENTS.md: version bump per behaviour change, not per request.

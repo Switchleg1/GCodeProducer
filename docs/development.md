@@ -310,6 +310,10 @@ means to show a dialog replaces it with `monkeypatch`.
 Builders shared by several test modules live in `tests/helpers.py`; a test
 module does not import from another test module.
 
+`tools/check_example_part.py --check` plans the relief part of
+[`examples/relief-part`](../examples/relief-part/README.md) with the built-in machine and tool and compares the
+result with the recorded figures: a real-part check that needs no one's settings.
+
 `tools/benchmark_shapes.py` prints the Adaptive clearing table a change to a
 planner constant is judged on (see
 [Wavefront clearing](cam/wavefront-clearing.md#the-table-a-change-is-judged-on)).
