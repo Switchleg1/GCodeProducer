@@ -10,6 +10,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 from gcodeproducer.core.geometry.polygon_parts import polygons
+from .clearing_report import ClearingReport
 from .contact import cut, cutting_pieces
 from .entry import seed_entry
 from .island_wave import IslandWave
@@ -621,7 +622,7 @@ class PocketClearing:
 
     # ------------------------------------------------------------------ result
     def report(self):
-        """(residual stock off the wall band, report dict) for what has been cut."""
+        """(residual stock off the wall band, ClearingReport) for what has been cut."""
         strokes, profile, rest, contact = self.strokes, self.profile, self.rest, self.contact
         stop = (
             "time_budget"
@@ -635,44 +636,45 @@ class PocketClearing:
         total = self.start.intersection(self.reachable).area
         cuts = [s for s in strokes if s.kind == "front"]
         feeds = [s for s in strokes if s.kind not in ("link", "corner", "rest")]  # Corners are judged by depth.
-        report = {
-            "stop": stop,
-            "placement": self.placement,
-            "wall_pull_back": self.wall_pull_back,
-            "lobes": [
+        report = ClearingReport(
+            stop=stop,
+            placement=self.placement,
+            wall_pull_back=self.wall_pull_back,
+            lobes=[
                 {"widest_xy_mm": xy, "room_mm": room, "bounds_mm": bounds}
                 for xy, room, bounds in find_lobes(self.allowed, min_radius=self.radius)
             ],
-            "islands": self.island_reports,
-            "front_passes": self.front_passes,
-            "front_arcs": len(cuts),
-            "wall_profile": profile if self.wall_profile else None,
-            "corners": self.corners,
-            "rest": rest,
-            "stuck_spots": [tuple(float(v) for v in q) for q in self.stuck_spots],
-            "reachable_stock_before_profile_mm2": profile["reachable_stock_before_mm2"],
-            "reachable_mm2": total,
-            "reachable_residual_mm2": residual.area,
-            "cleared_fraction": 1 - residual.area / total if total else None,
-            "peak_contact_deg": max((s.peak_deg for s in feeds), default=None),
-            "mean_contact_deg": contact[0] / contact[1] if contact[1] else None,
-            "mean_contact_while_cutting_deg": contact[0] / contact[2] if contact[2] else None,
-            "share_of_cut_feed_in_contact": contact[2] / contact[1] if contact[1] else None,
-            "cut_feed_mm": sum(LineString(s.points).length for s in feeds),
-            "link_feed_mm": sum(LineString(s.points).length for s in strokes if s.kind == "link"),
-            "spiral_feed_mm": sum(LineString(s.points).length for s in strokes if s.kind == "spiral"),
-            "stay_down_links": self.travel["links"],
-            "retract_rapids": self.travel["rapids"],
-            "retract_reasons": dict(self.refused, first_cut=1),
-            "arcs_at_0.2_mm_or_less": sum(s.stepover_mm <= 0.2 for s in cuts),
-            "front_stepover_histogram": {str(v): sum(s.stepover_mm == v for s in cuts) for v in self.stepovers},
-            "seconds": time.time() - self.started,
-        }
-        report["entries"] = self.entries
-        report["wall_crescents_mm2"] = crescents if self.leave_wall_crescents else 0.0
-        report["wall_scraps_left"] = self.scraps
-        report["top_mm"], report["depth_mm"] = self.top, self.depth
-        report["machine_time"] = machine_time(strokes, report["islands"], top=self.top, depth=self.depth)
+            islands=self.island_reports,
+            front_passes=self.front_passes,
+            front_arcs=len(cuts),
+            wall_profile=profile if self.wall_profile else None,
+            corners=self.corners,
+            rest=rest,
+            stuck_spots=[tuple(float(v) for v in q) for q in self.stuck_spots],
+            reachable_stock_before_profile_mm2=profile["reachable_stock_before_mm2"],
+            reachable_mm2=total,
+            reachable_residual_mm2=residual.area,
+            cleared_fraction=1 - residual.area / total if total else None,
+            peak_contact_deg=max((s.peak_deg for s in feeds), default=None),
+            mean_contact_deg=contact[0] / contact[1] if contact[1] else None,
+            mean_contact_while_cutting_deg=contact[0] / contact[2] if contact[2] else None,
+            share_of_cut_feed_in_contact=contact[2] / contact[1] if contact[1] else None,
+            cut_feed_mm=sum(LineString(s.points).length for s in feeds),
+            link_feed_mm=sum(LineString(s.points).length for s in strokes if s.kind == "link"),
+            spiral_feed_mm=sum(LineString(s.points).length for s in strokes if s.kind == "spiral"),
+            stay_down_links=self.travel["links"],
+            retract_rapids=self.travel["rapids"],
+            retract_reasons=dict(self.refused, first_cut=1),
+            arcs_at_0_2_mm_or_less=sum(s.stepover_mm <= 0.2 for s in cuts),
+            front_stepover_histogram={str(v): sum(s.stepover_mm == v for s in cuts) for v in self.stepovers},
+            seconds=time.time() - self.started,
+            entries=self.entries,
+            wall_crescents_mm2=crescents if self.leave_wall_crescents else 0.0,
+            wall_scraps_left=self.scraps,
+            top_mm=self.top,
+            depth_mm=self.depth,
+        )
+        report.machine_time = machine_time(strokes, report.islands, top=self.top, depth=self.depth)
         return residual, report
 
     def run(self):

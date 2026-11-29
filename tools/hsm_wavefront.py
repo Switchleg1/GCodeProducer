@@ -5,6 +5,7 @@ the debug-only review writer and the command line.
 """
 
 import argparse
+from dataclasses import asdict
 import json
 import sys
 from pathlib import Path
@@ -40,7 +41,7 @@ def write_review(path, pocket, strokes, residual, report):
     with path.open("x", encoding="ascii", newline="\n") as out:
         out.write(
             "(DEBUG ONLY - XY GEOMETRY REVIEW - DO NOT RUN ON A MACHINE)\n"
-            f"(Wavefront trial: {report['stop']}, {cuts} cuts, {report['retract_rapids']} retracts; "
+            f"(Wavefront trial: {report.stop}, {cuts} cuts, {report.retract_rapids} retracts; "
             "helix entries omitted)\n"
             "(Each G0 stands for a retract, rapid and re-entry that are not planned here)\n"
             "(No Z, entry, spindle, tool or feed schedule; rounded XY not replayed)\nG21\nG90\n"
@@ -120,8 +121,8 @@ if __name__ == "__main__":
         summary = [
             {
                 "z_mm": z,
-                **{k: report[k] for k in ("stop", "front_arcs", "reachable_residual_mm2", "seconds")},
-                "machine_s": report["machine_time"]["total_s"],
+                **{k: getattr(report, k) for k in ("stop", "front_arcs", "reachable_residual_mm2", "seconds")},
+                "machine_s": report.machine_time["total_s"],
             }
             for z, _, _, report in levels
         ]
@@ -148,4 +149,4 @@ if __name__ == "__main__":
     )
     if args.review_gcode is not None:
         write_review(args.review_gcode, fixture, *result)
-    print(json.dumps(result[2], indent=2))
+    print(json.dumps(asdict(result[2]), indent=2))

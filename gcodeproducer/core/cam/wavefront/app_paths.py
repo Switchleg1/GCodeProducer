@@ -10,6 +10,7 @@ from shapely.geometry import LinearRing, LineString
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.cam.operation import Operation
 from shapely.affinity import scale
+from .level_summary import LevelSummary
 from .planner import clear_pocket
 from .stroke import Stroke
 from .wavefront_constants import (
@@ -110,10 +111,10 @@ def plan_level(op, region, diameter, material=None, depth_step=None, direction="
     )
     if mirror:
         strokes = [Stroke(s.kind, [(-q[0], q[1]) for q in s.points], s.stepover_mm, s.peak_deg) for s in strokes]
-        for entry in report["entries"]:
+        for entry in report.entries:
             entry["helix_xyz"] = [(-q[0], q[1], *q[2:]) for q in entry["helix_xyz"]]
         residual = flip(residual)
-    leads = {entry["stroke"]: np.asarray(entry["helix_xyz"], float) for entry in report["entries"]}
+    leads = {entry["stroke"]: np.asarray(entry["helix_xyz"], float) for entry in report.entries}
     paths, chain, after = [], [], [None]
 
     def flush():
@@ -150,15 +151,15 @@ def plan_level(op, region, diameter, material=None, depth_step=None, direction="
             points = points[1:]
         chain.extend(points)
     flush()
-    summary = {
-        "left_mm2": report["reachable_residual_mm2"],
-        "wall_mm2": report["wall_crescents_mm2"],
-        "stop": report["stop"],
-        "fronts": report["front_arcs"],
-        "corner_moves": report["corners"]["visits"],
-        "width_limit": limit,
-        "seconds": report["seconds"],
-    }
+    summary = LevelSummary(
+        left_mm2=report.reachable_residual_mm2,
+        wall_mm2=report.wall_crescents_mm2,
+        stop=report.stop,
+        fronts=report.front_arcs,
+        corner_moves=report.corners["visits"],
+        width_limit=limit,
+        seconds=report.seconds,
+    )
     return paths, summary
 
 
@@ -224,12 +225,12 @@ def wavefront_paths(
     if isinstance(planned, Exception):
         raise planned
     paths, summary = planned
-    left = summary["left_mm2"]
+    left = summary.left_mm2
     where = f" at {depth_label}" if depth_label else ""
     if left > WAVEFRONT_LEFT_MM2:
         message = (
             f"DEBUG ONLY — incomplete adaptive clearing: {op.name}{where} left {left:.3f} mm² of "
-            f"reachable stock ({summary['stop']}, {summary['fronts']} fronts). "
+            f"reachable stock ({summary.stop}, {summary.fronts} fronts). "
             "Partial toolpath; do not run on a machine."
         )
         if not paths or warn is None:
@@ -237,14 +238,14 @@ def wavefront_paths(
         warn(message)
     elif log:
         log(
-            f"  {op.name}: Adaptive (wavefront) clearing{where}: {summary['fronts']} fronts, "
-            f"{summary['corner_moves']} corner moves, {len(paths)} entries or lifts, "
-            f"width limit {100 * summary['width_limit']:g} % of the cutter, {left:.2f} mm² left, "
+            f"  {op.name}: Adaptive (wavefront) clearing{where}: {summary.fronts} fronts, "
+            f"{summary.corner_moves} corner moves, {len(paths)} entries or lifts, "
+            f"width limit {100 * summary.width_limit:g} % of the cutter, {left:.2f} mm² left, "
             + (
-                f"{summary['wall_mm2']:.1f} mm² along the walls (Overcut clears it at the blank edge), "
-                if summary.get("wall_mm2")
+                f"{summary.wall_mm2:.1f} mm² along the walls (Overcut clears it at the blank edge), "
+                if summary.wall_mm2
                 else ""
             )
-            + f"planned in {summary['seconds']:.1f} s"
+            + f"planned in {summary.seconds:.1f} s"
         )
     return paths

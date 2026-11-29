@@ -8,7 +8,7 @@ task functions and the loop of that process.
 
 Tasks
 -----
-``slice``   (job, pipeline) -> {"program", "steps", "toolpath", "filament_mm"}
+``slice``   (job, pipeline) -> SliceResult
 ``blocks``  kwargs for :func:`support.generate_blocks` -> [SupportBlock]
 ``ping``    anything -> the same (used by tests / warm-up)
 
@@ -40,31 +40,28 @@ from gcodeproducer.core.cam.tabs import tab_pick
 from gcodeproducer.core.cam.planning import highlight_geometry
 from gcodeproducer.core.fdm.layer_threads import watch_parent
 from gcodeproducer.core.runtime.runtime_constants import CHUNK
+from gcodeproducer.core.runtime.slice_result import SliceResult
 
 
-def run_slice(job, pipeline, log=None, progress=None) -> dict:
+def run_slice(job, pipeline, log=None, progress=None) -> SliceResult:
     """Slice and prepare everything the GUI shows, so the GUI only has to display it."""
 
     res = slice_job(job, pipeline, log=log, progress=progress)
     prog = res.program
-    out = {
-        "program": prog,
-        "steps": res.steps,
-        "toolpath": None,
-        "filament_mm": 0.0,
-        "warnings": list(job.warnings),
-        "material_results": job.material_results,
-        "material_live": job.material_live,
-        "preview_tools": None,
-    }
+    out = SliceResult(
+        program=prog,
+        steps=res.steps,
+        warnings=list(job.warnings),
+        material_results=job.material_results,
+        material_live=job.material_live,
+    )
     if job.cam_setup is not None:
-        out["preview_tools"] = preview_tools(job)
-
-    out["tab_bounds"] = resolve_tabs(job.mesh, job.cam_setup) if job.cam_setup is not None else []
+        out.preview_tools = preview_tools(job)
+        out.tab_bounds = resolve_tabs(job.mesh, job.cam_setup)
     if prog is not None:
         s = simulate(prog)
-        out["toolpath"] = build_toolpath(prog, sim=s)
-        out["filament_mm"] = float(s.de[(s.de > 0) & s.moved].sum())
+        out.toolpath = build_toolpath(prog, sim=s)
+        out.filament_mm = float(s.de[(s.de > 0) & s.moved].sum())
     return out
 
 
@@ -140,7 +137,7 @@ def worker_main(task_q, out_q) -> None:
         except Exception:
             out_q.put((tid, "error", traceback.format_exc()))
             continue
-        prog = result.get("program") if isinstance(result, dict) else None
+        prog = result.program if isinstance(result, SliceResult) else None
         if prog is not None and len(prog.lines) > CHUNK:
             lines, prog.lines = prog.lines, []
             for i in range(0, len(lines), CHUNK):

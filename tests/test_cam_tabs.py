@@ -96,8 +96,8 @@ def test_compute_result_contains_current_tab_overlays(cube_stl, libset):
 
     job, _ = cube_job(cube_stl, libset)
     out = run_slice(job, SlicePipeline.default("cam"))
-    assert len(out["tab_bounds"]) == 2 and out["toolpath"] is not None
-    assert out["tab_bounds"][0][1][2] == pytest.approx(-18)
+    assert len(out.tab_bounds) == 2 and out.toolpath is not None
+    assert out.tab_bounds[0][1][2] == pytest.approx(-18)
 
 
 def test_tab_pick_side_only_and_ray_box_removal(cube_stl, libset):

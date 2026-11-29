@@ -1,5 +1,6 @@
 """Wavefront clearing of a planar pocket, and of a pocket in levels."""
 
+from dataclasses import replace
 import math
 
 from .pocket_clearing import PocketClearing
@@ -111,7 +112,7 @@ def clear_depths(pocket, radius, *, top=0.0, bottom, step_down, **options):
             z0, above0 = first
             _, strokes, residual, base = levels[0]
             shift = z - z0
-            report = dict(
+            report = replace(
                 base,
                 top_mm=above,
                 depth_mm=z,
@@ -119,7 +120,7 @@ def clear_depths(pocket, radius, *, top=0.0, bottom, step_down, **options):
                 seconds=0.0,
                 entries=[
                     dict(entry, helix_xyz=[[x, y, hz + shift] for x, y, hz in entry["helix_xyz"]])
-                    for entry in base["entries"]
+                    for entry in base.entries
                 ],
             )
             if abs((above - z) - (above0 - z0)) > 1e-9:

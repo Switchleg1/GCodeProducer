@@ -32,8 +32,8 @@ def write_program(path, levels, *, top=0.0, machine=None):
         )
         above, here = top, None
         for z, strokes, _, report in levels:
-            out.write(f"(Level Z{z:.3f}: {report['front_arcs']} fronts, stop {report['stop']})\n")
-            helices = {entry["stroke"]: entry["helix_xyz"] for entry in report.get("entries", [])}
+            out.write(f"(Level Z{z:.3f}: {report.front_arcs} fronts, stop {report.stop})\n")
+            helices = {entry["stroke"]: entry["helix_xyz"] for entry in report.entries}
             for index, stroke in enumerate(strokes):
                 points = list(LineString(stroke.points).simplify(0.002).coords)
                 if here is None or math.dist(here, points[0]) > 1e-6 or index in helices:

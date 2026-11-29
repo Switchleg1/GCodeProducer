@@ -295,8 +295,8 @@ def test_corner_creep_reaches_the_corner_in_steps_no_deeper_than_the_limit():
 
 def test_square_cornered_pocket_is_cleared_into_its_corners():
     strokes, residual, report = clear_pocket(box(0, 0, 30, 20), 2.0)
-    assert report["reachable_residual_mm2"] < 0.1 and report["corners"]["visits"] > 0
-    assert report["retract_rapids"] == 1 and report["peak_contact_deg"] <= 60.0
+    assert report.reachable_residual_mm2 < 0.1 and report.corners["visits"] > 0
+    assert report.retract_rapids == 1 and report.peak_contact_deg <= 60.0
 
 
 def test_fast_contact_measure_agrees_with_the_step_by_step_replay():
@@ -383,17 +383,17 @@ def test_cutting_pieces_drop_air_and_keep_a_short_run_in_and_out():
 def test_each_island_keeps_its_own_fronts_and_the_last_breaks_through():
     pocket = unary_union([box(0, 0, 14, 12), box(13, 3, 23, 9), box(22, 0, 36, 12)])
     strokes, residual, report = clear_pocket(pocket, 2.0, sample_step=0.3)
-    first, last = report["islands"]
+    first, last = report.islands
     assert first["front_arcs"] > 0 and last["front_arcs"] > 0
-    assert report["retract_rapids"] == 2
-    assert report["retract_reasons"] == {"separate_cleared_areas": 1, "first_cut": 1}
-    assert report["peak_contact_deg"] <= 60.0 and report["cleared_fraction"] > 0.93
+    assert report.retract_rapids == 2
+    assert report.retract_reasons == {"separate_cleared_areas": 1, "first_cut": 1}
+    assert report.peak_contact_deg <= 60.0 and report.cleared_fraction > 0.93
     kinds = [stroke.kind for stroke in strokes if stroke.kind != "link"]
     assert kinds[0] == "spiral" and kinds.count("spiral") == 2
     second_spiral = kinds.index("spiral", 1)
     assert "front" in kinds[1:second_spiral]  # The first island works its own ground before the lift.
-    assert report["wall_profile"]["feed_mm"] < 0.05 * report["cut_feed_mm"]  # The finish only touches leftovers.
-    centre_x = [island["centre_xy_mm"][0] for island in report["islands"]]
+    assert report.wall_profile["feed_mm"] < 0.05 * report.cut_feed_mm  # The finish only touches leftovers.
+    centre_x = [island["centre_xy_mm"][0] for island in report.islands]
     for stroke in strokes[: [s.kind for s in strokes].index("spiral", 1)]:
         if stroke.kind == "front":
             xs = [x for x, _ in stroke.points]
@@ -468,11 +468,11 @@ def test_levels_planned_in_workers_match_planning_them_one_by_one(monkeypatch):
     one_by_one = [plan_level(op, r, 4.0, m, d) for r, m, d in levels]
     pooled = plan_levels(op, levels, 4.0)
     for (paths, summary), (other, again) in zip(one_by_one, pooled):
-        assert summary["fronts"] == again["fronts"] and len(paths) == len(other)
+        assert summary.fronts == again.fronts and len(paths) == len(other)
         assert all(np.allclose(p.points, q.points) and p.closed == q.closed for p, q in zip(paths, other))
-    assert pooled[1][1]["fronts"] < pooled[0][1]["fronts"]  # Less material at the second level.
+    assert pooled[1][1].fronts < pooled[0][1].fronts  # Less material at the second level.
     monkeypatch.setenv("GCODEPRODUCER_WORKERS", "0")  # No worker processes: planned here, same result.
-    assert [s["fronts"] for _, s in plan_levels(op, levels, 4.0)] == [s["fronts"] for _, s in pooled]
+    assert [s.fronts for _, s in plan_levels(op, levels, 4.0)] == [s.fronts for _, s in pooled]
 
 
 def test_engaged_width_is_the_radial_depth_share_of_the_diameter():
@@ -507,10 +507,10 @@ def test_levels_make_one_program_with_helices_and_safe_rapids(tmp_path):
     pocket = box(0, 0, 18, 14)
     levels = clear_depths(pocket, 2.0, bottom=-3.0, step_down=2.0, sample_step=0.2)
     assert [round(z, 6) for z, *_ in levels] == [-1.5, -3.0]  # Equal levels, none deeper than the step.
-    assert all(report["reachable_residual_mm2"] < 0.1 for *_, report in levels)
-    assert levels[1][3]["reused_from_mm"] == pytest.approx(-1.5)  # One outline: planned once, moved down.
+    assert all(report.reachable_residual_mm2 < 0.1 for *_, report in levels)
+    assert levels[1][3].reused_from_mm == pytest.approx(-1.5)  # One outline: planned once, moved down.
     shapes = clear_depths(lambda z: box(0, 0, 18 + z, 14), 2.0, bottom=-3.0, step_down=2.0, sample_step=0.2)
-    assert "reused_from_mm" not in shapes[1][3] and shapes[1][1] != shapes[0][1]  # A slice per level.
+    assert shapes[1][3].reused_from_mm is None and shapes[1][1] != shapes[0][1]  # A slice per level.
     program = write_program(tmp_path / "levels.nc", levels)
     parsed = GCodeProgram.from_file(str(program))
     sim = simulate(parsed)
@@ -521,9 +521,9 @@ def test_levels_make_one_program_with_helices_and_safe_rapids(tmp_path):
             assert sim.z[i] == pytest.approx(2.0)  # Every rapid across the pocket is above the top.
         if line.cmd == "G1" and ("X" in line.params or "Y" in line.params):
             assert sim.z[i] <= -1.5 + 1e-6 or "Z" in line.params  # Feeds across run at a level or on a helix.
-    assert program.read_text().count("(Helix entry)") == sum(len(report["entries"]) for *_, report in levels)
+    assert program.read_text().count("(Helix entry)") == sum(len(report.entries) for *_, report in levels)
     # The program's own time estimate agrees with the planner's.
-    expected = sum(report["machine_time"]["total_s"] for *_, report in levels)
+    expected = sum(report.machine_time["total_s"] for *_, report in levels)
     motion = {"print_acceleration": 500.0, "travel_acceleration": 500.0, "junction_deviation": 0.02}
     assert estimate_time(parsed, sim, motion) == pytest.approx(expected, rel=0.08)
     with pytest.raises(FileExistsError):
@@ -533,23 +533,23 @@ def test_levels_make_one_program_with_helices_and_safe_rapids(tmp_path):
 def test_small_pocket_is_cleared_under_the_contact_limit(tmp_path):
     pocket = box(0, 0, 18, 14)
     strokes, residual, report = clear_pocket(pocket, 2.0, sample_step=0.2)
-    assert strokes[0].kind == "spiral" and report["islands"][0]["accepted"]
-    assert report["cleared_fraction"] > 0.95
-    assert report["peak_contact_deg"] <= 60.0
+    assert strokes[0].kind == "spiral" and report.islands[0]["accepted"]
+    assert report.cleared_fraction > 0.95
+    assert report.peak_contact_deg <= 60.0
     assert all(stroke.peak_deg <= 60.0 for stroke in strokes if stroke.kind != "corner")  # Corners go by depth.
-    assert 0 < report["mean_contact_deg"] <= report["mean_contact_while_cutting_deg"] < report["peak_contact_deg"]
-    assert 0.5 < report["share_of_cut_feed_in_contact"] <= 1.0
+    assert 0 < report.mean_contact_deg <= report.mean_contact_while_cutting_deg < report.peak_contact_deg
+    assert 0.5 < report.share_of_cut_feed_in_contact <= 1.0
     links = [stroke for stroke in strokes if stroke.kind == "link"]
-    assert report["stay_down_links"] == len(links) > 0
-    assert report["retract_rapids"] <= 2 and report["retract_reasons"]["first_cut"] == 1
+    assert report.stay_down_links == len(links) > 0
+    assert report.retract_rapids <= 2 and report.retract_reasons["first_cut"] == 1
     for before, link in zip(strokes, strokes[1:]):
         if link.kind == "link":
             assert link.points[0] == before.points[-1]
-    assert report["spiral_feed_mm"] > 0.3 * report["cut_feed_mm"]
-    timing = report["machine_time"]
+    assert report.spiral_feed_mm > 0.3 * report.cut_feed_mm
+    timing = report.machine_time
     assert timing["total_s"] == pytest.approx(sum(timing[k] for k in ("cutting_s", "links_s", "helix_s", "rapids_s")))
     assert (
-        timing["cutting_s"] >= 60 * report["cut_feed_mm"] / timing["machine"]["cut_feed_mm_min"]
+        timing["cutting_s"] >= 60 * report.cut_feed_mm / timing["machine"]["cut_feed_mm_min"]
     )  # 0.45 mm spiral since finer stepovers
     allowed = unary_union(center_regions(pocket, 2.0)).buffer(2e-3)
     assert all(allowed.covers(LineString(stroke.points)) for stroke in strokes)
@@ -559,7 +559,7 @@ def test_small_pocket_is_cleared_under_the_contact_limit(tmp_path):
     text = review.read_text("ascii")
     assert text.startswith("(DEBUG ONLY") and "helix entries omitted" in text
     assert (
-        sum(line.startswith("G0 ") for line in text.splitlines()) == report["retract_rapids"]
+        sum(line.startswith("G0 ") for line in text.splitlines()) == report.retract_rapids
         and review.with_suffix(".svg").is_file()
     )
     with pytest.raises(FileExistsError):
@@ -572,12 +572,12 @@ def test_rest_passes_finish_what_the_fronts_leave_and_report_it():
 
     slot = from_wkt(Path("examples/hsm-shapes/slot.wkt").read_text())
     _, left_alone, report = clear_pocket(slot, 2.0, rest_finish=False)
-    assert left_alone.area > 0.1 and report["rest"]["pieces"] == 0
+    assert left_alone.area > 0.1 and report.rest["pieces"] == 0
     strokes, residual, report = clear_pocket(slot, 2.0)
-    rest = report["rest"]
-    assert residual.area < 0.05 and report["stop"] == "front_exhausted"
+    rest = report.rest
+    assert residual.area < 0.05 and report.stop == "front_exhausted"
     assert rest["pieces"] > 0 and rest["stock_before_mm2"] > 0.1 and rest["stock_after_mm2"] < 0.05
-    assert 0 < rest["feed_mm"] < 0.02 * report["cut_feed_mm"]  # a few extra moves
+    assert 0 < rest["feed_mm"] < 0.02 * report.cut_feed_mm  # a few extra moves
     assert rest["over_limit_mm"] <= rest["feed_mm"] and rest["peak"] > 0
     assert sum(s.kind == "rest" for s in strokes) == rest["pieces"]
 
@@ -641,9 +641,9 @@ def test_fronts_roll_off_short_of_the_wall_and_leave_its_crescents(name):
     strokes, residual, report = clear_pocket(
         pocket, 2.0, wall_pull_back=False, wall_profile=False, leave_wall_crescents=True
     )
-    assert residual.area < 0.05 and report["stop"] == "front_exhausted"
-    assert 0 < report["wall_crescents_mm2"] < 0.03 * pocket.area  # small crescents, left by design
-    assert report["rest"]["pieces"] == 0 and report["corners"]["visits"] == 0
+    assert residual.area < 0.05 and report.stop == "front_exhausted"
+    assert 0 < report.wall_crescents_mm2 < 0.03 * pocket.area  # small crescents, left by design
+    assert report.rest["pieces"] == 0 and report.corners["visits"] == 0
     # Nothing runs along the wall: no cut stays within a few microns of the cutter-centre limit for long.
     limit = pocket.buffer(-2.0).boundary
     for stroke in strokes:
@@ -739,9 +739,9 @@ def test_easing_stretches_keeps_the_pocket_complete_and_within_the_limit():
             leave_wall_crescents=True,
             relief=relief,
         )
-        assert report["reachable_residual_mm2"] < 0.5
+        assert report.reachable_residual_mm2 < 0.5
         assert max(s.peak_deg for s in strokes if s.kind == "front") <= 0.4 + 1e-6
-        results[relief] = report["cut_feed_mm"]
+        results[relief] = report.cut_feed_mm
     assert results[True] <= results[False]
 
 
@@ -779,11 +779,11 @@ def test_scraps_against_the_wall_are_left_for_the_wall_pass(monkeypatch):
     strokes, _, report = plan()
     monkeypatch.setattr(pocket_clearing, "WALL_SCRAP_LENGTH", 0.0)  # as before: every scrap is gone to
     chased, _, before = plan()
-    assert report["wall_scraps_left"] > 0 and before["wall_scraps_left"] == 0
+    assert report.wall_scraps_left > 0 and before.wall_scraps_left == 0
     # Nothing is left off the wall band either way; what is left for the wall pass is within a radius of the wall.
-    assert report["reachable_residual_mm2"] < 0.5 and before["reachable_residual_mm2"] < 0.5
-    assert report["wall_crescents_mm2"] >= before["wall_crescents_mm2"]
+    assert report.reachable_residual_mm2 < 0.5 and before.reachable_residual_mm2 < 0.5
+    assert report.wall_crescents_mm2 >= before.wall_crescents_mm2
     fronts = [s for s in strokes if s.kind == "front"]
     assert len(fronts) < len([s for s in chased if s.kind == "front"])
-    assert report["retract_rapids"] <= before["retract_rapids"]
+    assert report.retract_rapids <= before.retract_rapids
     assert max(s.peak_deg for s in fronts) <= 0.2 + 1e-6

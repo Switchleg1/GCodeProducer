@@ -81,10 +81,10 @@ def test_slice_result_and_chunked_program(app, svc, libset, cube_stl, monkeypatc
     monkeypatch.setattr(compute_module, "simulate", track_trace)
     local = run_slice(job(), SlicePipeline.default(wf.FDM))  # same job in this process
     assert len(traces) == 1  # toolpath and filament share a trace
-    assert len(local["program"].lines) > CHUNK  # big enough to be chunked
-    assert [ln.text for ln in r["program"].lines] == [ln.text for ln in local["program"].lines]
-    assert r["filament_mm"] == pytest.approx(local["filament_mm"])
-    assert len(r["toolpath"].p0) == len(local["toolpath"].p0)
+    assert len(local.program.lines) > CHUNK  # big enough to be chunked
+    assert [ln.text for ln in r.program.lines] == [ln.text for ln in local.program.lines]
+    assert r.filament_mm == pytest.approx(local.filament_mm)
+    assert len(r.toolpath.p0) == len(local.toolpath.p0)
     assert any("Layers" in m for m in svc.logs)  # stage log messages forwarded
     import gc
 

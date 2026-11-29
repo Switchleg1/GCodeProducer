@@ -325,8 +325,8 @@ def test_adaptive_meander_cuts_fronts_from_the_nearer_end_instead_of_travelling_
         clear_pocket(pocket, 2.0, wall_pull_back=False, wall_profile=False, leave_wall_crescents=True, both_ways=b)[2]
         for b in (False, True)
     )
-    assert both["link_feed_mm"] < 0.5 * one["link_feed_mm"]  # far less travel back over cut ground
-    assert both["reachable_residual_mm2"] < 0.05
+    assert both.link_feed_mm < 0.5 * one.link_feed_mm  # far less travel back over cut ground
+    assert both.reachable_residual_mm2 < 0.05
 
 
 def test_adaptive_walks_up_to_a_cutter_radius_from_the_area_edge_whatever_the_stock_to_leave():

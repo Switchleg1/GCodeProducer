@@ -266,16 +266,16 @@ class Slicing:
     def _slice_done(self, out):
         self.w.progress.setVisible(False)
         self.w._worker = None
-        if out["program"] is None:
+        if out.program is None:
             self.w.log("The pipeline produced no G-code (is an output stage enabled?)")
             self._update_enabled()
             return
-        warnings = out.get("warnings", [])
-        self.w.cam_warnings = warnings if out["program"].machine == wf.CAM else []
+        warnings = out.warnings
+        self.w.cam_warnings = warnings if out.program.machine == wf.CAM else []
         # Prepare already has its setup-frame tabs; the worker returns machine-frame bounds.
-        self.w.viewer.set_tab_bounds(out.get("tab_bounds", []))
-        self.w.program, self.w.tp = out["program"], out["toolpath"]
-        self.w._filament_mm = out["filament_mm"]
+        self.w.viewer.set_tab_bounds(out.tab_bounds)
+        self.w.program, self.w.tp = out.program, out.toolpath
+        self.w._filament_mm = out.filament_mm
         # a big program is ~1M Python objects; Python's periodic full garbage collection
         # would scan them all (~0.2 s UI pauses). Freeze them out of the collector - they
         # hold no reference cycles, so they are still freed when the next slice replaces them.
@@ -287,9 +287,9 @@ class Slicing:
         self.w.stale = False
         self.w.set_mode("preview")
         self.w.inspection._setup_layers()
-        self.w.material_results = list(out.get("material_results") or [])
-        self.w.material_live = out.get("material_live")
-        self.w.preview_tools = out.get("preview_tools")
+        self.w.material_results = list(out.material_results or [])
+        self.w.material_live = out.material_live
+        self.w.preview_tools = out.preview_tools
         self.w._tool_shown = None
         if self.w.material_live is not None and self.w.material_results:
             self.w.material_results.insert(

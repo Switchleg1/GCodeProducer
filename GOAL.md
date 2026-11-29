@@ -41,7 +41,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   those kept get `__all__`; those only tests use are deleted and the tests
   repointed. Update AGENTS.md's rule to say for whom facades are kept.
 - [x] **8. One code style.** Format the whole package once, in its own commit.
-- [ ] **9. Types for data that crosses boundaries.** Dataclasses for the
+- [x] **9. Types for data that crosses boundaries.** Dataclasses for the
   compute result, a material output and the wavefront report.
 - [x] **10. Function-local imports.** Move to module level; fix the cycles
   that this exposes.

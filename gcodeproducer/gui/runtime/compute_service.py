@@ -9,6 +9,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from gcodeproducer.gui.runtime.result_reader import _Reader
 from .runtime_constants import MESSAGE_HANDLERS
 from gcodeproducer.core.runtime.compute import worker_main
+from gcodeproducer.core.runtime.slice_result import SliceResult
 
 
 class ComputeService(QObject):
@@ -129,8 +130,8 @@ class ComputeService(QObject):
     def _receive_done(self, tid, payload):
         self.running.discard(tid)
         lines = self._chunks.pop(tid, None)
-        if lines is not None and isinstance(payload, dict) and payload.get("program") is not None:
-            payload["program"].lines = lines
+        if lines is not None and isinstance(payload, SliceResult) and payload.program is not None:
+            payload.program.lines = lines
         if lines is not None:
             self._settle_gc()
         self.done.emit(tid, payload)
