@@ -276,7 +276,7 @@ def test_short_cam_clearance_labels_use_available_width(app):
     form = editor.operation_form
     try:
         labels = [form.labelForField(field) for field in (editor.stock, editor.material_limit)]
-        assert [label.text() for label in labels] == ["Roughing clearance (mm)", "Material boundary (mm)"]
+        assert [label.text() for label in labels] == ["Roughing clearance", "Material boundary"]
         assert form.rowWrapPolicy() == QFormLayout.RowWrapPolicy.WrapLongRows
         for label, field in zip(labels, (editor.stock, editor.material_limit)):
             assert not label.wordWrap()

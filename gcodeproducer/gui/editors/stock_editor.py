@@ -47,7 +47,7 @@ class StockEditor(QWidget):
         self.category.currentIndexChanged.connect(self._edit)
         form.addRow("Machining material", self.category)
         for key, label, lo, hi, unit in STOCK_FIELDS:
-            sb = NumberBox(lo, hi, suffix=unit, tracking=False)
+            sb = NumberBox(lo, hi, unit=unit, tracking=False)
             sb.valueChanged.connect(self._edit)
             self.fields[key] = sb
             form.addRow(label, sb)

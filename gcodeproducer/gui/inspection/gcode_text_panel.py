@@ -6,6 +6,7 @@ from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtWidgets import QAbstractItemView, QLineEdit, QListView, QVBoxLayout, QWidget
 from gcodeproducer.gui.inspection.gcode_model import GCodeModel
 from gcodeproducer.gui.controls import IntegerBox
+from gcodeproducer.gui.controls.labelled import labelled
 
 
 class GCodeTextPanel(QWidget):
@@ -29,12 +30,12 @@ class GCodeTextPanel(QWidget):
         self.find = QLineEdit()
         self.find.setPlaceholderText("Find text (Enter = next)")
         self.find.returnPressed.connect(self._find_next)
-        self.goto = IntegerBox(1, 1, prefix="Line ", tracking=False)
+        self.goto = IntegerBox(1, 1, tracking=False, tooltip="Go to this line of the program")
         self.goto.editingFinished.connect(lambda: self._goto(self.goto.value() - 1))
         lay = QVBoxLayout(self)
         lay.setContentsMargins(2, 2, 2, 2)
         lay.addWidget(self.find)
-        lay.addWidget(self.goto)
+        lay.addWidget(labelled("Line", self.goto))
         lay.addWidget(self.view, 1)
 
     def set_program(self, prog):

@@ -186,7 +186,7 @@ class CAMEditor(QWidget):
             source = QComboBox()
             for label, val in DEPTH_SOURCES:
                 source.addItem(label, val)
-            val = self.spin(-10000, 10000, 0)
+            val = self.spin(-10000, 10000, 0, "mm")
             extreme = QComboBox()
             extreme.addItem("Maximum Z", "max")
             extreme.addItem("Minimum Z", "min")
@@ -227,18 +227,18 @@ class CAMEditor(QWidget):
             "Slot/Pocket/Profile axial default. Tool Max depth/pass still caps the request."
         )
         self.doc_override.toggled.connect(self._edit)
-        self.stepdown = self.spin(0.001, 1000, 1)
-        self.stepdown.setSuffix(" mm/pass")
+        self.stepdown = self.spin(0.001, 1000, 1, "mm/pass")
         self.stepdown.setToolTip(self.doc_override.toolTip())
         self.stepdown.valueChanged.connect(self._edit)
         self.cutting_summary = QLabel("")
         self.cutting_summary.setWordWrap(True)
         form.addRow(self.cutting_summary)
         self.rate_controls = {}
-        for key, (label, maximum, _flag) in RATE_FIELDS.items():
+        for key, (label, maximum, _flag, unit) in RATE_FIELDS.items():
             unlock = QCheckBox("Unlock " + label)
             unlock.toggled.connect(self._edit)
-            value = self.spin(1, maximum, getattr(operation_defaults, key))
+            value = self.spin(1, maximum, getattr(operation_defaults, key), unit)
+            value.setDecimals(0 if unit == "rpm" else 1)  # whole rpm; feeds to 0.1 mm/min
             value.valueChanged.connect(self._edit)
             form.addRow(unlock, value)
             self.rate_controls[key] = (unlock, value)
@@ -281,25 +281,25 @@ class CAMEditor(QWidget):
         )
         form.addRow("Lead-in", self.lead_in)
         form.addRow("Lead-out", self.lead_out)
-        self.lead_length = self.spin(0, 1000, 0)
+        self.lead_length = self.spin(0, 1000, 0, "mm")
         self.lead_length.setSpecialValueText("Auto length")
         self.lead_length.valueChanged.connect(self._edit)
-        form.addRow("Lead length (mm)", self.lead_length)
-        self.lead_angle = self.spin(*LEAD_ANGLE_RANGE, RAMP_ANGLE)
+        form.addRow("Lead length", self.lead_length)
+        self.lead_angle = self.spin(*LEAD_ANGLE_RANGE, RAMP_ANGLE, "\u00b0")
         self.lead_angle.setToolTip(
             "Maximum descent angle of the lead-in ramp. Shallower angles need more horizontal travel."
         )
         self.lead_angle.valueChanged.connect(self._edit)
-        form.addRow("Lead-in angle (°)", self.lead_angle)
-        self.lead_out_angle = self.spin(*LEAD_OUT_ANGLE_RANGE, RAMP_ANGLE)
+        form.addRow("Lead-in angle", self.lead_angle)
+        self.lead_out_angle = self.spin(*LEAD_OUT_ANGLE_RANGE, RAMP_ANGLE, "\u00b0")
         self.lead_out_angle.setToolTip(
             "Climb angle of the lead-out: it follows the already-cut path back while rising "
             "at this angle, lifting the cutter off the floor and wall as it leaves. "
             "0 keeps the lead-out level on the path."
         )
         self.lead_out_angle.valueChanged.connect(self._edit)
-        form.addRow("Lead-out angle (°)", self.lead_out_angle)
-        self.stepover = self.spin(0.1, 100, 40)
+        form.addRow("Lead-out angle", self.lead_out_angle)
+        self.stepover = self.spin(0.1, 100, 40, "%")
         self.stepover.setToolTip(
             "Distance between neighbouring passes, as a percentage of the cutter diameter. "
             "With Adaptive clearing it is the engagement limit instead: the most of the "
@@ -325,17 +325,17 @@ class CAMEditor(QWidget):
         )
         for k in OPERATION_SIDES:
             self.side.addItem(k.title(), k)
-        self.stock = self.spin(0, 100, 0)
+        self.stock = self.spin(0, 100, 0, "mm")
         self.stock.setToolTip(
             "Pocket/Profile: radial material left on walls/islands. Contour: axial stock above the surface."
         )
-        self.overcut = self.spin(0, 1000, 0)
+        self.overcut = self.spin(0, 1000, 0, "mm")
         self.overcut.setToolTip(
             "Pocket: extend the removal region outward into stock that is not part of the model "
             "at the sampled pass depths, within the material boundary limit. "
             "Use this to overlap the next operation and avoid leaving a thin wall."
         )
-        self.material_limit = self.spin(-1000, 1000, 0)
+        self.material_limit = self.spin(-1000, 1000, 0, "mm")
         self.material_limit.setToolTip(
             "Pocket / Contour, where the region reaches the blank edge: how far the cutter's outer edge may go "
             "relative to that edge. 0 touches it, -1 leaves 1 mm of material, +1 passes 1 mm beyond. "
@@ -347,11 +347,11 @@ class CAMEditor(QWidget):
     def _build_option_rows(self, form):
         for label, w in (
             ("Area order", self.area_order),
-            ("Stepover (%)", self.stepover),
+            ("Stepover", self.stepover),
             ("Profile side", self.side),
-            ("Roughing clearance (mm)", self.stock),
-            ("Overcut (mm)", self.overcut),
-            ("Material boundary (mm)", self.material_limit),
+            ("Roughing clearance", self.stock),
+            ("Overcut", self.overcut),
+            ("Material boundary", self.material_limit),
             ("Cutting strategy", self.strategy),
         ):
             form.addRow(label, w)
@@ -396,10 +396,9 @@ class CAMEditor(QWidget):
             "Engagement feeds (% of tool feed)", feeds_body, expanded=False, key="cam.engagement_feeds", level=1
         )
         for key, label in ENGAGEMENT_CONTROLS:
-            sb = self.spin(0, 300, 0)
+            sb = self.spin(0, 300, 0, "%")
             sb.setDecimals(0)
             sb.setSpecialValueText("Machine default" if key in MACHINE_FEED_DEFAULTS else "Tool default")
-            sb.setSuffix(" %")
             sb.setToolTip(
                 ("HSM = low horizontal (radial) engagement. " if key == "low_engagement_feed" else "")
                 + ("Lead-in ramps, arcs and lead-outs. " if key == "lead_in_feed_modifier" else "")
@@ -455,8 +454,8 @@ class CAMEditor(QWidget):
             self._pick_changed()
 
     @staticmethod
-    def spin(lo, hi, value):
-        return NumberBox(lo, hi, value)
+    def spin(lo, hi, value, unit=""):
+        return NumberBox(lo, hi, value, unit=unit)
 
     def set_tools(self, tools):
         self.tools = list(tools)

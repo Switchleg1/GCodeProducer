@@ -10,6 +10,18 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.102 (2026-11-29)
+
+- **Units in every number box.** Number boxes take a unit (`unit=`), shown
+  after the number. The operation pane shows mm on Start Z and End Z, rpm
+  and mm/min on the unlocked rates (whole rpm, feeds to 0.1), mm, ° or % on
+  every other number; its labels no longer carry the unit. Process and
+  library settings show their unit in the box instead of `[unit]` after the
+  label.
+- **Labels beside, not inside:** reference geometry Center (X Y Z) and Size
+  (W H, D for a circle, L and A for a line), support block fields and the
+  playback Line / From / to boxes now have their name beside the box.
+
 ## 0.2.101 (2026-11-28)
 
 - **Typing into number boxes:** clicking in, tabbing in or double-clicking

@@ -16,6 +16,7 @@ from .inspection_constants import (
     PLAY_SPEED_DEFAULT,
 )
 from gcodeproducer.gui.controls import IntegerBox
+from gcodeproducer.gui.controls.labelled import labelled
 
 
 class PlaybackBar(QWidget):
@@ -48,14 +49,14 @@ class PlaybackBar(QWidget):
         self.line_slider = QSlider(Qt.Orientation.Horizontal)
         self.line_slider.setToolTip("Position in the whole program")
         self.line_slider.valueChanged.connect(lambda v: self.set_cursor(v))
-        self.line_spin = IntegerBox(0, 0, prefix="line ", tracking=False)
+        self.line_spin = IntegerBox(0, 0, tracking=False, tooltip="Line of the program the cursor is on")
         self.line_spin.valueChanged.connect(lambda v: self.set_cursor(v - 1))
         self.layer_line_slider = QSlider(Qt.Orientation.Horizontal)
         self.layer_line_slider.setToolTip("Position within the top visible layer")
         self.layer_line_slider.valueChanged.connect(lambda v: self.set_cursor(v, follow=False))
-        self.layer_min_spin = IntegerBox(0, 0, prefix="from ", tooltip="Lowest visible layer")
+        self.layer_min_spin = IntegerBox(0, 0, tooltip="Lowest visible layer")
         self.layer_min_spin.valueChanged.connect(self._on_layer_min)
-        self.layer_max_spin = IntegerBox(0, 0, prefix="to ", tooltip="Highest visible layer")
+        self.layer_max_spin = IntegerBox(0, 0, tooltip="Highest visible layer")
         self.layer_max_spin.valueChanged.connect(lambda v: self.set_layer_max(v - 1))
         self.single_layer = QCheckBox("Single layer")
         self.single_layer.setToolTip("Show only the top visible layer")
@@ -99,7 +100,7 @@ class PlaybackBar(QWidget):
         transport.addSpacing(8)
         transport.addWidget(QLabel("Line"))
         transport.addWidget(self.line_slider, 1)
-        transport.addWidget(self.line_spin)
+        transport.addWidget(labelled("Line", self.line_spin))
 
         layers = QHBoxLayout()
         self.lbl_in_layer = QLabel("In layer")
@@ -107,8 +108,8 @@ class PlaybackBar(QWidget):
         layers.addWidget(self.layer_line_slider, 1)
         layers.addSpacing(8)
         layers.addWidget(QLabel("Layers"))
-        layers.addWidget(self.layer_min_spin)
-        layers.addWidget(self.layer_max_spin)
+        layers.addWidget(labelled("From", self.layer_min_spin))
+        layers.addWidget(labelled("to", self.layer_max_spin))
         layers.addWidget(self.single_layer)
         layers.addWidget(self.follow_layer)
 

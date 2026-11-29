@@ -36,10 +36,10 @@ REFERENCE_HINTS = {
 }
 
 RATE_FIELDS = {
-    "rpm": ("Spindle RPM", 100000, "unlock_rpm"),
-    "feed": ("Normal cut base feed", 50000, "unlock_feed"),
-    "lead_feed": ("Lead-in base feed", 50000, "unlock_lead_feed"),
-    "plunge_feed": ("Plunge feed", 50000, "unlock_plunge_feed"),
+    "rpm": ("Spindle RPM", 100000, "unlock_rpm", "rpm"),
+    "feed": ("Normal cut base feed", 50000, "unlock_feed", "mm/min"),
+    "lead_feed": ("Lead-in base feed", 50000, "unlock_lead_feed", "mm/min"),
+    "plunge_feed": ("Plunge feed", 50000, "unlock_plunge_feed", "mm/min"),
 }
 
 STAGE_SUMMARY_TEMPLATES = {
@@ -116,14 +116,14 @@ TEMPLATE_BLOCK_SNIPPETS = (
 )
 
 STOCK_FIELDS = (
-    ("density", "Density", 0, 100, " g/cm³"),
-    ("margin", "Auto margin (sides / bottom)", 0, 1000, " mm"),
-    ("x", "Minimum X", -10000, 10000, " mm"),
-    ("y", "Minimum Y", -10000, 10000, " mm"),
-    ("top", "Surface Z", -10000, 10000, " mm"),
-    ("width", "Width X", 0, 10000, " mm"),
-    ("depth", "Depth Y", 0, 10000, " mm"),
-    ("height", "Thickness Z", 0, 10000, " mm"),
+    ("density", "Density", 0, 100, "g/cm³"),
+    ("margin", "Auto margin (sides / bottom)", 0, 1000, "mm"),
+    ("x", "Minimum X", -10000, 10000, "mm"),
+    ("y", "Minimum Y", -10000, 10000, "mm"),
+    ("top", "Surface Z", -10000, 10000, "mm"),
+    ("width", "Width X", 0, 10000, "mm"),
+    ("depth", "Depth Y", 0, 10000, "mm"),
+    ("height", "Thickness Z", 0, 10000, "mm"),
 )
 
 SECTION_BODY_MARGINS = (6, 4, 4, 6)

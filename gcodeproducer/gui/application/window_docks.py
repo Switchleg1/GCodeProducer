@@ -49,7 +49,7 @@ from gcodeproducer.gui.rendering.rendering_constants import CAMERA_VIEW_KEYS, CA
 from gcodeproducer.gui.rendering.gcode_viewer import GCodeViewer
 from gcodeproducer.gui.inspection.gcode_text_panel import GCodeTextPanel
 from gcodeproducer.gui.editors.widgets import small_button
-from gcodeproducer.gui.controls import NumberBox
+from gcodeproducer.gui.controls import NumberBox, labelled
 from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
 from gcodeproducer.gui.editors.stock_editor import StockEditor
 from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
@@ -484,19 +484,11 @@ class WindowDocks:
         g.setHorizontalSpacing(4)
         g.setVerticalSpacing(3)
 
-        def spin(lo, hi, dec, suffix, step=1.0, axis=None):
-            sb = NumberBox(lo, hi, decimals=dec, suffix=suffix, step=step, tracking=False)
+        def spin(lo, hi, dec, unit, step=1.0, axis=None):
+            sb = NumberBox(lo, hi, decimals=dec, unit=unit, step=step, tracking=False)
             sb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            if axis is None:
-                return sb
-            # The axis is a label beside the box, not text inside it: typing then only meets the number.
-            cell = QWidget()
-            row = QHBoxLayout(cell)
-            row.setContentsMargins(0, 0, 0, 0)
-            row.setSpacing(3)
-            row.addWidget(QLabel(axis))
-            row.addWidget(sb, 1)
-            sb.cell = cell
+            if axis is not None:
+                labelled(axis, sb)  # the axis beside the box, not text in it
             return sb
 
         # 4 columns: label | three equal fields; buttons get their own rows so a narrow
@@ -514,9 +506,9 @@ class WindowDocks:
 
         # position: X / Y = centre on the bed, Z = height of the lowest point above the bed
         g.addWidget(QLabel("Position"), 0, 0)
-        self.w.sp_x = spin(-5000, 5000, 2, "", axis="X")
-        self.w.sp_y = spin(-5000, 5000, 2, "", axis="Y")
-        self.w.sp_z = spin(0, 5000, 2, "", axis="Z")
+        self.w.sp_x = spin(-5000, 5000, 2, "mm", axis="X")
+        self.w.sp_y = spin(-5000, 5000, 2, "mm", axis="Y")
+        self.w.sp_z = spin(0, 5000, 2, "mm", axis="Z")
         for c, (sb, a, tip) in enumerate(
             (
                 (self.w.sp_x, "X", "Model centre X (mm)"),
@@ -562,9 +554,9 @@ class WindowDocks:
         # scale
         # scale: one value for the whole model while locked, else one for each of the model's own axes
         g.addWidget(QLabel("Scale"), 5, 0)
-        self.w.sp_scale = spin(*SCALE_RANGE, 1, " %", 5.0, axis="X")
-        self.w.sp_scale_y = spin(*SCALE_RANGE, 1, " %", 5.0, axis="Y")
-        self.w.sp_scale_z = spin(*SCALE_RANGE, 1, " %", 5.0, axis="Z")
+        self.w.sp_scale = spin(*SCALE_RANGE, 1, "%", 5.0, axis="X")
+        self.w.sp_scale_y = spin(*SCALE_RANGE, 1, "%", 5.0, axis="Y")
+        self.w.sp_scale_z = spin(*SCALE_RANGE, 1, "%", 5.0, axis="Z")
         for c, (axis, sb) in enumerate(
             (("x", self.w.sp_scale), ("y", self.w.sp_scale_y), ("z", self.w.sp_scale_z)), start=1
         ):
@@ -630,7 +622,7 @@ class WindowDocks:
             0,
             89,
             decimals=0,
-            suffix="\u00b0",
+            unit="\u00b0",
             tracking=False,
             tooltip="Overhang angle (from vertical) that needs support",
         )
@@ -644,7 +636,7 @@ class WindowDocks:
         v.addLayout(row)
         row = QHBoxLayout()
         row.addWidget(QLabel("Extend past edge"))
-        self.w.sp_extend = NumberBox(0, 20, decimals=2, step=0.1, suffix=" mm", tracking=False)
+        self.w.sp_extend = NumberBox(0, 20, decimals=2, step=0.1, unit="mm", tracking=False)
         self.w.sp_extend.setToolTip(
             "How far the support reaches past the model's edges (and into holes too large "
             "to fill) so the perimeters along every edge sit on support. 0 = stop at the "
@@ -654,9 +646,7 @@ class WindowDocks:
         row.addWidget(self.w.sp_extend)
         row.addSpacing(8)
         row.addWidget(QLabel("Fill holes \u2264"))
-        self.w.sp_fill_holes = NumberBox(
-            0, 100000, decimals=0, step=10, suffix=" mm\u00b2", special="off", tracking=False
-        )
+        self.w.sp_fill_holes = NumberBox(0, 100000, decimals=0, step=10, unit="mm\u00b2", special="off", tracking=False)
         self.w.sp_fill_holes.setToolTip(
             "Off: holes are edges like the outside of the model (support stops "
             "'Extend past edge' into them). Otherwise holes up to this area are "
@@ -709,7 +699,7 @@ class WindowDocks:
     def _build_block_list(self, bl):
         rp = QHBoxLayout()
         rp.addWidget(QLabel("Block size"))
-        self.w.sp_place_size = NumberBox(0.5, 500, decimals=1, step=1.0, suffix=" mm")
+        self.w.sp_place_size = NumberBox(0.5, 500, decimals=1, step=1.0, unit="mm")
         self.w.sp_place_size.setToolTip(
             "Width and depth of the blocks placed by clicking and of the tiles Auto-generate covers the support with"
         )
@@ -751,10 +741,10 @@ class WindowDocks:
         for k, (key, label, lo) in enumerate(
             (("cx", "X", -5000), ("cy", "Y", -5000), ("z0", "Z", 0), ("w", "W", 0.1), ("d", "D", 0.1), ("h", "H", 0.1))
         ):
-            sb = NumberBox(lo, 5000, decimals=2, prefix=f"{label} ", tracking=False, tooltip=tips[key] + " (mm)")
+            sb = NumberBox(lo, 5000, decimals=2, unit="mm", tracking=False, tooltip=tips[key])
             sb.valueChanged.connect(self.w.supports._on_block_spin)
             self.w.sp_block[key] = sb
-            ge.addWidget(sb, k // 3, 1 + k % 3)
+            ge.addWidget(labelled(label, sb), k // 3, 1 + k % 3)
         bl.addWidget(self.w.block_edit)
 
     def _finish_support_box(self, bl, box, v):

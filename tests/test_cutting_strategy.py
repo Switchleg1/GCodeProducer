@@ -508,3 +508,52 @@ def test_contour_wall_parallel_staying_down_steps_across_to_the_next_contour():
     # A ring riding on the top of the material all the way cuts nothing and is left out.
     high = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.where(np.abs(xy[:, 1] - 3) < 1.2, 0.0, -2.0))
     assert len(surface_contours(SurfaceBand(region, high, 1, 1, -5, 0, ceiling=0.0))) == 2
+
+
+def test_every_number_in_the_operation_pane_shows_its_unit(app):
+    """Start / End Z, the unlocked rates and every other number of an operation carry their unit in the box."""
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.controls import NumberBox
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
+
+    editor = CAMEditor()
+    editor.set_tools([Profile("tool", "Cutter")])
+    editor.add_tool()
+    editor.add_operation()
+    units = {
+        "Start Z": editor.depth_controls["start"][1].unit(),
+        "End Z": editor.depth_controls["end"][1].unit(),
+        "rpm": editor.rate_controls["rpm"][1].unit(),
+        "feed": editor.rate_controls["feed"][1].unit(),
+        "lead feed": editor.rate_controls["lead_feed"][1].unit(),
+        "plunge feed": editor.rate_controls["plunge_feed"][1].unit(),
+        "depth of cut": editor.stepdown.unit(),
+        "lead length": editor.lead_length.unit(),
+        "lead-in angle": editor.lead_angle.unit(),
+        "lead-out angle": editor.lead_out_angle.unit(),
+        "stepover": editor.stepover.unit(),
+        "roughing clearance": editor.stock.unit(),
+        "overcut": editor.overcut.unit(),
+        "material boundary": editor.material_limit.unit(),
+    }
+    assert units == {
+        "Start Z": "mm",
+        "End Z": "mm",
+        "rpm": "rpm",
+        "feed": "mm/min",
+        "lead feed": "mm/min",
+        "plunge feed": "mm/min",
+        "depth of cut": "mm/pass",
+        "lead length": "mm",
+        "lead-in angle": "\u00b0",
+        "lead-out angle": "\u00b0",
+        "stepover": "%",
+        "roughing clearance": "mm",
+        "overcut": "mm",
+        "material boundary": "mm",
+    }
+    # And none is left without one: every number box of the pane, the engagement feeds included.
+    assert all(box.unit() for box in editor.findChildren(NumberBox)), [
+        box.toolTip()[:40] for box in editor.findChildren(NumberBox) if not box.unit()
+    ]
+    editor.close()

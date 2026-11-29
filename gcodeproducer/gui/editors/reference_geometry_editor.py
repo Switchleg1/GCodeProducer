@@ -23,6 +23,7 @@ from .editors_constants import REFERENCE_DRAW_MODES, REFERENCE_MODES, REFERENCE_
 from .section import Section
 from gcodeproducer.gui.controls import NumberBox
 import copy
+from gcodeproducer.gui.controls.labelled import labelled
 
 
 def default_confirm(parent, text):
@@ -72,7 +73,7 @@ class ReferenceGeometryEditor(Section):
         self.z = NumberBox(
             -10000,
             10000,
-            suffix=" mm",
+            unit="mm",
             tooltip="Z of new shapes. Fixed CAM work coordinates: references do not follow later model placement.",
         )
         self.z.valueChanged.connect(self._cancel_drawing)
@@ -82,7 +83,7 @@ class ReferenceGeometryEditor(Section):
         self.snap_size = NumberBox(
             *SNAP_RANGE_MM,
             SNAP_DEFAULT_MM,
-            suffix=" mm",
+            unit="mm",
             tooltip="Grid spacing: with Snap checked, every click while drawing, moving or "
             "resizing lands on the nearest X and Y that are multiples of this.",
         )
@@ -117,22 +118,20 @@ class ReferenceGeometryEditor(Section):
         edit.setContentsMargins(0, 0, 0, 0)
         self.fields = {}
 
-        def spin(key, lo):
-            sb = NumberBox(lo, 10000, tracking=False)
+        def spin(key, lo, label):
+            sb = NumberBox(lo, 10000, unit="mm", tracking=False)
             sb.valueChanged.connect(self._edit)
             self.fields[key] = sb
-            return sb
+            return labelled(label, sb)  # what it is beside the box, its unit in it
 
         centre = QHBoxLayout()
-        for key, prefix in (("x", "X "), ("y", "Y "), ("z", "Z ")):
-            centre.addWidget(spin(key, -10000))
-            self.fields[key].setPrefix(prefix)
+        for key in ("x", "y", "z"):
+            centre.addWidget(spin(key, -10000, key.upper()), 1)
         self.centre_label = QLabel("Center")
         edit.addRow(self.centre_label, centre)
         size = QHBoxLayout()
-        for key, prefix in (("a", "W "), ("b", "H ")):
-            size.addWidget(spin(key, 0.001))
-            self.fields[key].setPrefix(prefix)
+        for key, label in (("a", "W"), ("b", "H")):
+            size.addWidget(spin(key, 0.001, label), 1)
         self.size_label = QLabel("Size")
         edit.addRow(self.size_label, size)
         self.body.addWidget(self.editor)
@@ -202,13 +201,13 @@ class ReferenceGeometryEditor(Section):
             self.fields[key].setToolTip("Centre-to-centre distance between pins (mm)" if shape.group else "")
         self.fields["b"].setMinimum(-360.0 if line else 0.001)
         self.fields["b"].setMaximum(360.0 if line else 10000)
-        self.fields["b"].setSuffix("\u00b0" if line else "")
+        self.fields["b"].set_unit("\u00b0" if line else "mm")
         a, b = shape.length_angle() if line else (2 * size, 0) if circle else (2 * size[0], 2 * size[1])
         for key, value in (("x", center[0]), ("y", center[1]), ("z", shape.z), ("a", a), ("b", b)):
             self.fields[key].setValue(value)
-        self.fields["a"].setPrefix("D " if circle else "L " if line else "W ")
-        self.fields["b"].setPrefix("A " if line else "H ")
-        self.fields["b"].setVisible(not circle)
+        self.fields["a"].label.setText("D" if circle else "L" if line else "W")
+        self.fields["b"].label.setText("A" if line else "H")
+        self.fields["b"].cell.setVisible(not circle)
         self.size_label.setText("Diameter" if circle else "Length, angle" if line else "Size")
         self._loading = False
 

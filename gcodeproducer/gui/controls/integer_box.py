@@ -3,12 +3,13 @@
 from __future__ import annotations
 from PyQt6.QtWidgets import QSpinBox
 from .select_on_entry import SelectOnEntry
+from .unit_suffix import UnitSuffix
 from .warning_tooltip import WarningTooltip
 from .controls_constants import INTEGER_LIMIT
 
 
-class IntegerBox(SelectOnEntry, WarningTooltip, QSpinBox):
-    """A whole-number spin box with limits, display options and a warning state (see WarningTooltip)."""
+class IntegerBox(UnitSuffix, SelectOnEntry, WarningTooltip, QSpinBox):
+    """A whole-number spin box with limits, a unit after the number and a warning state (see WarningTooltip)."""
 
     def __init__(
         self,
@@ -17,8 +18,7 @@ class IntegerBox(SelectOnEntry, WarningTooltip, QSpinBox):
         value=None,
         *,
         step=None,
-        suffix="",
-        prefix="",
+        unit="",
         tooltip="",
         special="",
         tracking=True,
@@ -28,10 +28,7 @@ class IntegerBox(SelectOnEntry, WarningTooltip, QSpinBox):
         self.set_limits(int(max(minimum, -INTEGER_LIMIT)), int(min(maximum, INTEGER_LIMIT)))
         if step is not None:
             self.setSingleStep(int(step))
-        if suffix:
-            self.setSuffix(suffix)
-        if prefix:
-            self.setPrefix(prefix)
+        self.set_unit(unit)
         if special:
             self.setSpecialValueText(special)
         self.setKeyboardTracking(tracking)

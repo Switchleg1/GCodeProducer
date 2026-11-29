@@ -18,7 +18,7 @@ needed, with corner moves and a finish only where stock is left on a wall.
 Every cut is replayed against the stock and refused if its sampled contact
 angle exceeds the limit; a lighter stepover is tried instead.
 
-With Adaptive clearing the **Stepover (%)** is the engagement limit (0.2.71;
+With Adaptive clearing the **Stepover** is the engagement limit (0.2.71;
 before, a separate *Adaptive engagement* field): the largest engaged width, as
 a share of the cutter diameter, how far across the cutter, square to its
 travel, the material it touches reaches. Adaptive does not space its passes by

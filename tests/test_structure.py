@@ -268,3 +268,19 @@ def test_broad_except_only_where_listed_and_with_its_reason():
                 found[name] = found.get(name, 0) + 1
     assert not bare, bare
     assert found == BROAD_EXCEPT, found
+
+
+def test_number_boxes_take_a_unit_not_raw_prefix_or_suffix():
+    """A number box's unit goes in through ``unit=`` / ``set_unit``; what it is goes in a label beside it."""
+    offenders = []
+    for path in (ROOT / "gui").rglob("*.py"):
+        if path.parent.name == "controls":
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if (
+                "setSuffix(" in line
+                or "setPrefix(" in line
+                or ("Box(" in line and ("suffix=" in line or "prefix=" in line))
+            ):
+                offenders.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
+    assert not offenders, offenders

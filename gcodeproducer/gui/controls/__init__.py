@@ -3,5 +3,6 @@
 from .number_box import NumberBox
 from .integer_box import IntegerBox
 from .color_button import ColorButton
+from .labelled import labelled
 
-__all__ = ["NumberBox", "IntegerBox", "ColorButton"]
+__all__ = ["NumberBox", "IntegerBox", "ColorButton", "labelled"]

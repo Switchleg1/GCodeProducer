@@ -36,9 +36,9 @@ boundaries, or can be retained as per-selection height-only references.
 | Stay down between contours | On | Wall-parallel and Adaptive clearing: nearby paths use checked same-depth cutting-feed links; unsafe/disconnected links retract |
 | HSM / Cut / High engagement / Slot feed | Inherited (0) | HSM/Cut use tool defaults; High/Slot use machine defaults; thresholds are machine settings (High above 80% initially) |
 | Profile side | Outside | Outside, Inside or Middle (on the edge itself; the only choice for open edges); row visible only for Profile |
-| Roughing clearance (mm) | 0 mm | Radial allowance left on every selected wall/island by Pocket/Profile; for Contour it is left above the surface (axial) |
-| Overcut (mm) | 0 mm (global default) | Pocket only: extends the removal region outward into stock clear of the model at the sampled pass depths, so adjacent operations can overlap without leaving a thin wall |
-| Material boundary (mm) | 0 mm (global default) | Pocket / Contour: where the region reaches the blank edge, the cutter's outer edge goes to blank edge + this value. 0 touches the edge, −1 leaves 1 mm of material, +1 passes 1 mm beyond it |
+| Roughing clearance | 0 mm | Radial allowance left on every selected wall/island by Pocket/Profile; for Contour it is left above the surface (axial) |
+| Overcut | 0 mm (global default) | Pocket only: extends the removal region outward into stock clear of the model at the sampled pass depths, so adjacent operations can overlap without leaving a thin wall |
+| Material boundary | 0 mm (global default) | Pocket / Contour: where the region reaches the blank edge, the cutter's outer edge goes to blank edge + this value. 0 touches the edge, −1 leaves 1 mm of material, +1 passes 1 mm beyond it |
 
 Choose realistic end depths explicitly; an automatically created operation
 is not a safe default machining plan. For stepdown `s`, generation uses up to

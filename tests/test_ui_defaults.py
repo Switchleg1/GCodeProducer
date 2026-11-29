@@ -235,7 +235,9 @@ def test_reference_tools_are_exclusive_and_need_a_selection(app):
     setup.reference_shapes.append(ReferenceShape("circle", "center", (0, 0), (2, 0)))
     editor.refresh(setup.reference_shapes[0].id)
     assert editor.buttons["move"].isEnabled() and editor.size_label.text() == "Diameter"
-    assert editor.fields["a"].value() == 4 and editor.fields["b"].isHidden()
+    assert editor.fields["a"].value() == 4 and editor.fields["b"].cell.isHidden()
+    assert editor.fields["a"].label.text() == "D" and editor.fields["a"].text() == "4.000 mm"
+    assert [editor.fields[k].label.text() for k in "xyz"] == ["X", "Y", "Z"] and editor.fields["x"].unit() == "mm"
     modes = []
     editor.modeRequested.connect(modes.append)
     editor.buttons["move"].click()
@@ -486,8 +488,11 @@ def test_number_boxes_share_limits_and_a_warning_state(app):
     from gcodeproducer.gui.controls import IntegerBox, NumberBox
     from gcodeproducer.gui.controls.controls_constants import WARNING_COLOUR
 
-    box = NumberBox(0, 10, 2.5, decimals=2, suffix=" mm", tooltip="How deep")
+    box = NumberBox(0, 10, 2.5, decimals=2, unit="mm", tooltip="How deep")
     assert (box.minimum(), box.maximum(), box.value(), box.text()) == (0, 10, 2.5, "2.50 mm")
+    box.set_unit("°")
+    assert box.unit() == "°" and box.text() == "2.50°"  # a degree sign sits on the number
+    box.set_unit("mm")
     box.setValue(42)
     assert box.value() == 10  # held inside its limits
     box.set_limits(0, 100)
@@ -501,8 +506,8 @@ def test_number_boxes_share_limits_and_a_warning_state(app):
     box.set_warning(None)
     assert box.warning() is None and box.styleSheet() == "" and box.toolTip() == "How deep, per pass"
     assert box.value() == 42  # a warning never changes the value
-    whole = IntegerBox(1, 5, 9, prefix="line ")
-    assert whole.value() == 5 and whole.text() == "line 5"
+    whole = IntegerBox(1, 5, 9, unit="layers")
+    assert whole.value() == 5 and whole.text() == "5 layers"
     whole.set_warning("past the end")
     whole.clear_warning()
     assert whole.styleSheet() == ""

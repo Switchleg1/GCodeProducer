@@ -279,8 +279,11 @@ Make every numeric input with `gui.controls.NumberBox` (decimals) or
 `QSpinBox` (a test enforces this for the main window). Both take their limits,
 decimals, step, prefix/suffix, special-value text, tooltip and keyboard
 tracking in the constructor, and `set_limits(minimum, maximum)` later. Both
-select their number when entered (`SelectOnEntry`), so typing replaces it;
-put an axis or name in a label beside the box rather than a prefix. Call
+select their number when entered (`SelectOnEntry`), so typing replaces it.
+The unit goes in through `unit=` (or `set_unit`) and is shown after the
+number; what the value is (an axis, a name) goes in a label beside the box,
+`gui.controls.labelled(text, box)`, never a prefix. `tests/test_structure.py`
+refuses raw `setSuffix` / `setPrefix` outside `gui/controls`. Call
 `set_warning(message)` when a valid value is changed or limited where it is
 used (for example a depth of cut capped by the tool's Max depth/pass): the
 value turns orange and the message leads its tooltip, above the normal one.

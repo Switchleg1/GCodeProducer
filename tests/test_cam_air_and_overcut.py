@@ -293,7 +293,7 @@ def test_material_limit_default_comes_from_global_settings(win):
     ed.set_tools(win.libset["tool"].all())
     ed.add_tool()
     form = ed.operation_form
-    assert form.labelForField(ed.overcut).text() == "Overcut (mm)"
+    assert form.labelForField(ed.overcut).text() == "Overcut" and ed.overcut.unit() == "mm"
     for kind in ("pocket", "profile", "contour", "drill"):
         ed.kind.setCurrentIndex(ed.kind.findData(kind))
         ed.add_operation()

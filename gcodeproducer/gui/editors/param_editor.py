@@ -79,7 +79,8 @@ class ParamEditor(QWidget):
                 form.addRow(lab)
                 form.addRow(w)
             else:
-                lab = QLabel(p.label + (f" [{p.unit}]" if p.unit else ""))
+                numeric = p.type in ("float", "int")  # a number box shows its unit itself
+                lab = QLabel(p.label + (f" [{p.unit}]" if p.unit and not numeric else ""))
                 lab.setWordWrap(True)
                 lab.setToolTip(p.help)
                 form.addRow(lab, w)
@@ -108,11 +109,12 @@ class ParamEditor(QWidget):
                     hi,
                     decimals=p.decimals,
                     step=p.step or (1.0 if p.decimals <= 1 else 0.1),
+                    unit=p.unit or "",
                     tooltip=p.help,
                     tracking=False,
                 )
             else:
-                sb = IntegerBox(lo, hi, step=p.step or 1, tooltip=p.help, tracking=False)
+                sb = IntegerBox(lo, hi, step=p.step or 1, unit=p.unit or "", tooltip=p.help, tracking=False)
             sb.setMinimumWidth(70)
             if v != AUTO and v is not None:
                 sb.setValue(v)

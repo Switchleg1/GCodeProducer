@@ -3,15 +3,17 @@
 from __future__ import annotations
 from PyQt6.QtWidgets import QDoubleSpinBox
 from .select_on_entry import SelectOnEntry
+from .unit_suffix import UnitSuffix
 from .warning_tooltip import WarningTooltip
 from .controls_constants import NUMBER_LIMIT
 
 
-class NumberBox(SelectOnEntry, WarningTooltip, QDoubleSpinBox):
+class NumberBox(UnitSuffix, SelectOnEntry, WarningTooltip, QDoubleSpinBox):
     """A decimal spin box with limits, display options and a warning state (see WarningTooltip).
 
     ``tracking=False`` reports a typed value only when editing finishes, not on
-    every keystroke. ``step`` defaults to 1 (0.1 for one decimal or more).
+    every keystroke. ``unit`` is shown after the number (see UnitSuffix).
+    ``step`` defaults to 1 (0.1 for one decimal or more).
     """
 
     def __init__(
@@ -22,8 +24,7 @@ class NumberBox(SelectOnEntry, WarningTooltip, QDoubleSpinBox):
         *,
         decimals=3,
         step=None,
-        suffix="",
-        prefix="",
+        unit="",
         tooltip="",
         special="",
         tracking=True,
@@ -34,10 +35,7 @@ class NumberBox(SelectOnEntry, WarningTooltip, QDoubleSpinBox):
         self.set_limits(minimum, maximum)
         if step is not None:
             self.setSingleStep(step)
-        if suffix:
-            self.setSuffix(suffix)
-        if prefix:
-            self.setPrefix(prefix)
+        self.set_unit(unit)
         if special:
             self.setSpecialValueText(special)
         self.setKeyboardTracking(tracking)

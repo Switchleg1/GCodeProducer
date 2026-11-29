@@ -236,8 +236,8 @@ operation rules and limitations.
 
 ## CAM form labels
 
-Short CAM labels such as **Roughing clearance (mm)** and **Material boundary
-(mm)** stay on one line when space is available. In a genuinely narrow dock,
+Short CAM labels such as **Roughing clearance** and **Material
+boundary** stay on one line when space is available. In a genuinely narrow dock,
 the form moves the field below the label instead of splitting these labels
 inside an unnecessarily narrow column.
 
@@ -248,9 +248,16 @@ inside an unnecessarily narrow column.
 Clicking into a number box, tabbing to it or double-clicking it selects the
 whole number (not its unit), so what you type replaces it; press Enter or
 leave the box to apply it. A click in a box that already has the cursor
-places the cursor as usual, for changing one digit. Since 0.2.101 the axis
-of the Position and Scale boxes is a label beside the box, not text inside
-it. The arrows and the mouse wheel still step the value.
+places the cursor as usual, for changing one digit. The arrows and the mouse
+wheel still step the value.
+
+Every number box shows its unit after the number (`mm`, `%`, `°`, `mm/min`,
+`rpm`, `mm/pass`); the form label names what the value is, without the
+unit. Where a row holds several values (Position, Scale, a reference shape's
+Center and Size, a support block, the playback line and layers) the axis or
+name is a label beside each box, not text inside it (since 0.2.101 / 0.2.102).
+Process and library settings show their unit in the box too, instead of in
+square brackets after the label.
 
 ## Values shown in orange
 
