@@ -70,8 +70,8 @@ each commit that touches code paths; no function over 200 lines anywhere in
 - [x] **L3.** `tools/`: keep the scripts in use, delete the rest.
 - [ ] **L4.** A reproducible real-part check under `examples/` (model +
   session), not one user's settings and a network path.
-- [ ] **L5.** `requirements.txt` no longer duplicates `pyproject.toml`.
-- [ ] **L6.** AGENTS.md: version bump per behaviour change, not per request.
+- [x] **L5.** `requirements.txt` no longer duplicates `pyproject.toml`.
+- [x] **L6.** AGENTS.md: version bump per behaviour change, not per request.
 - [ ] **L7.** `PROGRESS.md` becomes a readable changelog.
 - [ ] **L8.** Screenshots that show removed controls are replaced or dropped.
 - [x] **L9.** No line over 120 characters.

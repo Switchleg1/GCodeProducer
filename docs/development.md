@@ -290,10 +290,29 @@ From the repository root:
 
 ```bash
 python -m pip install -e ".[dev]"
+python -m ruff check gcodeproducer tests tools      # lint (configuration in pyproject.toml)
+python -m ruff format gcodeproducer tests tools     # format; CI runs it with --check
+python -m mypy                                      # the typed parts listed in pyproject.toml
 python tools/generate_reference.py
 python tools/generate_reference.py --check
-python -m pytest -q
+python -m pytest -q                                 # about 5 minutes
+python -m pytest -q --cov                           # with coverage (configuration in pyproject.toml)
 ```
+
+`.github/workflows/ci.yml` runs all of these on Windows for every push and
+pull request.
+
+A test that opens a modal dialog fails at once with `UnexpectedDialog`
+(`tests/conftest.py`) instead of waiting for someone to click it; a test that
+hangs for another reason is stopped after 300 s with a stack dump. A test that
+means to show a dialog replaces it with `monkeypatch`.
+
+Builders shared by several test modules live in `tests/helpers.py`; a test
+module does not import from another test module.
+
+`tools/benchmark_shapes.py` prints the Adaptive clearing table a change to a
+planner constant is judged on (see
+[Wavefront clearing](cam/wavefront-clearing.md#the-table-a-change-is-judged-on)).
 
 GUI tests use offscreen Qt, isolated libraries and distinct Qt settings
 namespaces. The session fixture keeps one QApplication alive across modules

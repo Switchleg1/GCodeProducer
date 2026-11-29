@@ -30,10 +30,9 @@ python -m pip install --upgrade pip
 python -m pip install -e .
 ```
 
-Alternatively, install runtime requirements with
-`python -m pip install -r requirements.txt` and launch from the checkout.
-For tests, install the optional development dependencies with
-`python -m pip install -e ".[dev]"`.
+The dependencies are listed in one place, `pyproject.toml`; there is no
+`requirements.txt`. For tests and the checks, install the optional development
+dependencies with `python -m pip install -e ".[dev]"`.
 
 ## Launch
 

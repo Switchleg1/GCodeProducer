@@ -139,8 +139,7 @@ still use up to 100% spacing. Smaller stepover means more loops and longer
 calculation/output. Guards reject more than 10,000 offset levels or more than
 two million contour vertices rather than creating an unbounded job.
 
-Shapely is a runtime dependency (`python -m pip install -e .` or install updated
-requirements). Robust 2D offsets are not a 3D retained-part/fixture collision
+Shapely is a runtime dependency (`python -m pip install -e .`). Robust 2D offsets are not a 3D retained-part/fixture collision
 proof, chip-load model or rest-machining system.
 
 ## Machine default and per-operation override
