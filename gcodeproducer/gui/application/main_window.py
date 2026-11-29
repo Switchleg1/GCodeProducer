@@ -129,6 +129,7 @@ from gcodeproducer.core.fdm.plate import overlapping_bounds
 import gc
 from gcodeproducer.core.cam.preview_tool import tool_solids
 from gcodeproducer.gui.history.history_constants import SHORTCUTS
+from gcodeproducer.core.cam.value_overrides import operation_overrides
 
 
 class MainWindow(QMainWindow):
@@ -2066,8 +2067,6 @@ class MainWindow(QMainWindow):
                     data = resolve_cutting(self._machine(), tool, self.cam_editor.setup.stock, op)
                     self.cam_editor.cutting_summary.setText(data.summary())
                     self.cam_editor.set_calculated(asdict(data))
-                    from gcodeproducer.core.cam.value_overrides import operation_overrides
-
                     self.cam_editor.show_overrides(
                         operation_overrides(self._machine(), tool, self.cam_editor.setup.stock, op), skip=("end",)
                     )

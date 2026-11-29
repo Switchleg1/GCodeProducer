@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import numpy as np
 from gcodeproducer.core.cam.cam_constants import RAMP_ANGLE, RAMP_TAN, PLUNGE_FEED_FIELD
-from gcodeproducer.core.gcode.parsing import format_number
+from gcodeproducer.core.gcode.number_text import format_number
 from .motion_segment import MotionSegment
 from .motion_plan import MotionPlan
 from .feed_policy import FeedPolicy

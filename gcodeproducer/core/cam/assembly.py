@@ -2,6 +2,7 @@
 
 from gcodeproducer.core.fdm.plate import combine_meshes
 import hashlib
+import numpy as np
 
 
 def assembly_fingerprint(models):

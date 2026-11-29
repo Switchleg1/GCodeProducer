@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import numpy as np
 from gcodeproducer.core.jobs.cut_condition import CutCondition
+from .planner_constants import NON_MOTION
 
 
 @dataclass
@@ -29,7 +30,6 @@ class MotionSegment:
 
     @property
     def motion(self):
-        from .planner_constants import NON_MOTION
 
         return self.phase not in NON_MOTION
 

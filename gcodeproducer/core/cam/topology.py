@@ -6,6 +6,7 @@ import numpy as np
 import gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.cam.edge_chains import chains
 from gcodeproducer.core.cam.stock_geometry import polylines
+from gcodeproducer.core.cam.assembly import fingerprint
 
 
 class Topology:
@@ -141,3 +142,18 @@ class Topology:
             "stock_edges": np.asarray(material_edges).reshape(-1, 3),
             "reference_edges": np.asarray(reference_edges).reshape(-1, 3),
         }
+
+
+_cached = (None, None)
+
+
+def cached_topology(mesh, reference_shapes=()):
+    global _cached
+    key = fingerprint(mesh)
+    if key != _cached[0]:
+        _cached = (key, Topology(mesh))
+    references = {s.id: s for s in reference_shapes}
+    if len(references) != len(reference_shapes):
+        raise ValueError("Reference geometry IDs must be unique")
+    _cached[1].reference_shapes = references
+    return _cached[1]

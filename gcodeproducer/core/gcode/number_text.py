@@ -1,18 +1,6 @@
-"""G-code line / program model.
-
-Lines keep their original text (``raw``) and are only re-generated when a
-module modifies them, so untouched lines are written back byte-for-byte.
-"""
+"""Numbers and command words as G-code text."""
 
 from __future__ import annotations
-
-
-# A G-code word: letter followed by a number (no exponent, 'E' is an axis).
-
-# Commands whose arguments are free text and must never be tokenised.
-
-
-# Default number of decimals used when a module sets a value.
 
 
 def format_number(value: float, decimals: int = 6) -> str:

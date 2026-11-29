@@ -11,6 +11,7 @@ import re
 import numpy as np
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
+from .work_datum import safe_height
 
 
 @dataclass
@@ -86,7 +87,6 @@ def check_stock(job, program, sim=None, progressive=False):
         ml, mh = job.mesh.bounds
         if np.any(ml < lo - 1e-3) or np.any(mh > hi + 1e-3):
             warn("The part is not fully contained in the allocated material; resize the stock or use Auto.")
-    from .work_datum import safe_height
 
     if safe_height(job) <= stock.top + 1e-4:
         warn("Safe Z is at or below the material surface; rapid moves may strike the stock.")

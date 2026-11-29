@@ -14,6 +14,13 @@ from gcodeproducer.core.pipeline.pipeline_constants import DEFAULT_PIPELINES, DE
 from gcodeproducer.stages.base.stage_context import StageContext
 
 
+def _optional(stage_id: str) -> bool:
+    try:
+        return plugins.stages.get(stage_id).optional
+    except KeyError:
+        return True
+
+
 class SlicePipeline:
     def __init__(self, workflow: str, steps: list | None = None):
         self.workflow = wf.normalize(workflow)
@@ -105,7 +112,6 @@ class SlicePipeline:
     def run(
         self, job: Job, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None
     ) -> PipelineResult:
-        from gcodeproducer.core.pipeline.engine import _optional
 
         results = []
         # core stages always run, even if an older saved process has them switched off

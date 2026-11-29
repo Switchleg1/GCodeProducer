@@ -39,6 +39,7 @@ from gcodeproducer.core.jobs.placement import face_normals
 from gcodeproducer.core.cam.tabs import tab_pick
 from gcodeproducer.core.cam.planning import highlight_geometry
 from gcodeproducer.core.fdm.layer_threads import watch_parent
+from gcodeproducer.core.runtime.runtime_constants import CHUNK
 
 
 def run_slice(job, pipeline, log=None, progress=None) -> dict:
@@ -98,9 +99,23 @@ def run_cam_highlight(payload):
     return highlight_geometry(payload)
 
 
+def run_task(kind, payload, log, progress):
+    """Run one task of the compute process by its name."""
+    if kind == "slice":
+        return run_slice(*payload, log=log, progress=progress)
+    simple = {
+        "placement_face": run_placement_face,
+        "cam_pick": run_cam_pick,
+        "cam_tab_pick": run_tab_pick,
+        "cam_highlight": run_cam_highlight,
+        "blocks": run_blocks,
+        "ping": lambda value: value,
+    }
+    return simple[kind](payload)
+
+
 def worker_main(task_q, out_q) -> None:
     """Loop of the compute process: run tasks until ``None`` arrives."""
-    from gcodeproducer.core.runtime.runtime_constants import TASKS, CHUNK
 
     watch_parent()  # not a daemon (it runs a worker pool): leave with the GUI
     while True:
@@ -121,7 +136,7 @@ def worker_main(task_q, out_q) -> None:
                 out_q.put((tid, "progress", float(f)))
 
         try:
-            result = TASKS[kind](payload, log, progress)
+            result = run_task(kind, payload, log, progress)
         except Exception:
             out_q.put((tid, "error", traceback.format_exc()))
             continue

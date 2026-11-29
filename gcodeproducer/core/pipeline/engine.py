@@ -8,19 +8,6 @@ optional stages and tune their parameters.
 from __future__ import annotations
 
 from gcodeproducer.core.pipeline.step import Step
-import gcodeproducer.core.plugins.discovery as plugins
-
-
-#: default stage order for each workflow (ids must exist once stages are loaded)
-
-#: optional stages that are part of the default pipeline but start switched off
-
-
-def _optional(stage_id: str) -> bool:
-    try:
-        return plugins.stages.get(stage_id).optional
-    except KeyError:
-        return True
 
 
 def parse_stage_spec(spec: str) -> Step:

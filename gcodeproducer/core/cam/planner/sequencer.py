@@ -8,7 +8,7 @@ one :class:`MaterialModel` across operations and tool changes.
 
 from __future__ import annotations
 import math
-from gcodeproducer.core.cam.planning import cached_topology
+from gcodeproducer.core.cam.topology import cached_topology
 from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.settings.preferences import pref
 from .material_model import MaterialModel

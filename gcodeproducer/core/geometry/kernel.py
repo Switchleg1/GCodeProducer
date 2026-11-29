@@ -21,6 +21,8 @@ from gcodeproducer.core.fdm.layer_threads import layer_map, process_pool
 from shapely import BufferJoinStyle
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
+from .geometry_constants import SLICE_PARALLEL_GROUPS, SLICE_PARALLEL_MIN_PLANES
+from .geometry_constants import SLICE_PLANE_BATCH
 
 
 # ------------------------------------------------------------------ STL I/O
@@ -88,7 +90,6 @@ def slice_planes(mesh: Mesh, planes):
     Many planes of a float64 mesh are sliced in parallel worker processes, each
     getting only the triangles that cross its group of planes.
     """
-    from .geometry_constants import SLICE_PARALLEL_GROUPS, SLICE_PARALLEL_MIN_PLANES
 
     planes = np.asarray(planes, float)
     if len(planes) >= SLICE_PARALLEL_MIN_PLANES and mesh.vertices.dtype == np.float64:
@@ -116,7 +117,6 @@ def _slice_group(group):
 
 
 def _slice_planes_serial(mesh: Mesh, planes):
-    from .geometry_constants import SLICE_PLANE_BATCH
 
     v, t = mesh.vertices, mesh.triangles
     zt = v[:, 2][t]

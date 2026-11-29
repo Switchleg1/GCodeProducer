@@ -9,6 +9,8 @@ from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
 from .reference_shape import ReferenceShape
+from .cam_constants import SIDES
+from .cam_constants import FLIP_AXES
 
 
 @dataclass
@@ -32,7 +34,6 @@ class CAMSetup:
 
     def switch_side(self, side):
         """Make ``side`` ('a' or 'b') the active one: its operations become ``groups``."""
-        from .cam_constants import SIDES
 
         if side not in SIDES:
             raise ValueError(f"Unknown side '{side}'")
@@ -81,7 +82,6 @@ class CAMSetup:
         shapes = [ReferenceShape(**s) for s in data.get("reference_shapes", [])]
         if len({s.id for s in shapes}) != len(shapes):
             raise ValueError("Reference geometry IDs must be unique")
-        from .cam_constants import FLIP_AXES, SIDES
 
         side, axis = data.get("side", "a"), data.get("flip_axis", "x")
         if side not in SIDES or axis not in FLIP_AXES:

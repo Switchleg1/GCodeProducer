@@ -3,6 +3,7 @@
 from __future__ import annotations
 from collections.abc import Iterator
 from gcodeproducer.core.gcode.line import GCodeLine
+from gcodeproducer.core.gcode.program_parts import part_path
 
 
 class GCodeProgram:
@@ -70,7 +71,6 @@ class GCodeProgram:
             with open(path, "w", encoding="utf-8", newline="") as fh:
                 fh.write(self.to_text())
             return [path]
-        from gcodeproducer.core.gcode.program_parts import part_path
 
         written = []
         ends = [start for start, _ in self.parts[1:]] + [len(self.lines)]

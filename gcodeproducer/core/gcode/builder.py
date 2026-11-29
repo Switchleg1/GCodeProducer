@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from gcodeproducer.core.gcode.line import GCodeLine
 from gcodeproducer.core.gcode.program import GCodeProgram
-from gcodeproducer.core.gcode.parsing import format_number
+from gcodeproducer.core.gcode.number_text import format_number
 import numpy as np
 
 

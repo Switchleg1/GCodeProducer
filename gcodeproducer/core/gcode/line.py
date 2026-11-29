@@ -10,6 +10,8 @@ from gcodeproducer.core.gcode.gcode_constants import (
     DECIMALS,
     _EMPTY,
 )
+from gcodeproducer.core.gcode.number_text import _normalise_cmd
+from gcodeproducer.core.gcode.number_text import format_number
 
 
 class GCodeLine:
@@ -64,7 +66,6 @@ class GCodeLine:
 
     # ------------------------------------------------------------------ parse
     def _parse(self, raw: str) -> None:
-        from gcodeproducer.core.gcode.parsing import _normalise_cmd
 
         code = raw
         idx = raw.find(";")
@@ -203,7 +204,6 @@ class GCodeLine:
 
     @property
     def text(self) -> str:
-        from gcodeproducer.core.gcode.parsing import format_number
 
         if not self.dirty:
             return self.raw
