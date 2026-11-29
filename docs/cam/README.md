@@ -155,6 +155,7 @@ surface* checked, and Contour):
 - [Adaptive clearing restart plan](adaptive-restart-plan.md)
 - [Adaptive clearing research and comparison cases](adaptive-clearing-design.md)
 - [Wavefront clearing: the planner behind Adaptive clearing](wavefront-clearing.md)
+- [Development notes, 0.2.0 to 0.2.96](development-notes.md): the working record behind the CAM entries of the [changelog](../../CHANGELOG.md); old names, not a guide
 - [Operation-by-operation settings and restrictions](operations.md)
 - [Stock, warnings and verification checklist](stock-and-safety.md)
 - [Pipeline architecture: the planner section and operation generators](architecture.md)

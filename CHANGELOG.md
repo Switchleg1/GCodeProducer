@@ -1,0 +1,305 @@
+# Changelog
+
+What changed in each build, newest first. One or two lines each; the guides
+under `docs/` describe how things work now, and
+[the working notes](docs/cam/development-notes.md) keep the measurements and
+dead ends behind the CAM entries. Names are those in use at the time: *3D
+Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
+(limited by the model surface), Contour and Profile (Middle).
+
+Nothing here is qualified on a machine: figures are estimates and geometric
+replays.
+
+## 0.2.97 (2026-11-28)
+
+The code-quality work of `docs/code-quality-assessment.md`. What a user can notice:
+
+- **One measurement of how a move cuts** (`cut_contact.py`) for the Adaptive
+  limit, the feed bands, Contour and the replay tool. Feed bands now agree
+  with the Adaptive limit: on the Mini Yoda check 274 mm of feed labelled HSM
+  cut wider than 0.9 mm before, 0.2 mm now; about 2,000 of 38,000 moves read
+  Cut instead of HSM. The log states what the wall passes came to (they are
+  measured, not yet limited).
+- **Every cutter is planned at one size.** Adaptive's tuned lengths act as
+  shares of the cutter. A 4 mm cutter is planned as before; others change
+  (square with a boss, 8 mm, 20 %: 252 fronts and 17 lifts before, 184 and 5 now).
+- **A saved setup or session that cannot be read in full says so**, and the
+  stored copy is kept until something is changed. Saved CAM setups carry a
+  format number. Unreadable library files are named in Messages.
+- **The material at the playback position** is replayed in the window, a
+  moment at a time: 3.5 MB instead of about 36 MB crosses from the compute
+  process on the Mini Yoda, and the material is seen being cut up to the
+  cursor after slicing.
+- A descent the planner rated as touching stock is shown as a plunge, not air.
+- A new operation is named after its kind (a Pocket made in code was called "Profile").
+- `requirements.txt` is gone; dependencies are in `pyproject.toml`.
+
+Inside: `MainWindow` is nine classes; `clear_pocket` is `PocketClearing` and
+`IslandWave`; no function is over 200 lines; 52 re-export modules and the
+superseded Adaptive generators are gone; imports are at module level; constants
+modules hold only constants (shaders are `.glsl` files); results that cross a
+boundary are dataclasses; ruff, mypy, coverage and a CI workflow are
+configured; a test that opens a modal dialog fails instead of hanging.
+
+## 0.2.96 (2026-11-28)
+
+- Code quality assessment (docs only).
+- Version, index link and corrections for the code quality assessment.
+
+## 0.2.95 (2026-11-28)
+
+- Documentation swept for the Pocket/Profile/Contour consolidation; surface-operations guide and pictures renamed.
+
+## 0.2.94 (2026-11-28)
+
+- Slot and Engrave folded into Profile (side Middle); reference Line; Snap to grid.
+
+## 0.2.93 (2026-11-28)
+
+- One Pocket with 'Limit by the model surface'; 3D Contour is Contour; old kinds and aliases removed.
+
+## 0.2.92 (2026-11-28)
+
+- Version only (Pocket vs 3D Pocket discussion).
+
+## 0.2.91 (2026-11-28)
+
+- Adaptive leaves wall scraps to the wall pass and drops step-in passes that take no stock.
+
+## 0.2.90 (2026-11-28)
+
+- Preview draws the tool and spindle chuck; material follows the playback position; Preview settings.
+
+## 0.2.89 (2026-11-28)
+
+- 3D Contour wall-parallel contours take the shape of the area's walls, from its centre out.
+
+## 0.2.88 (2026-11-28)
+
+- 3D Contour strategy Wall-parallel contours (first in the list, default for new operations).
+
+## 0.2.87 (2026-11-28)
+
+- Adaptive fronts ease back the stretch that is over the limit instead of cutting the whole front lighter.
+
+## 0.2.86 (2026-11-28)
+
+- Adaptive stepovers and spiral spacing follow the cutter and the engagement limit.
+
+## 0.2.80 to 0.2.85 (2026-11-28)
+
+- Registration pins for two-sided work are reference circles, centred on the stock.
+- "Waterfall" removed as a name everywhere (0.2.81 to 0.2.83).
+- Machine option **Z0 at the bed**; Safe Z and Clearance Z are heights above the stock top (0.2.84, 0.2.85).
+
+## 0.2.79 (2026-11-28)
+
+- Draw stock-centred registration pin sets for two-sided CAM.
+
+## 0.2.78 (2026-11-28)
+
+- CAM 3D 2Sided: one setup with Side A and Side B, stock turned over about X or Y; workflow choices FDM / CAM 3D / CAM 3D 2Sided.
+
+## 0.2.77 (2026-11-28)
+
+- Machine chuck diameter/stickout with per-move chuck collision check; reference drawing preview and readout.
+
+## 0.2.76 (2026-11-27)
+
+- Tools: flute length and stickout length; operations refused beyond either; End Z and tool stickout warnings.
+
+## 0.2.75 (2026-11-27)
+
+- FDM brim: true offsets of the whole first-layer outline (no crossing loops on toothed outlines); geometry.offset via GEOS.
+
+## 0.2.74 (2026-11-26)
+
+- Orange warnings on every value not used as entered: CAM rates/stepover, FDM speeds, material temperatures, tool rates.
+
+## 0.2.73 (2026-11-26)
+
+- Shared NumberBox/IntegerBox controls with limits and a warning state; every spin box uses them.
+
+## 0.2.72 (2026-11-26)
+
+- Depth of cut shown orange with the reason when the tool's Max depth/pass caps it.
+
+## 0.2.71 (2026-11-26)
+
+- Adaptive engagement is the stepover; hybrid stock sections per tile, polyline sweeps, incremental.
+
+## 0.2.70 (2026-11-26)
+
+- 3D Contour: Spiral from the centre strategy, walking the edge when staying down, closing edge pass.
+
+## 0.2.69 (2026-11-26)
+
+- 3D Contour: cutter edge (not centre) bounded by the selection; Material boundary applies.
+
+## 0.2.68 (2026-11-26)
+
+- Slots take the hand of the advance; surface-following paths clear the plane where they reach the pass depth; rings riding at the depth above dropped.
+
+## 0.2.67 (2026-11-26)
+
+- 3D Contour stay-down return option; surface-following 3D Pocket contours keep the requested hand; air moves vetted by recorded sweeps outside Adaptive.
+
+## 0.2.66 (2026-11-26)
+
+- 3D Contour Climb/Conventional: one line per path in order, lifting back to the next line's start.
+
+## 0.2.65 (2026-11-25)
+
+- 3D Waterfall shown as 3D Pocket; raster lines follow the cutting direction (Meander joins them); 3D Contour lines are one unbroken path per depth; area order hidden.
+
+## 0.2.64 (2026-11-25)
+
+- Adaptive: no depth cuts stock taller than its step; rapid descents and short retracts checked against recorded sweeps.
+
+## 0.2.63 (2026-11-25)
+
+- Adaptive: planar step-up levels on slopes when following the surface; axial-depth audit.
+
+## 0.2.41 to 0.2.62 (2026-11-24 to 2026-11-25)
+
+- `tools/audit_linear_air.py`: replay of a program against the blank (0.2.41 to 0.2.43).
+- Moves over thin skins are no longer called air (0.2.44); lifted slope passes removed from Adaptive (0.2.45).
+- Stock model of recorded cutter sweeps, used for Preview and as a second check on air moves (0.2.49 to 0.2.55).
+- Experiments with a continuous 3D Adaptive, none taken into the application (0.2.46 to 0.2.62; removed in 0.2.97).
+
+## 0.2.40 (2026-11-24)
+
+- Adaptive: the selected area plus overcut is a wall; stock to leave kept from the part only.
+
+## 0.2.39 (2026-11-24)
+
+- Adaptive follows the cutting direction: climb, conventional, or Meander cutting each front from the nearer end.
+
+## 0.2.38 (2026-11-24)
+
+- Adaptive with Follow the surface: lift only the slope passes, not the flat area's paths.
+
+## 0.2.37 (2026-11-23)
+
+- Slope passes: only on the slope, one patch at a time, joined into one path per patch.
+
+## 0.2.36 (2026-11-23)
+
+- Adaptive: fronts roll off short of the wall instead of hooking along it; wall crescents left and reported.
+
+## 0.2.35 (2026-11-23)
+
+- Adaptive links: leave along the hook, arc-straight-arc turn-rounds, come in along the wall; no reversals on the test shapes.
+
+## 0.2.34 (2026-11-23)
+
+- Session check: --material-limit override; notes on wall hooks at the blank edge.
+
+## 0.2.33 (2026-11-23)
+
+- Adaptive: climb for M3 (plan the mirror image), slope band passes instead of lifting fronts, restart room fix.
+
+## 0.2.32 (2026-11-23)
+
+- Adaptive speed: thin the cleared outline, sweep long paths in stretches, skip cleared moves in the height model.
+
+## 0.2.31 (2026-11-23)
+
+- Adaptive: rest passes finish what the fronts leave (Mini Yoda 10 % complete); replay removes a hair wider; local wall/front measures.
+
+## 0.2.30 (2026-11-23)
+
+- CAM: lead-outs carry on forward at the cutting feed over cleared space, else retract straight out.
+
+## 0.2.28 (2026-11-23)
+
+- CAM: lead-out angle - exits climb along the cleared path.
+
+## 0.2.27 (2026-11-22)
+
+- CAM: one shared lead-in/lead-out rule for flat and surface paths; Lead-in/Lead-out modes Every entry / Layer entry / None.
+
+## 0.2.26 (2026-11-22)
+
+- CAM: machine plunge feed modifier; operation Lead-in/Plunge engagement feeds, calculated before the unlocked feeds.
+
+## 0.2.25 (2026-11-22)
+
+- CAM: feed smoothing along continuous cuts; one shared surface-following height rule for 3D Contour and Waterfall.
+
+## 0.2.24 (2026-11-22)
+
+- CAM: descent feeds blend by angle (level -> lead-in -> plunge); smooth surface-following heights.
+
+## 0.2.23 (2026-11-22)
+
+- CAM: moves down into material are plunges with their own feed, separate from lead-in.
+
+## 0.2.22 (2026-11-22)
+
+- 3D Waterfall: vary each depth to follow the surface up to the depth above.
+
+## 0.2.21 (2026-11-22)
+
+- 3D Waterfall: optional surface-following passes between depths.
+
+## 0.2.20 (2026-11-22)
+
+- Adaptive: width limit, go round stuck spots, restart beyond, radius-spaced spiral.
+
+## 0.2.19 (2026-11-22)
+
+- Cut Adaptive (wavefront) compute time: parallel depths and faster geometry.
+
+## 0.2.18 (2026-11-22)
+
+- Skirt / brim: Type at the top, None turns it off.
+
+## 0.2.17 (2026-11-22)
+
+- Run Adaptive clearing on the wavefront planner.
+
+## 0.2.16 (2026-11-22)
+
+- Clear wavefront pockets in levels and write XYZ programs.
+
+## 0.2.15 (2026-11-22)
+
+- Estimate wavefront machine time with acceleration.
+
+## 0.2.14 (2026-11-22)
+
+- Make wavefront links tangent curves.
+
+## 0.2.13 (2026-11-22)
+
+- Slice layers in worker processes; better wall order and scraps.
+- Retry a refused wavefront front before the others.
+
+## 0.2.12 (2026-11-22)
+
+- Send several wavefront starts one way round a boss.
+
+## 0.2.11 (2026-11-22)
+
+- Creep the wavefront into pocket corners.
+
+## 0.2.9 (2026-11-22)
+
+- Speed up the wavefront tenfold and finish wall leftovers.
+
+## 0.2.8 (2026-11-22)
+
+- Take one wavefront all the way round a boss.
+
+## 0.2.7 (2026-11-22)
+
+- Print solid fill in runs, short fork branch first; relocate stragglers.
+
+## 0.2.6 (2026-11-22)
+
+- Shorten FDM travel, estimate time with acceleration, speed up slicing.
+
+## 0.2.1 (2026-11-21)
+
+- Add variable-width walls, gap fill and FDM path simplification.

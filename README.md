@@ -64,6 +64,7 @@ build or network connection is required to read the local files.
 | Stock allocation and collision-check limits | [Stock and safety](docs/cam/stock-and-safety.md) |
 | Start/end G-code and variables | [Templates](docs/gcode-templates.md) |
 | Commands and examples | [CLI](docs/cli.md) |
+| What changed in each build | [Changelog](CHANGELOG.md) |
 | Exact defaults, ranges, and choices | [Settings reference](docs/reference/README.md) |
 | Problems and current limitations | [Troubleshooting](docs/troubleshooting.md) |
 | Architecture, plugins, documentation maintenance | [Development](docs/development.md) |

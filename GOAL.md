@@ -72,7 +72,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   session), not one user's settings and a network path.
 - [x] **L5.** `requirements.txt` no longer duplicates `pyproject.toml`.
 - [x] **L6.** AGENTS.md: version bump per behaviour change, not per request.
-- [ ] **L7.** `PROGRESS.md` becomes a readable changelog.
+- [x] **L7.** `PROGRESS.md` becomes a readable changelog.
 - [ ] **L8.** Screenshots that show removed controls are replaced or dropped.
 - [x] **L9.** No line over 120 characters.
 - [ ] **L10.** Docstrings on public functions and classes that lack them.

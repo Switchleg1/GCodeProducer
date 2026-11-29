@@ -1,4 +1,16 @@
-# Adaptive clearing loop
+[Documentation index](../README.md) · [CAM guides](README.md)
+
+# CAM development notes, 0.2.0 to 0.2.96
+
+Working notes kept while the Adaptive (wavefront) clearing and the other CAM
+work of the 0.2 series were done: what the operator asked, what was tried,
+the figures measured, and what was not verified. They are a record, not a
+guide. They are not in order, and they use the names of the time (*3D
+Pocket*, *3D Contour*, *Waterfall*, *Slot*, *Engrave*; module names that have
+since moved). For what changed in each build see the
+[changelog](../../CHANGELOG.md); for how things work now, the other guides.
+
+Nothing in them is qualified on a machine.
 
 - Goal: finish the saved Stormtrooper CAM session with verified adaptive coverage, then improve cutting and slicing time without relaxing engagement or clearance.
 
