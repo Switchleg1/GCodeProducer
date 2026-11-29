@@ -112,6 +112,17 @@ upper depth left along a wall) is treated as a wall and not approached. The
 passes are cut climb; with Conventional no step-up levels are added. Turn
 **Follow the surface** off to rough at the fixed depths only.
 
+**A pass riding a film above the floor has cleared it.** With wall-parallel
+contours or raster lines, a pass that follows the surface is known to have
+cleared its depth's floor only where it ran on that floor. Over a textured
+surface (wood grain, a few hundredths of a millimetre above the floor) it was
+therefore taken to have cleared nothing, and the flat pass beside it was
+labelled Slot and fed at the slotting rate though it cut only its stepover.
+Since 0.3.5 a stretch riding no more than a tenth of the depth of cut above
+the floor counts as having cleared it. Each pass that follows the surface is
+still a path of its own (the cutter lifts a little, moves and comes down
+again): only flat passes at one depth are joined without lifting.
+
 **No depth cuts stock taller than its step.** Adaptive fronts turn off short
 of the walls and leave crescents along them; a round cutter also leaves a
 fillet in every concave corner of a depth's wall. Left standing, the next

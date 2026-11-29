@@ -29,3 +29,8 @@ STEP_UP_LEAST_MM2 = (
 
 SURFACE_MIN_RESOLUTION = 0.05  # mm: finest drop-cutter height grid
 SURFACE_CELLS_PER_DIAMETER = 40
+# A pass that follows the surface counts as having cleared the floor of its depth where it rides no more
+# than this share of the depth of cut above it: what it leaves there is a film, and the flat pass beside it
+# is not a slot. Set on the cat-paw relief (wood-grain texture 0.03 to 0.07 mm above a 1.59 mm depth's
+# floor: the next ring's first side read Slot at half feed).
+SURFACE_SKIN = 0.1

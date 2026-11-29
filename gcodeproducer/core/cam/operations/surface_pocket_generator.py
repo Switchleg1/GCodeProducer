@@ -6,7 +6,7 @@ from __future__ import annotations
 from .operation_generator import OperationGenerator
 from shapely.geometry import box
 from shapely.ops import unary_union
-from .operations_constants import STEP_UP_TALL_MARGIN
+from .operations_constants import STEP_UP_TALL_MARGIN, SURFACE_SKIN
 from gcodeproducer.core.cam.wavefront import plan_levels
 from gcodeproducer.core.cam.paths import machining_areas
 from .pocket_generator import pocket_paths
@@ -554,7 +554,12 @@ class SurfacePocketGenerator(OperationGenerator):
                     planned = drop_air_paths(planned, remaining, run.radius, op.name, ctx.log)
                     if not planned:
                         continue
-                planning.add_warnings(plan_engagement(planned, planning.job, op, run.tool, None, remaining, floor=z))
+                height = min(run.step, run.start - z) if step_up is None else step_up[1] - z
+                planning.add_warnings(
+                    plan_engagement(
+                        planned, planning.job, op, run.tool, None, remaining, floor=z, skin=SURFACE_SKIN * height
+                    )
+                )
                 if op.strategy == "adaptive":
                     tally = measured.setdefault("walls" if ai >= len(areas) else "fronts", [0.0, 0.0, 0.0])
                     widest, over, cutting = over_limit(planned, engagement_width(op))
@@ -562,9 +567,7 @@ class SurfacePocketGenerator(OperationGenerator):
                 swept = material.remove_planar(planned, z, run.radius)
                 if tall is not None and swept is not None and not tall.is_empty:
                     deep += swept.intersection(tall).area
-                run.add_layer(
-                    planning, planned, z, min(run.step, run.start - z) if step_up is None else step_up[1] - z, ai
-                )
+                run.add_layer(planning, planned, z, height, ai)
                 produced += 1
             if deep > DEEP_CUT_MM2:
                 planning.add_warnings(

@@ -73,7 +73,7 @@ def _conditions(measured, operation, tool, neutral=False, machine=None):
     return EngagementModel(operation, tool, machine or {}).classify(left, right, engagement, neutral)
 
 
-def plan_engagement(paths, job, operation, tool, log=None, initial_material=None, floor=None):
+def plan_engagement(paths, job, operation, tool, log=None, initial_material=None, floor=None, skin=0.0):
     """Orient/annotate operation paths using incremental planar material removal.
 
     Measurement is the material model's planar sampler; classification is the
@@ -83,6 +83,11 @@ def plan_engagement(paths, job, operation, tool, log=None, initial_material=None
     plane only along its stretches at that depth; given it, those stretches are
     taken out of the material the later paths are measured against (without it
     such a path clears nothing there, and a flat pass beside it reads as a slot).
+
+    skin: how far above the floor a stretch may ride and still count as having
+    cleared it. A pass following a textured surface a few hundredths above the
+    floor leaves a skin that thin; the flat pass beside it cuts its stepover
+    and a film, not a slot.
     """
 
     model = EngagementModel(operation, tool, job.machine)
@@ -231,11 +236,13 @@ def plan_engagement(paths, job, operation, tool, log=None, initial_material=None
             if not lifted:
                 sampler.remove_path(p, path.closed, radius)
             elif floor is not None:
-                low = full[:, 2] <= floor + 1e-6
+                # (A closed path's last side, back to its first point, is a side like the others.)
+                around = np.vstack((full, full[:1])) if path.closed else full
+                low = around[:, 2] <= floor + max(float(skin), 1e-6)
                 both = low[:-1] & low[1:]
                 edges = np.flatnonzero(np.diff(np.r_[False, both, False].astype(int)))
                 for first, last in zip(edges[::2], edges[1::2]):
-                    sampler.remove_path(p[first : last + 1], False, radius)
+                    sampler.remove_path(around[first : last + 1, :2], False, radius)
             if hand is not None:
                 hand.remove_path(p, path.closed, radius)
         elif hand is not None:

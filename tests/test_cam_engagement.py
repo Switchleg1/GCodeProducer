@@ -159,3 +159,38 @@ def test_stay_down_entries_are_classified_and_slowed(libset):
     emitted = [ln for ln in job.program.lines if ln.comment == "stay-down link"]
     assert emitted and all(np.isfinite(ln.engagement) for ln in emitted)
     assert job.warnings == []
+
+
+def test_a_ring_beside_one_that_rode_a_film_above_the_floor_is_not_a_slot():
+    """A pass following a textured surface a few hundredths up has still cleared the floor beside the next ring."""
+    from shapely.geometry import box
+
+    from gcodeproducer.core.cam.engagement import plan_engagement
+    from gcodeproducer.core.cam.stock import Stock
+
+    tool = Profile("tool", "mill", values={"diameter": 4})
+    machine = Profile("machine", "router", workflow="cam")
+    op = Operation(kind="pocket", name="rings", cut_direction="climb")
+    job = Job("cam", machine, tools=[tool], cam_setup=CAMSetup(stock=Stock(x=0, y=0, width=60, depth=60, height=10)))
+
+    def square(inset, lift=None):
+        a, b = inset, 60 - inset
+        xy = np.array([[b, a], [a, a], [a, b], [b, b]], float)
+        if lift is None:
+            return Path("cut", xy, closed=True, width=4)
+        z = np.full(4, -2.0)
+        z[:2] += lift  # its first side rides that far above the floor
+        return Path("cut", np.column_stack((xy, z)), closed=True, width=4)
+
+    def last_ring(lift, skin):
+        """Bands and widest engagement of a flat ring that follows two rings whose first side rode ``lift`` up."""
+        rings = [square(2.0), square(3.6, lift), square(5.2, lift), square(6.8)]
+        plan_engagement(rings, job, op, tool, None, box(0, 0, 60, 60), floor=-2.0, skin=skin)
+        conditions = rings[3].cut_conditions
+        return {c.regime for c in conditions}, max(c.engagement for c in conditions)
+
+    assert last_ring(0.0, 0.0) == ({"cut"}, pytest.approx(0.4, abs=0.01))  # the rings before ran on the floor
+    bands, widest = last_ring(0.05, 0.0)  # they rode 0.05 up: read as uncut, a slot beside them
+    assert "slot" in bands and widest > 0.95
+    assert last_ring(0.05, 0.2) == ({"cut"}, pytest.approx(0.4, abs=0.01))  # within the skin allowed: its stepover
+    assert "slot" in last_ring(0.5, 0.2)[0]  # half a millimetre up is not a film

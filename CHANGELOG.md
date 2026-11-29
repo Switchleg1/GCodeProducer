@@ -10,6 +10,16 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.5 (2026-11-29)
+
+- **Pocket limited by the model, following the surface:** a flat ring cut
+  beside one that had ridden a few hundredths of a millimetre above the floor
+  (over surface texture) was labelled Slot on that side and fed at the
+  slotting rate, though it cut its stepover. A stretch riding no more than a
+  tenth of the depth of cut above the floor now counts as having cleared it.
+  Also: the closing side of a closed pass that follows the surface was never
+  counted as cleared.
+
 ## 0.3.4 (2026-11-29)
 
 - **Reducing models on load is removed** (the two settings, and the
