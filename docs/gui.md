@@ -243,6 +243,15 @@ inside an unnecessarily narrow column.
 
 ![Single-line CAM clearance and material labels](pictures/cam-operation-label-widths.png)
 
+## Typing numbers
+
+Clicking into a number box, tabbing to it or double-clicking it selects the
+whole number (not its unit), so what you type replaces it; press Enter or
+leave the box to apply it. A click in a box that already has the cursor
+places the cursor as usual, for changing one digit. Since 0.2.101 the axis
+of the Position and Scale boxes is a label beside the box, not text inside
+it. The arrows and the mouse wheel still step the value.
+
 ## Values shown in orange
 
 A number shown in **orange** is valid but will not be used as entered. Its

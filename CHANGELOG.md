@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.101 (2026-11-28)
+
+- **Typing into number boxes:** clicking in, tabbing in or double-clicking
+  selects the whole number, so typing replaces it (a double click used to
+  select only the digits on one side of the point). Applies to every number
+  box. The X / Y / Z of Position and Scale are labels beside the boxes.
+
 ## 0.2.100 (2026-11-28)
 
 - **Support blocks stay with the model** when it is rotated or scaled

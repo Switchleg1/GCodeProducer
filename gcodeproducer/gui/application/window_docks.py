@@ -484,9 +484,19 @@ class WindowDocks:
         g.setHorizontalSpacing(4)
         g.setVerticalSpacing(3)
 
-        def spin(lo, hi, dec, suffix, step=1.0):
+        def spin(lo, hi, dec, suffix, step=1.0, axis=None):
             sb = NumberBox(lo, hi, decimals=dec, suffix=suffix, step=step, tracking=False)
             sb.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            if axis is None:
+                return sb
+            # The axis is a label beside the box, not text inside it: typing then only meets the number.
+            cell = QWidget()
+            row = QHBoxLayout(cell)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(3)
+            row.addWidget(QLabel(axis))
+            row.addWidget(sb, 1)
+            sb.cell = cell
             return sb
 
         # 4 columns: label | three equal fields; buttons get their own rows so a narrow
@@ -504,9 +514,9 @@ class WindowDocks:
 
         # position: X / Y = centre on the bed, Z = height of the lowest point above the bed
         g.addWidget(QLabel("Position"), 0, 0)
-        self.w.sp_x = spin(-5000, 5000, 2, "")
-        self.w.sp_y = spin(-5000, 5000, 2, "")
-        self.w.sp_z = spin(0, 5000, 2, "")
+        self.w.sp_x = spin(-5000, 5000, 2, "", axis="X")
+        self.w.sp_y = spin(-5000, 5000, 2, "", axis="Y")
+        self.w.sp_z = spin(0, 5000, 2, "", axis="Z")
         for c, (sb, a, tip) in enumerate(
             (
                 (self.w.sp_x, "X", "Model centre X (mm)"),
@@ -521,10 +531,9 @@ class WindowDocks:
             ),
             start=1,
         ):
-            sb.setPrefix(f"{a} ")
             sb.setToolTip(tip)
-            sb.setMinimumWidth(60)
-            g.addWidget(sb, 0, c)
+            sb.setMinimumWidth(50)
+            g.addWidget(sb.cell, 0, c)
         g.addWidget(button("Center", "Centre the model on the bed (X / Y)", self.w.placing.center_model), 1, 1)
         self.w.b_drop = button("Drop to bed", "Put the model back on the bed (Z = 0)", self.w.placing.drop_model)
         g.addWidget(self.w.b_drop, 1, 2)
@@ -553,19 +562,18 @@ class WindowDocks:
         # scale
         # scale: one value for the whole model while locked, else one for each of the model's own axes
         g.addWidget(QLabel("Scale"), 5, 0)
-        self.w.sp_scale = spin(*SCALE_RANGE, 1, " %", 5.0)
-        self.w.sp_scale_y = spin(*SCALE_RANGE, 1, " %", 5.0)
-        self.w.sp_scale_z = spin(*SCALE_RANGE, 1, " %", 5.0)
+        self.w.sp_scale = spin(*SCALE_RANGE, 1, " %", 5.0, axis="X")
+        self.w.sp_scale_y = spin(*SCALE_RANGE, 1, " %", 5.0, axis="Y")
+        self.w.sp_scale_z = spin(*SCALE_RANGE, 1, " %", 5.0, axis="Z")
         for c, (axis, sb) in enumerate(
             (("x", self.w.sp_scale), ("y", self.w.sp_scale_y), ("z", self.w.sp_scale_z)), start=1
         ):
-            sb.setPrefix(f"{axis.upper()} ")
             sb.setToolTip(
                 f"Scale along the model's own {axis.upper()} axis (as it was drawn, before it is rotated). "
                 "With Lock scale checked all three change together."
             )
             sb.valueChanged.connect(lambda value, axis=axis: self.w.placing._on_scale_spin(axis, value))
-            g.addWidget(sb, 5, c)
+            g.addWidget(sb.cell, 5, c)
         self.w.cb_scale_lock = QCheckBox("Lock scale")
         self.w.cb_scale_lock.setChecked(True)
         self.w.cb_scale_lock.setToolTip(

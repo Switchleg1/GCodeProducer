@@ -1483,3 +1483,48 @@ def test_scale_boxes_move_together_until_the_lock_is_cleared(win, cube_stl):
     assert win.sp_scale_z.value() == 150 and size() == [30, 30, 30]
     win.placing.reset_placement()
     assert win.cb_scale_lock.isChecked() and win.sp_scale_y.value() == 100 and size() == [20, 20, 20]
+
+
+def test_typing_into_a_number_box_replaces_its_number(win, app, cube_stl):
+    """Clicking into a box (or tabbing to it, or double-clicking) selects the number, so typing replaces it."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+
+    win.plate.open_model(cube_stl)
+    win.show()
+    app.processEvents()
+
+    def enter(box, how):
+        win.model_list.setFocus()
+        app.processEvents()
+        if how == "click":
+            QTest.mouseClick(box.lineEdit(), Qt.MouseButton.LeftButton)
+        elif how == "tab":
+            box.setFocus(Qt.FocusReason.TabFocusReason)
+        else:
+            QTest.mouseClick(box.lineEdit(), Qt.MouseButton.LeftButton)
+            app.processEvents()
+            QTest.mouseDClick(box.lineEdit(), Qt.MouseButton.LeftButton)
+        app.processEvents()
+        return box.lineEdit().selectedText()
+
+    win.cb_scale_lock.setChecked(False)
+    for box, how, typed, value in (
+        (win.sp_scale, "click", "150", 150.0),
+        (win.sp_scale_y, "double click", "80", 80.0),
+        (win.sp_scale_z, "tab", "125.5", 125.5),
+        (win.sp_x, "click", "70", 70.0),
+    ):
+        before = box.textFromValue(box.value())
+        assert enter(box, how) == before  # the number, without its unit
+        QTest.keyClicks(box, typed)
+        QTest.keyClick(box, Qt.Key.Key_Return)
+        app.processEvents()
+        assert box.value() == value, (how, box.lineEdit().text())
+    assert (win.placement.scale, win.placement.scale_y, win.placement.scale_z) == (150, 80, 125.5)
+    # The axis is a label beside the box, not part of its text.
+    assert "X" not in win.sp_scale.text() and win.sp_scale.cell.findChild(type(win.lbl_size)).text() == "X"
+    # A click in a box that already has the cursor places the cursor, as usual.
+    QTest.mouseClick(win.sp_x.lineEdit(), Qt.MouseButton.LeftButton)
+    app.processEvents()
+    assert win.sp_x.lineEdit().selectedText() == ""
