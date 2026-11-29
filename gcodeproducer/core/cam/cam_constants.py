@@ -106,7 +106,8 @@ PLANAR_SWEEP_CHUNK = 200  # points per stretch when a path's swept area is built
 
 # Material at the playback position (LiveMaterial) and the tool drawn there (preview_tool).
 LIVE_CHECKPOINTS = 48  # most saved material states to restart a backward seek from
-LIVE_CHECKPOINT_BYTES = 32 * 1024 * 1024  # and the most memory they may take together (they cross to the window)
+LIVE_CHECKPOINT_BYTES = 32 * 1024 * 1024  # and the most memory they may take together (kept in the window)
+LIVE_SEEK_ROWS = 200  # sweeps applied between looks at the clock while the material catches up
 LIVE_MAX_CELLS = 400_000  # most cells of its height grid: for display, coarser than the planner's if need be
 LIVE_DISPLAY_CELLS = 220  # cells along each side of the material drawn at the playback position
 PREVIEW_TOOL_SEGMENTS = 40  # facets round the tool and the chuck

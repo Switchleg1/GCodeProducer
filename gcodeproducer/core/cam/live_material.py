@@ -1,9 +1,12 @@
 """LiveMaterial — the material as it stands at any line of the program, for the Preview's playback."""
 
 from __future__ import annotations
+
+import time
+
 import numpy as np
 
-from .cam_constants import LIVE_CHECKPOINTS, LIVE_CHECKPOINT_BYTES, LIVE_DISPLAY_CELLS
+from .cam_constants import LIVE_CHECKPOINT_BYTES, LIVE_CHECKPOINTS, LIVE_DISPLAY_CELLS, LIVE_SEEK_ROWS
 from .height_stock import HeightStock
 
 
@@ -16,8 +19,14 @@ class LiveMaterial:
     Material is only ever removed, so the state at a later line is the state
     at an earlier one with the rows between applied: playing forward costs
     only the new rows. Going back restarts from the nearest saved state
-    before the line (``checkpoints``, taken at even spacing while the program
-    is replayed once, in the compute process).
+    before the line (``checkpoints``). Those are saved here, in the window,
+    at even spacing as the replay first passes them: only the rows cross
+    from the compute process, never a height field.
+
+    ``seek`` may be given a time budget; when the line is further on than it
+    allows, the state stops part-way, ``pending`` is set and the next call
+    carries on. The window uses that to stay responsive while a long program
+    is first replayed.
 
     Like the height field the planner checks moves with, this shows a flat
     column of material per grid cell: no undercuts, and no detail finer than
@@ -30,7 +39,9 @@ class LiveMaterial:
         cuts = np.asarray(cuts, np.float64).reshape(-1, 8)
         self.lines = cuts[:, 0].astype(np.int64)
         self.cuts = cuts[:, 1:]
-        self.checkpoints = []  # (rows applied, heights), ascending
+        self.checkpoints = []  # (rows applied, heights), ascending; saved as the replay passes each mark
+        self.pending = False  # the last seek ran out of its budget before reaching its line
+        self._marks = None  # row counts at which a state is saved
         self._state = None
         self._done = 0  # rows applied to the state
         self._partial = None  # (line, fraction) of the move in progress last drawn
@@ -45,32 +56,42 @@ class LiveMaterial:
         for ax, ay, az, bx, by, bz, radius in self.cuts[start:stop]:
             state.cut(np.array((ax, ay, az)), np.array((bx, by, bz)), radius)
 
-    def prepare(self):
-        """Replay the whole program once, keeping evenly spaced states to restart from."""
-        state = self._fresh()
-        count = len(self.cuts)
-        most = max(1, min(LIVE_CHECKPOINTS, LIVE_CHECKPOINT_BYTES // max(1, state.heights.nbytes)))
-        marks = sorted({int(round(count * k / most)) for k in range(most)})
-        self.checkpoints, done = [], 0
-        for mark in marks:
-            self._apply(state, done, mark)
-            done = mark
-            self.checkpoints.append((mark, state.heights.copy()))
-        return self
+    def _advance(self, target, deadline):
+        """Apply rows to the state up to ``target``, saving a state at each mark passed; True if it got there."""
+        if self._marks is None:
+            most = max(1, min(LIVE_CHECKPOINTS, LIVE_CHECKPOINT_BYTES // max(1, self._state.heights.nbytes)))
+            self._marks = sorted({int(round(len(self.cuts) * k / most)) for k in range(1, most)} - {0})
+        saved = {mark for mark, _ in self.checkpoints}
+        while self._done < target:
+            stop = min(target, self._done + LIVE_SEEK_ROWS)
+            ahead = [mark for mark in self._marks if self._done < mark <= stop]
+            stop = ahead[0] if ahead else stop
+            self._apply(self._state, self._done, stop)
+            self._done = stop
+            if ahead and stop not in saved:
+                self.checkpoints.append((stop, self._state.heights.copy()))
+                self.checkpoints.sort(key=lambda item: item[0])
+                saved.add(stop)
+            # (Looked at after a batch, so every call gets somewhere however small its budget.)
+            if deadline is not None and self._done < target and time.monotonic() >= deadline:
+                return False
+        return True
 
     # ------------------------------------------------------------------- seek
     def rows_through(self, line):
         """Number of rows whose program line is at or before ``line``."""
         return int(np.searchsorted(self.lines, int(line), side="right"))
 
-    def seek(self, line, head=None):
+    def seek(self, line, head=None, budget=None):
         """Bring the state to the end of ``line``; True if the material changed.
 
         head, if given, is where the tool is on the move after ``line``: that
-        move's sweep is applied as far as the tool has come.
+        move's sweep is applied as far as the tool has come. budget, if given,
+        is the most seconds to spend: see ``pending``.
         """
         target = self.rows_through(line)
         changed = False
+        deadline = None if budget is None else time.monotonic() + budget
         # Material cannot be put back: an earlier line, or a move drawn part-way that the cursor has
         # been taken off, starts again from a saved state.
         stale = self._partial is not None and head is None and target < self.rows_through(self._partial[0])
@@ -84,9 +105,11 @@ class LiveMaterial:
                 self._state.heights[:] = heights
             self._done, self._partial, changed = at, None, True
         if target > self._done:
-            self._apply(self._state, self._done, target)
-            self._done, changed = target, True
-        if head is not None and target < len(self.cuts):
+            self.pending = not self._advance(target, deadline)
+            changed = True
+        else:
+            self.pending = False
+        if head is not None and target < len(self.cuts) and not self.pending:
             changed = self._advance_part(target, head) or changed
         return changed
 
@@ -124,7 +147,8 @@ class LiveMaterial:
         return self._state.surface(LIVE_DISPLAY_CELLS)
 
     def __getstate__(self):
-        # The working state is rebuilt where it is used; only the inputs and the saved states travel.
+        # Only the inputs travel: the working state and the saved states are rebuilt where they are used.
         state = dict(self.__dict__)
         state["_state"], state["_done"], state["_partial"] = None, 0, None
+        state["checkpoints"], state["pending"] = [], False
         return state

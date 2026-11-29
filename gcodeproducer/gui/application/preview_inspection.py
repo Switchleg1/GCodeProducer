@@ -14,6 +14,7 @@ from gcodeproducer.core.gcode.gcode_constants import FEATURE_TOOLTIPS, SOLID_KIN
 from gcodeproducer.core.gcode.features import feature_color, feature_label
 from gcodeproducer.core.gcode.toolpath import format_duration
 from gcodeproducer.core.cam.preview_tool import tool_solids
+from gcodeproducer.gui.application.application_constants import LIVE_MATERIAL_BUDGET_S
 
 
 class PreviewInspection:
@@ -123,11 +124,16 @@ class PreviewInspection:
         """Show the material as it stands at the playback cursor (and as far along the next move as the tool is)."""
         if not self._live_material_shown() or self.w.program is None:
             return
+        live = self.w.material_live
         if (
-            self.w.material_live.seek(self.w.playback.cursor, self.w._live_head)
+            live.seek(self.w.playback.cursor, self.w._live_head, LIVE_MATERIAL_BUDGET_S)
             or self.w.viewer.material_positions is None
         ):
-            self.w.viewer.set_material_surface(self.w.material_live.surface())
+            self.w.viewer.set_material_surface(live.surface())
+        if live.pending:
+            # A long way on from where the material stood (first shown, or a jump): the rest next time,
+            # so the window keeps answering and the material is seen being cut up to the cursor.
+            self.w._live_timer.start()
 
     def _on_head(self, xyz):
         self.w.viewer.set_playback_head(xyz)

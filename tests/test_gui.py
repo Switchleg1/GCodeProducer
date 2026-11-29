@@ -1030,16 +1030,23 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
     assert win.material_output.count() == 3 and win.material_output.currentIndex() == 0
     assert win.material_output.itemText(0) == "At the playback position" and win.material_live is not None
     live = win.material_live
+
+    def show():
+        win.inspection._update_live_material()
+        while live.pending:  # a long replay is spread over several redraws
+            win.inspection._update_live_material()
+
+    show()
     end = np.asarray(win.viewer.material_positions).copy()
     assert len(end)
     first = int(live.lines[0])
     win.playback.set_cursor(first - 1)
-    win.inspection._update_live_material()
+    show()
     whole = np.asarray(win.viewer.material_positions)
     assert np.all(live.heights == win.cam_editor.setup.stock.top)  # nothing cut yet at that line
     assert whole.shape != end.shape or not np.array_equal(whole, end)
     win.playback.set_cursor(len(win.program.lines) - 1)
-    win.inspection._update_live_material()
+    show()
     assert np.array_equal(np.asarray(win.viewer.material_positions), end)
     # The tool of the line under the cursor is given to the viewer; the library tool has a stickout.
     assert set(win.viewer.tool_solids) == {"flute", "stickout"}  # no chuck diameter on the machine: no chuck

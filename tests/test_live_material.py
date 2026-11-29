@@ -37,11 +37,13 @@ def replay(live, rows):
 
 def test_the_material_at_a_line_is_every_cut_up_to_it(sliced):
     live = sliced.material_live
-    assert isinstance(live, LiveMaterial) and len(live.cuts) > 50 and len(live.checkpoints) > 1
+    assert isinstance(live, LiveMaterial) and len(live.cuts) > 50
+    assert live.checkpoints == []  # none until the replay passes them, here in the window
     assert np.all(np.diff(live.lines) >= 0)
     last = len(sliced.program.lines) - 1
-    assert live.seek(last)
+    assert live.seek(last) and not live.pending
     assert np.array_equal(live.heights, replay(live, len(live.cuts)))
+    assert len(live.checkpoints) > 1 and [m for m, _ in live.checkpoints] == sorted(m for m, _ in live.checkpoints)
     assert live.heights.min() < sliced.cam_setup.stock.top - 1.0
     assert not live.seek(last)  # nothing new: nothing to redraw
     # Before the first cut the blank is whole.
@@ -88,10 +90,30 @@ def test_the_move_in_progress_is_cut_as_far_as_the_tool_has_come(sliced):
 def test_live_material_travels_to_the_window_without_its_working_state(sliced):
     live = sliced.material_live
     live.seek(len(sliced.program.lines) - 1)
-    copy = pickle.loads(pickle.dumps(live))
-    assert copy.heights is None and len(copy.checkpoints) == len(live.checkpoints)
+    assert live.checkpoints
+    packed = pickle.dumps(live)
+    copy = pickle.loads(packed)
+    assert copy.heights is None and copy.checkpoints == []  # no height field crosses the process boundary
+    assert len(packed) < live.cuts.nbytes + live.lines.nbytes + 20_000
     copy.seek(len(sliced.program.lines) - 1)
     assert np.array_equal(copy.heights, live.heights)
+
+
+def test_a_long_seek_is_spread_over_several_calls(sliced):
+    live = pickle.loads(pickle.dumps(sliced.material_live))
+    last = len(sliced.program.lines) - 1
+    calls = 0
+    while True:
+        calls += 1
+        assert live.seek(last, budget=0.0) or not live.pending  # no time at all: one batch of rows a call
+        if not live.pending:
+            break
+        assert calls < 10_000
+    assert calls > 1
+    whole = pickle.loads(pickle.dumps(sliced.material_live))
+    whole.seek(last)
+    assert np.array_equal(live.heights, whole.heights)
+    assert [m for m, _ in live.checkpoints] == [m for m, _ in whole.checkpoints]
 
 
 def test_tool_solids_use_only_dimensions_that_are_entered():

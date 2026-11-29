@@ -86,7 +86,7 @@ class MaterialSimulation:
             min(pref(job, "stock_max_cells"), LIVE_MAX_CELLS),
             state.tabs,
             np.asarray(self.rows, np.float64).reshape(-1, 8),
-        ).prepare()
+        )
         if log:
             log(
                 f"  current material: {state.nx} x {state.ny} cells, {state.resolution:g} mm, "

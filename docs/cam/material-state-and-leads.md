@@ -72,8 +72,13 @@ or coarser (at most 400,000 cells, and drawn at about 220 cells a side). It
 shows no undercuts and no detail finer than a cell. Ball and V cutters are
 replayed as stacks of cylinders and arcs as chords, as in the operation
 results. The operation results are drawn from exact sweeps and are finer.
-Going back restarts from one of up to 48 saved states (32 MB together) and
-replays from there, so a long jump back can take a moment. Snapshot labels include group/operation indices so repeated
+The window replays the cuts itself, a few hundredths of a second at a time:
+after slicing a long program the material is seen being cut up to the cursor
+for a moment (about 2 s for a 55,000-move program) while the window stays
+responsive. As the replay passes them it keeps up to 48 states (32 MB
+together); going back restarts from the nearest one before the cursor.
+
+Snapshot labels include group/operation indices so repeated
 operation names are distinguishable.
 
 Prepare shows the original blank with the placed model. Preview shows the
