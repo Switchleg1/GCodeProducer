@@ -89,7 +89,9 @@ LINK_RUN_POINTS = 40  # points of it (about 4 mm at 0.1 mm spacing), at most
 LINK_WALL_NEAR = 0.05  # mm; a cut starts on the wall if its first point is this close to it
 LINK_WALL_RUN = 3.0  # mm of clean wall a link may come in along
 LINK_WALL_TURN = -0.6  # cosine: the wall run may meet the cut at up to about 125 degrees
-FRONT_RUN_OUT = 1.5  # cutter radii a front keeps running into air after its cut: a hook's turn off the wall stays in it, so the link can leave along it
+# cutter radii a front keeps running into air after its cut: a hook's turn off the wall stays in it, so the link can
+# leave along it
+FRONT_RUN_OUT = 1.5
 WALL_HOOKS = False  # the application ends fronts by rolling off toward cleared ground, not by hooking along the wall
 ROLL_TURN = 1.0  # cutter radii: radius of the turn a front rolls off on short of the wall (no wall hooks)
 ROLL_BACK = 1.0  # cutter radii before the wall where it leaves its course
@@ -101,7 +103,8 @@ BOTH_WAYS_GAIN = 2.0  # cutter radii: cutting both ways, a front is reversed onl
 STEPOVER_SHARES = (1.0, 0.8, 0.65, 0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.12)
 STEPOVER_FLOOR = 0.12  # mm; or STEPOVER_FLOOR_SHARE of the limit's width where that is less
 STEPOVER_FLOOR_SHARE = 0.3
-SPIRAL_SHARE = 0.75  # widest spiral lap spacing as a share of the limit's width (never under SPIRAL_LARGEST if the limit allows it)
+# widest spiral lap spacing as a share of the limit's width (never under SPIRAL_LARGEST if the limit allows it)
+SPIRAL_SHARE = 0.75
 # A stretch of a front that cuts wider than the limit is eased back toward cleared ground
 # (relief.relieve) or left standing, before a smaller stepover is tried for the whole front.
 RELIEF_ROUNDS = 4  # replays of one stretch, each easing what is still over the limit

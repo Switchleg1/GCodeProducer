@@ -121,7 +121,8 @@ def compare(path, output):
         if not g.is_empty
     )
     output.write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{lo[0]} {-hi[1]} {blank.width} {blank.depth}"><g transform="scale(1,-1)">{shapes}</g></svg>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{lo[0]} {-hi[1]} {blank.width} {blank.depth}"><g '
+        f'transform="scale(1,-1)">{shapes}</g></svg>',
         encoding="utf8",
     )
 

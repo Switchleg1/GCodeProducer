@@ -108,7 +108,8 @@ def check_stock(job, program, sim=None, progressive=False):
             and cmd not in ("G0", "G1", "G2", "G3", "G4", "G17", "G18", "G19", "G20", "G21", "G90", "G91", "G94")
         ):
             warn(
-                f"{label}: {cmd} is not modelled for stock checking; controller offsets, compensation or cycles may change clearance."
+                f"{label}: {cmd} is not modelled for stock checking; controller offsets, compensation or cycles may "
+                "change clearance."
             )
         if cmd in ("G2", "G3"):
             warn(f"{label}: custom arc motion is not stock-checked; verify in a machine-aware simulator.")
@@ -149,7 +150,8 @@ def check_stock(job, program, sim=None, progressive=False):
                 doc = float(tool.get("max_doc", 0) or 0) if tool else 0
                 if doc > 0 and previous - b[2] > doc + 1e-3:
                     warn(
-                        f"{label}: estimated uncleared entry depth {previous - b[2]:g} mm exceeds tool depth per pass {doc:g} mm; verify prior clearing."
+                        f"{label}: estimated uncleared entry depth {previous - b[2]:g} mm exceeds tool depth per "
+                        f"pass {doc:g} mm; verify prior clearing."
                     )
                 entry_depth[key] = min(previous, float(b[2]))
 

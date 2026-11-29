@@ -61,7 +61,8 @@ def simulate_material(job, program, log=None, *, sim=None):
 
     if state.coarsened:
         warn(
-            f"Material grid coarsened from {state.requested:g} to {state.resolution:g} mm by the global cell limit; raise it in Settings for finer checks."
+            f"Material grid coarsened from {state.requested:g} to {state.resolution:g} mm by the global cell limit; "
+            "raise it in Settings for finer checks."
         )
     from .hybrid_stock import HybridStock
     from .cam_constants import HYBRID_SECTION_TOLERANCE, HYBRID_DISPLAY_LEVELS
@@ -119,7 +120,8 @@ def simulate_material(job, program, log=None, *, sim=None):
         radius = float(tool.get("diameter", 0)) / 2
         if 2 * radius < 2 * state.resolution:
             warn(
-                "Tool diameter is below twice the material grid resolution; small contacts/removal may be missed. Use a finer grid."
+                "Tool diameter is below twice the material grid resolution; small contacts/removal may be missed. "
+                "Use a finer grid."
             )
         a = np.array([sim.px[i], sim.py[i], sim.pz[i]])
         b = np.array([sim.x[i], sim.y[i], sim.z[i]])
@@ -143,7 +145,8 @@ def simulate_material(job, program, log=None, *, sim=None):
             drop = float(a[2] - b[2])
             angle = angles.get(line.layer, RAMP_ANGLE) if line.feature == "lead_in" else RAMP_ANGLE
             if horizontal > 1e-6 and drop <= horizontal * lead_slope(angle) + 1e-6:
-                pass  # ramped entry within the ramp angle: the tool tip descends gradually; walls beside it are side cutting
+                # ramped entry within the ramp angle: the tool tip descends gradually; walls beside it are side cutting
+                pass
             else:
                 # Plunge (or over-steep ramp): material under the tool that this move itself descends
                 # through. Material above the move's start height is side contact, not axial entry.
@@ -152,7 +155,8 @@ def simulate_material(job, program, log=None, *, sim=None):
                 if doc > 0 and uncleared > doc + state.resolution:
                     kind = "plunge" if horizontal <= 1e-6 else f"ramp steeper than {angle:g}°"
                     warn(
-                        f"{label}: estimated uncleared entry depth {uncleared:g} mm ({kind}) exceeds tool depth/pass {doc:g}; verify prior clearing."
+                        f"{label}: estimated uncleared entry depth {uncleared:g} mm ({kind}) exceeds tool depth/pass "
+                        f"{doc:g}; verify prior clearing."
                     )
         if sim.motion_cmd[i] == "G1" and spindle and line.feature in intended and line.op:
             # The planner removed material along its exact sub-moves; the program's coordinates are
@@ -229,6 +233,7 @@ def simulate_material(job, program, log=None, *, sim=None):
     ).prepare()
     if log:
         log(
-            f"  current material: {state.nx} x {state.ny} cells, {state.resolution:g} mm, {len(snapshots) - 1} operation outputs"
+            f"  current material: {state.nx} x {state.ny} cells, {state.resolution:g} mm, {len(snapshots) - 1} "
+            "operation outputs"
         )
     return warnings, snapshots

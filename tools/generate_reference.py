@@ -63,7 +63,8 @@ def param_table(params):
         out.append(
             f"| `{p.name}` — {cell(p.label)} | {p.type}"
             + (f" / {cell(p.unit)}" if p.unit else "")
-            + f" | {default} | {'; '.join(limits) or 'No schema bound'} | {cell(p.group) + '. ' if p.group else ''}{cell(p.help)} |"
+            + f" | {default} | {'; '.join(limits) or 'No schema bound'} | "
+            + f"{cell(p.group) + '. ' if p.group else ''}{cell(p.help)} |"
         )
     return "\n".join(out) + "\n"
 

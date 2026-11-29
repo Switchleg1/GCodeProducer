@@ -91,7 +91,6 @@ class DropSurface:
         grid = self.smooth(radius)
         nx, ny = grid.shape
         u = (np.asarray(points, float)[:, :2] - self.origin) / self.resolution - 0.5
-        cell = np.floor(u + 0.5).astype(int)
         base = np.floor(u).astype(int)
         t = u - base
         total = np.zeros(len(u))

@@ -119,7 +119,8 @@ class MotionPlanner:
             if chuck_contact(self.material.height, start, end, stickout, chuck):
                 e = np.asarray(end, float)
                 raise ValueError(
-                    f"{self.name or 'CAM'}: the chuck ({2 * chuck[0]:g} mm across, {stickout:g} mm above the tip) would hit "
+                    f"{self.name or 'CAM'}: the chuck ({2 * chuck[0]:g} mm across, {stickout:g} mm above the tip) "
+                    "would hit "
                     f"the material near X{e[0]:.2f} Y{e[1]:.2f} with the tip at Z{e[2]:.2f}. Extend the tool's "
                     f"stickout, clear the material around this cut first, or cut less deep."
                 )

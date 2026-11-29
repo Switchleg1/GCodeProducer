@@ -558,7 +558,8 @@ class CAMEditor(QWidget):
             self.enabled.setChecked(op.enabled)
             self.geom_label.setText(f"{len(op.geometry)} geometry references")
             self.pick_status.setText(
-                "Pick part, material or drawn reference boundaries. For an outside pocket, select an inner rim and a material edge."
+                "Pick part, material or drawn reference boundaries. For an outside pocket, select an inner rim and a "
+                "material edge."
             )
             self.depth_summary.setText("")
             for key, (source, val, extreme) in self.depth_controls.items():

@@ -155,8 +155,10 @@ def material_parameters():
                     unit="% D",
                     group=group,
                     label=f"{process.title()} axial depth",
-                    help=f"Automatic {process} stepdown for {label} only (choose the machining category in Material / stock). "
-                    "Percentage of tool diameter, capped by Max depth/pass; the operation depth override takes precedence.",
+                    help=f"Automatic {process} stepdown for {label} only (choose the machining category in "
+                    "Material / stock). "
+                    "Percentage of tool diameter, capped by Max depth/pass; the operation depth override takes "
+                    "precedence.",
                 )
             )
     return params

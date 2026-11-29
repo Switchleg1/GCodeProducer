@@ -120,7 +120,8 @@ if __name__ == "__main__":
         print("where (spots at least 3 mm apart):", {k: v[4] for k, v in result[3].items()})
     if wide is not None:
         print(
-            "feed removing stock wider than the limit, per (layer, type) [mm of feed, widest mm, its line, mm2 removed]:"
+            "feed removing stock wider than the limit, per (layer, type) [mm of feed, widest mm, its line, mm2 "
+            "removed]:"
         )
         for key in sorted(wide, key=lambda k: (k[0] if k[0] is not None else -1, k[1])):
             v = wide[key]

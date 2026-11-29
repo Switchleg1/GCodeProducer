@@ -46,7 +46,8 @@ def relieve(path, stock, radius, limit, sample_step, *, most, ends=None, side=1)
     a hollow (an earlier pass turned there) the cutter is wrapped by it and
     cuts wider than the stepover, usually for under a millimetre of travel.
     Refusing the whole front for that and cutting all of it at a smaller
-    stepover leaves the rest of the front well under the limit. Here each sample over the limit is moved toward the cleared side
+    stepover leaves the rest of the front well under the limit. Here each sample over the limit is
+    moved toward the cleared side
     in proportion to how far it is over (a cut twice as wide as the limit
     steps in half as far), tapering off along the path so it stays smooth: at
     RELIEF_SLOPE before the spot and the gentler RELIEF_RETURN after it. The stock left

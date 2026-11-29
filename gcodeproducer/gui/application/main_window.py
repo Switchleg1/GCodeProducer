@@ -2723,7 +2723,8 @@ class MainWindow(QMainWindow):
                 "warning",
                 "CAM material / engagement warnings",
                 "\n".join(self.cam_warnings[:15])
-                + "\n\nFlagged moves are coloured Conflict / Collision in Feature colour mode. Review the toolpath and full log before machining; these checks are approximate 2.5D, not a full collision simulation.",
+                + "\n\nFlagged moves are coloured Conflict / Collision in Feature colour mode. Review the toolpath "
+                + "and full log before machining; these checks are approximate 2.5D, not a full collision simulation.",
                 record=False,
             )
 

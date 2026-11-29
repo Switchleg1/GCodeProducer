@@ -74,7 +74,8 @@ def _machine_schema(workflow: str) -> list:
                 5.0,
                 unit="mm",
                 group="Clearance",
-                help="With Z0 at bed, minimum rapid height above the stock top on moves to a new entry; feed below it. Otherwise entries use global clearances.",
+                help="With Z0 at bed, minimum rapid height above the stock top on moves to a new entry; feed "
+                "below it. Otherwise entries use global clearances.",
             ),
             Param("rapid_xy", "float", 3000.0, unit="mm/min", group="Speeds & feeds"),
             Param("rapid_z", "float", 1000.0, unit="mm/min", group="Speeds & feeds"),
@@ -85,7 +86,8 @@ def _machine_schema(workflow: str) -> list:
                 unit="mm/min",
                 min=0,
                 group="Speeds & feeds",
-                help="Caps cutting, engagement-adjusted/link and plunge G1 feeds; 0 = no cap. Not a spindle or G0 limit.",
+                help="Caps cutting, engagement-adjusted/link and plunge G1 feeds; 0 = no cap. Not a spindle or "
+                "G0 limit.",
             ),
             Param(
                 "auto_tool_change",
@@ -538,7 +540,8 @@ _TOOL_SCHEMA = [
         decimals=0,
         label="HSM feed",
         group="Engagement feeds",
-        help="HSM = low horizontal (radial) engagement. Percentage of base cutting feed; operations may override. Engagement is estimated.",
+        help="HSM = low horizontal (radial) engagement. Percentage of base cutting feed; operations may "
+        "override. Engagement is estimated.",
     ),
     Param(
         "standard_engagement_feed",

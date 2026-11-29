@@ -34,7 +34,8 @@ def resolve_cutting(machine, tool, stock=None, operation=None):
         raise ValueError("Machine minimum RPM must be nonnegative and finite")
     if rpm < minimum:
         raise ValueError(
-            f"Requested/SFM tool RPM {rpm:.0f} is below machine minimum {minimum:g}; do not silently overspeed the material"
+            f"Requested/SFM tool RPM {rpm:.0f} is below machine minimum {minimum:g}; do not silently overspeed the "
+            "material"
         )
     if rpm <= 0 or not math.isfinite(rpm):
         raise ValueError("Spindle RPM must be positive and finite")

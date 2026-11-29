@@ -27,6 +27,7 @@ class CuttingData:
         source = f" • {self.depth_source}" if self.depth_source else ""
         cap = f" (capped from {self.requested_stepdown:.3f})" if self.requested_stepdown > self.stepdown + 1e-9 else ""
         return (
-            f"{label}{source} • {self.rpm:.0f} rpm • requested cut {self.feed:g} • lead-in {self.lead_feed:g} • plunge {self.plunge:g} mm/min "
+            f"{label}{source} • {self.rpm:.0f} rpm • requested cut {self.feed:g} • lead-in {self.lead_feed:g} • "
+            f"plunge {self.plunge:g} mm/min "
             f"• depth/pass {self.stepdown:.3f} mm{cap}"
         )

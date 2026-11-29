@@ -1,4 +1,6 @@
-"""SurfacePocketGenerator — Pocket limited by the model surface: full-area clearing at each depth, protecting all model material above it."""
+"""SurfacePocketGenerator: Pocket limited by the model surface.
+
+Full-area clearing at each depth, protecting all model material above it."""
 
 from __future__ import annotations
 from .operation_generator import OperationGenerator
