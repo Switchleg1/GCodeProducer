@@ -99,7 +99,7 @@ python -m gcodeproducer slice examples/cube20.stl -o cube.gcode \
 | `--x`, `--y` | Transformed model bounding-box centre |
 | `--z` | FDM bottom height; CAM **top** height, default 0 |
 | `--rotate-x`, `--rotate-y`, `--rotate-z` | Degrees about world axes |
-| `--scale` | Uniform percentage, default 100 |
+| `--scale` | Uniform percentage, default 100 (per-axis scale is set in the GUI) |
 | `--lay-flat` | Choose a largest-face-down orientation |
 
 Without XY overrides, FDM centres on the bed; legacy CAM retains the model's

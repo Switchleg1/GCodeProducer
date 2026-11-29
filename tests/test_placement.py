@@ -92,3 +92,36 @@ def test_inside_out_stl_is_fixed(tmp_path, cube_stl):
     f.write_bytes(bytes(out))
     m = geometry.load_stl(str(f))
     assert geometry.signed_volume(m) == pytest.approx(8000, rel=1e-6)
+
+
+def test_scale_per_axis_follows_the_models_own_axes_and_the_lock():
+    import numpy as np
+
+    from gcodeproducer.core.geometry.mesh import Mesh
+    from gcodeproducer.core.jobs.placement import Placement
+
+    corners = np.array([[x, y, z] for x in (0, 10) for y in (0, 20) for z in (0, 30)], float)
+    mesh = Mesh(corners, np.array([[0, 1, 2], [1, 3, 2], [4, 6, 5], [5, 6, 7]]))
+
+    def size(placement):
+        lo, hi = placement.apply(mesh).bounds
+        return np.round(hi - lo, 6).tolist()
+
+    locked = Placement(scale=50.0, scale_y=300.0, scale_z=300.0)  # locked by default: one scale, the others unused
+    assert locked.scale_lock and size(locked) == [5, 10, 15]
+    free = Placement(scale=200.0, scale_y=50.0, scale_z=100.0, scale_lock=False)
+    assert size(free) == [20, 10, 30]
+    # Along the model's own axes: turned a quarter about Z, its (doubled) X now lies along the bed's Y.
+    free.rotate_by("z", 90)
+    assert size(free) == [10, 20, 30]
+    # Setting one axis: all three while locked, only that one when not.
+    p = Placement()
+    p.set_scale("y", 150.0)
+    assert (p.scale, p.scale_y, p.scale_z) == (150, 150, 150)
+    p.lock_scale(False)
+    p.set_scale("z", 40.0)
+    assert (p.scale, p.scale_y, p.scale_z) == (150, 150, 40) and size(p) == [15, 30, 12]
+    p.lock_scale(True)  # locking again gives Y and Z the scale of X
+    assert (p.scale, p.scale_y, p.scale_z) == (150, 150, 150) and size(p) == [15, 30, 45]
+    assert Placement.from_dict(free.to_dict()) == free
+    assert Placement.from_dict({"scale": 80.0}).scales().tolist() == [0.8, 0.8, 0.8]  # saved before per-axis scale

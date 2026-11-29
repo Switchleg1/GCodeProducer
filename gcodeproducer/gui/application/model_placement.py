@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import gcodeproducer.core.workflows as wf
+from PyQt6.QtCore import QSignalBlocker
 from gcodeproducer.core.jobs.placement import Placement
 
 
@@ -56,15 +57,31 @@ class ModelPlacement:
             (self.w.sp_rot["y"], pl.ry),
             (self.w.sp_rot["z"], pl.rz),
             (self.w.sp_scale, pl.scale),
+            (self.w.sp_scale_y, pl.scale if pl.scale_lock else pl.scale_y),
+            (self.w.sp_scale_z, pl.scale if pl.scale_lock else pl.scale_z),
         )
         for sb, v in vals:
             sb.blockSignals(True)
             sb.setValue(v)
             sb.blockSignals(False)
+        with QSignalBlocker(self.w.cb_scale_lock):
+            self.w.cb_scale_lock.setChecked(pl.scale_lock)
 
     def _on_placement_spin(self, field, value):
         # Do not round the untouched coordinates to the displayed precision.
         setattr(self.w.placement, field, value)
+        self._placement_changed()
+
+    def _on_scale_spin(self, axis, value):
+        """A scale box was edited: that axis, or all three while the lock is on."""
+        self.w.placement.set_scale(axis, value)
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def _on_scale_lock(self, on):
+        """Lock scale was switched: locking gives Y and Z the scale of X."""
+        self.w.placement.lock_scale(on)
+        self._sync_placement_controls()
         self._placement_changed()
 
     def _follow_model(self):
@@ -75,7 +92,7 @@ class ModelPlacement:
         """
         old, new = self.w._pl_prev, self.w.placement
         if old is not None and self.w.blocks:
-            if (old.rx, old.ry, old.rz, old.scale) != (new.rx, new.ry, new.rz, new.scale):
+            if (old.rx, old.ry, old.rz, *old.scales()) != (new.rx, new.ry, new.rz, *new.scales()):
                 n = len(self.w.blocks)
                 self.w.blocks, self.w.sel_block = [], -1
                 self.w.supports._refresh_block_list()

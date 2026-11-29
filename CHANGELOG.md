@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.2.99 (2026-11-28)
+
+- **Model scale per axis:** Scale has X, Y and Z boxes and a **Lock scale**
+  checkbox, checked by default. Unchecked, each axis is scaled separately,
+  along the model's own axes (before rotation). Saved with the model's
+  placement; placements saved before this open locked, as they were.
+
 ## 0.2.98 (2026-11-28)
 
 - **Pocket, wall-parallel contours, with an island:** where the contours from

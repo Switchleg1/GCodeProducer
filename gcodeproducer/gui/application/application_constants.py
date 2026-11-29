@@ -69,5 +69,6 @@ WORKFLOW_CHOICES = (("FDM", "fdm"), ("CAM 3D", "cam"), ("CAM 3D 2Sided", TWO_SID
 SIDE_CHOICES = (("Side A (top)", "a"), ("Side B (turned over)", "b"))
 FLIP_CHOICES = (("Its X axis (front edge stays at the front)", "x"), ("Its Y axis (left edge stays on the left)", "y"))
 
+SCALE_RANGE = (0.1, 100000)  # %: least and most a model may be scaled along an axis
 LIVE_MATERIAL_INTERVAL_MS = 40  # least time between redraws of the material at the playback position
 LIVE_MATERIAL_BUDGET_S = 0.03  # most time one redraw may spend replaying cuts; the rest follows on the next

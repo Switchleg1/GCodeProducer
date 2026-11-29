@@ -1435,3 +1435,28 @@ def test_a_saved_cam_setup_states_its_format_and_reports_a_newer_one():
     assert newer.newer == SETUP_SCHEMA + 1 and newer.stock.margin == 2.0
     assert "newer version" in newer.left_out()[0]
     assert newer.to_dict()["schema"] == SETUP_SCHEMA  # saved again, it is this version's
+
+
+def test_scale_boxes_move_together_until_the_lock_is_cleared(win, cube_stl):
+    win.plate.open_model(cube_stl)
+    assert win.cb_scale_lock.isChecked()
+
+    def size():
+        lo, hi = win.placed.bounds
+        return np.round(hi - lo, 3).tolist()
+
+    win.sp_scale_y.setValue(150.0)  # any of the three sets them all
+    assert [win.sp_scale.value(), win.sp_scale_y.value(), win.sp_scale_z.value()] == [150, 150, 150]
+    assert size() == [30, 30, 30]
+    win.cb_scale_lock.setChecked(False)
+    win.sp_scale_z.setValue(50.0)
+    assert [win.sp_scale.value(), win.sp_scale_y.value(), win.sp_scale_z.value()] == [150, 150, 50]
+    assert size() == [30, 30, 10] and not win.placement.scale_lock
+    assert "30.0 \u00d7 30.0 \u00d7 10.0" in win.lbl_size.text()
+    # The model keeps its own scale: another copy starts with it, a reset clears it.
+    win.plate.copy_plate_model()
+    assert not win.cb_scale_lock.isChecked() and win.sp_scale_z.value() == 50
+    win.cb_scale_lock.setChecked(True)  # locking takes X for all
+    assert win.sp_scale_z.value() == 150 and size() == [30, 30, 30]
+    win.placing.reset_placement()
+    assert win.cb_scale_lock.isChecked() and win.sp_scale_y.value() == 100 and size() == [20, 20, 20]

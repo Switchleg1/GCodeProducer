@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .application_constants import (
+    SCALE_RANGE,
     SHOW_OPTIONS,
     ROTATION_BUTTONS,
     ACTION_BUTTON_HEIGHT,
@@ -550,29 +551,48 @@ class WindowDocks:
                     c,
                 )
         # scale
+        # scale: one value for the whole model while locked, else one for each of the model's own axes
         g.addWidget(QLabel("Scale"), 5, 0)
-        self.w.sp_scale = spin(0.1, 100000, 1, " %", 5.0)
-        g.addWidget(self.w.sp_scale, 5, 1)
+        self.w.sp_scale = spin(*SCALE_RANGE, 1, " %", 5.0)
+        self.w.sp_scale_y = spin(*SCALE_RANGE, 1, " %", 5.0)
+        self.w.sp_scale_z = spin(*SCALE_RANGE, 1, " %", 5.0)
+        for c, (axis, sb) in enumerate(
+            (("x", self.w.sp_scale), ("y", self.w.sp_scale_y), ("z", self.w.sp_scale_z)), start=1
+        ):
+            sb.setPrefix(f"{axis.upper()} ")
+            sb.setToolTip(
+                f"Scale along the model's own {axis.upper()} axis (as it was drawn, before it is rotated). "
+                "With Lock scale checked all three change together."
+            )
+            sb.valueChanged.connect(lambda value, axis=axis: self.w.placing._on_scale_spin(axis, value))
+            g.addWidget(sb, 5, c)
+        self.w.cb_scale_lock = QCheckBox("Lock scale")
+        self.w.cb_scale_lock.setChecked(True)
+        self.w.cb_scale_lock.setToolTip(
+            "Checked: one scale for the whole model. Unchecked: X, Y and Z are scaled separately, along the "
+            "model's own axes, so turning the model afterwards does not change its shape."
+        )
+        self.w.cb_scale_lock.toggled.connect(self.w.placing._on_scale_lock)
+        g.addWidget(self.w.cb_scale_lock, 6, 1)
         self.w.lbl_size = QLabel("")
         self.w.lbl_size.setStyleSheet("color:#9aa;")
-        g.addWidget(self.w.lbl_size, 5, 2, 1, 2)
+        g.addWidget(self.w.lbl_size, 6, 2, 1, 2)
         # orientation helpers
-        g.addWidget(button("Lay flat", "Rest the largest flat face on the bed", self.w.placing.lay_flat), 6, 1)
+        g.addWidget(button("Lay flat", "Rest the largest flat face on the bed", self.w.placing.lay_flat), 7, 1)
         self.w.b_face = button(
             "Place on face",
             "Ctrl+L, then click a face: down on the FDM bed / up at the CAM surface",
             self.w.placing._on_place_on_face,
             checkable=True,
         )
-        g.addWidget(self.w.b_face, 6, 2)
+        g.addWidget(self.w.b_face, 7, 2)
         g.addWidget(
-            button("Reset", "Reset rotation, scale and Z and centre the model", self.w.placing.reset_placement), 6, 3
+            button("Reset", "Reset rotation, scale and Z and centre the model", self.w.placing.reset_placement), 7, 3
         )
         fields = (
             (self.w.sp_x, "x"),
             (self.w.sp_y, "y"),
             (self.w.sp_z, "z"),
-            (self.w.sp_scale, "scale"),
             *((spinbox, "r" + axis) for axis, spinbox in self.w.sp_rot.items()),
         )
         for spinbox, field in fields:

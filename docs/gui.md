@@ -98,7 +98,7 @@ G-code is not saved in the session: regenerate it to return to Preview.
 | Z, CAM | Top of model; normally zero. Negative values recess the whole part below the surface |
 | Drop to bed / Top to Z0 | Restores the workflow's Z anchor to zero without resetting rotation or XY |
 | Rotate X/Y/Z | Euler angles; buttons rotate ±90° about world axes |
-| Scale | Uniform percentage; displayed size updates from the transformed mesh |
+| Scale X / Y / Z | Percentages; the displayed size updates from the transformed mesh. With **Lock scale** checked (the default) the three boxes move together and the model keeps its proportions. Unchecked, each axis has its own scale, along the model's **own** axes as it was drawn (before rotation), so turning the model afterwards does not change its shape. Checking the lock again gives Y and Z the scale of X. Scaling removes the model's support blocks, as rotating does |
 | Lay flat | Uses the largest grouped planar area to choose a downward orientation |
 | Place on face (Ctrl+L) | Click a face: point it down onto the FDM bed, or up toward the CAM cutting surface. Rotation and Z placement are applied together; Esc cancels |
 | Reset | Restores rotation, scale and Z, then centres XY using the active workflow convention |

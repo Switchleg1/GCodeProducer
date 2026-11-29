@@ -6,7 +6,9 @@ transformed :class:`~gcodeproducer.core.geometry.Mesh`; slicing always works on
 the placed mesh, so what the placement view shows is what gets sliced.
 
 Rotation is stored as Euler angles in degrees applied X, then Y, then Z (about
-the model's centre), i.e. ``R = Rz @ Ry @ Rx``.
+the model's centre), i.e. ``R = Rz @ Ry @ Rx``. Scale is applied first, along
+the model's own axes as it was drawn, so turning the model afterwards does not
+change its shape.
 """
 
 from __future__ import annotations
@@ -96,7 +98,10 @@ class Placement:
     rx: float = 0.0  # rotation about X (deg)
     ry: float = 0.0
     rz: float = 0.0
-    scale: float = 100.0  # uniform scale (%)
+    scale: float = 100.0  # scale (%): of the whole model while scale_lock is on, else along the model's own X
+    scale_y: float = 100.0  # scale (%) along the model's own Y, used with scale_lock off
+    scale_z: float = 100.0  # scale (%) along the model's own Z, used with scale_lock off
+    scale_lock: bool = True  # one scale for all three axes
     drop: bool = True  # put the lowest point at height ``z`` (else keep original Z)
     z: float = 0.0  # anchor height: FDM bottom / CAM top (mm)
 
@@ -104,6 +109,24 @@ class Placement:
 
     def rotation(self) -> np.ndarray:
         return euler_matrix(self.rx, self.ry, self.rz)
+
+    def scales(self) -> np.ndarray:
+        """Scale factors along the model's own X, Y and Z (1.0 = as drawn)."""
+        if self.scale_lock:
+            return np.full(3, self.scale / 100.0)
+        return np.array([self.scale, self.scale_y, self.scale_z], float) / 100.0
+
+    def set_scale(self, axis: str, percent: float) -> None:
+        """Set the scale along 'x', 'y' or 'z'; with the lock on, all three follow."""
+        fields = {"x": "scale", "y": "scale_y", "z": "scale_z"}
+        for name in fields.values() if self.scale_lock else (fields[axis.lower()],):
+            setattr(self, name, float(percent))
+
+    def lock_scale(self, on: bool) -> None:
+        """Turn the lock on (Y and Z take X's scale) or off (each keeps what it has)."""
+        self.scale_lock = bool(on)
+        if self.scale_lock:
+            self.scale_y = self.scale_z = self.scale
 
     def set_rotation(self, R: np.ndarray) -> None:
         self.rx, self.ry, self.rz = matrix_to_euler(R)
@@ -117,8 +140,7 @@ class Placement:
         v = np.asarray(mesh.vertices, float)
         lo, hi = v.min(axis=0), v.max(axis=0)
         c = (lo + hi) / 2
-        R = self.rotation() * (self.scale / 100.0)
-        out = (v - c) @ R.T
+        out = ((v - c) * self.scales()) @ self.rotation().T
         lo2, hi2 = out.min(axis=0), out.max(axis=0)
         mid = (lo2 + hi2) / 2
         tx = self.x if self.x is not None else (auto_xy[0] if auto_xy is not None else c[0])
@@ -133,7 +155,7 @@ class Placement:
     def lay_flat(self, mesh: Mesh) -> None:
         """Rotate so the largest flat face (in the current orientation) rests on the bed."""
         R = self.rotation()
-        n, area = face_normals(np.asarray(mesh.vertices, float) @ R.T, mesh.triangles)
+        n, area = face_normals((np.asarray(mesh.vertices, float) * self.scales()) @ R.T, mesh.triangles)
         keys = np.round(n, 2)
         uniq, inv = np.unique(keys, axis=0, return_inverse=True)
         totals = np.bincount(inv.ravel(), weights=area, minlength=len(uniq))
