@@ -9,8 +9,8 @@ from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.geometry import area
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_cam_paths import circle
-from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+from tests.helpers import circle
+from tests.helpers import stepped_part, floor_ref, job_for
 
 
 def test_annulus_links_nearby_loops_without_alternating_walls():

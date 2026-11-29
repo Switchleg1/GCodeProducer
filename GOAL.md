@@ -54,7 +54,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   model-limited generator.
 - [x] **14. Contour strategies share one band object** instead of twelve
   arguments each.
-- [ ] **15. Test helpers** live in `tests/helpers.py` / `conftest.py`; tests
+- [x] **15. Test helpers** live in `tests/helpers.py` / `conftest.py`; tests
   build operations through the constructor.
 - [x] **16. Loading says what it dropped.** Schema version in the saved
   setup, a visible message, and the stored session is not overwritten until

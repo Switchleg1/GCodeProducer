@@ -4,54 +4,11 @@ import numpy as np
 import pytest
 
 from gcodeproducer.core.geometry import Mesh
-from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation, Depth, Reference
+from gcodeproducer.core.cam import Depth, Reference
 from gcodeproducer.core.cam.topology import Topology
 from gcodeproducer.core.cam.planning import generate, highlight_geometry
-from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
-
-
-def stepped_part(boss=True):
-    angle = np.arange(48) * 2 * np.pi / 48
-    # Rings: bore bottom, outer bottom, outer floor, boss/floor joint,
-    # boss top, bore top. No boss case is a simple bored plate.
-    specs = [(3, -10), (20, -10), (20, -4)]
-    specs += [(10, -4), (10, 0), (3, 0)] if boss else [(3, -4)]
-    vertices = np.concatenate(
-        [np.column_stack((r * np.cos(angle), r * np.sin(angle), np.full(48, z))) for r, z in specs]
-    )
-    faces = []
-
-    def connect(a, b):
-        for i in range(48):
-            j = (i + 1) % 48
-            faces.extend(((a * 48 + i, b * 48 + i, b * 48 + j), (a * 48 + i, b * 48 + j, a * 48 + j)))
-
-    for a, b in ((0, 1), (1, 2), (2, 3)):
-        connect(a, b)
-    if boss:
-        for a, b in ((3, 4), (4, 5), (5, 0)):
-            connect(a, b)
-    else:
-        connect(3, 0)
-    return Mesh(vertices, np.asarray(faces))
-
-
-def floor_ref(mesh):
-    triangles = mesh.vertices[mesh.triangles]
-    i = np.flatnonzero(np.all(np.isclose(triangles[:, :, 2], -4), axis=1))[0]
-    return Reference("face", [int(i)])
-
-
-def job_for(mesh, refs, libset):
-    tool = libset["tool"].get("3-mm-flat-endmill")
-    op = Operation(
-        kind="pocket", geometry=refs, start=Depth("stock_top"), end=Depth("selection", extreme="min"), stepdown=1
-    )
-    machine = libset.machines.get("generic-300-router")
-    job = build_job("cam", machine, tools=[tool], mesh=mesh, cam_setup=CAMSetup([ToolGroup(tool.id, [op])]))
-    job.cam_setup.stock.auto(mesh)
-    return job, op
+from tests.helpers import floor_ref, job_for, stepped_part
 
 
 @pytest.mark.parametrize("selection", ["floor", "rims"])

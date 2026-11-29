@@ -5,7 +5,6 @@ import pytest
 from shapely.geometry import Point, Polygon, box
 
 from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference
-from gcodeproducer.core.cam.topology import Topology
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, AREA_KINDS, SURFACE_TOLERANCE
 from gcodeproducer.core.cam.drop_surface import DropSurface
@@ -15,11 +14,9 @@ from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, s
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import job_for
 from gcodeproducer.core.cam.surface_band import SurfaceBand
+from tests.helpers import MODEL_POCKET, RADIUS, assert_program_clear, floor_z, surface_job, wedge_pocket
 
-RADIUS = 1.5  # the library's 3 mm endmill
-MODEL_POCKET = "pocket+model"  # in these tests: a Pocket with 'Limit by the model surface' on
 POCKET = box(10, 8, 30, 22)
 
 
@@ -44,76 +41,6 @@ def box_triangles(lo, hi, offset=0):
     return v, [tuple(i + offset for i in t) for t in f]
 
 
-def wedge_pocket():
-    """40 x 30 x 20 block (top Z0) with a pocket whose floor falls from Z-2 (x=10) to Z-10 (x=30)."""
-    v = [
-        (0, 0, -20),
-        (40, 0, -20),
-        (40, 30, -20),
-        (0, 30, -20),
-        (0, 0, 0),
-        (40, 0, 0),
-        (40, 30, 0),
-        (0, 30, 0),
-        (10, 8, 0),
-        (30, 8, 0),
-        (30, 22, 0),
-        (10, 22, 0),
-        (10, 8, -2),
-        (30, 8, -10),
-        (30, 22, -10),
-        (10, 22, -2),
-    ]
-    f = [(0, 2, 1), (0, 3, 2), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
-    for i in range(4):
-        a, b, c, d = 4 + i, 4 + (i + 1) % 4, 8 + (i + 1) % 4, 8 + i
-        f += [(a, b, c), (a, c, d)]
-    f += [
-        (8, 13, 12),
-        (8, 9, 13),
-        (9, 10, 14),
-        (9, 14, 13),
-        (10, 11, 15),
-        (10, 15, 14),
-        (11, 8, 12),
-        (11, 12, 15),
-        (12, 13, 14),
-        (12, 14, 15),
-    ]
-    return Mesh(np.asarray(v, float), np.asarray(f))
-
-
-def floor_z(x):
-    return -2 - 0.4 * (np.asarray(x, float) - 10)
-
-
-def sloped_floor_edges(mesh):
-    """The four floor edges: two of them slope, which used to be rejected."""
-    topo = Topology(mesh)
-    refs = [
-        Reference("edge", sorted(int(i) for i in chain[:2]))
-        for chain in topo.feature_chains
-        if set(int(i) for i in chain) <= {12, 13, 14, 15}
-    ]
-    assert len(refs) == 4
-    return refs
-
-
-def surface_job(libset, kind=MODEL_POCKET, limit_by_model=None, refs=None, **fields):
-    """A job on the wedge pocket. kind: an Operation kind, or MODEL_POCKET for a Pocket limited by the model
-    surface (the default); a plain "pocket" is not limited unless limit_by_model says so."""
-    mesh = wedge_pocket()
-    job, op = job_for(mesh, refs or sloped_floor_edges(mesh), libset)
-    op.kind = "pocket" if kind == MODEL_POCKET else kind
-    op.limit_by_model = kind == MODEL_POCKET if limit_by_model is None else limit_by_model
-    if kind == "contour":
-        op.strategy = "raster_x"  # the raster these tests were written against
-    op.start = Depth("selection", extreme="max")
-    for key, value in fields.items():
-        setattr(op, key, value)
-    return job, op
-
-
 def assert_clear_of_model(job, tolerance=0.02):
     """Every cutter position stays inside the pocket walls and above the sloped floor under its footprint."""
     checked = 0
@@ -134,24 +61,6 @@ def assert_clear_of_model(job, tolerance=0.02):
             assert np.all(z[inside] >= limit[inside] - tolerance)
             checked += len(p)
     assert checked
-
-
-def assert_program_clear(program, tolerance=0.02):
-    """Every emitted position (rapids, plunges, leads and cuts) respects the walls and the sloped floor."""
-    from gcodeproducer.core.gcode.simulation import simulate
-
-    state = simulate(program)
-    x, y, z = np.asarray(state.x), np.asarray(state.y), np.asarray(state.z)
-    below = z < -1e-6
-    assert below.any()
-    inside = (
-        (x > 10 + RADIUS - tolerance)
-        & (x < 30 - RADIUS + tolerance)
-        & (y > 8 + RADIUS - tolerance)
-        & (y < 22 - RADIUS + tolerance)
-    )
-    assert np.all(inside[below])
-    assert np.all(z[below] >= floor_z(np.maximum(x[below] - RADIUS, 10)) - tolerance)
 
 
 def test_kind_tables_have_one_pocket_and_a_contour():

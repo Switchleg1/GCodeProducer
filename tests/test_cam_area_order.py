@@ -11,7 +11,7 @@ from gcodeproducer.core.cam.paths import machining_areas
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+from tests.helpers import stepped_part, floor_ref, job_for
 
 
 def two_pockets(libset):

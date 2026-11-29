@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from conftest import model_support, write_boxes
+from tests.helpers import model_support, write_boxes
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import Placement
@@ -93,7 +93,7 @@ def test_cli_stage_param_enables_support(tmp_path, monkeypatch, capsys):
 
 # ------------------------------------------------------------------ holes & edges
 def _hole_plate(tmp_path, hole=8):
-    from conftest import box_tris, frame_tris, write_tris
+    from tests.helpers import box_tris, frame_tris, write_tris
 
     h0, h1 = 22 - hole / 2, 22 + hole / 2  # hole centred at (22, 22) -> (117, 117) on the bed
     return write_tris(
@@ -211,7 +211,7 @@ def test_extend_default_is_one_mm():
 
 def _ring_reach(libset, tmp_path, r_in, margin, fill):
     """Median / min / max bead reach past the outer and the inner circle of a lifted ring."""
-    from conftest import ring_tris, write_tris
+    from tests.helpers import ring_tris, write_tris
     import gcodeproducer.core.gcode.simulation as sim
     from gcodeproducer.core.jobs.placement import Placement
 

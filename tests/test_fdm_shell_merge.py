@@ -8,7 +8,7 @@ from gcodeproducer.core.geometry.kernel import load_stl
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.fdm.fdm_slice import FDMSlice
-from tests.conftest import box_tris, write_boxes, write_tris
+from tests.helpers import box_tris, write_boxes, write_tris
 
 
 def region(layer):

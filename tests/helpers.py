@@ -1,0 +1,273 @@
+"""Builders shared by several test modules: meshes written to disk, CAM jobs on simple parts, checks."""
+
+from gcodeproducer.core.cam import CAMSetup
+from gcodeproducer.core.cam import Depth
+from gcodeproducer.core.cam import Operation
+from gcodeproducer.core.cam import Reference
+from gcodeproducer.core.cam import ToolGroup
+from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.geometry import Mesh
+from gcodeproducer.core.jobs.session import build_job
+import numpy as np
+import struct
+
+
+def write_boxes(path, boxes):
+    """Binary STL of several (disjoint) axis-aligned boxes (x0, y0, z0, x1, y1, z1)."""
+    tris = []
+    for x0, y0, z0, x1, y1, z1 in boxes:
+        v = [
+            (x0, y0, z0),
+            (x1, y0, z0),
+            (x1, y1, z0),
+            (x0, y1, z0),
+            (x0, y0, z1),
+            (x1, y0, z1),
+            (x1, y1, z1),
+            (x0, y1, z1),
+        ]
+        quads = [
+            ((0, 3, 2, 1), (0, 0, -1)),
+            ((4, 5, 6, 7), (0, 0, 1)),
+            ((0, 1, 5, 4), (0, -1, 0)),
+            ((1, 2, 6, 5), (1, 0, 0)),
+            ((2, 3, 7, 6), (0, 1, 0)),
+            ((3, 0, 4, 7), (-1, 0, 0)),
+        ]
+        for (a, b, c, d), n in quads:
+            tris.append((n, v[a], v[b], v[c]))
+            tris.append((n, v[a], v[c], v[d]))
+    with open(path, "wb") as f:
+        f.write(b"\0" * 80)
+        f.write(struct.pack("<I", len(tris)))
+        for n, a, b, c in tris:
+            f.write(struct.pack("<12fH", *n, *a, *b, *c, 0))
+    return str(path)
+
+
+def frame_tris(x0, y0, x1, y1, hx0, hy0, hx1, hy1, z0, z1):
+    """Triangles (normal, a, b, c) of a closed plate with a rectangular through-hole."""
+    o = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]  # outer, CCW
+    h = [(hx0, hy0), (hx1, hy0), (hx1, hy1), (hx0, hy1)]  # hole, CCW
+    tris = []
+    for k in range(4):
+        a, b, c, d = o[k], o[(k + 1) % 4], h[(k + 1) % 4], h[k]
+        # top ring (+Z) and bottom ring (-Z)
+        tris.append(((0, 0, 1), (*a, z1), (*b, z1), (*c, z1)))
+        tris.append(((0, 0, 1), (*a, z1), (*c, z1), (*d, z1)))
+        tris.append(((0, 0, -1), (*a, z0), (*c, z0), (*b, z0)))
+        tris.append(((0, 0, -1), (*a, z0), (*d, z0), (*c, z0)))
+        # outer wall (outward) and hole wall (facing into the hole)
+        tris.append(((0, 0, 0), (*a, z0), (*b, z0), (*b, z1)))
+        tris.append(((0, 0, 0), (*a, z0), (*b, z1), (*a, z1)))
+        tris.append(((0, 0, 0), (*d, z0), (*d, z1), (*c, z1)))
+        tris.append(((0, 0, 0), (*d, z0), (*c, z1), (*c, z0)))
+    return tris
+
+
+def write_tris(path, tris):
+    with open(path, "wb") as f:
+        f.write(b"\0" * 80)
+        f.write(struct.pack("<I", len(tris)))
+        for n, a, b, c in tris:
+            f.write(struct.pack("<12fH", *n, *a, *b, *c, 0))
+    return str(path)
+
+
+def box_tris(x0, y0, z0, x1, y1, z1):
+    v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    out = []
+    for a, b, c, d in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        out += [((0, 0, 0), v[a], v[b], v[c]), ((0, 0, 0), v[a], v[c], v[d])]
+    return out
+
+
+def ring_tris(cx, cy, r_out, r_in, z0, z1, n=64):
+    """Closed annulus (disc with a round through-hole) as triangles."""
+    import math
+
+    out = []
+    for k in range(n):
+        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        o0 = (cx + r_out * math.cos(a0), cy + r_out * math.sin(a0))
+        o1 = (cx + r_out * math.cos(a1), cy + r_out * math.sin(a1))
+        i0 = (cx + r_in * math.cos(a0), cy + r_in * math.sin(a0))
+        i1 = (cx + r_in * math.cos(a1), cy + r_in * math.sin(a1))
+        out += [
+            ((0, 0, 1), (*o0, z1), (*o1, z1), (*i1, z1)),
+            ((0, 0, 1), (*o0, z1), (*i1, z1), (*i0, z1)),
+            ((0, 0, -1), (*o0, z0), (*i1, z0), (*o1, z0)),
+            ((0, 0, -1), (*o0, z0), (*i0, z0), (*i1, z0)),
+            ((0, 0, 0), (*o0, z0), (*o1, z0), (*o1, z1)),
+            ((0, 0, 0), (*o0, z0), (*o1, z1), (*o0, z1)),
+            ((0, 0, 0), (*i0, z0), (*i1, z1), (*i1, z0)),
+            ((0, 0, 0), (*i0, z0), (*i0, z1), (*i1, z1)),
+        ]
+    return out
+
+
+#: settings that moved from the process' Support section to the model (Model > Support)
+MODEL_SUPPORT_KEYS = {
+    "placement": "mode",
+    "overhang_angle": "overhang_angle",
+    "edge_margin": "extend",
+    "fill_holes": "fill_holes",
+}
+
+
+def model_support(params: dict, enabled: bool = True):
+    """Split ``params`` into (ModelSupport, remaining process settings for the support step)."""
+    from gcodeproducer.core.fdm.model_support import ModelSupport
+
+    ms = ModelSupport(mode="buildplate")
+    proc = {}
+    for k, v in params.items():
+        if k in MODEL_SUPPORT_KEYS:
+            setattr(ms, MODEL_SUPPORT_KEYS[k], v)
+        else:
+            proc[k] = v
+    if not enabled:
+        ms.mode = "none"
+    return ms, proc
+
+
+def stepped_part(boss=True):
+    angle = np.arange(48) * 2 * np.pi / 48
+    # Rings: bore bottom, outer bottom, outer floor, boss/floor joint,
+    # boss top, bore top. No boss case is a simple bored plate.
+    specs = [(3, -10), (20, -10), (20, -4)]
+    specs += [(10, -4), (10, 0), (3, 0)] if boss else [(3, -4)]
+    vertices = np.concatenate(
+        [np.column_stack((r * np.cos(angle), r * np.sin(angle), np.full(48, z))) for r, z in specs]
+    )
+    faces = []
+
+    def connect(a, b):
+        for i in range(48):
+            j = (i + 1) % 48
+            faces.extend(((a * 48 + i, b * 48 + i, b * 48 + j), (a * 48 + i, b * 48 + j, a * 48 + j)))
+
+    for a, b in ((0, 1), (1, 2), (2, 3)):
+        connect(a, b)
+    if boss:
+        for a, b in ((3, 4), (4, 5), (5, 0)):
+            connect(a, b)
+    else:
+        connect(3, 0)
+    return Mesh(vertices, np.asarray(faces))
+
+
+def floor_ref(mesh):
+    triangles = mesh.vertices[mesh.triangles]
+    i = np.flatnonzero(np.all(np.isclose(triangles[:, :, 2], -4), axis=1))[0]
+    return Reference("face", [int(i)])
+
+
+def job_for(mesh, refs, libset, **fields):
+    """(job, operation) on ``mesh`` with the 3 mm end mill: a Pocket from the stock top down to the selection,
+    unless ``fields`` (Operation's own) say otherwise."""
+    tool = libset["tool"].get("3-mm-flat-endmill")
+    given = dict(kind="pocket", geometry=refs, start=Depth("stock_top"), end=Depth("selection", extreme="min"))
+    op = Operation(**{**given, "stepdown": 1, **fields})
+    machine = libset.machines.get("generic-300-router")
+    job = build_job("cam", machine, tools=[tool], mesh=mesh, cam_setup=CAMSetup([ToolGroup(tool.id, [op])]))
+    job.cam_setup.stock.auto(mesh)
+    return job, op
+
+
+def circle(radius, n=120):
+    angles = np.arange(n) * 2 * np.pi / n
+    return radius * np.column_stack((np.cos(angles), np.sin(angles)))
+
+
+RADIUS = 1.5  # the library's 3 mm endmill
+
+
+MODEL_POCKET = "pocket+model"  # in these tests: a Pocket with 'Limit by the model surface' on
+
+
+def wedge_pocket():
+    """40 x 30 x 20 block (top Z0) with a pocket whose floor falls from Z-2 (x=10) to Z-10 (x=30)."""
+    v = [
+        (0, 0, -20),
+        (40, 0, -20),
+        (40, 30, -20),
+        (0, 30, -20),
+        (0, 0, 0),
+        (40, 0, 0),
+        (40, 30, 0),
+        (0, 30, 0),
+        (10, 8, 0),
+        (30, 8, 0),
+        (30, 22, 0),
+        (10, 22, 0),
+        (10, 8, -2),
+        (30, 8, -10),
+        (30, 22, -10),
+        (10, 22, -2),
+    ]
+    f = [(0, 2, 1), (0, 3, 2), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+    for i in range(4):
+        a, b, c, d = 4 + i, 4 + (i + 1) % 4, 8 + (i + 1) % 4, 8 + i
+        f += [(a, b, c), (a, c, d)]
+    f += [
+        (8, 13, 12),
+        (8, 9, 13),
+        (9, 10, 14),
+        (9, 14, 13),
+        (10, 11, 15),
+        (10, 15, 14),
+        (11, 8, 12),
+        (11, 12, 15),
+        (12, 13, 14),
+        (12, 14, 15),
+    ]
+    return Mesh(np.asarray(v, float), np.asarray(f))
+
+
+def floor_z(x):
+    return -2 - 0.4 * (np.asarray(x, float) - 10)
+
+
+def sloped_floor_edges(mesh):
+    """The four floor edges: two of them slope, which used to be rejected."""
+    topo = Topology(mesh)
+    refs = [
+        Reference("edge", sorted(int(i) for i in chain[:2]))
+        for chain in topo.feature_chains
+        if set(int(i) for i in chain) <= {12, 13, 14, 15}
+    ]
+    assert len(refs) == 4
+    return refs
+
+
+def surface_job(libset, kind=MODEL_POCKET, limit_by_model=None, refs=None, **fields):
+    """A job on the wedge pocket. kind: an Operation kind, or MODEL_POCKET for a Pocket limited by the model
+    surface (the default); a plain "pocket" is not limited unless limit_by_model says so."""
+    mesh = wedge_pocket()
+    given = dict(
+        kind="pocket" if kind == MODEL_POCKET else kind,
+        limit_by_model=kind == MODEL_POCKET if limit_by_model is None else limit_by_model,
+        start=Depth("selection", extreme="max"),
+    )
+    if kind == "contour":
+        given["strategy"] = "raster_x"  # the raster these tests were written against
+    return job_for(mesh, refs or sloped_floor_edges(mesh), libset, **{**given, **fields})
+
+
+def assert_program_clear(program, tolerance=0.02):
+    """Every emitted position (rapids, plunges, leads and cuts) respects the walls and the sloped floor."""
+    from gcodeproducer.core.gcode.simulation import simulate
+
+    state = simulate(program)
+    x, y, z = np.asarray(state.x), np.asarray(state.y), np.asarray(state.z)
+    below = z < -1e-6
+    assert below.any()
+    inside = (
+        (x > 10 + RADIUS - tolerance)
+        & (x < 30 - RADIUS + tolerance)
+        & (y > 8 + RADIUS - tolerance)
+        & (y < 22 - RADIUS + tolerance)
+    )
+    assert np.all(inside[below])
+    assert np.all(z[below] >= floor_z(np.maximum(x[below] - RADIUS, 10)) - tolerance)

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from conftest import model_support, write_boxes
+from tests.helpers import model_support, write_boxes
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import Placement, bed_xy, overhang_faces

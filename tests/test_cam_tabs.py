@@ -188,7 +188,7 @@ def test_fractional_tab_roof_and_emitted_z_rounding_never_cut_into_rail(cube_stl
 @pytest.mark.parametrize("order", ["area", "depth"])
 @pytest.mark.parametrize("strategy", ["contour", "raster_y"])
 def test_tabs_split_pocket_sectors_not_individual_offset_fronts(libset, order, strategy):
-    from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+    from tests.helpers import stepped_part, floor_ref, job_for
 
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset)

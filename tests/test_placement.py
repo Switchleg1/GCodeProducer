@@ -3,7 +3,7 @@ import struct
 import numpy as np
 import pytest
 
-from conftest import write_boxes
+from tests.helpers import write_boxes
 from gcodeproducer.core import geometry
 from gcodeproducer.core.jobs.placement import Placement, bed_rect, euler_matrix, fits, matrix_to_euler, overhang_faces
 

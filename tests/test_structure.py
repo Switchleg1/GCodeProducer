@@ -171,3 +171,15 @@ def test_settings_choices_share_coercion_and_recover_invalid_values():
     assert validated({"default_area_order": "DEPTH"})["default_area_order"] == "depth"
     assert validated({"default_area_order": None})["default_area_order"] == DEFAULTS["default_area_order"]
     assert validated({"default_area_order": "unknown"})["default_area_order"] == DEFAULTS["default_area_order"]
+
+
+def test_tests_share_builders_through_helpers_not_each_other():
+    tests = Path(__file__).resolve().parent
+    offenders = []
+    for path in tests.glob("test_*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                name = node.module.removeprefix("tests.")
+                if name.startswith("test_") or name == "conftest":
+                    offenders.append(f"{path.name}: from {node.module}")
+    assert not offenders, offenders

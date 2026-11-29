@@ -9,11 +9,7 @@ from gcodeproducer.core.geometry import area
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.cam import Operation, CAMSetup, ToolGroup
-
-
-def circle(radius, n=120):
-    angles = np.arange(n) * 2 * np.pi / n
-    return radius * np.column_stack((np.cos(angles), np.sin(angles)))
+from tests.helpers import circle
 
 
 def line(points):
@@ -79,7 +75,7 @@ def test_machine_default_and_operation_override_persist():
 
 
 def test_operation_generator_inherits_machine_and_can_keep_raster(libset):
-    from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+    from tests.helpers import stepped_part, floor_ref, job_for
     from gcodeproducer.core.cam.planning import generate
     from gcodeproducer.stages.base import StageContext
 

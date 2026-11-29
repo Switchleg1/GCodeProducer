@@ -16,7 +16,7 @@ from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+from tests.helpers import stepped_part, floor_ref, job_for
 
 
 @pytest.mark.parametrize("direction,sign", [("climb", -1), ("conventional", 1)])
@@ -119,7 +119,7 @@ def test_emitted_slot_high_standard_feeds_and_machine_cap():
 
 
 def test_mixed_hand_warning_survives_emission_and_stock_checks():
-    from tests.test_cam_paths import circle
+    from tests.helpers import circle
     from gcodeproducer.core.cam.engagement import plan_engagement
     from gcodeproducer.core.cam.stock import Stock
 

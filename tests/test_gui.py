@@ -387,7 +387,7 @@ def test_slice_in_gui(win, app):
 
 
 def _bracket(tmp_path):
-    from conftest import write_boxes
+    from tests.helpers import write_boxes
 
     return write_boxes(tmp_path / "bracket.stl", [(10, 10, 0, 20, 20, 15), (0, 0, 15, 30, 30, 18)])
 

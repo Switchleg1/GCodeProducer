@@ -13,7 +13,7 @@ from gcodeproducer.core.cam import CAMSetup, Operation, Depth, Reference
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.surface_paths import surface_raster
 from gcodeproducer.stages.base import StageContext
-from tests.test_cam_surface import MODEL_POCKET, surface_job, assert_program_clear
+from tests.helpers import MODEL_POCKET, surface_job, assert_program_clear
 from gcodeproducer.core.cam.surface_band import SurfaceBand
 
 

@@ -10,7 +10,7 @@ from gcodeproducer.core.cam.live_material import LiveMaterial
 from gcodeproducer.core.cam.preview_tool import preview_tools, revolve, tool_solids
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_cam_surface import surface_job
+from tests.helpers import surface_job
 
 
 @pytest.fixture(scope="module")

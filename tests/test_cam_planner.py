@@ -13,7 +13,7 @@ from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+from tests.helpers import stepped_part, floor_ref, job_for
 
 SLOT = CutCondition(1.0, "slot", "neutral", 0.5)
 HSM = CutCondition(0.2, "hsm", "climb", 1.1)
@@ -245,7 +245,7 @@ def test_lead_out_follows_only_cleared_geometry(libset):
 
 @pytest.mark.parametrize("kind", ["planar", "surface"])
 def test_lead_modes_every_layer_none_for_flat_and_surface_paths(libset, kind):
-    from tests.test_cam_surface import surface_job
+    from tests.helpers import surface_job
 
     def leads(mode_in, mode_out):
         if kind == "planar":
@@ -276,7 +276,7 @@ def test_lead_modes_every_layer_none_for_flat_and_surface_paths(libset, kind):
     none_in, none_out, job = leads("none", "none")
     assert not none_in and not none_out
     if kind == "surface":
-        from tests.test_cam_surface import assert_program_clear
+        from tests.helpers import assert_program_clear
 
         assert_program_clear(job.program)
     # Saved booleans (older files) read as every / none.
@@ -353,7 +353,7 @@ def test_lead_out_carries_on_forward_at_the_cutting_feed(libset):
 
 
 def test_lead_out_is_skipped_and_the_tool_retracts_straight_up_when_carrying_on_would_cut(libset):
-    from tests.test_cam_surface import surface_job
+    from tests.helpers import surface_job
 
     # A model-limited Pocket raster lines riding the slope: separate lines, each ending against a wall of the pocket.
     job, op = surface_job(libset, strategy="raster_x", follow_surface=True)

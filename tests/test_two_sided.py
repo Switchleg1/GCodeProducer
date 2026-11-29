@@ -9,7 +9,7 @@ from gcodeproducer.core.cam.two_sided import flip_mesh, flip_point, side_label, 
 from gcodeproducer.core.jobs.session import place_mesh
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
+from tests.helpers import floor_ref, job_for, stepped_part
 
 
 @pytest.fixture(scope="module")
@@ -171,13 +171,12 @@ def test_manual_side_a_operation_cuts_all_four_references_at_chosen_depth(libset
     from gcodeproducer.core.cam import Reference, registration_pins as pins
 
     mesh = stepped_part()
-    job, op = job_for(mesh, [floor_ref(mesh)], libset)
+    job, op = job_for(mesh, [floor_ref(mesh)], libset, kind=kind)
     setup = job.cam_setup
     setup.set_two_sided(True)
     centre = pins.stock_centre(setup)
     shapes = pins.make_pins(centre, centre + (6.0, 6.0), 2.5, setup.stock.top)
     setup.reference_shapes.extend(shapes)
-    op.kind = kind
     op.geometry = [Reference("drawing", [s.id]) for s in shapes]
     op.end = Depth("stock_top", -2.0)
     generate(job, StageContext())

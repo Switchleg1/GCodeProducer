@@ -11,7 +11,7 @@ from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.cam.stock_geometry import polylines
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+from tests.helpers import stepped_part, floor_ref, job_for
 
 
 def stock():
@@ -146,11 +146,9 @@ def test_stock_pocket_uses_material_limit_even_without_overcut(libset, limit):
 def test_model_pocket_stock_to_leave_protects_the_part_not_the_blank_edge(libset, limit, stock):
     mesh = stepped_part()
     mesh.triangles = mesh.triangles[:, ::-1].copy()  # outward normals: a model-limited Pocket's model shadow needs them
-    job, op = job_for(mesh, [Reference("stock_face", [1])], libset)
+    job, op = job_for(mesh, [Reference("stock_face", [1])], libset, limit_by_model=True)
     job.cam_setup.stock.margin = 6
     job.cam_setup.stock.auto(mesh)
-    op.kind = "pocket"
-    op.limit_by_model = True
     op.start = Depth("stock_top")
     op.end = Depth("absolute", -2)
     op.material_limit = limit

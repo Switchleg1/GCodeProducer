@@ -11,7 +11,7 @@ from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.reference_geometry import plane_point
 from gcodeproducer.core.cam.cam_constants import REFERENCE_CHORD_ERROR
 from gcodeproducer.stages.base import StageContext
-from tests.test_pocket_bounds import stepped_part, job_for
+from tests.helpers import stepped_part, job_for
 
 
 @pytest.mark.parametrize(

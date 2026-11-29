@@ -5,7 +5,7 @@ from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.jobs.session import slice_job
 from gcodeproducer.core.gcode.simulation import simulate
-from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
+from tests.helpers import floor_ref, job_for, stepped_part
 
 
 @pytest.mark.parametrize("side", ["a", "b"])

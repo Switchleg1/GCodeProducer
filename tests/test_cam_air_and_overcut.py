@@ -21,7 +21,7 @@ from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
 from gcodeproducer.stages.cam.cam_emit import mark_collisions
-from tests.test_pocket_bounds import floor_ref, job_for, stepped_part
+from tests.helpers import floor_ref, job_for, stepped_part
 
 
 class Log:

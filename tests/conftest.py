@@ -1,10 +1,10 @@
 import os
-import struct
 
 # a small slicing worker pool for the test run (the default uses most cores)
 os.environ.setdefault("GCODEPRODUCER_WORKERS", "3")
 
 import pytest
+from tests.helpers import write_boxes
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -88,76 +88,6 @@ def _write_cube(path, size=20.0):
     return write_boxes(path, [(0, 0, 0, size, size, size)])
 
 
-def write_boxes(path, boxes):
-    """Binary STL of several (disjoint) axis-aligned boxes (x0, y0, z0, x1, y1, z1)."""
-    tris = []
-    for x0, y0, z0, x1, y1, z1 in boxes:
-        v = [
-            (x0, y0, z0),
-            (x1, y0, z0),
-            (x1, y1, z0),
-            (x0, y1, z0),
-            (x0, y0, z1),
-            (x1, y0, z1),
-            (x1, y1, z1),
-            (x0, y1, z1),
-        ]
-        quads = [
-            ((0, 3, 2, 1), (0, 0, -1)),
-            ((4, 5, 6, 7), (0, 0, 1)),
-            ((0, 1, 5, 4), (0, -1, 0)),
-            ((1, 2, 6, 5), (1, 0, 0)),
-            ((2, 3, 7, 6), (0, 1, 0)),
-            ((3, 0, 4, 7), (-1, 0, 0)),
-        ]
-        for (a, b, c, d), n in quads:
-            tris.append((n, v[a], v[b], v[c]))
-            tris.append((n, v[a], v[c], v[d]))
-    with open(path, "wb") as f:
-        f.write(b"\0" * 80)
-        f.write(struct.pack("<I", len(tris)))
-        for n, a, b, c in tris:
-            f.write(struct.pack("<12fH", *n, *a, *b, *c, 0))
-    return str(path)
-
-
-def frame_tris(x0, y0, x1, y1, hx0, hy0, hx1, hy1, z0, z1):
-    """Triangles (normal, a, b, c) of a closed plate with a rectangular through-hole."""
-    o = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]  # outer, CCW
-    h = [(hx0, hy0), (hx1, hy0), (hx1, hy1), (hx0, hy1)]  # hole, CCW
-    tris = []
-    for k in range(4):
-        a, b, c, d = o[k], o[(k + 1) % 4], h[(k + 1) % 4], h[k]
-        # top ring (+Z) and bottom ring (-Z)
-        tris.append(((0, 0, 1), (*a, z1), (*b, z1), (*c, z1)))
-        tris.append(((0, 0, 1), (*a, z1), (*c, z1), (*d, z1)))
-        tris.append(((0, 0, -1), (*a, z0), (*c, z0), (*b, z0)))
-        tris.append(((0, 0, -1), (*a, z0), (*d, z0), (*c, z0)))
-        # outer wall (outward) and hole wall (facing into the hole)
-        tris.append(((0, 0, 0), (*a, z0), (*b, z0), (*b, z1)))
-        tris.append(((0, 0, 0), (*a, z0), (*b, z1), (*a, z1)))
-        tris.append(((0, 0, 0), (*d, z0), (*d, z1), (*c, z1)))
-        tris.append(((0, 0, 0), (*d, z0), (*c, z1), (*c, z0)))
-    return tris
-
-
-def write_tris(path, tris):
-    with open(path, "wb") as f:
-        f.write(b"\0" * 80)
-        f.write(struct.pack("<I", len(tris)))
-        for n, a, b, c in tris:
-            f.write(struct.pack("<12fH", *n, *a, *b, *c, 0))
-    return str(path)
-
-
-def box_tris(x0, y0, z0, x1, y1, z1):
-    v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    out = []
-    for a, b, c, d in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
-        out += [((0, 0, 0), v[a], v[b], v[c]), ((0, 0, 0), v[a], v[c], v[d])]
-    return out
-
-
 @pytest.fixture
 def cube_stl(tmp_path):
     return str(_write_cube(tmp_path / "cube.stl"))
@@ -171,55 +101,6 @@ def libset(tmp_path):
     ls = LibrarySet(tmp_path / "lib")
     defaults.seed(ls, save=False)
     return ls
-
-
-def ring_tris(cx, cy, r_out, r_in, z0, z1, n=64):
-    """Closed annulus (disc with a round through-hole) as triangles."""
-    import math
-
-    out = []
-    for k in range(n):
-        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
-        o0 = (cx + r_out * math.cos(a0), cy + r_out * math.sin(a0))
-        o1 = (cx + r_out * math.cos(a1), cy + r_out * math.sin(a1))
-        i0 = (cx + r_in * math.cos(a0), cy + r_in * math.sin(a0))
-        i1 = (cx + r_in * math.cos(a1), cy + r_in * math.sin(a1))
-        out += [
-            ((0, 0, 1), (*o0, z1), (*o1, z1), (*i1, z1)),
-            ((0, 0, 1), (*o0, z1), (*i1, z1), (*i0, z1)),
-            ((0, 0, -1), (*o0, z0), (*i1, z0), (*o1, z0)),
-            ((0, 0, -1), (*o0, z0), (*i0, z0), (*i1, z0)),
-            ((0, 0, 0), (*o0, z0), (*o1, z0), (*o1, z1)),
-            ((0, 0, 0), (*o0, z0), (*o1, z1), (*o0, z1)),
-            ((0, 0, 0), (*i0, z0), (*i1, z1), (*i1, z0)),
-            ((0, 0, 0), (*i0, z0), (*i0, z1), (*i1, z1)),
-        ]
-    return out
-
-
-#: settings that moved from the process' Support section to the model (Model > Support)
-MODEL_SUPPORT_KEYS = {
-    "placement": "mode",
-    "overhang_angle": "overhang_angle",
-    "edge_margin": "extend",
-    "fill_holes": "fill_holes",
-}
-
-
-def model_support(params: dict, enabled: bool = True):
-    """Split ``params`` into (ModelSupport, remaining process settings for the support step)."""
-    from gcodeproducer.core.fdm.model_support import ModelSupport
-
-    ms = ModelSupport(mode="buildplate")
-    proc = {}
-    for k, v in params.items():
-        if k in MODEL_SUPPORT_KEYS:
-            setattr(ms, MODEL_SUPPORT_KEYS[k], v)
-        else:
-            proc[k] = v
-    if not enabled:
-        ms.mode = "none"
-    return ms, proc
 
 
 @pytest.fixture(scope="module")

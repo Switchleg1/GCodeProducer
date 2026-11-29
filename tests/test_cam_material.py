@@ -16,7 +16,7 @@ from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
+from tests.helpers import stepped_part, floor_ref, job_for
 
 
 def test_height_field_removes_and_keeps_state():

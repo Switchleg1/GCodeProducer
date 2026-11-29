@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from conftest import frame_tris, model_support, ring_tris, write_tris
+from tests.helpers import frame_tris, model_support, ring_tris, write_tris
 from gcodeproducer.core import geometry
 import gcodeproducer.core.gcode.simulation as sim
 import gcodeproducer.core.workflows as wf
