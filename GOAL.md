@@ -56,7 +56,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   arguments each.
 - [ ] **15. Test helpers** live in `tests/helpers.py` / `conftest.py`; tests
   build operations through the constructor.
-- [ ] **16. Loading says what it dropped.** Schema version in the saved
+- [x] **16. Loading says what it dropped.** Schema version in the saved
   setup, a visible message, and the stored session is not overwritten until
   the user changes something.
 - [x] **17. Live material checkpoints** are not pickled across the process

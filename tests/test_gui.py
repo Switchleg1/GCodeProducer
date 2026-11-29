@@ -1379,3 +1379,59 @@ def test_an_unexpected_dialog_fails_the_test_instead_of_hanging_it(win):
         QFileDialog.getSaveFileName(win, "Save")
     with pytest.raises(UnexpectedDialog, match="QMessageBox.question"):
         QMessageBox.question(win, "Sure?", "Really")
+
+
+def test_a_session_not_read_in_full_is_kept_until_something_changes(win, cube_stl):
+    """Operations this version cannot read are reported, and closing does not make their loss final."""
+    from PyQt6.QtCore import QSettings
+
+    from gcodeproducer.gui.application.application_constants import WORK_SESSION_KEY
+    from gcodeproducer.gui.application.main_window import MainWindow
+
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    win.plate.open_model(cube_stl)
+    win.close()
+    settings = QSettings("GCodeProducer", os.environ["GCODEPRODUCER_SETTINGS"])
+    session = json.loads(settings.value(WORK_SESSION_KEY))
+    session["cam"]["setup"]["schema"] = 99
+    session["cam"]["setup"]["groups"] = [
+        {"tool_id": "t", "operations": [{"kind": "from_the_future", "name": "Later kind", "start": {}, "end": {}}]}
+    ]
+    stored = json.dumps(session)
+    settings.setValue(WORK_SESSION_KEY, stored)
+    settings.sync()
+
+    reopened = MainWindow()
+    try:
+        told = [
+            reopened.messages.tree.topLevelItem(i).toolTip(2) for i in range(reopened.messages.tree.topLevelItemCount())
+        ]
+        assert any("Later kind" in text and "newer version" in text and "kept as it was" in text for text in told)
+        assert reopened.cam_editor.setup.groups[0].operations == []
+        reopened.camera.yaw += 10  # looking round is not a change to the work
+    finally:
+        reopened.close()
+    settings.sync()
+    assert settings.value(WORK_SESSION_KEY) == stored  # nothing changed: the stored session is as it was
+
+    changed = MainWindow()
+    try:
+        changed.sp_z.setValue(-2.0)  # the user moves the model: the session is theirs to store again
+    finally:
+        changed.close()
+    settings.sync()
+    after = json.loads(settings.value(WORK_SESSION_KEY))
+    assert after["models"][0]["placement"]["z"] == -2.0
+    assert after["cam"]["setup"]["schema"] == 1 and after["cam"]["setup"]["groups"][0]["operations"] == []
+
+
+def test_a_saved_cam_setup_states_its_format_and_reports_a_newer_one():
+    from gcodeproducer.core.cam.cam_constants import SETUP_SCHEMA
+    from gcodeproducer.core.cam.cam_setup import CAMSetup
+
+    assert CAMSetup().to_dict()["schema"] == SETUP_SCHEMA and CAMSetup().left_out() == []
+    assert CAMSetup.from_dict({}).newer is None  # a setup saved before the format was numbered
+    newer = CAMSetup.from_dict({"schema": SETUP_SCHEMA + 1, "stock": {"margin": 2.0}, "something_new": True})
+    assert newer.newer == SETUP_SCHEMA + 1 and newer.stock.margin == 2.0
+    assert "newer version" in newer.left_out()[0]
+    assert newer.to_dict()["schema"] == SETUP_SCHEMA  # saved again, it is this version's

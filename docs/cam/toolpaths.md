@@ -223,7 +223,7 @@ A saved operation without a strategy field takes its kind's first choice
 (**Wall-parallel contours**). One whose strategy or kind this version does not
 have — old strategy names such as `raster` or `trochoidal`, and the retired
 3D Pocket, 3D Contour, Slot and Engrave kinds — is left out when the setup
-opens, and the log names it (0.2.93, 0.2.94). Missing cutting-direction fields inherit the machine;
+opens, and a message names it (0.2.93, 0.2.94). Missing cutting-direction fields inherit the machine;
 old machine profiles without the new field resolve to Climb. Existing depth
 definitions are retained independently of the new path strategy.
 

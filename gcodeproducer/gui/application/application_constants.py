@@ -5,6 +5,7 @@ from __future__ import annotations
 MODEL_FILTER = "Meshes (*.stl)"
 WORK_SESSION_VERSION = 2
 WORK_SESSION_KEY = "workSession/default"
+SESSION_VIEW_KEYS = ("geometry", "layout", "camera")  # parts of a session that are the view, not the work
 WORK_SESSION_FILTER = "GCodeProducer work session (*.gcpsession);;JSON (*.json)"
 
 SHOW_OPTIONS = (

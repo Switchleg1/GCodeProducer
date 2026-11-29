@@ -5,7 +5,7 @@
 Since 0.2.93 there is one **Pocket** and one **Contour**. What was called
 *3D Pocket* is Pocket with **Limit by the model surface** checked; what was
 called *3D Contour* is simply Contour. Saved operations of the two old kinds are not
-converted: they are left out when a setup is opened, and the log names them.
+converted: they are left out when a setup is opened, and a message names them.
 Recreate them (the stock, tabs, reference geometry and the other operations
 are kept).
 

@@ -69,11 +69,13 @@ from gcodeproducer.gui.application.cam_picking import CamPicking
 from gcodeproducer.gui.application.model_placement import ModelPlacement
 from gcodeproducer.gui.application.plate_models import PlateModels
 from gcodeproducer.gui.application.process_presets import ProcessPresets
+from gcodeproducer.gui.application.session_keeper import SessionKeeper
 
 
 class MainWindow(QMainWindow):
     def __init__(self, *, resume_session=True):
         super().__init__()
+        self.session_keeper = SessionKeeper(self)
         # The parts of the window, each in its own class; they share the window's widgets and state.
         self.presets = ProcessPresets(self)
         self.plate = PlateModels(self)
@@ -250,15 +252,22 @@ class MainWindow(QMainWindow):
         default = s.value(WORK_SESSION_KEY) if resume_session else None
         if default:
             try:
-                self._restore_work_session(json.loads(default), skip_missing=True)
+                left_out = self._restore_work_session(json.loads(default), skip_missing=True)
                 self._restored_work_session = True
             except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
-                self.log(f"Could not restore last work session: {exc}")
+                left_out = [f"Could not restore the last work session: {exc}"]
+            if left_out:
+                # Not a pop-up while the window is still being built: the Messages panel and the log.
+                self.session_keeper.keep(default)
+                left_out.append("The stored session is kept as it was until you change something.")
+                self.messages.add("warning", "\n".join(left_out), "Work session not read in full")
+                for line in left_out:
+                    self.log(line)
 
     def _restore_work_session(self, data, **options):
-
-        for warning in restore(self, data, **options):
-            self.log(warning)
+        """Replace the workspace by a saved session; returns what could not be read (sentences)."""
+        self.session_keeper.release()
+        return list(restore(self, data, **options))
 
     def import_work_session(self):
         if self._worker is not None:
@@ -268,8 +277,12 @@ class MainWindow(QMainWindow):
         if path:
             try:
                 source = Path(path)
-                self._restore_work_session(json.loads(source.read_text(encoding="utf-8")), base=source.parent)
+                left_out = self._restore_work_session(
+                    json.loads(source.read_text(encoding="utf-8")), base=source.parent
+                )
                 self.statusBar().showMessage(f"Imported work session {source.name}", 5000)
+                if left_out:
+                    self.notify("setup_left_out", "warning", "Work session not read in full", "\n".join(left_out))
             except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
                 self.notify("session_import_failed", "error", "Work session import failed", str(exc))
 
@@ -301,7 +314,7 @@ class MainWindow(QMainWindow):
         self._cam_highlight_timer.stop()
         s = self.settings
 
-        s.setValue(WORK_SESSION_KEY, json.dumps(capture(self)))
+        s.setValue(WORK_SESSION_KEY, self.session_keeper.to_store())
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
         s.setValue("messagesDockPlaced", True)

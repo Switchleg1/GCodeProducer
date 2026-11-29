@@ -53,6 +53,10 @@ HYBRID_DISPLAY_LEVELS = 12
 HYBRID_PROFILE_BANDS = 12
 
 
+# Version of the saved CAM setup. Raised when a later version saves something this one cannot read:
+# a setup with a higher number is loaded as far as it is understood, and the user is told.
+SETUP_SCHEMA = 1
+
 REFERENCE_KINDS = ("circle", "rectangle", "line")  # a line is open: picked as an edge, followed by Profile Middle
 REFERENCE_CHORD_ERROR = 0.01  # mm; circles are polygonal, not fitted G2/G3 arcs
 REFERENCE_MIN_SEGMENTS = 64

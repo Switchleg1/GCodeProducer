@@ -9,7 +9,7 @@ from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
 from .reference_shape import ReferenceShape
-from .cam_constants import SIDES
+from .cam_constants import SIDES, SETUP_SCHEMA
 from .cam_constants import FLIP_AXES
 
 
@@ -26,8 +26,25 @@ class CAMSetup:
     side: str = "a"
     flip_axis: str = "x"
     other_groups: list[ToolGroup] = field(default_factory=list)
+    schema: int = SETUP_SCHEMA  # version of the saved form (see SETUP_SCHEMA)
     # Names of saved operations from_dict could not read and left out (not a field: never saved).
     unread = ()
+    # The schema number of the setup this was read from, when that is newer than this version's.
+    newer = None
+
+    def left_out(self):
+        """What reading the saved setup dropped, as sentences for the user; empty when it was read in full."""
+        notes = []
+        if self.newer is not None:
+            notes.append(
+                f"The saved CAM setup was written by a newer version (format {self.newer}; this version reads "
+                f"{SETUP_SCHEMA}). Settings this version does not know were not read."
+            )
+        if self.unread:
+            notes.append(
+                "Operations this version does not have were left out of the saved CAM setup: " + ", ".join(self.unread)
+            )
+        return notes
 
     def to_dict(self):
         return asdict(self)
@@ -98,4 +115,6 @@ class CAMSetup:
             tool_groups(data.get("other_groups", [])),
         )
         setup.unread = tuple(unread)
+        saved = int(data.get("schema", SETUP_SCHEMA))
+        setup.newer = saved if saved > SETUP_SCHEMA else None
         return setup

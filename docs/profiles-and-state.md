@@ -193,3 +193,24 @@ file imports still use the remembered placement defaults for the active workflow
 Old CAM setups without stock load with unallocated stock and require Auto or
 manual dimensions before stock checking can run. If the source mesh fingerprint changes, saved CAM
 setup references are invalidated rather than applied to unrelated geometry.
+
+### When a saved setup or session cannot be read in full
+
+A saved CAM setup carries a format number (`schema`, 1 today). Reading leaves
+out what this version cannot use: operations of a kind or strategy it does
+not have, settings it does not know, a model whose file is missing; a setup
+written by a newer version is read as far as it is understood. Nothing is
+converted.
+
+- **You are told.** Opening a model or importing a session shows *Saved CAM
+  setup not read in full* / *Work session not read in full*, naming what was
+  left out (Settings → Messages can turn the pop-up off; the Messages panel
+  and the log still record it). When the last session is resumed at start the
+  notice is in the Messages panel and the log, not a pop-up.
+- **The stored copy is kept until you change something.** Closing the window
+  normally stores the session as it stands, which would make the loss final.
+  After a partial read, the stored session is written back exactly as it was
+  unless the work has changed since (moving the camera or the docks does not
+  count). The setup stored per model is likewise only replaced when the setup
+  is next edited. So opening an old or newer session to look at it, or by
+  mistake in the wrong version, loses nothing.

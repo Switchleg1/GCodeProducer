@@ -415,14 +415,15 @@ Historical captures (the clearing menu predates Adaptive clearing):
 Saved operations whose strategy this version does not have (the old `raster`,
 `trochoidal` or `meander` names, or a Contour saved as `contour`) are not
 converted: since 0.2.93 such an operation is left out when the setup opens and
-the log names it. Recreate it with one of the choices above.
+a message names it ([what happens to the stored copy](../profiles-and-state.md#when-a-saved-setup-or-session-cannot-be-read-in-full)).
+Recreate it with one of the choices above.
 
 ## Profile
 
 **Purpose:** follow selected edges: beside closed boundaries with radial cutter
 compensation, or along any constant-Z edge itself. Since 0.2.94 Profile also
 does what Slot and Engrave did (they are gone; saved Slot and Engrave
-operations are left out when a setup opens and the log names them).
+operations are left out when a setup opens and a message names them).
 
 | Side | Centreline behaviour |
 |---|---|

@@ -77,12 +77,14 @@ class PlateModels:
         raw = self.w.settings.value(self._model_key("cam", path))
         try:
             setup = CAMSetup.from_dict(json.loads(raw)) if raw else CAMSetup()
-        except (ValueError, KeyError, TypeError):
+            left_out = setup.left_out()
+        except (ValueError, KeyError, TypeError) as exc:
             setup = CAMSetup()
-        if setup.unread:
-            self.w.log(
-                "Operations this version does not have were left out of the saved CAM setup: " + ", ".join(setup.unread)
-            )
+            left_out = [f"The CAM setup saved for this model could not be read ({exc}); it starts empty."]
+        if left_out:
+            # The stored setup is only replaced when the setup is next changed (CamPicking._cam_changed).
+            left_out.append("The stored setup is kept as it was until you change the setup.")
+            self.w.notify("setup_left_out", "warning", "Saved CAM setup not read in full", "\n".join(left_out))
         if not raw:  # a model without a saved setup starts in the mode chosen in the Workflow box
             setup.set_two_sided(self.w.cb_workflow.currentData() == TWO_SIDED_CHOICE)
         current = fingerprint(mesh)
