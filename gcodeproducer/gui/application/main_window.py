@@ -389,6 +389,13 @@ class MainWindow(QMainWindow):
         pl.addWidget(setup)
 
         pl.addWidget(self._build_model_box())
+        self._build_model_slots(mw, pl)
+        pl, pw = self._build_process_dock()
+        self._build_cam_editors(pl, pw)
+        self._build_view_dock()
+        self._build_text_docks()
+
+    def _build_model_slots(self, mw, pl):
         # A single movable slot: FDM support / CAM material always stay together.
         self.model_options = QStackedWidget()
         self.model_options.addWidget(self._build_support_box())
@@ -420,6 +427,7 @@ class MainWindow(QMainWindow):
         msc.setWidget(mw)
         self.dock_prepare = self._dock("Model", msc, Qt.DockWidgetArea.LeftDockWidgetArea, "dock_model")
 
+    def _build_process_dock(self):
         # ------------------------------------------------- process dock (settings + slice)
         pw = QWidget()
         pl = QVBoxLayout(pw)
@@ -469,7 +477,9 @@ class MainWindow(QMainWindow):
         self.model_viewer.seamPicked.connect(self.process_editor.set_seam_target)
         prl.addWidget(self.process_editor, 1)
         pl.addWidget(proc, 1)
+        return pl, pw
 
+    def _build_cam_editors(self, pl, pw):
         self.cam_editor = CAMEditor()
         self.cam_editor.defaults = self.preferences
         self.stock_editor.set_stock(self.cam_editor.setup.stock)
@@ -515,6 +525,7 @@ class MainWindow(QMainWindow):
         self.dock_process = self._dock("Process", pw, Qt.DockWidgetArea.LeftDockWidgetArea, "dock_process")
         self.splitDockWidget(self.dock_prepare, self.dock_process, Qt.Orientation.Vertical)
 
+    def _build_view_dock(self):
         # ------------------------------------------------------- view dock
         vw = QWidget()
         vl = QVBoxLayout(vw)
@@ -569,6 +580,7 @@ class MainWindow(QMainWindow):
         vl.addWidget(cam)
         self.dock_view = self._dock("View", vw, Qt.DockWidgetArea.RightDockWidgetArea, "dock_view")
 
+    def _build_text_docks(self):
         # --------------------------------------- g-code / statistics / log
         self.text_panel = GCodeTextPanel()
         self.text_panel.lineClicked.connect(self._on_text_click)

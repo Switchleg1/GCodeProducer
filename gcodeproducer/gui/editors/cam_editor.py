@@ -66,6 +66,18 @@ class CAMEditor(QWidget):
         saved = QLabel("CAM setup — automatically saved per model")
         saved.setWordWrap(True)
         layout.addWidget(saved)
+        self._build_tool_tree(layout)
+        (form,) = self._build_operation_form()
+        self._build_selection_rows(form)
+        self._build_depth_rows(form)
+        self._build_cutting_rows(form, operation_defaults)
+        self._build_lead_rows(form)
+        self._build_area_rows()
+        self._build_option_rows(form)
+        self._build_feed_rows(form)
+        self._finish_layout(form, layout)
+
+    def _build_tool_tree(self, layout):
         tools = Section("Tool changes & operations", key="cam.tool_changes")
         layout.addWidget(tools)
         row = QHBoxLayout()
@@ -94,6 +106,8 @@ class CAMEditor(QWidget):
             b.clicked.connect(callback)
             row.addWidget(b)
         tools.body.addLayout(row)
+
+    def _build_operation_form(self):
         self.details = QFrame()
         self.operation_form = form = QFormLayout(self.details)
         form.setContentsMargins(*SECTION_BODY_MARGINS)
@@ -108,6 +122,9 @@ class CAMEditor(QWidget):
         self.enabled = QCheckBox("Enabled")
         self.enabled.toggled.connect(self._edit)
         form.addRow(self.enabled)
+        return (form,)
+
+    def _build_selection_rows(self, form):
         self.geom_label = QLabel("No geometry selected")
         self.geom_label.setWordWrap(True)
         form.addRow(self.geom_label)
@@ -160,6 +177,8 @@ class CAMEditor(QWidget):
         self.pick_status = QLabel("Click geometry to add/remove it from this operation.")
         self.pick_status.setWordWrap(True)
         form.addRow(self.pick_status)
+
+    def _build_depth_rows(self, form):
         self.depth_controls = {}
         for key, title in DEPTH_ROWS:
             source = QComboBox()
@@ -198,6 +217,8 @@ class CAMEditor(QWidget):
         )
         self.b_selection_depths.clicked.connect(self.use_selection_depths)
         form.addRow(self.b_selection_depths)
+
+    def _build_cutting_rows(self, form, operation_defaults):
         self.doc_override = QCheckBox("Unlock depth of cut")
         self.doc_override.setToolTip(
             "Override this operation's axial depth per pass in mm. Unchecked uses the tool/material "
@@ -237,6 +258,8 @@ class CAMEditor(QWidget):
             self.direction.addItem(label, key)
         self.direction.currentIndexChanged.connect(self._edit)
         form.addRow(self.direction_override, self.direction)
+
+    def _build_lead_rows(self, form):
         self.lead_in = QComboBox()
         self.lead_out = QComboBox()
         for box in (self.lead_in, self.lead_out):
@@ -281,6 +304,8 @@ class CAMEditor(QWidget):
             "cutter's width (measured square to its travel) any cut may engage; the "
             "spacing of the passes follows from the material. Does not apply to the lead-in."
         )
+
+    def _build_area_rows(self):
         self.area_order = QComboBox()
         self.area_order.addItem("Each area to full depth", "area")
         self.area_order.addItem("Each depth across all areas", "depth")
@@ -316,6 +341,8 @@ class CAMEditor(QWidget):
         )
         self.strategy = QComboBox()
         self.strategy.setPlaceholderText("Choose a cutting strategy")
+
+    def _build_option_rows(self, form):
         for label, w in (
             ("Area order", self.area_order),
             ("Stepover (%)", self.stepover),
@@ -357,6 +384,8 @@ class CAMEditor(QWidget):
         )
         self.follow_surface.toggled.connect(self._edit)
         form.addRow(self.follow_surface)
+
+    def _build_feed_rows(self, form):
         self.feed_controls = {}
         feeds_body = QFrame()
         ff = QFormLayout(feeds_body)
@@ -390,6 +419,8 @@ class CAMEditor(QWidget):
         feed_note.setWordWrap(True)
         ff.addRow(feed_note)
         form.addRow(feeds)
+
+    def _finish_layout(self, form, layout):
         layout.addWidget(self.details_section)
         warning = QLabel(
             "Approximate 2.5D / 3-axis checks only; no holder or fixture simulation. "

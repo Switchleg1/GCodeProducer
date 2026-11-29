@@ -17,7 +17,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   sessions and saved state; CAM picking; model list and placement; support
   blocks. `MainWindow` keeps construction and wiring. Target: under 800
   lines, no method over 100.
-- [ ] **2. Split `clear_pocket`.** A class holding the clearing state with the
+- [x] **2. Split `clear_pocket`.** A class holding the clearing state with the
   phases as methods (islands, wave, restarts, corners, wall profile, rest);
   `wave` split into choosing, shaping, cutting and advancing. No function
   over 200 lines; also `cam_editor.__init__` (300) and `_build_docks` (237).
