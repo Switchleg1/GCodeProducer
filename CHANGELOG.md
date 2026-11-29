@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.1 (2026-11-29)
+
+- New minor version, at the operator's request. Nothing changed in the
+  program since 0.2.104; 0.3.1 is the build that carries everything from the
+  0.2 series up to it, including the 0.2.97 code-quality work and the
+  0.2.98-0.2.104 changes listed below.
+
 ## 0.2.104 (2026-11-29)
 
 - **Automatic depth per pass:** Profile takes the tool's Profile axial depth on
