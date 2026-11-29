@@ -113,7 +113,7 @@ def left_above_model(job, data):
     snapshots = getattr(job, "material_results", None) or []
     if len(snapshots) < 2:
         return {}
-    heights0 = snapshots[0]["heights"]
+    heights0 = snapshots[0].heights
     ny, nx = heights0.shape
     lo, hi = (np.asarray(v, float) for v in job.cam_setup.stock.bounds)
     xs = lo[0] + (np.arange(nx) + 0.5) * (hi[0] - lo[0]) / nx
@@ -127,11 +127,11 @@ def left_above_model(job, data):
     out = {}
     for snap, op in zip(snapshots[1:], ops):
         floor = np.where(np.isfinite(model), model + float(op.get("stock", 0)), -np.inf)
-        excess = np.clip(snap["heights"] - floor, 0, None)
+        excess = np.clip(snap.heights - floor, 0, None)
         excess = np.where(np.isfinite(floor), excess, 0.0)  # open areas are judged by coverage, not here
-        cut = snap["heights"] < heights0 - 1e-6
+        cut = snap.heights < heights0 - 1e-6
         near = cut | (np.isfinite(model) & (excess > 0))
-        out[snap["label"]] = {
+        out[snap.label] = {
             "mm3_above_model": round(float(excess[near].sum() * resolution**2), 1),
             "peak_mm": round(float(excess[near].max()) if near.any() else 0.0, 2),
         }

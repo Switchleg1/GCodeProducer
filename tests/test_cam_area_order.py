@@ -46,7 +46,7 @@ def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     assert not [w for w in job.warnings if "rapid motion" in w or "spindle stopped" in w]
     assert len(job.material_results) == 2  # still one operation, not a snapshot per area
-    assert job.material_results[-1]["last_layer"] == len(job.layers) - 1
+    assert job.material_results[-1].last_layer == len(job.layers) - 1
     assert job.program.layer_z == [z for _, z in expected]  # non-monotonic Z remains execution order
 
 

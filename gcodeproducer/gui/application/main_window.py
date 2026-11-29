@@ -130,6 +130,7 @@ import gc
 from gcodeproducer.core.cam.preview_tool import tool_solids
 from gcodeproducer.gui.history.history_constants import SHORTCUTS
 from gcodeproducer.core.cam.value_overrides import operation_overrides
+from gcodeproducer.core.cam.material_output import MaterialOutput
 
 
 class MainWindow(QMainWindow):
@@ -2387,15 +2388,15 @@ class MainWindow(QMainWindow):
             self.viewer.set_material_surface(None)
             return
         result = self.material_results[index]
-        if result.get("live"):
+        if result.live:
             # The material as it stands where the playback is: follows the cursor from here on.
             self.layer_slider.setEnabled(True)
             self.playback.setEnabled(True)
             self._update_live_material()
-            self.viewer.set_info(f"{result['label']} \u2022 material grid {result['resolution']:.3f} mm")
+            self.viewer.set_info(f"{result.label} \u2022 material grid {result.resolution:.3f} mm")
             return
-        self.viewer.set_material_surface(result["positions"])
-        last = result["last_layer"]
+        self.viewer.set_material_surface(result.positions)
+        last = result.last_layer
         if self.program is not None:
             self.set_mode("preview")
             if last < 0:
@@ -2412,7 +2413,7 @@ class MainWindow(QMainWindow):
                 self.playback.setEnabled(True)
                 self.layer_slider.setValue(last)
                 self._on_layer_slider(last)
-        self.viewer.set_info(f"{result['label']} • calculated material grid {result['resolution']:.3f} mm")
+        self.viewer.set_info(f"{result.label} • calculated material grid {result.resolution:.3f} mm")
 
     def _set_stale(self):
         self._face_task = None
@@ -2672,18 +2673,12 @@ class MainWindow(QMainWindow):
         self._tool_shown = None
         if self.material_live is not None and self.material_results:
             self.material_results.insert(
-                0,
-                {
-                    "label": "At the playback position",
-                    "live": True,
-                    "last_layer": -1,
-                    "resolution": self.material_results[0]["resolution"],
-                },
+                0, MaterialOutput("At the playback position", -1, None, self.material_results[0].resolution, live=True)
             )
         self.material_output.blockSignals(True)
         self.material_output.clear()
         for result in self.material_results:
-            self.material_output.addItem(result["label"])
+            self.material_output.addItem(result.label)
         if not self.material_results:
             self.material_output.addItem("No calculated material output")
         self.material_output.setCurrentIndex(
@@ -2809,7 +2804,7 @@ class MainWindow(QMainWindow):
         return (
             self.material_live is not None
             and 0 <= index < len(self.material_results)
-            and bool(self.material_results[index].get("live"))
+            and bool(self.material_results[index].live)
         )
 
     def _update_live_material(self):

@@ -194,7 +194,7 @@ def test_chunked_planning_preserves_commands_feeds_and_checks(libset, monkeypatc
     ]
     assert streamed.warnings == expected.warnings
     for a, b in zip(streamed.material_results, expected.material_results, strict=True):
-        np.testing.assert_array_equal(a["heights"], b["heights"])
+        np.testing.assert_array_equal(a.heights, b.heights)
 
 
 def test_planar_lead_in_uses_measured_band_and_operation_override(libset):

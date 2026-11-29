@@ -78,9 +78,9 @@ def test_current_material_allows_cleared_rapid_but_warns_uncleared_contact():
     bad_line = program.lines.index(bad) + 1
     assert not any(f"Line {clear_line}:" in w and "rapid motion" in w for w in warnings)
     assert any(f"Line {bad_line}:" in w and "CURRENT" in w for w in warnings)
-    assert [o["label"] for o in outputs] == ["Initial material", "1 pocket", "2 process"]
-    assert not np.array_equal(outputs[0]["heights"], outputs[1]["heights"])
-    assert not np.shares_memory(outputs[1]["heights"], outputs[2]["heights"])
+    assert [o.label for o in outputs] == ["Initial material", "1 pocket", "2 process"]
+    assert not np.array_equal(outputs[0].heights, outputs[1].heights)
+    assert not np.shares_memory(outputs[1].heights, outputs[2].heights)
 
 
 def test_leads_stay_on_contour_and_limit_ramp_slope():
@@ -142,8 +142,8 @@ def test_emitted_leads_and_calculated_process_surfaces(libset):
     assert any(l.feature == "lead_in" and l.cmd == "G1" for l in job.program.lines)
     assert any(l.feature == "lead_out" and l.cmd == "G1" for l in job.program.lines)
     assert len(job.material_results) == 2
-    assert job.material_results[-1]["last_layer"] == len(job.layers) - 1
-    assert job.material_results[-1]["heights"].min() < 0
+    assert job.material_results[-1].last_layer == len(job.layers) - 1
+    assert job.material_results[-1].heights.min() < 0
 
 
 def test_later_operation_uses_prior_removal_in_engagement(libset):

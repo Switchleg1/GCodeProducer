@@ -85,7 +85,7 @@ def test_profile_can_cut_through_blank_bottom_except_at_tabs(cube_stl, libset):
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     assert min(job.program.layer_z) == pytest.approx(-22)
     assert not job.warnings
-    state = job.material_results[-1]["heights"]
+    state = job.material_results[-1].heights
     assert np.count_nonzero(np.isclose(state, -18)) > 0  # tabs retain full 4 mm height
     assert state.min() == pytest.approx(-22)  # the rest of the kerf goes to stock bottom
 
@@ -160,7 +160,7 @@ def test_tabs_split_lower_passes_and_preserve_leads(cube_stl, libset, order):
     assert not [w for w in job.warnings if "holding tab" in w or "rapid motion" in w]
     assert len(job.material_results) == 2
     # Protected stock survives in the height field at each rail, not only in the overlay.
-    heights = job.material_results[-1]["heights"]
+    heights = job.material_results[-1].heights
     assert heights.min() < -18 and np.count_nonzero(np.isclose(heights, -18)) > 0
 
 

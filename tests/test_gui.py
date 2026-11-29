@@ -1058,7 +1058,7 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
     assert win.viewer.cursor == -1 and not win.layer_slider.isEnabled()
     win.material_output.setCurrentIndex(2)
     assert win.layer_slider.isEnabled()
-    assert win.viewer.material_positions is win.material_results[2]["positions"]
+    assert win.viewer.material_positions is win.material_results[2].positions
     win.material_output.setCurrentIndex(0)
     assert win.layer_slider.isEnabled() and win.playback.isEnabled()
     win.show_material_cb.setChecked(False)

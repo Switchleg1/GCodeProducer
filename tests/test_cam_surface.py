@@ -475,7 +475,7 @@ def test_merged_feed_moves_keep_measurement_material_and_checks(libset):
     assert feeds[1] < feeds[0]
     assert plain.warnings == merged.warnings
     for a, b in zip(plain.material_results, merged.material_results, strict=True):
-        np.testing.assert_allclose(a["heights"], b["heights"], atol=1e-3)
+        np.testing.assert_allclose(a.heights, b.heights, atol=1e-3)
     sim_plain, sim_merged = simulate(plain.program), simulate(merged.program)
     assert sim_plain.dist.sum() == pytest.approx(sim_merged.dist.sum(), rel=1e-6)
     # Peak engagement is preserved on merged lines.
@@ -513,7 +513,7 @@ def test_second_tool_skips_3d_moves_through_material_already_removed(libset):
     assert len(skipped_feeds) < 0.1 * len(kept_feeds)
     assert any("Remove air cutting: skipped" in line for line in logs)
     # The same material ends up removed and the output stays clear of the part.
-    np.testing.assert_allclose(kept.material_results[-1]["heights"], skipped.material_results[-1]["heights"], atol=1e-3)
+    np.testing.assert_allclose(kept.material_results[-1].heights, skipped.material_results[-1].heights, atol=1e-3)
     assert skipped.warnings == kept.warnings
     assert_program_clear(skipped.program)
     # Whatever the second pass still cuts actually meets material.
