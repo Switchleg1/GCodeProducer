@@ -41,7 +41,9 @@ def test_feed_policy_phase_base_band_factor_and_cap():
     assert policy.rate("cut", 100, 300, SLOT, steep=True) == 100  # never faster than cutting
     assert policy.feature("cut", SLOT, steep=True) == policy.feature("link", HSM, steep=True) == "plunge"
     assert policy.rate("cut", 1000, 300, AIR, steep=True) == 1000 and policy.feature("cut", AIR, steep=True) != "plunge"
-    assert policy.feature("approach", SLOT, steep=True) == "air"
+    # An approach the cautious check rated as touching stock is not called air (it was, until 0.2.97).
+    assert policy.feature("approach", SLOT, steep=True) == "plunge"
+    assert policy.feature("approach", AIR, steep=True) == policy.feature("approach", SLOT) == "air"
     capped = FeedPolicy(400)
     assert capped.rate("cut", 1000, 300, HSM) == 400 and capped.capped == {(1100, 400)}
     with pytest.raises(ValueError, match="nonnegative"):

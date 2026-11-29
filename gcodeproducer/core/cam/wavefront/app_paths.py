@@ -8,12 +8,15 @@ import numpy as np
 from shapely.geometry import LinearRing, LineString
 
 from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.cam.cam_constants import RAMP_ANGLE
 from gcodeproducer.core.cam.operation import Operation
 from shapely.affinity import scale
 from .level_summary import LevelSummary
 from .planner import clear_pocket
 from .stroke import Stroke
+from .timing import machine_time
 from .wavefront_constants import (
+    PLANNED_RADIUS,
     WALL_HOOKS,
     MIRROR_FOR_CLIMB,
     END_ALLOWANCE,
@@ -59,6 +62,69 @@ def stepover_ladder(diameter, limit):
     return tuple(steps), spiral
 
 
+def clear_as_the_application_does(
+    pocket, diameter, limit, *, material=None, depth_step=1.0, lead_angle=RAMP_ANGLE, direction="climb"
+):
+    """clear_pocket with the settings the application uses: (strokes, residual, report, mirrored).
+
+    The one place those settings are chosen: plan_level (the application) and
+    tools/benchmark_shapes.py (the table a change to a constant is judged on)
+    both come through here.
+
+    The planner keeps the stock on the left of each cut. With an M3
+    (clockwise) spindle that is conventional milling; climb keeps it on the
+    right. Planning the mirror image and mirroring the result back turns
+    every cut, spiral and helix the other way and keeps all its geometry.
+    Meander cuts each front from whichever end is nearer (both hands; not for
+    metals that gall).
+    """
+    # Planned at the cutter size the planner's lengths were tuned for, and scaled back: see wavefront_constants.
+    size = PLANNED_RADIUS / (diameter / 2)
+    same = abs(size - 1.0) < 1e-9
+    mirror = MIRROR_FOR_CLIMB if direction != "conventional" else not MIRROR_FOR_CLIMB
+
+    def flip(shape, back=False):
+        k = 1.0 if same else (1 / size if back else size)
+        return scale(shape, xfact=-k if mirror else k, yfact=k, origin=(0.0, 0.0)) if mirror or not same else shape
+
+    stepovers, spiral_largest = stepover_ladder(2 * PLANNED_RADIUS, limit)
+    strokes, residual, report = clear_pocket(
+        flip(pocket),
+        PLANNED_RADIUS,
+        limit=limit,
+        # The setting is a width: across the cutter, square to its travel. A thin crescent in a corner
+        # or a wedge where a front meets the wall touches a wide angle but little width, and an angle
+        # limit refused those at every stepover.
+        measure="width",
+        stepovers=stepovers,
+        spiral_largest=spiral_largest,
+        relief=True,
+        material=None if material is None else flip(material),
+        top=0.0,
+        depth=-depth_step * (1.0 if same else size),
+        lead_angle=lead_angle,
+        end_allowance=END_ALLOWANCE,
+        wall_pull_back=WALL_HOOKS,
+        wall_profile=WALL_HOOKS,
+        leave_wall_crescents=not WALL_HOOKS,
+        both_ways=direction == "meander",
+    )
+    if not same:
+        report = report.resized(1 / size)
+    if mirror or not same:
+        k, side = (1.0 if same else 1 / size), (-1.0 if mirror else 1.0)
+        strokes = [
+            Stroke(s.kind, [(side * k * q[0], k * q[1]) for q in s.points], s.stepover_mm * k, s.peak_deg)
+            for s in strokes
+        ]
+        for entry in report.entries:
+            entry["helix_xyz"] = [(side * q[0], *q[1:]) for q in entry["helix_xyz"]]
+        residual = flip(residual, back=True)
+    if not same:
+        report.machine_time = machine_time(strokes, report.islands, top=report.top_mm, depth=report.depth_mm)
+    return strokes, residual, report, mirror
+
+
 def plan_level(op, region, diameter, material=None, depth_step=None, direction="climb", stock_applied=False):
     """Plan one depth: (paths, summary). A plain function of picklable arguments, for worker processes.
 
@@ -80,40 +146,15 @@ def plan_level(op, region, diameter, material=None, depth_step=None, direction="
     if pocket.is_empty or pocket.buffer(-radius).is_empty:
         raise ValueError(f"{op.name}: pocket is too small for this tool")
     limit = engagement_width(op)
-    # The setting is a width, as the old generator measured it: across the cutter, square to its
-    # travel. A thin crescent in a corner or a wedge where a front meets the wall touches a wide
-    # angle but little width, and an angle limit refused those at every stepover.
-    # The planner keeps the stock on the left of each cut. With an M3 (clockwise) spindle that is
-    # conventional milling; climb keeps it on the right. Planning the mirror image and mirroring
-    # the result back turns every cut, spiral and helix the other way and keeps all its geometry.
-    # The cutting direction is the operation's (or the machine's): climb, conventional, or Meander,
-    # which cuts each front from whichever end is nearer (both hands; not for metals that gall).
-    mirror = MIRROR_FOR_CLIMB if direction != "conventional" else not MIRROR_FOR_CLIMB
-    flip = (lambda g: scale(g, xfact=-1.0, yfact=1.0, origin=(0.0, 0.0))) if mirror else (lambda g: g)
-    stepovers, spiral_largest = stepover_ladder(diameter, limit)
-    strokes, residual, report = clear_pocket(
-        flip(pocket),
-        radius,
-        limit=limit,
-        measure="width",
-        stepovers=stepovers,
-        spiral_largest=spiral_largest,
-        relief=True,
-        material=None if material is None else flip(material),
-        top=0.0,
-        depth=-(depth_step or op.stepdown),
+    strokes, residual, report, mirror = clear_as_the_application_does(
+        pocket,
+        diameter,
+        limit,
+        material=material,
+        depth_step=depth_step or op.stepdown,
         lead_angle=op.lead_angle,
-        end_allowance=END_ALLOWANCE,
-        wall_pull_back=WALL_HOOKS,
-        wall_profile=WALL_HOOKS,
-        leave_wall_crescents=not WALL_HOOKS,
-        both_ways=direction == "meander",
+        direction=direction,
     )
-    if mirror:
-        strokes = [Stroke(s.kind, [(-q[0], q[1]) for q in s.points], s.stepover_mm, s.peak_deg) for s in strokes]
-        for entry in report.entries:
-            entry["helix_xyz"] = [(-q[0], q[1], *q[2:]) for q in entry["helix_xyz"]]
-        residual = flip(residual)
     leads = {entry["stroke"]: np.asarray(entry["helix_xyz"], float) for entry in report.entries}
     paths, chain, after = [], [], [None]
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 
 @dataclass
@@ -51,3 +51,29 @@ class ClearingReport:
     depth_mm: float = 0.0
     machine_time: dict = field(default_factory=dict)
     reused_from_mm: float | None = None  # the depth this one repeats (clear_depths), if any
+
+    def resized(self, factor):
+        """This report for the same plan ``factor`` times the size: lengths and areas follow, by their names.
+
+        A name ending ``_mm`` is a length (or points) and ``_mm2`` an area, at
+        any depth of the nested records; the helices and stuck spots are
+        points. ``machine_time`` is left for the caller to work out again
+        from the resized strokes.
+        """
+
+        def resize(name, value):
+            if isinstance(value, dict):
+                return {key: resize(key, item) for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                return type(value)(resize(name, item) for item in value)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return value
+            if name.endswith("_mm2"):
+                return value * factor * factor
+            return value * factor if name.endswith("_mm") or name in ("helix_xyz", "stuck_spots") else value
+
+        values = {f.name: resize(f.name, getattr(self, f.name)) for f in fields(self) if f.name != "machine_time"}
+        values["front_stepover_histogram"] = {
+            f"{float(step) * factor:g}": count for step, count in self.front_stepover_histogram.items()
+        }
+        return type(self)(**values, machine_time=self.machine_time)

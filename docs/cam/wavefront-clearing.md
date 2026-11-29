@@ -471,6 +471,59 @@ computes in 310 s in the application, from 473 s with the first rest passes:
 the depths plan in 4–75 s each in worker processes, and most of the rest is
 the motion planner measuring the paths that follow the surface move by move.
 
+## Every cutter is planned at one size
+
+The planner's lengths (how far a front may run on along a wall, the least
+stepover worth cutting, how widely a link rounds a corner, and some eighty
+more in `wavefront_constants.py`) were tuned with a 4 mm cutter. Until 0.2.97
+they were used as millimetres for every cutter, so a larger cutter was planned
+with relatively finer steps and shorter reaches: on the square with a boss an
+8 mm cutter at a 20 % limit took 252 fronts and 17 lifts where the 4 mm
+cutter, on the same shape at half the size, took 184 and 5.
+
+Since 0.2.97 the application scales each pocket so that its cutter has the
+tuned radius (`PLANNED_RADIUS`, 2 mm), plans it, and scales the paths, the
+helices and the report back (`app_paths.clear_as_the_application_does`). Every
+length therefore acts as a share of the cutter. A 4 mm cutter is planned
+exactly as before; other sizes change. Twice the pocket with twice the cutter
+now gives the same fronts and lifts and twice the feed, to the last point.
+
+Sampling and tolerances scale with it: the 0.1 mm contact sampling is 0.2 mm
+for an 8 mm cutter and 0.05 mm for a 2 mm one, and planning time depends on
+the size of the pocket in cutter diameters, not in millimetres.
+
+### The table a change is judged on
+
+`tools/benchmark_shapes.py` runs the shapes of `examples/hsm-shapes/` exactly
+as the application plans them and prints one row each. A change to a tuning
+constant is judged on all of them, not on the part it was tuned for; with
+`--scale 1 2` the rows of the two sizes must match. Version 0.2.97, 4 mm
+cutter (machine s is the planner's own estimate; *over limit mm* is feed more
+than 5 % over the limit, at the ends of fronts where `END_ALLOWANCE` permits
+it; *wall mm2* is left for the wall pass by design):
+
+| shape | cutter | limit % | fronts | lifts | feed mm | feed/size | mean w/limit | over limit mm | left mm2 | wall mm2 | machine s | plan s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| annulus | 4 | 20 | 216 | 1 | 3076 | 3076 | 0.58 | 46 | 0.00 | 92 | 194 | 8 |
+| annulus | 4 | 40 | 98 | 1 | 1370 | 1370 | 0.62 | 22 | 0.00 | 192 | 88 | 4 |
+| boss | 4 | 20 | 184 | 5 | 4083 | 4083 | 0.59 | 36 | 0.00 | 134 | 238 | 9 |
+| boss | 4 | 40 | 92 | 5 | 2066 | 2066 | 0.58 | 13 | 0.00 | 170 | 128 | 4 |
+| circle | 4 | 20 | 0 | 1 | 2306 | 2306 | 0.00 | 0 | 0.00 | 1 | 95 | 0 |
+| circle | 4 | 40 | 0 | 1 | 1186 | 1186 | 0.00 | 0 | 0.00 | 1 | 51 | 0 |
+| cross | 4 | 20 | 144 | 6 | 2777 | 2777 | 0.61 | 35 | 0.00 | 130 | 160 | 5 |
+| cross | 4 | 40 | 74 | 2 | 1366 | 1366 | 0.62 | 16 | 0.00 | 167 | 81 | 2 |
+| l-shape | 4 | 20 | 114 | 2 | 3192 | 3192 | 0.64 | 25 | 0.00 | 111 | 176 | 5 |
+| l-shape | 4 | 40 | 61 | 2 | 1562 | 1562 | 0.65 | 11 | 0.00 | 158 | 90 | 2 |
+| rectangle | 4 | 20 | 55 | 2 | 3126 | 3126 | 0.62 | 12 | 0.00 | 93 | 158 | 3 |
+| rectangle | 4 | 40 | 31 | 2 | 1563 | 1563 | 0.64 | 8 | 0.00 | 113 | 84 | 1 |
+| slot | 4 | 20 | 140 | 4 | 1843 | 1843 | 0.57 | 31 | 0.00 | 94 | 117 | 5 |
+| slot | 4 | 40 | 68 | 2 | 875 | 875 | 0.59 | 20 | 0.00 | 145 | 60 | 2 |
+
+```bash
+python tools/benchmark_shapes.py                       # all shapes, 20 % and 40 %
+python tools/benchmark_shapes.py boss slot --limits 10 --scale 1 2
+```
+
 ## Running it
 
 ```bash

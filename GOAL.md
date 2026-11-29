@@ -47,7 +47,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   that this exposes.
 - [x] **11. Constants modules hold only constants.** Shaders, schema builders
   and helper functions move out; `cam_constants.py` split by user.
-- [ ] **12. Tuning constants.** Lengths that are physically shares of the
+- [x] **12. Tuning constants.** Lengths that are physically shares of the
   cutter or limit become shares; evidence recorded beside tuned values; a
   benchmark tool prints the shape table.
 - [x] **13. One Pocket region builder** shared by the planar and the

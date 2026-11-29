@@ -78,7 +78,13 @@ class FeedPolicy:
         return self.limit(start + (end - start) * share)
 
     def feature(self, phase, condition=None, steep=False):
+        """What Preview (and a replay of the program) is told a move is."""
         if self.plunging(phase, condition, steep):
+            return "plunge"
+        if phase == "approach" and steep and condition is not None and condition.engagement > ENGAGED:
+            # A descent planned through cleared space that the cautious check could not certify as
+            # clear (stock within half a grid cell of the cutter): it is rated as a cut, so it is not
+            # called air either.
             return "plunge"
         if phase in PHASE_FEATURES:
             return PHASE_FEATURES[phase]

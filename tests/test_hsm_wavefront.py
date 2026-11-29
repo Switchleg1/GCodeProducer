@@ -787,3 +787,28 @@ def test_scraps_against_the_wall_are_left_for_the_wall_pass(monkeypatch):
     assert len(fronts) < len([s for s in chased if s.kind == "front"])
     assert report.retract_rapids <= before.retract_rapids
     assert max(s.peak_deg for s in fronts) <= 0.2 + 1e-6
+
+
+def test_the_application_plans_every_cutter_as_the_same_problem_at_one_size():
+    """Twice the pocket with twice the cutter is the same plan, twice the size."""
+    from shapely.affinity import scale as scaled
+
+    from gcodeproducer.core.cam.wavefront.app_paths import clear_as_the_application_does
+
+    pocket = box(0, 0, 30, 18)
+    small, left, report, _ = clear_as_the_application_does(pocket, 4.0, 0.3)
+    double = scaled(pocket, xfact=2, yfact=2, origin=(0, 0))
+    big, left_big, report_big, _ = clear_as_the_application_does(double, 8.0, 0.3, depth_step=2.0)
+    assert [s.kind for s in big] == [s.kind for s in small] and len(small) > 5
+    for a, b in zip(small, big):
+        assert np.allclose(np.asarray(b.points), 2 * np.asarray(a.points), atol=1e-6)
+        assert b.stepover_mm == pytest.approx(2 * a.stepover_mm)
+    assert report_big.front_arcs == report.front_arcs and report_big.retract_rapids == report.retract_rapids
+    assert report_big.cut_feed_mm == pytest.approx(2 * report.cut_feed_mm)
+    assert report_big.reachable_mm2 == pytest.approx(4 * report.reachable_mm2)
+    assert left_big.area == pytest.approx(4 * left.area, abs=1e-6)
+    # The helix goes down the real depth, at the same angle: twice as far round, twice as deep.
+    helix, helix_big = (np.asarray(r.entries[0]["helix_xyz"]) for r in (report, report_big))
+    assert helix[:, 2].min() == pytest.approx(-1.0) and helix_big[:, 2].min() == pytest.approx(-2.0)
+    assert np.allclose(helix_big, 2 * helix, atol=1e-6)
+    assert report_big.machine_time["total_s"] > 1.5 * report.machine_time["total_s"]

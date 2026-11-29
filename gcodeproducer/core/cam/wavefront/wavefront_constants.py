@@ -1,4 +1,34 @@
-"""Tuning of the wavefront pocket clearing; values are in mm and degrees unless named otherwise."""
+"""Tuning of the wavefront pocket clearing; values are in mm and degrees unless named otherwise.
+
+The lengths here were tuned with a 4 mm cutter (PLANNED_RADIUS). The
+application plans every pocket at that size: the pocket is scaled so its
+cutter has that radius, planned, and the paths scaled back
+(app_paths.clear_as_the_application_does). So each length below acts as a
+share of the cutter, whatever the cutter: 0.4 mm here is a tenth of the
+diameter. tools/benchmark_shapes.py prints the table (shape, limit, size) a
+change to any of them is judged on; its rows at ``--scale 2`` equal those at
+scale 1.
+
+Evidence for the values tuned on measurements (0.2.86 to 0.2.91, 4 mm cutter;
+"shapes" = rectangle, l-shape, boss, slot of examples/hsm-shapes; "Mini Yoda"
+= the operator's model-limited Pocket, 2 mm depths):
+
+- STEPOVER_SHARES, STEPOVER_FLOOR, SPIRAL_SHARE (0.2.86): a fixed ladder up to
+  1 mm suited only a 2 mm cutter. Mini Yoda at 40 %: 1,116 to 1,028 s.
+  SPIRAL_SHARE 1.0 was slower on the boss shape (the ring's front comes back
+  onto a skin on the wall).
+- RELIEF_* (0.2.87): Mini Yoda at 40 %: 1,028 to 875 s; mean width of the
+  first depth 0.85 to 1.09 mm. A symmetric taper (RELIEF_RETURN = RELIEF_SLOPE)
+  widened the cut on the way back out; easing the whole front, a tangential
+  start and a finer ladder were each slower.
+- WALL_SCRAP_LENGTH (0.2.91): Mini Yoda at 20 %: 2,834 to 2,355 s; paths of
+  the first depth 25 to 4. A band one limit thick kept the scraps and was slower.
+- END_ALLOWANCE, STEADY_STEPOVER, RAISE_PATIENCE*, ROLL_*, LINK_*: set on the
+  shapes while the planner was written; no figure was kept. Judge a change
+  on the table.
+"""
+
+PLANNED_RADIUS = 2.0  # mm; the cutter radius every pocket is planned at (see above)
 
 CENTER_BUFFER_SEGMENTS = 32  # sides of a cutter-centre offset round a corner
 STEPOVERS = (1.0, 0.8, 0.65, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.12)
