@@ -62,22 +62,36 @@ def restore(window, data, *, base=None, skip_missing=False):
     """Load and validate before replacing the workspace. Automatic restore can skip absent files."""
     if not isinstance(data, dict) or data.get("version") not in (1, WORK_SESSION_VERSION):
         raise ValueError("Unsupported work session format.")
-    w = window
     workflow = data["workflow"]
-    if workflow not in w.pipelines:
+    if workflow not in window.pipelines:
         raise ValueError(f"Unknown workflow: {workflow}")
     geometry = base64.b64decode(data["geometry"], validate=True)
     layout = base64.b64decode(data["layout"], validate=True)
-    camera = data["camera"]
+    camera = _camera(data["camera"])
+    processes = _processes(window, data["processes"])
+    warnings = []
+    plate, row, cam = _plate(data, workflow, base, skip_missing, warnings)
+    setup, cam_selection = _cam_setup(plate, cam, len(_records(data, workflow)[0]), workflow, warnings)
+    _apply(window, workflow, processes, plate, row, setup, cam_selection)
+    _apply_view(window, geometry, layout, camera)
+    return warnings
+
+
+def _camera(camera):
+    """The saved camera as (target, distance, yaw, pitch, ortho); raises on anything unusable."""
     target = np.asarray(camera["target"], float)
     distance, yaw, pitch = (float(camera[k]) for k in ("distance", "yaw", "pitch"))
     ortho = bool(camera["ortho"])
     if target.shape != (3,) or not np.isfinite([*target, distance, yaw, pitch]).all() or distance <= 0:
         raise ValueError("Invalid session camera.")
+    return target, distance, yaw, pitch, ortho
 
+
+def _processes(w, saved):
+    """Per workflow: (preset id or None, pipeline, dirty, name the session gives an unknown preset)."""
     processes = {}
     for kind in w.pipelines:
-        record = data["processes"][kind]
+        record = saved[kind]
         pipeline = SlicePipeline.from_dict(record["pipeline"]).ensure_defaults()
         if pipeline.workflow != kind:
             raise ValueError(f"Process workflow does not match {kind}.")
@@ -91,8 +105,27 @@ def restore(window, data, *, base=None, skip_missing=False):
         )
         session_name = record["name"] if preset is None else None
         processes[kind] = (preset.id if preset else None, pipeline, dirty or bool(session_name), session_name)
+    return processes
 
-    warnings, meshes = [], {}
+
+def _records(data, workflow, warnings=None):
+    """The model records to load, the selected row, and the CAM record that still belongs to them."""
+    cam = data["cam"]
+    records, selected = data["models"], int(data["selected"])
+    if data["version"] == 1 and cam is not None:
+        cam_records = cam.get("models", [cam])
+        if workflow == "cam" or not records:
+            records, selected = cam_records, int(cam.get("selected", 0))
+        elif [m["path"] for m in records] != [m["path"] for m in cam_records]:
+            cam = None  # CAM references belonged to a different model list
+            if warnings is not None:
+                warnings.append("Kept the FDM model list; the old CAM setup used different models.")
+    return records, selected, cam
+
+
+def _plate(data, workflow, base, skip_missing, warnings):
+    """Load the saved models: (plate models, selected row, CAM record)."""
+    meshes = {}
 
     def load(record):
         path = Path(record["path"])
@@ -118,15 +151,7 @@ def restore(window, data, *, base=None, skip_missing=False):
             bool(record["persistent"]),
         )
 
-    cam = data["cam"]
-    records, selected = data["models"], int(data["selected"])
-    if data["version"] == 1 and cam is not None:
-        cam_records = cam.get("models", [cam])
-        if workflow == "cam" or not records:
-            records, selected = cam_records, int(cam.get("selected", 0))
-        elif [m["path"] for m in records] != [m["path"] for m in cam_records]:
-            cam = None  # CAM references belonged to a different model list
-            warnings.append("Kept the FDM model list; the old CAM setup used different models.")
+    records, selected, cam = _records(data, workflow, warnings)
     plate, row = [], -1
     for i, record in enumerate(records):
         model = load(record)
@@ -136,24 +161,33 @@ def restore(window, data, *, base=None, skip_missing=False):
             plate.append(model)
     if plate and row < 0:
         row = 0
-    setup, cam_selection = CAMSetup(), None
-    if plate:
-        current = assembly_fingerprint(plate)
-        if cam is not None:
-            setup = CAMSetup.from_dict(cam["setup"])
-            if setup.unread:
-                warnings.append(
-                    "Operations this version does not have were left out of the saved CAM setup: "
-                    + ", ".join(setup.unread)
-                )
-            if len(plate) != len(records) or (setup.fingerprint and setup.fingerprint != current):
-                warnings.append("CAM source geometry changed; the saved CAM setup was not restored.")
-                setup = CAMSetup()
-            else:
-                cam_selection = tuple(cam["selection"])
-        setup.fingerprint = current
-        reanchor_models(plate, "top" if workflow == "cam" else "bottom", None)
+    return plate, row, cam
 
+
+def _cam_setup(plate, cam, saved_count, workflow, warnings):
+    """The CAM setup for the loaded plate, and the editor selection to restore (or None)."""
+    setup, cam_selection = CAMSetup(), None
+    if not plate:
+        return setup, cam_selection
+    current = assembly_fingerprint(plate)
+    if cam is not None:
+        setup = CAMSetup.from_dict(cam["setup"])
+        if setup.unread:
+            warnings.append(
+                "Operations this version does not have were left out of the saved CAM setup: " + ", ".join(setup.unread)
+            )
+        if len(plate) != saved_count or (setup.fingerprint and setup.fingerprint != current):
+            warnings.append("CAM source geometry changed; the saved CAM setup was not restored.")
+            setup = CAMSetup()
+        else:
+            cam_selection = tuple(cam["selection"])
+    setup.fingerprint = current
+    reanchor_models(plate, "top" if workflow == "cam" else "bottom", None)
+    return setup, cam_selection
+
+
+def _apply(w, workflow, processes, plate, row, setup, cam_selection):
+    """Replace the workspace with the validated session."""
     w._cam_highlight_timer.stop()
     w._face_task = w._blocks_task = w._cam_pick_task = w._cam_highlight_task = None
     w.b_face.setChecked(False)
@@ -181,19 +215,16 @@ def restore(window, data, *, base=None, skip_missing=False):
         w.cam_editor.rebuild(cam_selection)
     w.plate._refresh_model_list()
     w.set_mode("prepare")
+
+
+def _apply_view(w, geometry, layout, camera):
+    """Restore the window layout and the camera, then redraw."""
     w.restoreGeometry(QByteArray(geometry))
     w.restoreState(QByteArray(layout))
-    w.camera.target, w.camera.distance, w.camera.yaw, w.camera.pitch, w.camera.ortho = (
-        target,
-        distance,
-        yaw,
-        pitch,
-        ortho,
-    )
+    w.camera.target, w.camera.distance, w.camera.yaw, w.camera.pitch, w.camera.ortho = camera
     with QSignalBlocker(w.ortho_cb):
-        w.ortho_cb.setChecked(ortho)
+        w.ortho_cb.setChecked(camera[4])
     w.camera.changed.emit()
     w.supports._update_blocks_busy()
     w._update_scene()
     w.slicing._update_enabled()
-    return warnings

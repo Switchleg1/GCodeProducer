@@ -12,7 +12,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
 
 ## High
 
-- [ ] **1. Break up `MainWindow`.** Separate GUI classes (one per file) owned
+- [x] **1. Break up `MainWindow`.** Separate GUI classes (one per file) owned
   by the window: preview / playback / material display; slicing and results;
   sessions and saved state; CAM picking; model list and placement; support
   blocks. `MainWindow` keeps construction and wiring. Target: under 800

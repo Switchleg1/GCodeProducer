@@ -140,6 +140,9 @@ class MainWindow(QMainWindow):
         self._cam_highlight_timer.setSingleShot(True)
         self._cam_highlight_timer.setInterval(180)
         self._cam_highlight_timer.timeout.connect(self.picking._submit_cam_highlight)
+        self._build_window(resume_session)
+
+    def _build_window(self, resume_session):
         self.camera = Camera()
         self.state = ViewState()
         self.docks._build_central()

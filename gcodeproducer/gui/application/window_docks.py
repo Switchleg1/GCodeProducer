@@ -473,7 +473,10 @@ class WindowDocks:
         self.w.copy_model_shortcut = QShortcut(QKeySequence("Ctrl+D"), self.w)
         self.w.copy_model_shortcut.activated.connect(self.w.plate.copy_plate_model)
         self.w.plate._refresh_model_list()
+        button, g, spin = self._build_placement_grid()
+        return self._build_rotation_rows(button, g, ml, model, spin)
 
+    def _build_placement_grid(self):
         self.w.place_box = QWidget()
         g = QGridLayout(self.w.place_box)
         g.setContentsMargins(0, 2, 0, 0)
@@ -524,6 +527,9 @@ class WindowDocks:
         g.addWidget(button("Center", "Centre the model on the bed (X / Y)", self.w.placing.center_model), 1, 1)
         self.w.b_drop = button("Drop to bed", "Put the model back on the bed (Z = 0)", self.w.placing.drop_model)
         g.addWidget(self.w.b_drop, 1, 2)
+        return button, g, spin
+
+    def _build_rotation_rows(self, button, g, ml, model, spin):
         # rotation: value + rotate -90 / +90 about the world axis
         self.w.sp_rot = {}
         for r, axis in enumerate(("x", "y", "z"), start=2):
@@ -632,7 +638,11 @@ class WindowDocks:
         row.addWidget(self.w.sp_fill_holes)
         row.addStretch(1)
         v.addLayout(row)
+        (bl,) = self._build_block_tools()
+        self._build_block_list(bl)
+        return self._finish_support_box(bl, box, v)
 
+    def _build_block_tools(self):
         # ---- manual support blocks
         self.w.blocks_box = QWidget()
         bl = QVBoxLayout(self.w.blocks_box)
@@ -666,6 +676,9 @@ class WindowDocks:
         self.w.b_remove_block.toggled.connect(self.w.supports._on_remove_block_mode)
         rp.addWidget(self.w.b_remove_block, 1)
         bl.addLayout(rp)
+        return (bl,)
+
+    def _build_block_list(self, bl):
         rp = QHBoxLayout()
         rp.addWidget(QLabel("Block size"))
         self.w.sp_place_size = NumberBox(0.5, 500, decimals=1, step=1.0, suffix=" mm")
@@ -715,6 +728,8 @@ class WindowDocks:
             self.w.sp_block[key] = sb
             ge.addWidget(sb, k // 3, 1 + k % 3)
         bl.addWidget(self.w.block_edit)
+
+    def _finish_support_box(self, bl, box, v):
         self.w.lbl_blocks_hint = QLabel("")
         self.w.lbl_blocks_hint.setWordWrap(True)
         self.w.lbl_blocks_hint.setStyleSheet("color:#9aa;")
