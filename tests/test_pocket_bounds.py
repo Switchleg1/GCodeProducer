@@ -4,16 +4,9 @@ import numpy as np
 import pytest
 
 from gcodeproducer.core.geometry import Mesh
-from gcodeproducer.core.cam import (
-    CAMSetup,
-    ToolGroup,
-    Operation,
-    Depth,
-    Reference,
-    Topology,
-    generate,
-    highlight_geometry,
-)
+from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation, Depth, Reference
+from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.planning import generate, highlight_geometry
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
 
@@ -87,7 +80,7 @@ def test_floor_does_not_leave_stock_columns_over_downward_holes(libset):
     topo = Topology(mesh)
     ref = floor_ref(mesh)
     assert len(topo.polylines(ref)) == 2  # face has an outer rim and bore rim
-    from gcodeproducer.core.cam import chains
+    from gcodeproducer.core.cam.edge_chains import chains
 
     assert len(chains(topo.pocket_face_edges(ref.indices[0]))) == 1
     job, _ = job_for(mesh, [ref], libset)

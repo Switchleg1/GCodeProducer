@@ -4,13 +4,14 @@ from __future__ import annotations
 import math
 import numpy as np
 import gcodeproducer.core.geometry.kernel as geometry
+from gcodeproducer.core.cam.edge_chains import chains
+from gcodeproducer.core.cam.stock_geometry import polylines
 
 
 class Topology:
     """Built in the compute process, not on the GUI thread."""
 
     def __init__(self, mesh, reference_shapes=()):
-        from gcodeproducer.core.cam.planning import chains
 
         self.mesh = mesh
         self.reference_shapes = {s.id: s for s in reference_shapes}
@@ -58,7 +59,6 @@ class Topology:
 
     def pocket_face_edges(self, seed):
         """Floor bounds: retain raised islands, not holes descending below the floor."""
-        from gcodeproducer.core.cam.planning import chains
 
         boundary = self.face_edges(seed)
         polygons = chains(boundary)
@@ -84,7 +84,6 @@ class Topology:
         horizontal rim. Circular feature chains already do; at a rectangular
         corner use the adjacent planar face's boundary containing this edge.
         """
-        from gcodeproducer.core.cam.planning import chains
 
         chain = self.edge_chain(ref)
         if chain[0] == chain[-1]:
@@ -99,7 +98,6 @@ class Topology:
         return chain
 
     def polylines(self, ref, stock=None):
-        from gcodeproducer.core.cam.planning import chains
 
         if ref.kind == "drawing":
             shape = self.reference_shapes.get(ref.indices[0]) if len(ref.indices) == 1 else None
@@ -107,8 +105,6 @@ class Topology:
                 raise ValueError("Reference geometry was deleted or is unavailable; select another boundary")
             return [shape.polyline()]
         if ref.kind.startswith("stock_"):
-            from gcodeproducer.core.cam.stock_geometry import polylines
-
             return polylines(stock, ref)
         if ref.kind == "face":
             paths = chains(self.face_edges(ref.indices[0]))

@@ -3,7 +3,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 import numpy as np
-from gcodeproducer.core.cam.planning import chains
+from gcodeproducer.core.cam.edge_chains import chains
 from gcodeproducer.core.cam.stock_geometry import vertices as stock_vertices
 from gcodeproducer.core.cam.stock_geometry import indices as stock_indices
 from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_FACES as FACES

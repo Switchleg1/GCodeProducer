@@ -3,17 +3,10 @@
 import numpy as np
 import pytest
 
-from gcodeproducer.core.cam import (
-    CAMSetup,
-    ToolGroup,
-    Operation,
-    Reference,
-    Depth,
-    Topology,
-    generate,
-    fingerprint,
-    pick_geometry,
-)
+from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation, Reference, Depth
+from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.planning import generate, pick_geometry
+from gcodeproducer.core.cam.assembly import fingerprint
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.core.jobs.session import load_mesh, build_job, slice_job
 from gcodeproducer.core.libraries.profile import Profile

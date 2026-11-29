@@ -98,7 +98,7 @@ def test_hidden_fields_and_legacy_on_are_not_silently_overwritten(app):
 @pytest.mark.parametrize("kind", ["pocket", MODEL_POCKET])
 @pytest.mark.parametrize("strategy,axis", [("raster_x", 0), ("raster_y", 1)])
 def test_planar_clearing_raster_axis(libset, kind, strategy, axis):
-    from gcodeproducer.core.cam import generate
+    from gcodeproducer.core.cam.planning import generate
 
     shape = ReferenceShape("rectangle", "edge", (10, 8), (30, 22), 0)
     job, _ = surface_job(
@@ -182,7 +182,7 @@ def test_contour_lines_cross_cleared_ground_and_gaps_without_stopping():
 
 @pytest.mark.parametrize("strategy", ["raster_x", "raster_y"])
 def test_contour_axis_strategies_keep_depth_cap_and_model_clearance(libset, strategy):
-    from gcodeproducer.core.cam import generate
+    from gcodeproducer.core.cam.planning import generate
     from gcodeproducer.stages.cam.cam_emit import CAMEmit
 
     job, _ = surface_job(libset, kind="contour", strategy=strategy)
@@ -197,7 +197,7 @@ def test_contour_axis_strategies_keep_depth_cap_and_model_clearance(libset, stra
 @pytest.mark.parametrize("kind", ["pocket", MODEL_POCKET])
 def test_adaptive_incomplete_pass_exports_only_debug_prefix(libset, kind, monkeypatch):
     from copy import deepcopy
-    from gcodeproducer.core.cam import generate
+    from gcodeproducer.core.cam.planning import generate
     from gcodeproducer.core.cam.wavefront import app_paths
     from gcodeproducer.stages.cam.cam_emit import CAMEmit
 

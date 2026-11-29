@@ -3,7 +3,8 @@
 import copy
 import numpy as np
 import pytest
-from gcodeproducer.core.cam import Operation, ToolGroup, generate
+from gcodeproducer.core.cam import Operation, ToolGroup
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.planner import FeedPolicy, EntryExitPlanner, LinkPlanner, MotionPlan
 from gcodeproducer.core.cam.planner.planner_constants import PHASES, LEAD_BASE_PHASES, FACTOR_PHASES
 from gcodeproducer.core.cam.height_stock import HeightStock

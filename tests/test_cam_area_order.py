@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 import gcodeproducer.core.settings.preferences as app_settings
-from gcodeproducer.core.cam import CAMSetup, Depth, generate
+from gcodeproducer.core.cam import CAMSetup, Depth
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.core.cam.paths import machining_areas
 from gcodeproducer.core.jobs.path import Path

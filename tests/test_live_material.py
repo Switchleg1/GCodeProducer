@@ -5,7 +5,7 @@ import pickle
 import numpy as np
 import pytest
 
-from gcodeproducer.core.cam import generate
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.live_material import LiveMaterial
 from gcodeproducer.core.cam.preview_tool import preview_tools, revolve, tool_solids
 from gcodeproducer.stages.base import StageContext

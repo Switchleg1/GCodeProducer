@@ -79,7 +79,8 @@ def test_mouse_click_selects_geometry(win, cube_stl, app, mode):
 
 @pytest.mark.parametrize("mode", ["face", "edge"])
 def test_mouse_selects_material_boundaries_instead_of_part(win, cube_stl, app, mode):
-    from gcodeproducer.core.cam import CAMSetup, Depth, Topology
+    from gcodeproducer.core.cam import CAMSetup, Depth
+    from gcodeproducer.core.cam.topology import Topology
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.open_model(cube_stl)
@@ -139,7 +140,8 @@ def test_mouse_selects_material_boundaries_instead_of_part(win, cube_stl, app, m
 @pytest.mark.parametrize("mode", ["edge", "face"])
 def test_mixed_picker_selects_part_and_material_without_switching(win, cube_stl, app, mode):
     import copy
-    from gcodeproducer.core.cam import Depth, generate
+    from gcodeproducer.core.cam import Depth
+    from gcodeproducer.core.cam.planning import generate
     from gcodeproducer.core.jobs.session import build_job
     from gcodeproducer.stages.base import StageContext
 

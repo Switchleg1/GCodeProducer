@@ -7,7 +7,8 @@ import pytest
 from shapely.geometry import box, Point
 
 import gcodeproducer.core.settings.preferences as app_settings
-from gcodeproducer.core.cam import Depth, Operation, Reference, generate
+from gcodeproducer.core.cam import Depth, Operation, Reference
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.height_stock import HeightStock
 from gcodeproducer.core.cam.planar_stock import PlanarStock
 from gcodeproducer.core.cam.paths import overcut_region, part_section

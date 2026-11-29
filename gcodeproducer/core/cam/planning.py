@@ -10,66 +10,28 @@ from __future__ import annotations
 
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.assembly import fingerprint
 from dataclasses import asdict
-import hashlib
 import numpy as np
 import gcodeproducer.core.geometry.kernel as geometry
-
-
-def fingerprint(mesh):
-    h = hashlib.sha256()
-    h.update(np.ascontiguousarray(mesh.vertices).tobytes())
-    h.update(np.ascontiguousarray(mesh.triangles).tobytes())
-    return h.hexdigest()
-
-
-def chains(edges):
-    """Vertex-index polylines. Stop at branches; preserve open and closed edges."""
-    adjacency = {}
-    remaining = set()
-    for a, b in edges:
-        a, b = int(a), int(b)
-        remaining.add(tuple(sorted((a, b))))
-        adjacency.setdefault(a, set()).add(b)
-        adjacency.setdefault(b, set()).add(a)
-    result = []
-    ends = sorted(v for v in adjacency if len(adjacency[v]) != 2)
-    while remaining:
-        while ends and not any(tuple(sorted((ends[-1], v))) in remaining for v in adjacency[ends[-1]]):
-            ends.pop()
-        if ends:
-            a = ends[-1]
-            b = min(v for v in adjacency[a] if tuple(sorted((a, v))) in remaining)
-        else:
-            a, b = next(iter(remaining))
-        path = [a, b]
-        remaining.remove(tuple(sorted((a, b))))
-        while b != a and len(adjacency[b]) == 2:
-            candidates = [v for v in adjacency[b] if tuple(sorted((b, v))) in remaining]
-            if not candidates:
-                break
-            c = min(candidates)
-            remaining.remove(tuple(sorted((b, c))))
-            path.append(c)
-            b = c
-        result.append(path)
-    return result
+from .reference_geometry import pick
+from gcodeproducer.core.cam.stock_geometry import pick
+from .reference_geometry import pick as pick_reference
+from .reference_geometry import line_segments, filled_shapes
+from gcodeproducer.core.cam.tabs import resolve_bounds
+from gcodeproducer.core.cam.cutting import resolve_cutting
 
 
 def pick_geometry(payload):
     mesh, mode, origin, direction, mvp, viewport, mouse, *stocks = payload
     shapes = stocks[1] if len(stocks) > 1 else ()
     if mode.startswith("reference_"):
-        from .reference_geometry import pick
-
         return pick(shapes, mode.removeprefix("reference_"), origin, direction, mvp, viewport, mouse)
     if mode.startswith("mixed_"):
         base = mode.removeprefix("mixed_")
         part = pick_geometry((mesh, base, origin, direction, mvp, viewport, mouse))
-        from gcodeproducer.core.cam.stock_geometry import pick
 
         material = pick(stocks[0] if stocks else None, "stock_" + base, origin, direction, mvp, viewport, mouse)
-        from .reference_geometry import pick as pick_reference
 
         drawing = pick_reference(shapes, base, origin, direction, mvp, viewport, mouse)
         candidates = [v for v in (part, material, drawing) if v and "reference" in v]
@@ -84,8 +46,6 @@ def pick_geometry(payload):
             return result
         return part or drawing or material
     if mode.startswith("stock_"):
-        from gcodeproducer.core.cam.stock_geometry import pick
-
         return pick(stocks[0] if stocks else None, mode, origin, direction, mvp, viewport, mouse)
     topo = cached_topology(mesh)
     distance, tri = geometry.ray_triangles(origin, direction, topo.vertices[topo.triangles])
@@ -162,7 +122,6 @@ def highlight_geometry(payload):
         )
     except ValueError as exc:
         out = {"faces": [], "edges": np.empty((0, 3)), "depths": str(exc), "geometry_error": str(exc)}
-    from .reference_geometry import line_segments, filled_shapes
 
     try:
         out["reference_geometry"] = line_segments(shapes)
@@ -179,8 +138,6 @@ def highlight_geometry(payload):
         out["geometry_error"] = str(exc)
     out["tabs"] = []
     if len(stocks) > 2 and stocks[2]:
-        from gcodeproducer.core.cam.tabs import resolve_bounds
-
         try:
             out["tabs"] = resolve_bounds(mesh, op_stock, stocks[2])
         except ValueError as exc:
@@ -188,8 +145,6 @@ def highlight_geometry(payload):
     if op is None or out.get("geometry_error"):
         return out
     if len(stocks) > 1 and stocks[1]:
-        from gcodeproducer.core.cam.cutting import resolve_cutting
-
         context = stocks[1]
         try:
             data = resolve_cutting(context["machine"], context["tool"], op_stock, op)
@@ -228,18 +183,6 @@ def highlight_geometry(payload):
 # Compatibility exports: the implementations live in the CAM planner and the
 # per-kind operation generators (core/cam/planner/, core/cam/operations/).
 # Imported lazily: the planner depends on job records that import this package.
-def _drop_air_paths(*args, **kwargs):
-    from gcodeproducer.core.cam.planner.pass_scheduler import drop_air_paths
-
-    return drop_air_paths(*args, **kwargs)
-
-
-def _tab_schedule(*args, **kwargs):
-    from gcodeproducer.core.cam.planner.pass_scheduler import tab_schedule
-
-    return tab_schedule(*args, **kwargs)
-
-
 def generate(job, ctx):
     """Generate the ordered CAM passes (job.layers) for the job's CAM setup.
 

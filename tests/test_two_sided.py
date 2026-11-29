@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from gcodeproducer.core.cam import CAMSetup, Depth, Operation, ToolGroup, generate
+from gcodeproducer.core.cam import CAMSetup, Depth, Operation, ToolGroup
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.two_sided import flip_mesh, flip_point, side_label, side_mesh
 from gcodeproducer.core.jobs.session import place_mesh
 from gcodeproducer.stages.base import StageContext

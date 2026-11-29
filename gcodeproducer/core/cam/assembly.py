@@ -1,7 +1,7 @@
 """Combined CAM mesh identity and reference maintenance for model instances."""
 
 from gcodeproducer.core.fdm.plate import combine_meshes
-from gcodeproducer.core.cam.planning import fingerprint
+import hashlib
 
 
 def assembly_fingerprint(models):
@@ -39,3 +39,10 @@ def remove_model_references(setup, models, row):
         if tab.triangle >= face + count:
             tab.triangle -= count
     return True
+
+
+def fingerprint(mesh):
+    h = hashlib.sha256()
+    h.update(np.ascontiguousarray(mesh.vertices).tobytes())
+    h.update(np.ascontiguousarray(mesh.triangles).tobytes())
+    return h.hexdigest()

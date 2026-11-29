@@ -14,7 +14,7 @@ from gcodeproducer.core.cam.two_sided import side_mesh
 from gcodeproducer.core.jobs.placement import Placement
 from gcodeproducer.core.jobs.placement import bed_xy
 from gcodeproducer.core.fdm.plate import combine_meshes
-from gcodeproducer.core.cam.planning import fingerprint
+from gcodeproducer.core.cam.assembly import fingerprint
 from gcodeproducer.core.cam.assembly import assembly_fingerprint
 from gcodeproducer.core.cam.work_datum import apply_bed_datum
 

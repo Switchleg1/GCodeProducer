@@ -80,7 +80,7 @@ def test_machine_default_and_operation_override_persist():
 
 def test_operation_generator_inherits_machine_and_can_keep_raster(libset):
     from tests.test_pocket_bounds import stepped_part, floor_ref, job_for
-    from gcodeproducer.core.cam import generate
+    from gcodeproducer.core.cam.planning import generate
     from gcodeproducer.stages.base import StageContext
 
     mesh = stepped_part()

@@ -7,7 +7,8 @@ from gcodeproducer.core.cam.height_stock import HeightStock
 from gcodeproducer.core.cam.planar_stock import PlanarStock
 from gcodeproducer.core.cam.material import simulate_material
 from gcodeproducer.core.cam.leads import ramp, walk
-from gcodeproducer.core.cam import generate, Operation, Depth
+from gcodeproducer.core.cam import Operation, Depth
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.jobs.job import Job

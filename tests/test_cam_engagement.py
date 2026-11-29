@@ -5,7 +5,8 @@ import pytest
 from shapely.geometry import box
 
 from gcodeproducer.core.cam.engagement import measure_segments, engagement_band, feed_factor
-from gcodeproducer.core.cam import generate, CAMSetup, ToolGroup, Operation
+from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.geometry import area
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.layer import Layer

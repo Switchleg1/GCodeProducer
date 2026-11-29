@@ -4,7 +4,9 @@ import json
 import numpy as np
 import pytest
 
-from gcodeproducer.core.cam import CAMSetup, Depth, Reference, Topology, generate, highlight_geometry, pick_geometry
+from gcodeproducer.core.cam import CAMSetup, Depth, Reference
+from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.planning import generate, highlight_geometry, pick_geometry
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.reference_geometry import plane_point
 from gcodeproducer.core.cam.cam_constants import REFERENCE_CHORD_ERROR

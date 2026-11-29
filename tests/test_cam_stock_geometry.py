@@ -4,17 +4,9 @@ import numpy as np
 import pytest
 from shapely.geometry import LineString, Point
 
-from gcodeproducer.core.cam import (
-    CAMSetup,
-    Depth,
-    Operation,
-    Reference,
-    ToolGroup,
-    Topology,
-    generate,
-    highlight_geometry,
-    pick_geometry,
-)
+from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, ToolGroup
+from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.planning import generate, highlight_geometry, pick_geometry
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.cam.stock_geometry import polylines
 from gcodeproducer.stages.base import StageContext

@@ -4,7 +4,9 @@ import numpy as np
 import pytest
 from shapely.geometry import Point, Polygon, box
 
-from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference, Topology, generate
+from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference
+from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, AREA_KINDS, SURFACE_TOLERANCE
 from gcodeproducer.core.cam.drop_surface import DropSurface
 from gcodeproducer.core.cam.model_shadow import ModelShadow, clip_band

@@ -116,7 +116,7 @@ from gcodeproducer.core.fdm.plate import reanchor_models
 from gcodeproducer.core.fdm.value_overrides import process_overrides
 from gcodeproducer.stages.fdm.fdm_emit import FDMEmit
 from gcodeproducer.core.fdm.plate_model import PlateModel
-from gcodeproducer.core.cam.planning import fingerprint
+from gcodeproducer.core.cam.assembly import fingerprint
 from gcodeproducer.core.fdm.plate import free_position
 from gcodeproducer.core.cam.assembly import remove_model_references
 from gcodeproducer.core.cam.assembly import assembly_fingerprint

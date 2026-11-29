@@ -5,7 +5,7 @@ import numpy as np
 from shapely.geometry import LineString
 
 from gcodeproducer.core.cam.paths import contour_pocket, link_contours, pocket_region
-from gcodeproducer.core.cam import generate
+from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.geometry import area
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit

@@ -1312,7 +1312,7 @@ def test_area_order_uses_global_default_and_operation_override(win):
 def test_holding_tabs_click_tools_model_persistence_and_shared_slot(win, cube_stl):
     import json
     from gcodeproducer.core.cam.tabs import tab_pick
-    from gcodeproducer.core.cam import highlight_geometry
+    from gcodeproducer.core.cam.planning import highlight_geometry
 
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.open_model(cube_stl)
