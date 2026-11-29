@@ -26,7 +26,7 @@ each commit that touches code paths; no function over 200 lines anywhere in
   the Adaptive fronts, the wall pass after an Adaptive depth, the feed
   planner and `tools/audit_linear_air.py`. Document which material model is
   authoritative for planning, for safety vetoes and for display.
-- [ ] **4. Automated checks.** `ruff` lint and format configuration, a CI
+- [x] **4. Automated checks.** `ruff` lint and format configuration, a CI
   workflow (Windows, lint + tests), coverage configuration, `mypy` on the
   typed parts. Development dependencies in `pyproject.toml`.
 - [x] **5. GUI tests cannot hang.** Autouse fixture that makes any modal

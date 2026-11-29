@@ -96,7 +96,7 @@ class GCodeProgram:
         return [i for i, ln in enumerate(self.lines) if ln.is_changed]
 
     def features(self) -> list[str]:
-        seen = {}
+        seen: dict[str, None] = {}
         for ln in self.lines:
             seen.setdefault(ln.feature, None)
         return list(seen)

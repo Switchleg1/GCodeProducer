@@ -76,10 +76,10 @@ class Param:
         t = self.type
         if t == "multi":
             if isinstance(value, str):
-                v = value.strip()
-                if v.lower() in ("", ALL_ITEMS, "all", AUTO):
+                text = value.strip()
+                if text.lower() in ("", ALL_ITEMS, "all", AUTO):
                     return ALL_ITEMS
-                return [s.strip() for s in v.split(",") if s.strip()]
+                return [s.strip() for s in text.split(",") if s.strip()]
             if isinstance(value, (list, tuple, set)):
                 return [str(s) for s in value]
             raise ValueError(f"parameter '{self.name}': expected a list or '*'")

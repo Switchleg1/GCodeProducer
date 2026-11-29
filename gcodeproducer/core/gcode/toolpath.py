@@ -33,11 +33,11 @@ class Toolpath:
     line_layer: np.ndarray  # (L,)
     line_changed: np.ndarray  # (L,) bool
     machine: str = FDM
-    op: np.ndarray = None  # (N,) int16 index into op_names
+    op: np.ndarray | None = None  # (N,) int16 index into op_names
     op_names: list = field(default_factory=list)
-    engagement: np.ndarray = None  # (N,) float32 CAM radial engagement (nan = n/a)
+    engagement: np.ndarray | None = None  # (N,) float32 CAM radial engagement (nan = n/a)
     stats: dict = field(default_factory=dict)
-    distance_ends: np.ndarray = None  # cumulative XYZ distance at each segment end (mm)
+    distance_ends: np.ndarray | None = None  # cumulative XYZ distance at each segment end (mm)
 
     @property
     def num_layers(self) -> int:

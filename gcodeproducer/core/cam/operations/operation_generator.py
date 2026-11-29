@@ -12,7 +12,7 @@ from gcodeproducer.core.cam.planner.pass_scheduler import schedule_planar
 
 
 class OperationGenerator:
-    kinds = ()  # Operation.kind values handled
+    kinds: tuple[str, ...] = ()  # Operation.kind values handled
     clearing = False  # face = pocket boundary; material edge = whole blank rim
     needs_closed = False  # selection must be closed loops
     allows_sloped = False  # sloped edge chains accepted (model-surface-limited kinds)

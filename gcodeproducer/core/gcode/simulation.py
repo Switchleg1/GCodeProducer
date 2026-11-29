@@ -29,7 +29,7 @@ def simulate(program: GCodeProgram) -> SimResult:
     SC = np.ones(n)
     TL = np.full(n, -1, dtype=np.int64)
     tool = -1
-    mcmd = [None] * n
+    mcmd: list[str | None] = [None] * n
 
     x = y = z = e = 0.0
     feed = math.nan

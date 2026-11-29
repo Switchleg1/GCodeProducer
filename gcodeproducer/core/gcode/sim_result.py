@@ -32,8 +32,8 @@ class SimResult:
     e_relative: np.ndarray  # bool: E in relative mode at this line
     xyz_relative: np.ndarray  # bool
     motion_cmd: list  # effective motion command per line (or None)
-    scale: np.ndarray = None  # units -> mm factor in effect (25.4 after G20)
-    tool: np.ndarray = None  # active tool number (-1 = none selected)
+    scale: np.ndarray | None = None  # units -> mm factor in effect (25.4 after G20)
+    tool: np.ndarray | None = None  # active tool number (-1 = none selected)
 
     @property
     def extruding(self) -> np.ndarray:
