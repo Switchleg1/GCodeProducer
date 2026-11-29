@@ -747,6 +747,7 @@ def test_easing_stretches_keeps_the_pocket_complete_and_within_the_limit():
 
 def test_scraps_against_the_wall_are_left_for_the_wall_pass(monkeypatch):
     import gcodeproducer.core.cam.wavefront.planner as planner
+    import gcodeproducer.core.cam.wavefront.pocket_clearing as pocket_clearing
     from gcodeproducer.core.cam.wavefront.app_paths import stepover_ladder
 
     # A boss with a wavy outline in a square pocket: fronts closing on it break into short arcs.
@@ -776,7 +777,7 @@ def test_scraps_against_the_wall_are_left_for_the_wall_pass(monkeypatch):
         )
 
     strokes, _, report = plan()
-    monkeypatch.setattr(planner, "WALL_SCRAP_LENGTH", 0.0)  # as before: every scrap is gone to
+    monkeypatch.setattr(pocket_clearing, "WALL_SCRAP_LENGTH", 0.0)  # as before: every scrap is gone to
     chased, _, before = plan()
     assert report["wall_scraps_left"] > 0 and before["wall_scraps_left"] == 0
     # Nothing is left off the wall band either way; what is left for the wall pass is within a radius of the wall.
