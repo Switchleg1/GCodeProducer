@@ -10,6 +10,20 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.7 (2026-11-29)
+
+- **Retraction belongs to the machine.** FDM machines have Retraction length
+  and speed; materials and nozzles have percentage modifiers of them. Two
+  built-in machines give the starting points: *Generic 220 FDM direct drive*
+  (0.3 mm at 20 mm/s) and *Generic 220 FDM Bowden* (1.5 mm at 45 mm/s). A
+  material's own retraction length and speed from before are no longer read;
+  a machine without the new settings retracts 1 mm at 35 mm/s.
+- **More built-in materials:** ASA, Nylon (PA), PC, HIPS, PVA, TPU 95A and
+  TPE 85A beside PLA, PETG and ABS (soft filament retracts further and slower).
+- **Built-in nozzles from 0.2 to 1.0 mm** with maximum flow rates.
+- An existing library gets the new profiles with **Add built-ins** on each
+  tab of Libraries.
+
 ## 0.3.6 (2026-11-29)
 
 - **Built-in tool catalogue:** 51 cutters with calculated cutting data: end

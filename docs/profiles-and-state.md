@@ -85,6 +85,26 @@ The profile JSON shape is:
 }
 ```
 
+### Built-in FDM profiles
+
+A new library starts with (an existing one gets them with **Add built-ins**
+on each tab):
+
+- **Machines:** *Generic 220 FDM direct drive* and *Generic 220 FDM Bowden*,
+  alike but for their retraction (see
+  [retraction](fdm/speed-and-output.md#where-retraction-length-and-speed-come-from)).
+- **Materials:** PLA, PETG, ABS, ASA, Nylon (PA), PC, HIPS, PVA, TPU 95A and
+  TPE 85A, with typical mid-range temperatures, cooling and retraction
+  percentages. They are starting values, not any maker's data sheet: check
+  the spool's label.
+- **Nozzles:** 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8 and 1.0 mm, each with line
+  width 1.125 × and layer heights 0.2 to 0.8 × its bore, a retraction
+  percentage, and a maximum flow of 2, 3.5, 5, 12, 16, 20, 26 and 30 mm³/s.
+  Those flows are what a standard (not high-flow) hot end can be expected to
+  push: a fine nozzle is limited by back pressure, a wide one by how fast the
+  hot end melts. Lower them if prints under-extrude at speed; raise them for
+  a high-flow hot end.
+
 ### Import, export and built-ins
 
 Under the list in **Libraries** (since 0.3.6):

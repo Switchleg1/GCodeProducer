@@ -76,7 +76,7 @@ verified job. Do not suppress logs during first-time setup or diagnosis.
 
 ```bash
 python -m gcodeproducer slice examples/cube20.stl -w fdm -o cube.gcode \
-  --machine "Generic 220 FDM" --material PLA --nozzle "0.4 mm" \
+  --machine generic-220-fdm --material PLA --nozzle "0.4 mm" \
   --process "0.12 mm Fine"
 ```
 
@@ -87,7 +87,7 @@ Override selected stage settings:
 
 ```bash
 python -m gcodeproducer slice examples/cube20.stl -o cube.gcode \
-  --machine "Generic 220 FDM" --material PLA --nozzle "0.4 mm" \
+  --machine generic-220-fdm --material PLA --nozzle "0.4 mm" \
   --layer-height 0.2 \
   -m "fdm_perimeters:perimeters=3" \
   -m "fdm_top_bottom:top_layers=5,bottom_layers=4" \

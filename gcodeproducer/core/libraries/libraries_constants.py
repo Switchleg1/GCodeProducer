@@ -324,6 +324,32 @@ _MACHINE_FDM = [
         help="Wait for the chamber to reach temperature before printing (M191).",
     ),
     Param("relative_e", "bool", True, group="Motion", help="Use M83 relative extrusion."),
+    Param(
+        "retract_length",
+        "float",
+        1.0,
+        unit="mm",
+        min=0,
+        max=20,
+        decimals=2,
+        group="Retraction",
+        label="Retraction length",
+        help="How far the filament is pulled back before a travel on this machine: short for a direct-drive "
+        "extruder, longer for a Bowden tube. The material and the nozzle each scale it by their own "
+        "percentage. 0 switches retraction off.",
+    ),
+    Param(
+        "retract_speed",
+        "float",
+        35.0,
+        unit="mm/s",
+        min=1,
+        max=200,
+        decimals=1,
+        group="Retraction",
+        label="Retraction speed",
+        help="Speed of the pull back and of the push forward again. The material scales it by its own percentage.",
+    ),
     Param("allowed_nozzles", "multi", ALL_ITEMS, choices_from="nozzle", group="Allowed consumables"),
     Param("allowed_materials", "multi", ALL_ITEMS, choices_from="material", group="Allowed consumables"),
 ]
@@ -331,7 +357,11 @@ _MACHINE_FDM = [
 
 _MATERIAL_SCHEMA = [
     Param(
-        "type", "choice", "PLA", group="General", choices=["PLA", "PETG", "ABS", "ASA", "TPU", "Nylon", "PC", "Other"]
+        "type",
+        "choice",
+        "PLA",
+        group="General",
+        choices=["PLA", "PETG", "ABS", "ASA", "TPU", "TPE", "Nylon", "PC", "HIPS", "PVA", "Other"],
     ),
     Param("filament_diameter", "float", 1.75, unit="mm", group="General"),
     Param("density", "float", 1.24, unit="g/cm\u00b3", group="General"),
@@ -409,8 +439,32 @@ _MATERIAL_SCHEMA = [
         label="Anchor growth",
         help="Grow the unsupported patch in every direction, clipped to the printable fill area.",
     ),
-    Param("retract_length", "float", 1.0, unit="mm", group="Retraction"),
-    Param("retract_speed", "float", 35.0, unit="mm/s", group="Retraction"),
+    Param(
+        "retract_length_modifier",
+        "float",
+        100.0,
+        unit="%",
+        min=0,
+        max=1000,
+        decimals=0,
+        group="Retraction",
+        label="Retraction length modifier",
+        help="Percentage of the machine's retraction length for this material. Soft, stretchy filament "
+        "(TPU, TPE) needs more; 0 switches retraction off for it.",
+    ),
+    Param(
+        "retract_speed_modifier",
+        "float",
+        100.0,
+        unit="%",
+        min=5,
+        max=400,
+        decimals=0,
+        group="Retraction",
+        label="Retraction speed modifier",
+        help="Percentage of the machine's retraction speed for this material. Soft filament buckles "
+        "when it is driven fast: use less.",
+    ),
     Param("zhop", "float", 0.0, unit="mm", group="Retraction"),
 ]
 
@@ -427,6 +481,19 @@ _NOZZLE_SCHEMA = [
     Param("max_flow", "float", 12.0, unit="mm\u00b3/s", group="Limits"),
     Param("max_layer_height", "float", 0.32, unit="mm", group="Limits", help="Usually ~0.8 \u00d7 diameter."),
     Param("min_layer_height", "float", 0.08, unit="mm", group="Limits"),
+    Param(
+        "retract_length_modifier",
+        "float",
+        100.0,
+        unit="%",
+        min=0,
+        max=1000,
+        decimals=0,
+        group="Retraction",
+        label="Retraction length modifier",
+        help="Percentage of the machine's retraction length with this nozzle: a wide nozzle oozes more and "
+        "needs more, a fine one less.",
+    ),
 ]
 
 _TOOL_SCHEMA = [
@@ -563,21 +630,94 @@ PROFILE_SCHEMAS = {
     "tool": _TOOL_SCHEMA,
 }
 
+_GENERIC_220 = {
+    "bed_x": 220,
+    "bed_y": 220,
+    "height": 250,
+    "max_print_speed": 200,
+    "max_travel_speed": 300,
+    "max_acceleration": 5000,
+    "max_nozzle_temp": 280,
+    "max_bed_temp": 110,
+}
+
+# Built-in filaments: (name, type, density g/cm3, nozzle C, first-layer nozzle C, bed C, chamber C, fan %,
+# retraction length %, retraction speed %). Typical mid-range starting values, not one maker's data sheet;
+# the retraction percentages scale the machine's own (soft filament: further and slower).
+_FDM_MATERIAL_TABLE = (
+    ("PLA", "PLA", 1.24, 205, 210, 60, 0, 100, 100, 100),
+    ("PETG", "PETG", 1.27, 235, 240, 80, 0, 50, 125, 100),
+    ("ABS", "ABS", 1.04, 245, 250, 100, 45, 20, 100, 100),
+    ("ASA", "ASA", 1.07, 250, 255, 100, 45, 20, 100, 100),
+    ("Nylon (PA)", "Nylon", 1.14, 255, 260, 80, 45, 20, 125, 100),
+    ("PC", "PC", 1.20, 270, 275, 110, 60, 0, 100, 100),
+    ("HIPS", "HIPS", 1.04, 240, 245, 100, 45, 20, 100, 100),
+    ("PVA", "PVA", 1.23, 200, 205, 55, 0, 100, 125, 80),
+    ("TPU 95A", "TPU", 1.21, 225, 230, 50, 0, 60, 200, 60),
+    ("TPE 85A", "TPE", 1.15, 230, 235, 50, 0, 60, 250, 50),
+)
+_FDM_MATERIALS = tuple(
+    {
+        "kind": "material",
+        "name": name,
+        "values": {
+            "type": kind,
+            "density": density,
+            "temp_nozzle": nozzle,
+            "temp_nozzle_first": first,
+            "temp_bed": bed,
+            "temp_bed_first": bed,
+            "temp_chamber": chamber,
+            "fan_speed": fan,
+            "retract_length_modifier": length,
+            "retract_speed_modifier": speed,
+        },
+    }
+    for name, kind, density, nozzle, first, bed, chamber, fan, length, speed in _FDM_MATERIAL_TABLE
+)
+# Built-in nozzles: (name, diameter mm, most flow mm3/s, retraction length %). The flow is what a standard
+# (not high-flow) hot end can be expected to push through the bore: a fine nozzle is limited by back
+# pressure, a wide one by how fast the hot end melts. Line width 1.125 x, layer height 0.2 to 0.8 x the bore.
+_FDM_NOZZLE_TABLE = (
+    ("0.2 mm", 0.2, 2.0, 60),
+    ("0.25 mm", 0.25, 3.5, 70),
+    ("0.3 mm", 0.3, 5.0, 85),
+    ("0.4 mm", 0.4, 12.0, 100),
+    ("0.5 mm", 0.5, 16.0, 110),
+    ("0.6 mm", 0.6, 20.0, 120),
+    ("0.8 mm", 0.8, 26.0, 140),
+    ("1.0 mm", 1.0, 30.0, 160),
+)
+_FDM_NOZZLES = tuple(
+    {
+        "kind": "nozzle",
+        "name": name,
+        "values": {
+            "diameter": diameter,
+            "line_width": round(diameter * 1.125, 3),
+            "max_flow": flow,
+            "max_layer_height": round(diameter * 0.8, 3),
+            "min_layer_height": round(diameter * 0.2, 3),
+            "retract_length_modifier": length,
+        },
+    }
+    for name, diameter, flow, length in _FDM_NOZZLE_TABLE
+)
+
 BUILTIN_PROFILE_SPECS = (
     {
         "kind": "machine",
-        "name": "Generic 220 FDM",
+        "name": "Generic 220 FDM direct drive",
+        "id": "generic-220-fdm",
         "workflow": wf.FDM,
-        "values": {
-            "bed_x": 220,
-            "bed_y": 220,
-            "height": 250,
-            "max_print_speed": 200,
-            "max_travel_speed": 300,
-            "max_acceleration": 5000,
-            "max_nozzle_temp": 280,
-            "max_bed_temp": 110,
-        },
+        "values": {**_GENERIC_220, "retract_length": 0.3, "retract_speed": 20},
+    },
+    {
+        "kind": "machine",
+        "name": "Generic 220 FDM Bowden",
+        "id": "generic-220-fdm-bowden",
+        "workflow": wf.FDM,
+        "values": {**_GENERIC_220, "retract_length": 1.5, "retract_speed": 45},
     },
     {
         "kind": "machine",
@@ -593,48 +733,8 @@ BUILTIN_PROFILE_SPECS = (
             "max_feed": 2000,
         },
     },
-    {
-        "kind": "material",
-        "name": "PLA",
-        "values": {
-            "type": "PLA",
-            "temp_nozzle": 205,
-            "temp_nozzle_first": 210,
-            "temp_bed": 60,
-            "temp_bed_first": 60,
-            "retract_length": 1.0,
-        },
-    },
-    {
-        "kind": "material",
-        "name": "PETG",
-        "values": {
-            "type": "PETG",
-            "temp_nozzle": 235,
-            "temp_nozzle_first": 240,
-            "temp_bed": 80,
-            "temp_bed_first": 80,
-            "retract_length": 1.5,
-            "fan_speed": 50,
-        },
-    },
-    {
-        "kind": "material",
-        "name": "ABS",
-        "values": {
-            "type": "ABS",
-            "density": 1.04,
-            "temp_nozzle": 245,
-            "temp_nozzle_first": 250,
-            "temp_bed": 100,
-            "temp_bed_first": 100,
-            "temp_chamber": 45,
-            "fan_speed": 20,
-            "retract_length": 1.0,
-        },
-    },
-    {"kind": "nozzle", "name": "0.4 mm", "values": {"diameter": 0.4, "line_width": 0.45, "max_flow": 12}},
-    {"kind": "nozzle", "name": "0.6 mm", "values": {"diameter": 0.6, "line_width": 0.68, "max_flow": 20}},
+    *_FDM_MATERIALS,
+    *_FDM_NOZZLES,
     {
         "kind": "tool",
         "name": "6 mm flat endmill",

@@ -134,6 +134,44 @@ retraction behaviour; neither feature is a general collision check.
 Avoid excessive retraction lengths/speeds, especially on tools/materials
 that have not been calibrated for them.
 
+### Where retraction length and speed come from
+
+Since 0.3.7 the **machine** holds the retraction (Libraries → Machines →
+Retraction): how far and how fast it retracts is a property of the extruder.
+The **material** and the **nozzle** each scale it:
+
+| Where | Setting | Default |
+|---|---|---|
+| Machine | Retraction length (mm), Retraction speed (mm/s) | 1 mm, 35 mm/s |
+| Material | Retraction length modifier (%), Retraction speed modifier (%) | 100 %, 100 % |
+| Nozzle | Retraction length modifier (%) | 100 % |
+
+length = machine × material % × nozzle %; speed = machine × material %. A
+length of 0 anywhere (the machine's, or a 0 % modifier) switches retraction
+off. Z-hop stays with the material.
+
+There is no direct-drive / Bowden switch; the two built-in machines are the
+two starting points:
+
+| Built-in machine | Length | Speed |
+|---|---|---|
+| Generic 220 FDM direct drive | 0.3 mm | 20 mm/s |
+| Generic 220 FDM Bowden | 1.5 mm | 45 mm/s |
+
+With the built-in profiles: TPU 95A is 200 % of the length at 60 % of the
+speed and TPE 85A 250 % at 50 % (soft filament stretches, and buckles when
+driven fast); PETG, Nylon and PVA 125 %; nozzles run from 60 % at 0.2 mm to
+160 % at 1.0 mm. So TPU through a 1.0 mm nozzle on the Bowden machine
+retracts 1.5 × 2.0 × 1.6 = 4.8 mm at 27 mm/s. The `{retract_length}` and
+`{retract_speed}` template variables give the values in use.
+
+**Profiles saved before 0.3.7:** a material's own retraction length and speed
+are no longer read, and a machine without the new settings retracts 1 mm at
+35 mm/s (what materials used to default to). If your materials carried tuned
+lengths, enter that length on the machine and use the material percentages
+for the differences between filaments. All of these are starting values to
+tune by a retraction test on your printer, not calibrated figures.
+
 ## Temperatures and cooling
 
 Requested normal/first-layer nozzle and bed temperatures and chamber temperature

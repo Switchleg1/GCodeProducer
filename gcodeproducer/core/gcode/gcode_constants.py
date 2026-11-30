@@ -115,7 +115,7 @@ TEMPLATE_FDM, TEMPLATE_CAM, TEMPLATE_BOTH = (wf.FDM,), (wf.CAM,), (wf.FDM, wf.CA
 
 VARIABLES = [
     # ---- general
-    Var("machine", "General", "Machine profile name", "Generic 220 FDM"),
+    Var("machine", "General", "Machine profile name", "Generic 220 FDM direct drive"),
     Var("model", "General", "Model file name", "bracket.stl"),
     Var("date", "General", "Date the G-code was produced (YYYY-MM-DD)", "2025-01-31"),
     Var("time", "General", "Time the G-code was produced (HH:MM)", "14:05"),
@@ -153,8 +153,8 @@ VARIABLES = [
     Var("flow", "Material", "Flow multiplier (%)", 100.0, TEMPLATE_FDM),
     Var("fan_speed", "Material", "Part fan speed (%)", 100.0, TEMPLATE_FDM),
     Var("fan_speed_pwm", "Material", "Part fan speed as 0-255 (for M106 S)", 255, TEMPLATE_FDM),
-    Var("retract_length", "Material", "Retraction length (mm)", 1.0, TEMPLATE_FDM),
-    Var("retract_speed", "Material", "Retraction speed (mm/s)", 35.0, TEMPLATE_FDM),
+    Var("retract_length", "Material", "Retraction length in use: machine x material x nozzle (mm)", 1.0, TEMPLATE_FDM),
+    Var("retract_speed", "Material", "Retraction speed in use: machine x material (mm/s)", 35.0, TEMPLATE_FDM),
     Var("tool_name", "Tool", "Cutter profile name", "6 mm flat endmill", TEMPLATE_CAM),
     Var("tool_diameter", "Tool", "Cutter diameter (mm)", 6.0, TEMPLATE_CAM),
     Var("spindle_rpm", "Tool", "Selected spindle speed (rpm)", 18000.0, TEMPLATE_CAM),

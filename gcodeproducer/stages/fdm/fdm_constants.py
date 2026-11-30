@@ -71,7 +71,8 @@ FDMEMIT_PARAMS = [
             ("open", "Open spaces only"),
             ("separate", "Open spaces + long inside travels"),
         ],
-        help="Choose which travels can retract. Retraction length and speed come from the material.",
+        help="Choose which travels can retract. Retraction length and speed come from the machine, scaled by the "
+        "material and the nozzle.",
     ),
     Param(
         "min_travel_retract",

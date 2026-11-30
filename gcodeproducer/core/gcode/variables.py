@@ -21,6 +21,7 @@ from gcodeproducer.core.cam.work_datum import clearance_height, safe_height
 from gcodeproducer.core.cam.stock import Stock
 import os
 from gcodeproducer.core.gcode.templates import render
+from gcodeproducer.core.fdm.retraction import retraction
 
 
 def variables_for(workflow: str) -> list:
@@ -113,8 +114,8 @@ def job_variables(job, temps: dict | None = None, extra: dict | None = None) -> 
             flow=_num(job.mat("flow", 100.0), 100.0),
             fan_speed=fan,
             fan_speed_pwm=int(round(255 * fan / 100.0)),
-            retract_length=_num(job.mat("retract_length", 0.0)),
-            retract_speed=_num(job.mat("retract_speed", 35.0)),
+            retract_length=_num(retraction(job)[0]),
+            retract_speed=_num(retraction(job)[1]),
             layer_height=lh,
             first_layer_height=flh,
             current_layer_height=flh,

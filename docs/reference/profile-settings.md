@@ -31,6 +31,8 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `max_chamber_temp` — Max chamber temp | float / °C | `60.0` | minimum 0 | Chamber. Material chamber temperatures above this are capped. |
 | `wait_for_chamber` — Wait for chamber | bool | `False` | No schema bound | Chamber. Wait for the chamber to reach temperature before printing (M191). |
 | `relative_e` — Relative e | bool | `True` | No schema bound | Motion. Use M83 relative extrusion. |
+| `retract_length` — Retraction length | float / mm | `1.0` | minimum 0; maximum 20 | Retraction. How far the filament is pulled back before a travel on this machine: short for a direct-drive extruder, longer for a Bowden tube. The material and the nozzle each scale it by their own percentage. 0 switches retraction off. |
+| `retract_speed` — Retraction speed | float / mm/s | `35.0` | minimum 1; maximum 200 | Retraction. Speed of the pull back and of the push forward again. The material scales it by its own percentage. |
 | `allowed_nozzles` — Allowed nozzles | multi | `*` | IDs from nozzle; `*` = all, `[]` = none | Allowed consumables.  |
 | `allowed_materials` — Allowed materials | multi | `*` | IDs from material; `*` = all, `[]` = none | Allowed consumables.  |
 | `start_gcode` — Start G-code | gcode | workflow template; see [defaults](default-templates.md) | No schema bound | G-code. Written before the job. A template: {variables}, {if ...}{else}{endif}. Empty = the default. |
@@ -73,7 +75,7 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 
 | Key / label | Type / unit | Default | Allowed values / range | Group / meaning |
 |---|---|---|---|---|
-| `type` — Type | choice | `PLA` | `PLA` = PLA; `PETG` = PETG; `ABS` = ABS; `ASA` = ASA; `TPU` = TPU; `Nylon` = Nylon; `PC` = PC; `Other` = Other | General.  |
+| `type` — Type | choice | `PLA` | `PLA` = PLA; `PETG` = PETG; `ABS` = ABS; `ASA` = ASA; `TPU` = TPU; `TPE` = TPE; `Nylon` = Nylon; `PC` = PC; `HIPS` = HIPS; `PVA` = PVA; `Other` = Other | General.  |
 | `filament_diameter` — Filament diameter | float / mm | `1.75` | No schema bound | General.  |
 | `density` — Density | float / g/cm³ | `1.24` | No schema bound | General.  |
 | `temp_nozzle` — Temp nozzle | float / °C | `205.0` | No schema bound | Temperature.  |
@@ -94,8 +96,8 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `bridge_cooling_modifier` — Cooling modifier | float / % | `100.0` | minimum 0; maximum 500 | Bridging.  |
 | `bridge_flow` — Flow modifier | float / % | `100.0` | minimum 1; maximum 300 | Bridging. Percentage of this material's normal extrusion flow. |
 | `bridge_growth` — Anchor growth | float / mm | `0.8` | minimum 0 | Bridging. Grow the unsupported patch in every direction, clipped to the printable fill area. |
-| `retract_length` — Retract length | float / mm | `1.0` | No schema bound | Retraction.  |
-| `retract_speed` — Retract speed | float / mm/s | `35.0` | No schema bound | Retraction.  |
+| `retract_length_modifier` — Retraction length modifier | float / % | `100.0` | minimum 0; maximum 1000 | Retraction. Percentage of the machine's retraction length for this material. Soft, stretchy filament (TPU, TPE) needs more; 0 switches retraction off for it. |
+| `retract_speed_modifier` — Retraction speed modifier | float / % | `100.0` | minimum 5; maximum 400 | Retraction. Percentage of the machine's retraction speed for this material. Soft filament buckles when it is driven fast: use less. |
 | `zhop` — Zhop | float / mm | `0.0` | No schema bound | Retraction.  |
 
 ## fdm nozzle
@@ -107,6 +109,7 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `max_flow` — Max flow | float / mm³/s | `12.0` | No schema bound | Limits.  |
 | `max_layer_height` — Max layer height | float / mm | `0.32` | No schema bound | Limits. Usually ~0.8 × diameter. |
 | `min_layer_height` — Min layer height | float / mm | `0.08` | No schema bound | Limits.  |
+| `retract_length_modifier` — Retraction length modifier | float / % | `100.0` | minimum 0; maximum 1000 | Retraction. Percentage of the machine's retraction length with this nozzle: a wide nozzle oozes more and needs more, a fine one less. |
 
 ## cam tool
 

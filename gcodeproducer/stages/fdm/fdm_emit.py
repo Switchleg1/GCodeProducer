@@ -30,6 +30,7 @@ from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 from gcodeproducer.core.parameters.type_conversion import coerce_bool
 from gcodeproducer.core.gcode.variables import render_box
+from gcodeproducer.core.fdm.retraction import retraction
 
 #: feature -> process speed parameter
 
@@ -96,8 +97,7 @@ class FDMEmit(SliceStage):
             travel = max_travel
         travel_f = travel * 60.0
         detour = travel * params["travel_detour_time"]
-        retract_len = job.mat("retract_length", 0.0) or 0.0
-        retract_spd = job.mat("retract_speed", 35) or 35
+        retract_len, retract_spd = retraction(job)
         zhop = job.mat("zhop", 0.0) or 0.0
 
         def print_feed(feature, requested, epm):

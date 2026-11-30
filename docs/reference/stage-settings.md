@@ -128,7 +128,7 @@ Workflow: fdm. Optional stage: no.
 | `first_layer_speed` — First layer | float / mm/s | `20.0` | minimum 1; maximum 2000 | Speeds. Every printing move on the first layer. |
 | `travel_speed` — Travel | float / mm/s | `150.0` | minimum 1; maximum 2000 | Speeds.  |
 | `acceleration` — Acceleration | float / mm/s² | `0.0` | minimum 0; maximum 100000 | Speeds. Print acceleration (M204); 0 = leave the firmware setting. Capped at the machine's maximum. |
-| `retraction_mode` — Retraction mode | choice | `all` | `off` = Off; `all` = All travels; `open` = Open spaces only; `separate` = Open spaces + long inside travels | Travel. Choose which travels can retract. Retraction length and speed come from the material. |
+| `retraction_mode` — Retraction mode | choice | `all` | `off` = Off; `all` = All travels; `open` = Open spaces only; `separate` = Open spaces + long inside travels | Travel. Choose which travels can retract. Retraction length and speed come from the machine, scaled by the material and the nozzle. |
 | `min_travel_retract` — Minimum travel to retract | float / mm | `1.5` | minimum 0 | Travel. Minimum length for eligible travels. In the two-distance mode this applies to open-space crossings. |
 | `inside_travel_retract` — Inside travel retraction distance | float / mm | `10.0` | minimum 0 | Travel. Independent threshold for travels staying inside the model, when long inside retraction is enabled. |
 | `coast_length` — Coast length | float / mm | `0.0` | minimum 0 | Travel. Follow the last part of each extrusion path without feeding filament. 0 disables coasting. |

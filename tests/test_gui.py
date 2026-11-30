@@ -1599,7 +1599,7 @@ def test_library_dialog_exports_imports_and_adds_built_ins(win, tmp_path, monkey
     changed = dict(exported[[p["id"] for p in exported].index("end-mill-3-mm")])
     changed["values"] = {**changed["values"], "flutes": 3}
     incoming = tmp_path / "incoming.json"
-    nozzle = Profile("nozzle", "0.8 mm", values={"diameter": 0.8}).to_dict()
+    nozzle = Profile("nozzle", "1.2 mm", values={"diameter": 1.2}).to_dict()
     new_tool = Profile("tool", "Compression 6 mm", values={"diameter": 6.0}).to_dict()
     incoming.write_text(json.dumps([changed, new_tool, nozzle]), encoding="utf-8")
     monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *a: (str(incoming), ""))
@@ -1608,7 +1608,7 @@ def test_library_dialog_exports_imports_and_adds_built_ins(win, tmp_path, monkey
     dialog._import()
     assert asked == [["End mill 3 mm"]]
     assert win.libset["tool"].get("end-mill-3-mm").resolved()["flutes"] == 3
-    assert "compression-6-mm" in win.libset["tool"].ids() and "0-8-mm" in win.libset["nozzle"].ids()
+    assert "compression-6-mm" in win.libset["tool"].ids() and "1-2-mm" in win.libset["nozzle"].ids()
     assert "2 added, 1 replaced" in dialog.hint.text()
     monkeypatch.setattr(dialog, "ask_existing", lambda names: None)  # cancelled: nothing changes
     changed["values"]["flutes"] = 4

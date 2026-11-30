@@ -11,11 +11,11 @@ Values are evaluated for the job, not taken from these examples. See
 
 | Name | Category | Workflows | Meaning | Example |
 |---|---|---|---|---|
-| `machine` | General | fdm, cam | Machine profile name | `Generic 220 FDM` |
+| `machine` | General | fdm, cam | Machine profile name | `Generic 220 FDM direct drive` |
 | `model` | General | fdm, cam | Model file name | `bracket.stl` |
 | `date` | General | fdm, cam | Date the G-code was produced (YYYY-MM-DD) | `2025-01-31` |
 | `time` | General | fdm, cam | Time the G-code was produced (HH:MM) | `14:05` |
-| `version` | General | fdm, cam | GCodeProducer version | `0.3.6` |
+| `version` | General | fdm, cam | GCodeProducer version | `0.3.7` |
 | `bed_x` | Machine | fdm, cam | Bed / work area size X (mm) | `220.0` |
 | `bed_y` | Machine | fdm, cam | Bed / work area size Y (mm) | `220.0` |
 | `max_height` | Machine | fdm, cam | Build / work height (mm) | `250.0` |
@@ -44,8 +44,8 @@ Values are evaluated for the job, not taken from these examples. See
 | `flow` | Material | fdm | Flow multiplier (%) | `100.0` |
 | `fan_speed` | Material | fdm | Part fan speed (%) | `100.0` |
 | `fan_speed_pwm` | Material | fdm | Part fan speed as 0-255 (for M106 S) | `255` |
-| `retract_length` | Material | fdm | Retraction length (mm) | `1.0` |
-| `retract_speed` | Material | fdm | Retraction speed (mm/s) | `35.0` |
+| `retract_length` | Material | fdm | Retraction length in use: machine x material x nozzle (mm) | `1.0` |
+| `retract_speed` | Material | fdm | Retraction speed in use: machine x material (mm/s) | `35.0` |
 | `tool_name` | Tool | cam | Cutter profile name | `6 mm flat endmill` |
 | `tool_diameter` | Tool | cam | Cutter diameter (mm) | `6.0` |
 | `spindle_rpm` | Tool | cam | Selected spindle speed (rpm) | `18000.0` |
