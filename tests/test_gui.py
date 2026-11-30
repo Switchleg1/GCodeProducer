@@ -1026,6 +1026,8 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
     win.picking._auto_stock()
     ed = win.cam_editor
     ed.add_tool()
+    # Catalogue tools leave stickout to the user (it is how the tool sits in the collet): give this one some.
+    win.libset["tool"].get(ed.setup.groups[0].tool_id).values["stickout"] = 30.0
     ed.add_operation()
     op = ed.operation()
     assert op.limit_by_model

@@ -61,7 +61,7 @@ def tool(name, kind, diameter, length, number, data, angle=0.0) -> dict:
     }
 
 
-def catalog_specs(first_number: int = 3) -> list:
+def catalog_specs(first_number: int = 1) -> list:
     """Specifications of every catalogue cutter, numbered from ``first_number``.
 
     End mills and ball-nose cutters in the metric and inch sizes of

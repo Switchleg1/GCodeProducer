@@ -10,7 +10,7 @@ from gcodeproducer.core.cam.live_material import LiveMaterial
 from gcodeproducer.core.cam.preview_tool import preview_tools, revolve, tool_solids
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.helpers import surface_job
+from tests.helpers import add_fixed_tools, surface_job
 
 
 @pytest.fixture(scope="module")
@@ -23,6 +23,7 @@ def sliced():
     import gcodeproducer.core.libraries.defaults as defaults
 
     defaults.seed(libset)
+    add_fixed_tools(libset)
     job, op = surface_job(libset)
     generate(job, StageContext())
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())

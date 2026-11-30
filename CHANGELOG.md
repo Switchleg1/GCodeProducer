@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.8 (2026-11-29)
+
+- The built-in *3 mm flat endmill* and *6 mm flat endmill* are removed: the
+  catalogue's *End mill 3 mm* and *End mill 6 mm* replace them, and the
+  catalogue is now numbered from T1. Libraries that already have the two
+  keep them until they are deleted (Libraries → Tools → Delete).
+- `examples/relief-part` now uses *End mill 3 mm*; its recorded figures
+  changed with the tool's calculated rates.
+
 ## 0.3.7 (2026-11-29)
 
 - **Retraction belongs to the machine.** FDM machines have Retraction length

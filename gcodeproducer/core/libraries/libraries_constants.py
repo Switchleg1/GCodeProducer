@@ -735,38 +735,6 @@ BUILTIN_PROFILE_SPECS = (
     },
     *_FDM_MATERIALS,
     *_FDM_NOZZLES,
-    {
-        "kind": "tool",
-        "name": "6 mm flat endmill",
-        "values": {
-            "tool_number": 1,
-            "type": "endmill",
-            "diameter": 6.0,
-            "flutes": 2,
-            "length": 20.0,
-            "stickout": 30.0,
-            "feed": 1000,
-            "plunge_feed": 300,
-            "spindle_rpm": 18000,
-            "max_doc": 2.0,
-        },
-    },
-    {
-        "kind": "tool",
-        "name": "3 mm flat endmill",
-        "values": {
-            "tool_number": 2,
-            "type": "endmill",
-            "diameter": 3.0,
-            "flutes": 2,
-            "length": 12.0,
-            "stickout": 20.0,
-            "feed": 600,
-            "plunge_feed": 200,
-            "spindle_rpm": 20000,
-            "max_doc": 1.0,
-        },
-    },
 )
 
 BUILTIN_FDM_PROCESSES = (

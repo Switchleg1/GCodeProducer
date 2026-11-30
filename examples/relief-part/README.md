@@ -12,7 +12,7 @@ python tools/check_example_part.py --check    # compare with expected.json
 python tools/check_example_part.py --verbose  # with the planning log, warnings and findings
 ```
 
-The check uses the built-in *Generic 300 Router* and *3 mm flat endmill* in a
+The check uses the built-in *Generic 300 Router* and *End mill 3 mm* in a
 library of its own, a blank 3 mm larger than the part all round, and two
 operations over the whole top of the blank down to 7 mm:
 
@@ -20,7 +20,9 @@ operations over the whole top of the blank down to 7 mm:
    limit, following the surface between depths, 0.3 mm left on the part;
 2. **Contour**, wall-parallel contours at 20 % stepover.
 
-`expected.json` holds what version 0.3.2 gives. Planning is deterministic, so
+`expected.json` holds what version 0.3.8 gives (with the catalogue's *End
+mill 3 mm*; until 0.3.8 the fixed-rate *3 mm flat endmill*, whose 1 mm Max
+depth/pass made 1 mm steps where now the operation's 1.5 mm are taken). Planning is deterministic, so
 a difference means the planner changed; whether the change is wanted is for
 whoever made it to say, and then to run `--write`.
 
@@ -40,18 +42,18 @@ What the figures say, and do not:
 - `material_cut_below_the_model_mm: 0.0`: nowhere does the final material
   stand below the model's own (faceted) surface, at the material grid's cells.
   `highest_material_mm: 0.0`: the top of the hill is left standing.
-- `air_or_rapid_moves_touching_stock: 474`: the replay
+- `air_or_rapid_moves_touching_stock: 423`: the replay
   (`tools/audit_linear_air.py`, 0.05 mm grid, anything over 0.001 mm counts)
-  finds feed moves typed air that touch stock. 5 are at the blank's edge; 469
-  are Contour moves following the surface over what the Pocket left: half of
-  them over less than 0.1 mm, a tenth over more than 0.4 mm, the worst 1 mm.
+  finds feed moves typed air that touch stock, nearly all of them Contour
+  moves following the surface over what the Pocket left (with the 0.3.2
+  tool: half over less than 0.1 mm, a tenth over more than 0.4 mm, the worst
+  1 mm).
   They are fed, not rapid, but a move over 0.4 mm of stock should not be
   called air. **This is an open defect** (Contour air labels over slivers),
   recorded here so that it is watched and so that a fix shows as a number.
-- `deepest_cut_mm: 3.75` against a 1 mm step: one step-in pass after the last
-  depth crosses a sliver at the blank's edge that stands 3.75 mm tall, over
-  1.5 mm of feed and 0.04 mm² of stock. Too small to matter to a cutter, but
-  it is what the replay measures.
+- `deepest_cut_mm: 1.5`: no move cuts deeper than the 1.5 mm step. (With the
+  earlier tool and 1 mm steps one step-in pass crossed a 3.75 mm sliver at the
+  blank's edge; with these depths it does not.)
 - `machine_s` is the Preview's estimate with the built-in profiles' feeds.
 
 Geometry only. Nothing here is qualified for a machine.

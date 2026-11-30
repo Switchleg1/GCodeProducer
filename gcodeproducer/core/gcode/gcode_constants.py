@@ -155,7 +155,7 @@ VARIABLES = [
     Var("fan_speed_pwm", "Material", "Part fan speed as 0-255 (for M106 S)", 255, TEMPLATE_FDM),
     Var("retract_length", "Material", "Retraction length in use: machine x material x nozzle (mm)", 1.0, TEMPLATE_FDM),
     Var("retract_speed", "Material", "Retraction speed in use: machine x material (mm/s)", 35.0, TEMPLATE_FDM),
-    Var("tool_name", "Tool", "Cutter profile name", "6 mm flat endmill", TEMPLATE_CAM),
+    Var("tool_name", "Tool", "Cutter profile name", "End mill 6 mm", TEMPLATE_CAM),
     Var("tool_diameter", "Tool", "Cutter diameter (mm)", 6.0, TEMPLATE_CAM),
     Var("spindle_rpm", "Tool", "Selected spindle speed (rpm)", 18000.0, TEMPLATE_CAM),
     Var("machining_material", "Stock", "Machining category (not FDM filament)", "non_iron_metal", TEMPLATE_CAM),

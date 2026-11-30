@@ -122,7 +122,7 @@ def run(log=None):
     """Plan the part: the figures of expected.json."""
     libset = LibrarySet(Path(tempfile.mkdtemp()) / "library").load()
     defaults.seed(libset)
-    tool = libset["tool"].get("3-mm-flat-endmill")
+    tool = libset["tool"].get("end-mill-3-mm")
     machine = libset.machines.get("generic-300-router")
     mesh = load_mesh(str(MODEL))
     area = [Reference("stock_face", [1])]  # the top face of the blank: the whole part, and the blank's margin

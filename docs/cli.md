@@ -146,7 +146,7 @@ is rejected. Use the dedicated flags. Support density/gaps/interfaces remain
 
 ```bash
 python -m gcodeproducer slice examples/cube20.stl -w cam -o part.nc \
-  --machine "Generic 300 Router" --tool "6 mm flat endmill" \
+  --machine "Generic 300 Router" --tool "End mill 6 mm" \
   -m "cam_profile:side=outside,stepdown=1.5"
 ```
 

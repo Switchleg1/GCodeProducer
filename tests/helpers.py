@@ -10,6 +10,8 @@ from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.core.jobs.session import build_job
 import numpy as np
 import struct
+import copy
+from gcodeproducer.core.libraries.profile import Profile
 
 
 def write_boxes(path, boxes):
@@ -161,6 +163,51 @@ def floor_ref(mesh):
     triangles = mesh.vertices[mesh.triangles]
     i = np.flatnonzero(np.all(np.isclose(triangles[:, :, 2], -4), axis=1))[0]
     return Reference("face", [int(i)])
+
+
+# The two fixed-rate end mills the library shipped with until 0.3.8. Tests written against their rates and
+# depths (feed 600 / 1000, Max depth/pass 1 / 2 mm, T1 and T2) get them from here.
+FIXED_TOOLS = (
+    {
+        "kind": "tool",
+        "name": "6 mm flat endmill",
+        "values": {
+            "tool_number": 1,
+            "type": "endmill",
+            "diameter": 6.0,
+            "flutes": 2,
+            "length": 20.0,
+            "stickout": 30.0,
+            "feed": 1000,
+            "plunge_feed": 300,
+            "spindle_rpm": 18000,
+            "max_doc": 2.0,
+        },
+    },
+    {
+        "kind": "tool",
+        "name": "3 mm flat endmill",
+        "values": {
+            "tool_number": 2,
+            "type": "endmill",
+            "diameter": 3.0,
+            "flutes": 2,
+            "length": 12.0,
+            "stickout": 20.0,
+            "feed": 600,
+            "plunge_feed": 200,
+            "spindle_rpm": 20000,
+            "max_doc": 1.0,
+        },
+    },
+)
+
+
+def add_fixed_tools(libset):
+    """Add FIXED_TOOLS to a library set (ids ``6-mm-flat-endmill`` and ``3-mm-flat-endmill``)."""
+    for spec in FIXED_TOOLS:
+        libset["tool"].add(Profile(**copy.deepcopy(spec)))
+    return libset
 
 
 def job_for(mesh, refs, libset, **fields):

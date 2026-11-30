@@ -43,9 +43,11 @@ so Contour starts from 15% until you set it.
 
 ## The built-in tool catalogue
 
-A new library starts with 51 cutters besides the two fixed-rate end mills it
-always had (an existing library gets them with **Libraries → Tools → Add
-built-ins**):
+A new library starts with these 51 cutters, numbered from T1 (an existing
+library gets them with **Libraries → Tools → Add built-ins**). Since 0.3.8
+they replace the two fixed-rate end mills the library used to start with, *3
+mm flat endmill* and *6 mm flat endmill*; a library that has those keeps them
+until you delete them:
 
 | Kind | Sizes |
 |---|---|

@@ -37,10 +37,10 @@ def test_the_catalogue_has_the_sizes_and_kinds_asked_for(library):
     e = tools["Engraver 30\u00b0 0.2 mm tip"]
     assert (e["type"], e["vangle"], e["diameter"]) == ("engraver", 30.0, 3.175)
     numbers = [t["tool_number"] for t in tools.values()]
-    assert len(set(numbers)) == len(numbers)  # each its own T number
-    # The two tools the library always had are as they were (fixed rates, their ids).
-    old = library["tool"].get("3-mm-flat-endmill").resolved()
-    assert (old["feed"], old["max_doc"], old["auto_cutting_data"]) == (600, 1.0, False)
+    assert sorted(numbers) == list(range(1, len(numbers) + 1))  # T1 upwards, each its own
+    # The two fixed-rate end mills that came before the catalogue are gone: the catalogue has their sizes.
+    assert not {"3-mm-flat-endmill", "6-mm-flat-endmill"} & set(library["tool"].ids())
+    assert tools["End mill 3 mm"]["diameter"] == 3.0 and tools["End mill 6 mm"]["diameter"] == 6.0
 
 
 def test_catalogue_cutting_data_scale_with_the_cutter_and_are_capped(library):

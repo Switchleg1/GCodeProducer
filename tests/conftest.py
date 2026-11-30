@@ -5,6 +5,7 @@ os.environ.setdefault("GCODEPRODUCER_WORKERS", "3")
 
 import pytest
 from tests.helpers import write_boxes
+from tests.helpers import add_fixed_tools
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -100,7 +101,7 @@ def libset(tmp_path):
 
     ls = LibrarySet(tmp_path / "lib")
     defaults.seed(ls, save=False)
-    return ls
+    return add_fixed_tools(ls)  # the two fixed-rate cutters the tests were written against
 
 
 @pytest.fixture(scope="module")
