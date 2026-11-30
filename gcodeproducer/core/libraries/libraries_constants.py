@@ -779,8 +779,8 @@ BUILTIN_CAM_PROCESSES = ("Profile cut",)
 #   router bits (CNC Router Store's chip-load chart, 1/8 to 1/2 in, from its makers' data); for aluminium
 #   the same chart's values, which assume lubrication; for mild steel, values for two-flute carbide end
 #   mills of these sizes (0.0005 to 0.002 in/tooth), steel not being on router charts;
-# - surface speeds are carbide speeds: 800 SFM for aluminium and 350 for mild steel (HSS is about a third
-#   of that), higher for wood and plastic, where the spindle's maximum usually sets the speed anyway.
+# - surface speeds are carbide speeds: 1000 SFM for aluminium (900 to 1200 is common) and 350 for mild
+#   steel (HSS is about a third of that), higher for wood and plastic, where the spindle's maximum usually sets the speed anyway.
 # Per material: surface speed (ft/min); chip load (in/tooth) at 1/8, 1/4, 3/8 and 1/2 in, interpolated in
 # between, in proportion to the diameter below 1/8 in, held above 1/2 in; and the Pocket / Profile /
 # Contour depth per pass (% of diameter).
@@ -790,7 +790,7 @@ CATALOG_CUT_DATA = {
     "hard_wood": (1600.0, (0.003, 0.008, 0.014, 0.018), (25.0, 40.0, 15.0)),
     "soft_plastic": (1200.0, (0.003, 0.007, 0.010, 0.012), (25.0, 40.0, 15.0)),
     "hard_plastic": (1000.0, (0.002, 0.006, 0.008, 0.010), (25.0, 40.0, 15.0)),
-    "non_iron_metal": (800.0, (0.002, 0.003, 0.004, 0.004), (10.0, 20.0, 10.0)),
+    "non_iron_metal": (1000.0, (0.002, 0.003, 0.004, 0.004), (10.0, 20.0, 10.0)),
     "steel": (350.0, (0.0005, 0.001, 0.0015, 0.002), (5.0, 10.0, 5.0)),
 }
 # (name of the size, diameter mm, flute length mm): two-flute carbide cutters as commonly sold.

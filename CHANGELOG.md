@@ -10,6 +10,12 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.10 (2026-11-29)
+
+- Catalogue tools run aluminium at 1,000 SFM (was 800; 900 to 1,200 is common
+  for carbide). Catalogue tools already in a library keep their value until
+  deleted and added again.
+
 ## 0.3.9 (2026-11-29)
 
 - **Tool catalogue cutting data are for solid carbide:** chip loads from

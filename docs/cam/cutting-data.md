@@ -80,7 +80,7 @@ recommendation:
 | Hard wood | 1,600 | 0.003 (0.08) | 0.008 (0.20) | 0.014 (0.36) | 0.018 (0.46) | 25 / 40 / 15 |
 | Soft plastic | 1,200 | 0.003 (0.08) | 0.007 (0.18) | 0.010 (0.25) | 0.012 (0.30) | 25 / 40 / 15 |
 | Hard plastic | 1,000 | 0.002 (0.05) | 0.006 (0.15) | 0.008 (0.20) | 0.010 (0.25) | 25 / 40 / 15 |
-| Non-iron metal | 800 | 0.002 (0.05) | 0.003 (0.08) | 0.004 (0.10) | 0.004 (0.10) | 10 / 20 / 10 |
+| Non-iron metal | 1,000 | 0.002 (0.05) | 0.003 (0.08) | 0.004 (0.10) | 0.004 (0.10) | 10 / 20 / 10 |
 | Steel | 350 | 0.0005 (0.013) | 0.001 (0.025) | 0.0015 (0.038) | 0.002 (0.05) | 5 / 10 / 5 |
 
 - Chip loads for wood and plastic are the low ends of the ranges published
@@ -90,7 +90,8 @@ recommendation:
   mills, steel not being on router charts. Between the four sizes the chip
   load is interpolated; below 1/8 in it shrinks in proportion to the
   diameter (a 1 mm cutter takes a third of a 1/8 in one).
-- Surface speeds are carbide speeds: 800 SFM for aluminium and 350 for mild
+- Surface speeds are carbide speeds: 1,000 SFM for aluminium (900 to 1,200
+  is common for uncoated carbide; since 0.3.10, before 800) and 350 for mild
   steel, about three times what HSS runs at. In wood and plastic the
   spindle's maximum usually sets the speed anyway.
 - A ball nose takes 80 % of the end mill's chip load. A V-bit is fed as half
