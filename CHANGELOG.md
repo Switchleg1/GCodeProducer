@@ -10,6 +10,18 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.9 (2026-11-29)
+
+- **Tool catalogue cutting data are for solid carbide:** chip loads from
+  published carbide router-bit figures at 1/8, 1/4, 3/8 and 1/2 in
+  (interpolated between, proportional below), carbide surface speeds (800
+  SFM aluminium, 350 mild steel). Considerably higher feeds than before; the
+  machine's maximum feed caps them.
+- **O-flute (single-flute) end mills** added to the catalogue: 2 to 8 mm and
+  1/8 to 1/2 in.
+- An existing library gets the new tools with **Add built-ins**; catalogue
+  tools already in it keep their old data until deleted and added again.
+
 ## 0.3.8 (2026-11-29)
 
 - The built-in *3 mm flat endmill* and *6 mm flat endmill* are removed: the

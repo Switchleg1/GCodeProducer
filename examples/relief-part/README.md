@@ -20,7 +20,7 @@ operations over the whole top of the blank down to 7 mm:
    limit, following the surface between depths, 0.3 mm left on the part;
 2. **Contour**, wall-parallel contours at 20 % stepover.
 
-`expected.json` holds what version 0.3.8 gives (with the catalogue's *End
+`expected.json` holds what version 0.3.9 gives (with the catalogue's *End
 mill 3 mm*; until 0.3.8 the fixed-rate *3 mm flat endmill*, whose 1 mm Max
 depth/pass made 1 mm steps where now the operation's 1.5 mm are taken). Planning is deterministic, so
 a difference means the planner changed; whether the change is wanted is for

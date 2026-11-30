@@ -43,7 +43,7 @@ so Contour starts from 15% until you set it.
 
 ## The built-in tool catalogue
 
-A new library starts with these 51 cutters, numbered from T1 (an existing
+A new library starts with these 61 cutters, numbered from T1 (an existing
 library gets them with **Libraries → Tools → Add built-ins**). Since 0.3.8
 they replace the two fixed-rate end mills the library used to start with, *3
 mm flat endmill* and *6 mm flat endmill*; a library that has those keeps them
@@ -53,6 +53,7 @@ until you delete them:
 |---|---|
 | End mill, 2 flutes | 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 mm; 1/16, 3/32, 1/8, 3/16, 1/4, 5/16, 3/8, 1/2 in |
 | Ball nose, 2 flutes | the same eighteen sizes |
+| O-flute, 1 flute | 2, 3, 4, 6, 8 mm; 1/8, 3/16, 1/4, 3/8, 1/2 in |
 | V-bit | 30°, 60° and 90° at 1/4 in; 60° and 90° at 1/2 in and at 6 mm |
 | Engraver, 1/8 in shank | 10°, 15°, 20°, 30° with a 0.1 mm tip; 20°, 30°, 45° with 0.2 mm; 60° with 0.1 mm |
 
@@ -61,30 +62,48 @@ flute length (for a V-bit or engraver, the height of its cone) and **no
 stickout**: that is how far the tool stands out of your collet, so measure
 and enter it. Max depth/pass is one diameter.
 
-**Where the cutting data come from.** They are starting values for a
-hobby-class router, generated from one small table
-(`CATALOG_CUT_DATA` in `core/libraries/libraries_constants.py`), not a
-manufacturer's recommendation:
+**O-flutes** are single-flute end mills for acrylic, other plastics and
+aluminium: the one wide flute clears chips before they melt or weld to the
+cutter. They take the same chip load per tooth as a two-flute cutter of
+their size, so at the same spindle speed they feed at half the rate, which a
+slow machine can reach.
 
-| Material | SFM | Chip load | At most | Pocket / Profile / Contour depth |
-|---|---|---|---|---|
-| Soft wood | 1,500 | 2.0 % of diameter | 0.12 mm/tooth | 25 / 40 / 15 % D |
-| Hard wood | 1,200 | 1.5 % | 0.10 | 25 / 40 / 15 |
-| Soft plastic | 1,000 | 2.0 % | 0.12 | 25 / 40 / 15 |
-| Hard plastic | 700 | 1.5 % | 0.10 | 25 / 40 / 15 |
-| Non-iron metal | 600 | 0.8 % | 0.05 | 10 / 20 / 10 |
-| Steel | 250 | 0.5 % | 0.03 | 5 / 10 / 5 |
+**Where the cutting data come from.** They are for **solid carbide** cutters
+(since 0.3.9; before, the chip loads were the lower, HSS-era figures), as
+starting values generated from one table (`CATALOG_CUT_DATA` in
+`core/libraries/libraries_constants.py`), not a manufacturer's
+recommendation:
 
-- Aluminium and steel follow the University of Florida Design and
-  Manufacturing Laboratory's published conservative end-mill values for
-  carbide (625 SFM and 0.004–0.012 in/tooth for aluminium, 250 SFM and
-  0.002–0.008 in/tooth for mild steel, stated for 1/2 to 1 1/2 in cutters),
-  taken at the low end of the chip-load range as a share of the diameter.
-- Wood and plastic values are set below what router-bit makers publish for
-  production machines, which a light machine cannot hold.
+| Material | SFM | Chip load at 1/8 in | 1/4 in | 3/8 in | 1/2 in | Pocket / Profile / Contour depth |
+|---|---|---|---|---|---|---|
+| Soft wood | 2,000 | 0.004 in (0.10 mm) | 0.009 (0.23) | 0.015 (0.38) | 0.019 (0.48) | 25 / 40 / 15 % D |
+| Hard wood | 1,600 | 0.003 (0.08) | 0.008 (0.20) | 0.014 (0.36) | 0.018 (0.46) | 25 / 40 / 15 |
+| Soft plastic | 1,200 | 0.003 (0.08) | 0.007 (0.18) | 0.010 (0.25) | 0.012 (0.30) | 25 / 40 / 15 |
+| Hard plastic | 1,000 | 0.002 (0.05) | 0.006 (0.15) | 0.008 (0.20) | 0.010 (0.25) | 25 / 40 / 15 |
+| Non-iron metal | 800 | 0.002 (0.05) | 0.003 (0.08) | 0.004 (0.10) | 0.004 (0.10) | 10 / 20 / 10 |
+| Steel | 350 | 0.0005 (0.013) | 0.001 (0.025) | 0.0015 (0.038) | 0.002 (0.05) | 5 / 10 / 5 |
+
+- Chip loads for wood and plastic are the low ends of the ranges published
+  for solid-carbide spiral router bits (CNC Router Store's chip-load chart,
+  from its makers' data); aluminium is that chart's figure, which assumes
+  lubrication; mild steel uses typical values for two-flute carbide end
+  mills, steel not being on router charts. Between the four sizes the chip
+  load is interpolated; below 1/8 in it shrinks in proportion to the
+  diameter (a 1 mm cutter takes a third of a 1/8 in one).
+- Surface speeds are carbide speeds: 800 SFM for aluminium and 350 for mild
+  steel, about three times what HSS runs at. In wood and plastic the
+  spindle's maximum usually sets the speed anyway.
 - A ball nose takes 80 % of the end mill's chip load. A V-bit is fed as half
   of a 3 mm end mill and an engraver as half of a 1 mm one: a pointed cutter
   is fed for the small width it cuts at, not for its shank.
+- **These are production carbide figures, and much higher than before.** A
+  1/4 in two-flute cutter in hard wood at 24,000 rpm asks for about 9,750
+  mm/min. A light router cannot hold that: the machine's maximum feed caps
+  it (shown in orange), and the chip then gets thinner, which a carbide
+  cutter tolerates less well than an HSS one (it rubs and heats). On such a
+  machine, drop to a single-flute cutter or lower the spindle speed rather
+  than accept a tiny chip, and lower the tool's chip loads if it chatters.
+  Hobby charts give a third to a half of these values.
 
 **They were not taken from FSWizard** or any other commercial calculator:
 its figures are a paid product's data and are not published as tables. If
@@ -97,7 +116,7 @@ Things the defaults will run into, by design:
 
 - **Spindle limits.** The surface speed asks for a spindle speed; the machine
   caps it (shown in orange). A large cutter in steel wants fewer rpm than a
-  router's minimum (a 6 mm end mill at 250 SFM is 4,040 rpm): the operation
+  router's minimum (a 6 mm end mill at 350 SFM is 5,660 rpm): the operation
   is then refused rather than run too fast. Lower the machine's minimum only
   if the spindle really goes there.
 - **Machine feed limit.** Large cutters in wood ask for feeds a small machine

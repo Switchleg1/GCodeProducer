@@ -772,24 +772,26 @@ BUILTIN_FDM_PROCESSES = (
 BUILTIN_CAM_PROCESSES = ("Profile cut",)
 
 # ---------------------------------------------------------------- tool catalogue
-# The built-in cutters are generated from these tables (tool_catalog.catalog_specs). Cutting data are
-# STARTING VALUES for a hobby-class router, not a manufacturer's recommendation and not taken from any
+# The built-in cutters are generated from these tables (tool_catalog.catalog_specs). Cutting data are for
+# SOLID CARBIDE cutters, as STARTING VALUES, not a manufacturer's recommendation and not taken from any
 # commercial calculator:
-# - surface speed and chip load for aluminium and steel follow the University of Florida Design and
-#   Manufacturing Laboratory's published conservative end-mill values (carbide: 625 SFM and 0.004-0.012
-#   in/tooth for aluminium, 250 SFM and 0.002-0.008 in/tooth for mild steel, given for 1/2 to 1 1/2 in
-#   cutters), taken at the low end of the chip-load range as a share of the diameter;
-# - wood and plastic values are set below the chip loads router-bit makers publish for production
-#   machines, which a light machine cannot hold.
-# Per material: surface speed (ft/min), chip load as a share of the cutter diameter, the most chip load
-# (mm/tooth) whatever the diameter, and the Pocket / Profile / Contour depth per pass (% of diameter).
+# - chip loads for wood and plastic are the low ends of the ranges published for solid-carbide spiral
+#   router bits (CNC Router Store's chip-load chart, 1/8 to 1/2 in, from its makers' data); for aluminium
+#   the same chart's values, which assume lubrication; for mild steel, values for two-flute carbide end
+#   mills of these sizes (0.0005 to 0.002 in/tooth), steel not being on router charts;
+# - surface speeds are carbide speeds: 800 SFM for aluminium and 350 for mild steel (HSS is about a third
+#   of that), higher for wood and plastic, where the spindle's maximum usually sets the speed anyway.
+# Per material: surface speed (ft/min); chip load (in/tooth) at 1/8, 1/4, 3/8 and 1/2 in, interpolated in
+# between, in proportion to the diameter below 1/8 in, held above 1/2 in; and the Pocket / Profile /
+# Contour depth per pass (% of diameter).
+CATALOG_CHIP_SIZES = (3.175, 6.35, 9.525, 12.7)  # mm: the diameters the chip loads below are given at
 CATALOG_CUT_DATA = {
-    "soft_wood": (1500.0, 0.020, 0.12, (25.0, 40.0, 15.0)),
-    "hard_wood": (1200.0, 0.015, 0.10, (25.0, 40.0, 15.0)),
-    "soft_plastic": (1000.0, 0.020, 0.12, (25.0, 40.0, 15.0)),
-    "hard_plastic": (700.0, 0.015, 0.10, (25.0, 40.0, 15.0)),
-    "non_iron_metal": (600.0, 0.008, 0.05, (10.0, 20.0, 10.0)),
-    "steel": (250.0, 0.005, 0.03, (5.0, 10.0, 5.0)),
+    "soft_wood": (2000.0, (0.004, 0.009, 0.015, 0.019), (25.0, 40.0, 15.0)),
+    "hard_wood": (1600.0, (0.003, 0.008, 0.014, 0.018), (25.0, 40.0, 15.0)),
+    "soft_plastic": (1200.0, (0.003, 0.007, 0.010, 0.012), (25.0, 40.0, 15.0)),
+    "hard_plastic": (1000.0, (0.002, 0.006, 0.008, 0.010), (25.0, 40.0, 15.0)),
+    "non_iron_metal": (800.0, (0.002, 0.003, 0.004, 0.004), (10.0, 20.0, 10.0)),
+    "steel": (350.0, (0.0005, 0.001, 0.0015, 0.002), (5.0, 10.0, 5.0)),
 }
 # (name of the size, diameter mm, flute length mm): two-flute carbide cutters as commonly sold.
 CATALOG_METRIC = (
@@ -842,6 +844,21 @@ CATALOG_V_BIT_AS = (3.0, 0.5)
 CATALOG_ENGRAVER_AS = (1.0, 0.5)
 CATALOG_BALL_SHARE = 0.8
 CATALOG_FLUTES = 2
+# O-flute (single-flute) end mills, for plastics and aluminium, which weld to a cutter that cannot clear its
+# chips: (name of the size, diameter mm, flute length mm). Same chip load per tooth as a two-flute; with one
+# flute the feed is half.
+CATALOG_O_FLUTES = (
+    ("2 mm", 2.0, 8.0),
+    ("3 mm", 3.0, 12.0),
+    ("4 mm", 4.0, 15.0),
+    ("6 mm", 6.0, 22.0),
+    ("8 mm", 8.0, 25.0),
+    ("1/8 in", 3.175, 12.7),
+    ("3/16 in", 4.7625, 15.9),
+    ("1/4 in", 6.35, 22.2),
+    ("3/8 in", 9.525, 25.4),
+    ("1/2 in", 12.7, 31.8),
+)
 CATALOG_FIXED_RPM = 18000.0  # spindle speed the fixed (calculation off) feeds of a catalogue tool are worked out at
 CATALOG_PLUNGE_SHARE = 0.3  # fixed plunge feed as a share of the fixed cut feed
 

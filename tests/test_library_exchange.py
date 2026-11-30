@@ -29,6 +29,8 @@ def test_the_catalogue_has_the_sizes_and_kinds_asked_for(library):
     assert len({t.id for t in library["tool"].all()}) == len(tools) > 50
     for size in ("1 mm", "1.5 mm", "2 mm", "2.5 mm", "3 mm", "4 mm", "5 mm", "6 mm", "8 mm", "10 mm"):
         assert f"End mill {size}" in tools and f"Ball nose {size}" in tools
+    for size in ("2 mm", "3 mm", "4 mm", "6 mm", "8 mm", "1/8 in", "3/16 in", "1/4 in", "3/8 in", "1/2 in"):
+        assert tools[f"O-flute {size}"]["flutes"] == 1 and tools[f"O-flute {size}"]["type"] == "endmill"
     for size, mm in (("1/16 in", 1.5875), ("1/8 in", 3.175), ("1/4 in", 6.35), ("3/8 in", 9.525), ("1/2 in", 12.7)):
         assert tools[f"End mill {size}"]["diameter"] == mm and tools[f"Ball nose {size}"]["type"] == "ballnose"
     v = tools["V-bit 60\u00b0 1/4 in"]
@@ -43,25 +45,39 @@ def test_the_catalogue_has_the_sizes_and_kinds_asked_for(library):
     assert tools["End mill 3 mm"]["diameter"] == 3.0 and tools["End mill 6 mm"]["diameter"] == 6.0
 
 
-def test_catalogue_cutting_data_scale_with_the_cutter_and_are_capped(library):
+def test_catalogue_cutting_data_are_for_carbide_and_follow_the_cutters_size(library):
     def chip(name, material):
         return library["tool"].get(name).resolved()[f"{material}_chip_load"]
 
-    for material, (sfm, share, most, _) in CATALOG_CUT_DATA.items():
-        assert chip("end-mill-3-mm", material) == pytest.approx(share * 3.0)
-        assert chip("end-mill-1-2-in", material) == pytest.approx(min(most, share * 12.7))
-        assert chip("ball-nose-3-mm", material) == pytest.approx(0.8 * share * 3.0)  # a ball takes less
+    for material, (sfm, chips, _) in CATALOG_CUT_DATA.items():
+        # At the sizes the table gives, its values (in/tooth) exactly; in between, in between.
+        assert chip("end-mill-1-8-in", material) == pytest.approx(25.4 * chips[0], abs=1e-4)
+        assert chip("end-mill-1-4-in", material) == pytest.approx(25.4 * chips[1], abs=1e-4)
+        assert chip("end-mill-1-2-in", material) == pytest.approx(25.4 * chips[3], abs=1e-4)
+        assert chip("end-mill-1-8-in", material) <= chip("end-mill-4-mm", material) <= chip("end-mill-1-4-in", material)
+        # Below 1/8 in, in proportion to the diameter; above 1/2 in there are no catalogue sizes.
+        assert chip("end-mill-1-mm", material) == pytest.approx(25.4 * chips[0] / 3.175, abs=1e-4)
+        assert chip("ball-nose-1-4-in", material) == pytest.approx(0.8 * chip("end-mill-1-4-in", material), abs=1e-4)
+        assert chip("o-flute-1-4-in", material) == chip("end-mill-1-4-in", material)  # per tooth, the same
         assert library["tool"].get("end-mill-3-mm").resolved()[f"{material}_sfm"] == sfm
+    # Carbide speeds: several times what HSS would run at.
+    assert CATALOG_CUT_DATA["non_iron_metal"][0] >= 600 and CATALOG_CUT_DATA["steel"][0] >= 300
     assert chip("end-mill-6-mm", "soft_wood") > chip("end-mill-6-mm", "hard_wood") > chip("end-mill-6-mm", "steel")
     # A pointed cutter is fed for the width it cuts at, far below an end mill of its shank.
     assert chip("v-bit-90-1-2-in", "hard_wood") < 0.3 * chip("end-mill-1-2-in", "hard_wood")
-    # They are calculated tools: the planner works their rates out for the stock's material.
+    # O-flutes: one flute, so half the feed of the two-flute end mill of their size.
     machine = library.machines.get("generic-300-router")
+    acrylic = Stock(category="hard_plastic")
+    one = resolve_cutting(machine, library["tool"].get("o-flute-1-4-in"), acrylic, Operation(kind="pocket"))
+    two = resolve_cutting(machine, library["tool"].get("end-mill-1-4-in"), acrylic, Operation(kind="pocket"))
+    assert library["tool"].get("o-flute-1-4-in").resolved()["flutes"] == 1
+    assert one.rpm == two.rpm and one.feed == pytest.approx(two.feed / 2)
+    # They are calculated tools: the planner works their rates out for the stock's material.
     tool = library["tool"].get("end-mill-3-mm")
     wood = resolve_cutting(machine, tool, Stock(category="hard_wood"), Operation(kind="pocket", auto_stepdown=True))
     steel = resolve_cutting(machine, tool, Stock(category="steel"), Operation(kind="pocket", auto_stepdown=True))
     assert wood.rpm > steel.rpm and wood.feed > 5 * steel.feed and wood.stepdown > steel.stepdown
-    assert steel.rpm == math.floor(250 * 304.8 / (math.pi * 3))
+    assert steel.rpm == math.floor(CATALOG_CUT_DATA["steel"][0] * 304.8 / (math.pi * 3))
     # A large cutter in steel wants a slower spindle than a router has: refused, not run too fast.
     with pytest.raises(ValueError, match="below machine minimum"):
         resolve_cutting(
@@ -101,14 +117,16 @@ def test_profiles_go_out_to_a_json_file_and_come_back(library, tmp_path):
 
 
 def test_importing_a_profile_that_is_already_there(library):
-    mine = library["tool"].get("end-mill-3-mm")
+    mine = Profile.from_dict(library["tool"].get("end-mill-3-mm").to_dict())  # as it stood before
     theirs = Profile.from_dict(mine.to_dict())
     theirs.values["hard_wood_chip_load"] = 0.09
     same = Profile.from_dict(library["tool"].get("end-mill-4-mm").to_dict())
     new = Profile("tool", "Compression 6 mm", values={"diameter": 6.0})
     result = merge(library, [theirs, same, new])  # by default the library's own is kept
     assert result.added == ["Compression 6 mm"] and result.skipped == ["End mill 3 mm", "End mill 4 mm"]
-    assert library["tool"].get("end-mill-3-mm").resolved()["hard_wood_chip_load"] == pytest.approx(0.045)
+    assert (
+        library["tool"].get("end-mill-3-mm").resolved()["hard_wood_chip_load"] == mine.resolved()["hard_wood_chip_load"]
+    )
     result = merge(library, [theirs, same], "both")
     assert result.kept_both == ["End mill 3 mm (imported)"] and result.skipped == ["End mill 4 mm"]
     assert library["tool"].get("end-mill-3-mm-2").resolved()["hard_wood_chip_load"] == 0.09
