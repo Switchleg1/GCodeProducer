@@ -41,6 +41,69 @@ operation's depth of cut. Contour has its own setting, which replaced *Slot
 axial depth*; a value saved in a tool's Slot axial depth is not carried over,
 so Contour starts from 15% until you set it.
 
+## The built-in tool catalogue
+
+A new library starts with 51 cutters besides the two fixed-rate end mills it
+always had (an existing library gets them with **Libraries → Tools → Add
+built-ins**):
+
+| Kind | Sizes |
+|---|---|
+| End mill, 2 flutes | 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 mm; 1/16, 3/32, 1/8, 3/16, 1/4, 5/16, 3/8, 1/2 in |
+| Ball nose, 2 flutes | the same eighteen sizes |
+| V-bit | 30°, 60° and 90° at 1/4 in; 60° and 90° at 1/2 in and at 6 mm |
+| Engraver, 1/8 in shank | 10°, 15°, 20°, 30° with a 0.1 mm tip; 20°, 30°, 45° with 0.2 mm; 60° with 0.1 mm |
+
+Each has *Calculate from SFM / chip load* on, its own T number, a typical
+flute length (for a V-bit or engraver, the height of its cone) and **no
+stickout**: that is how far the tool stands out of your collet, so measure
+and enter it. Max depth/pass is one diameter.
+
+**Where the cutting data come from.** They are starting values for a
+hobby-class router, generated from one small table
+(`CATALOG_CUT_DATA` in `core/libraries/libraries_constants.py`), not a
+manufacturer's recommendation:
+
+| Material | SFM | Chip load | At most | Pocket / Profile / Contour depth |
+|---|---|---|---|---|
+| Soft wood | 1,500 | 2.0 % of diameter | 0.12 mm/tooth | 25 / 40 / 15 % D |
+| Hard wood | 1,200 | 1.5 % | 0.10 | 25 / 40 / 15 |
+| Soft plastic | 1,000 | 2.0 % | 0.12 | 25 / 40 / 15 |
+| Hard plastic | 700 | 1.5 % | 0.10 | 25 / 40 / 15 |
+| Non-iron metal | 600 | 0.8 % | 0.05 | 10 / 20 / 10 |
+| Steel | 250 | 0.5 % | 0.03 | 5 / 10 / 5 |
+
+- Aluminium and steel follow the University of Florida Design and
+  Manufacturing Laboratory's published conservative end-mill values for
+  carbide (625 SFM and 0.004–0.012 in/tooth for aluminium, 250 SFM and
+  0.002–0.008 in/tooth for mild steel, stated for 1/2 to 1 1/2 in cutters),
+  taken at the low end of the chip-load range as a share of the diameter.
+- Wood and plastic values are set below what router-bit makers publish for
+  production machines, which a light machine cannot hold.
+- A ball nose takes 80 % of the end mill's chip load. A V-bit is fed as half
+  of a 3 mm end mill and an engraver as half of a 1 mm one: a pointed cutter
+  is fed for the small width it cuts at, not for its shank.
+
+**They were not taken from FSWizard** or any other commercial calculator:
+its figures are a paid product's data and are not published as tables. If
+you have a licence, enter its values for your cutters (or keep them in a
+JSON file and import it, see
+[profiles](../profiles-and-state.md#import-export-and-built-ins)); the tool's
+own table always wins over these defaults.
+
+Things the defaults will run into, by design:
+
+- **Spindle limits.** The surface speed asks for a spindle speed; the machine
+  caps it (shown in orange). A large cutter in steel wants fewer rpm than a
+  router's minimum (a 6 mm end mill at 250 SFM is 4,040 rpm): the operation
+  is then refused rather than run too fast. Lower the machine's minimum only
+  if the spindle really goes there.
+- **Machine feed limit.** Large cutters in wood ask for feeds a small machine
+  may not reach; the machine's maximum caps them.
+- **V-bits and engravers are planned as flat cutters of their diameter.**
+  The angle shapes the Preview and the material display only; carving depth
+  and width are not worked out from it.
+
 The initial SFM/chip-load values are **demonstration data**, not manufacturer
 recommendations for arbitrary endmills or material grades. Review them against
 actual tool geometry, coating, material, workholding and machine capability.

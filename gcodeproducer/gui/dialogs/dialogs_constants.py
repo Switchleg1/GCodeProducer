@@ -9,3 +9,4 @@ _HINT = {
     "nozzle": "Hot-end orifice: diameter, default line width and flow limits.",
     "tool": "Cutter: geometry, feeds & speeds and engagement limits.",
 }
+PROFILE_FILE_FILTER = "Profiles (*.json);;All files (*)"  # file dialogs of library import and export

@@ -14,6 +14,7 @@ def test_the_example_model_is_the_one_the_script_makes(tmp_path):
     assert made.read_bytes() == check_example_part.MODEL.read_bytes()
 
 
+@pytest.mark.timeout(1200)  # a 159,000-line program planned and replayed: two minutes alone, more beside other work
 def test_the_relief_part_plans_as_recorded():
     expected = json.loads(check_example_part.EXPECTED.read_text(encoding="utf8"))
     assert check_example_part.run() == expected

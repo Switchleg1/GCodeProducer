@@ -8,11 +8,12 @@ from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.libraries.profile import Profile
+from gcodeproducer.core.libraries.tool_catalog import catalog_specs
 
 
 def builtin_profiles() -> list:
     """Fresh copies of the built-in machines, materials, nozzles and tools."""
-    return [Profile(**deepcopy(spec)) for spec in BUILTIN_PROFILE_SPECS]
+    return [Profile(**deepcopy(spec)) for spec in (*BUILTIN_PROFILE_SPECS, *catalog_specs())]
 
 
 def _fdm_process(
@@ -46,6 +47,21 @@ def builtin_processes() -> list:
     return [_fdm_process(**spec) for spec in BUILTIN_FDM_PROCESSES] + [
         ProcessPreset(name, wf.CAM) for name in BUILTIN_CAM_PROCESSES
     ]
+
+
+def add_missing(libset: LibrarySet, kind: str) -> list:
+    """Add the built-in profiles of ``kind`` that the library does not have (by id); returns their names.
+
+    For a library made before a built-in was added, or one a built-in was
+    deleted from. Profiles already there are not touched. Nothing is saved.
+    """
+    library = libset[kind]
+    added = []
+    for profile in builtin_profiles():
+        if profile.kind == kind and profile.id not in library.ids():
+            library.add(profile)
+            added.append(profile.name)
+    return added
 
 
 def seed(libset: LibrarySet, save: bool = True) -> int:

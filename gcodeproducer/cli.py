@@ -22,6 +22,7 @@ import json
 from gcodeproducer.core.fdm.support_block import SupportBlock
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.cam.cam_constants import MATERIALS
+from gcodeproducer.core.libraries.exchange import export_profiles, merge, read_profiles
 
 
 def _libset(args) -> LibrarySet:
@@ -62,8 +63,18 @@ def cmd_stages(args):
 
 
 def cmd_libraries(args):
-    """List the profiles of every library."""
+    """List the profiles of every library; with --export / --import, write them to or add them from a JSON file."""
     ls = _libset(args)
+    kinds = [args.kind] if args.kind else list(KINDS)
+    if args.import_file:
+        result = merge(ls, [p for p in read_profiles(args.import_file) if p.kind in kinds], args.existing)
+        ls.save()
+        print(f"imported from {args.import_file}: {result.summary()}")
+        return
+    if args.export_file:
+        count = export_profiles([p for kind in kinds for p in ls[kind].all()], args.export_file)
+        print(f"exported {count} profile(s) to {args.export_file}")
+        return
     for kind in KINDS:
         lib = ls[kind]
         print(f"\n{kind.upper()} ({len(lib)}):")
@@ -263,9 +274,18 @@ def build_parser():
     s.add_argument("stage")
     s.set_defaults(func=cmd_describe)
 
-    s = sub.add_parser("libraries", help="list profiles in every library")
+    s = sub.add_parser("libraries", help="list profiles in every library, or export / import them as JSON")
     s.add_argument("--library")
     s.add_argument("--no-seed", action="store_true")
+    s.add_argument("--kind", choices=KINDS, help="only this kind (with --export / --import)")
+    s.add_argument("--export", dest="export_file", metavar="FILE", help="write the profiles to a JSON file")
+    s.add_argument("--import", dest="import_file", metavar="FILE", help="add the profiles of a JSON file")
+    s.add_argument(
+        "--existing",
+        choices=["skip", "replace", "both"],
+        default="skip",
+        help="with --import, a profile already in the library: keep the library's (default), replace it, or keep both",
+    )
     s.set_defaults(func=cmd_libraries)
 
     s = sub.add_parser("slice", help="slice a model into G-code")

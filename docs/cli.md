@@ -21,6 +21,8 @@ spaces must remain quoted.
 | `stages [-w fdm\|cam] [-v]` | List built-in/discovered stages, optionally with parameters |
 | `describe STAGE_ID` | Describe a stage's parameters/defaults |
 | `libraries [--library PATH] [--no-seed]` | List profiles from library root |
+| `libraries --export FILE [--kind KIND]` | Write the profiles (all four kinds, or one) to a JSON file |
+| `libraries --import FILE [--kind KIND] [--existing skip\|replace\|both]` | Add the profiles of a JSON file and save. A profile already in the library is kept (default), replaced, or both are kept |
 | `processes [-w WORKFLOW] [-v] [--library PATH] [--no-seed]` | List stored pipeline presets |
 | `gui [MODEL.stl]` | Launch desktop UI, optionally importing a model |
 | `--version` | Print application version |

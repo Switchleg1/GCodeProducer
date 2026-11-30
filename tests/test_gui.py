@@ -1579,3 +1579,55 @@ def test_a_large_model_is_drawn_from_a_reduced_copy_and_used_whole(win):
     win.preferences["view_reduce"] = False
     win._update_scene()
     assert len(win.model_viewer.triangles) == 5080  # switched off: the model itself is drawn
+
+
+def test_library_dialog_exports_imports_and_adds_built_ins(win, tmp_path, monkeypatch):
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
+
+    dialog = LibraryDialog(win.libset, win, "tool", "end-mill-3-mm")
+    one, everything = tmp_path / "one.json", tmp_path / "all"
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(one), ""))
+    dialog._export_one()
+    assert [p["id"] for p in json.loads(one.read_text(encoding="utf-8"))["profiles"]] == ["end-mill-3-mm"]
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(everything), ""))
+    dialog._export_all()  # no extension typed: .json is added
+    exported = json.loads((tmp_path / "all.json").read_text(encoding="utf-8"))["profiles"]
+    assert len(exported) == len(win.libset["tool"]) and "Exported" in dialog.hint.text()
+
+    # A file with a changed tool, a new tool and a nozzle: asked once about the one that differs.
+    changed = dict(exported[[p["id"] for p in exported].index("end-mill-3-mm")])
+    changed["values"] = {**changed["values"], "flutes": 3}
+    incoming = tmp_path / "incoming.json"
+    nozzle = Profile("nozzle", "0.8 mm", values={"diameter": 0.8}).to_dict()
+    new_tool = Profile("tool", "Compression 6 mm", values={"diameter": 6.0}).to_dict()
+    incoming.write_text(json.dumps([changed, new_tool, nozzle]), encoding="utf-8")
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *a: (str(incoming), ""))
+    asked = []
+    monkeypatch.setattr(dialog, "ask_existing", lambda names: asked.append(names) or "replace")
+    dialog._import()
+    assert asked == [["End mill 3 mm"]]
+    assert win.libset["tool"].get("end-mill-3-mm").resolved()["flutes"] == 3
+    assert "compression-6-mm" in win.libset["tool"].ids() and "0-8-mm" in win.libset["nozzle"].ids()
+    assert "2 added, 1 replaced" in dialog.hint.text()
+    monkeypatch.setattr(dialog, "ask_existing", lambda names: None)  # cancelled: nothing changes
+    changed["values"]["flutes"] = 4
+    incoming.write_text(json.dumps([changed]), encoding="utf-8")
+    dialog._import()
+    assert win.libset["tool"].get("end-mill-3-mm").resolved()["flutes"] == 3
+    # A file that is not profiles is refused with its reason.
+    incoming.write_text("{ nope", encoding="utf-8")
+    said = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda parent, title, text: said.append(text))
+    dialog._import()
+    assert said and "could not be read as JSON" in said[0]
+
+    # Built-ins that were deleted come back; the user's own are left alone.
+    win.libset["tool"].remove("end-mill-6-mm")
+    before = len(win.libset["tool"])
+    dialog._add_builtins()
+    assert len(win.libset["tool"]) == before + 1 and "Added 1 built-in" in dialog.hint.text()
+    assert win.libset["tool"].get("end-mill-3-mm").resolved()["flutes"] == 3
+    dialog._add_builtins()
+    assert "already in the library" in dialog.hint.text()
+    dialog.reject()

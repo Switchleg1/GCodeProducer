@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -32,6 +33,10 @@ from gcodeproducer.core.cam.cam_constants import MATERIALS
 from gcodeproducer.core.fdm.value_overrides import material_overrides
 from gcodeproducer.core.cam.value_overrides import tool_overrides
 from gcodeproducer.core.cam.cam_constants import V_ANGLE_TOOLS
+from gcodeproducer.gui.dialogs.dialogs_constants import PROFILE_FILE_FILTER
+from gcodeproducer.core.libraries.exchange import export_profiles, merge, read_profiles
+from gcodeproducer.core.libraries.defaults import add_missing
+from pathlib import Path
 
 
 class LibraryDialog(QDialog):
@@ -70,6 +75,18 @@ class LibraryDialog(QDialog):
             ("Delete", self._del),
         ):
             b = QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        ll.addLayout(row)
+        row = QHBoxLayout()
+        for text, tip, fn in (
+            ("Import\u2026", "Add the profiles in a JSON file to the libraries (any of the four kinds)", self._import),
+            ("Export\u2026", "Write the selected profile to a JSON file", self._export_one),
+            ("Export all\u2026", "Write every profile of this tab to one JSON file", self._export_all),
+            ("Add built-ins", "Add the built-in profiles of this tab that are not in the library", self._add_builtins),
+        ):
+            b = QPushButton(text)
+            b.setToolTip(tip)
             b.clicked.connect(fn)
             row.addWidget(b)
         ll.addLayout(row)
@@ -248,6 +265,87 @@ class LibraryDialog(QDialog):
             self.libset[p.kind].remove(p.id)
             self._deleted.append(p)
             self._reload()
+
+    # ------------------------------------------------------- import / export
+    def _export(self, profiles, suggested):
+        """Write profiles to a JSON file the user names."""
+        self._commit_editor()
+        profiles = list(profiles)
+        if not profiles:
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Export profiles", suggested, PROFILE_FILE_FILTER)
+        if not path:
+            return
+        if not Path(path).suffix:
+            path += ".json"
+        try:
+            count = export_profiles(profiles, path)
+        except OSError as exc:
+            QMessageBox.warning(self, "Export", f"Could not write {path}: {exc}")
+            return
+        self.hint.setText(f"Exported {count} profile(s) to {Path(path).name}.")
+
+    def _export_one(self):
+        profile = self._current()
+        if profile is not None:
+            self._export([profile], f"{profile.id}.json")
+
+    def _export_all(self):
+        self._export(self.libset[self.kind()].all(), f"{self.kind()}s.json")
+
+    def _import(self):
+        """Add the profiles of a JSON file; those already in the library are asked about once."""
+        self._commit_editor()
+        path, _ = QFileDialog.getOpenFileName(self, "Import profiles", "", PROFILE_FILE_FILTER)
+        if not path:
+            return
+        try:
+            profiles = read_profiles(path)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Import", str(exc))
+            return
+        clashing = [
+            p.name
+            for p in profiles
+            if p.id in self.libset[p.kind].ids() and self.libset[p.kind].get(p.id).to_dict() != p.to_dict()
+        ]
+        existing = self.ask_existing(clashing) if clashing else "skip"
+        if existing is None:
+            return
+        result = merge(self.libset, profiles, existing)
+        kinds = {p.kind for p in profiles}
+        if self.kind() not in kinds and kinds:
+            self.tabs.setCurrentIndex(KINDS.index(sorted(kinds, key=KINDS.index)[0]))
+        self._reload()
+        self.hint.setText(f"Imported from {Path(path).name}: {result.summary()}. Save keeps them; Cancel discards.")
+
+    def ask_existing(self, names):
+        """What to do with imported profiles that are already in the library: 'replace', 'both', 'skip' or None."""
+        box = QMessageBox(self)
+        box.setWindowTitle("Import")
+        box.setText(
+            f"{len(names)} of these profiles are already in the library with different settings:\n"
+            + ", ".join(names[:8])
+            + ("\u2026" if len(names) > 8 else "")
+        )
+        choices = {
+            box.addButton("Replace mine", QMessageBox.ButtonRole.AcceptRole): "replace",
+            box.addButton("Keep both", QMessageBox.ButtonRole.AcceptRole): "both",
+            box.addButton("Keep mine", QMessageBox.ButtonRole.AcceptRole): "skip",
+        }
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        return choices.get(box.clickedButton())
+
+    def _add_builtins(self):
+        self._commit_editor()
+        added = add_missing(self.libset, self.kind())
+        self._reload()
+        self.hint.setText(
+            f"Added {len(added)} built-in {self.kind()} profile(s). Save keeps them; Cancel discards."
+            if added
+            else f"Every built-in {self.kind()} profile is already in the library."
+        )
 
     def _unique(self, p: Profile) -> Profile:
         lib = self.libset[p.kind]

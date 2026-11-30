@@ -71,7 +71,7 @@ its ID has changed. Back up JSON before manually editing IDs or allowed lists.
 not left that field. Switching profiles or library tabs commits pending input
 to the corresponding in-memory profile first; Save then writes those edits
 to disk. Cancel still discards library edits. This includes every machining
-material's Pocket/Slot/Profile axial percentage in Tools.
+material's Pocket/Profile/Contour axial percentage in Tools.
 
 The profile JSON shape is:
 
@@ -84,6 +84,35 @@ The profile JSON shape is:
   "values": {"diameter": 0.4, "line_width": 0.45, "max_flow": 12.0}
 }
 ```
+
+### Import, export and built-ins
+
+Under the list in **Libraries** (since 0.3.6):
+
+| Button | What it does |
+|---|---|
+| Import… | Adds the profiles of a JSON file. A file may hold any mix of machines, materials, nozzles and tools; each goes to its own library. For profiles already in the library with different settings you are asked once: **Replace mine**, **Keep both** (the incoming one is added as "name (imported)") or **Keep mine**. Identical ones are left alone |
+| Export… | Writes the selected profile to a JSON file |
+| Export all… | Writes every profile of the current tab to one file |
+| Add built-ins | Adds the built-in profiles of the current tab that are not in the library. For a library made before a built-in existed (the tool catalogue, 0.3.6), or one a built-in was deleted from. Your own profiles are not touched |
+
+Nothing reaches the disk until **Save**; Cancel discards an import like any
+other edit. The same from the command line:
+`gcodeproducer libraries --export tools.json --kind tool` and
+`gcodeproducer libraries --import tools.json --existing replace` (see
+[CLI](cli.md)).
+
+An exported file is
+
+```json
+{"format": "gcodeproducer-profiles", "version": 1, "profiles": [ ...profiles as below... ]}
+```
+
+Import also reads a bare list of profiles and a single profile on its own
+(the form each has in the library folder). A file that is not profiles, or
+holds a value of the wrong type, is refused with the entry and the reason;
+nothing is imported from it. Machines name the consumables they allow by ID,
+so import a machine together with its tools or materials if it lists them.
 
 Defaults fill missing recognized fields. Obsolete profile fields are retained
 in loaded data but ignored during resolution. Malformed library files may be

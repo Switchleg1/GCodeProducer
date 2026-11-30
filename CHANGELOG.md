@@ -10,6 +10,19 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.6 (2026-11-29)
+
+- **Built-in tool catalogue:** 51 cutters with calculated cutting data: end
+  mills and ball-nose cutters from 1 to 10 mm and 1/16 to 1/2 in, V-bits
+  (30°, 60°, 90°) and engraving bits (10° to 60°). A new library starts with
+  them; an existing one gets them with **Libraries → Tools → Add built-ins**.
+  The cutting data are conservative starting values from published reference
+  figures, **not from FSWizard** (its data are a paid product's and are not
+  published); see [cutting data](docs/cam/cutting-data.md#the-built-in-tool-catalogue).
+- **Import and export of machines, materials, nozzles and tools as JSON**, in
+  the Libraries dialog (Import…, Export…, Export all…) and on the command
+  line (`libraries --export FILE`, `libraries --import FILE`).
+
 ## 0.3.5 (2026-11-29)
 
 - **Pocket limited by the model, following the surface:** a flat ring cut
