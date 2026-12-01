@@ -259,32 +259,42 @@ Warnings are logged, shown after generation and retained for export
 confirmation. Mixed-hand and lead warnings are not discarded when stock checks
 run. Tool-number reuse across different profiles is also a warning.
 
-**Tool reach** (0.2.76) refuses the operation, with no output, when:
+**Tool reach.** Since 0.3.11 nothing is refused for depth. The program is
+made, and every move, cutting or not, is checked against the material as it
+stands just before it, for the three parts of the tool above its flutes:
 
-- it cuts deeper below the material around it than the tool's **Flute
-  length**: the shank above the flutes would rub the wall. Measured from the
-  **current** material top within the operation's sweep, so material removed
-  by earlier operations does not use flute length up;
-- it reaches deeper below the top of the stock than the tool's **Stickout
-  length** (chuck face to tip), when the machine has no **Chuck diameter**:
-  the chuck's width is then unknown, so it may not go below the top of the
-  stock anywhere;
-- with a **Chuck diameter** set on the machine (Libraries, machine, Spindle;
-  0.2.77), the chuck may go down into the part. Every move, cutting or not, is
-  then checked against the material as it stands at that moment: the chuck is
-  a cylinder of that diameter whose face is a tool stickout above the tip, and
-  a move on which it would meet material (or a holding tab) stops slicing with
-  the position. The operation may reach at most the tool's stickout plus the
-  machine's **Chuck stickout** (how far the chuck stands out below the spindle
-  body) below the top of the stock: beyond that the spindle body would meet
-  it. A chuck wider than the cutter can never follow it down a wall the cutter
-  is cutting along, only into space already cleared wider than the chuck.
+| Part | From (above the tip) | Width |
+|---|---|---|
+| Shank | the tool's **Flute length** | the tool's **Shank diameter** (0: the cutter's) |
+| Chuck | the tool's **Stickout length** | the machine's **Chuck diameter**; without one 19 mm (an ER11 collet nut, the smallest common one) |
+| Spindle body | stickout + the machine's **Chuck stickout** | at least the chuck's and 19 mm (its own width is not known) |
 
-0 for either length means not set, and that check is skipped; the tool
-library shows an unset (or flute-shorter) stickout in orange, and the
-operation shows its End Z in orange before slicing when it is too deep for
-either length. Shank or holder contact with higher material beside the cut is
-otherwise not modelled: validate
+A move on which a part meets material (more than 0.05 mm of it, the grid's
+rounding) is shown in **Preview as Collision** (magenta, whatever the
+*Highlight conflicts* setting), and each part that met material gets one
+warning: how many moves, the first line, where (X, Y, tip Z), how far into
+the material, and what to change. Step to the line in Preview to see the
+tool drawn there (with **Show the tool** and its Stickout length entered).
+
+What this means for a pocket deeper than the flutes:
+
+- **A shank no wider than the cutter** follows the cutter down the walls it
+  cuts, so a deep pocket cut in steps no deeper than the flutes is clear. It
+  meets material only where a step goes deeper than the flutes into material
+  not yet cut.
+- **A wider shank** (a 1 mm cutter on a 1/8 in shank, say: the catalogue's
+  small cutters are entered that way) rubs every wall more than a flute length
+  deep, and those moves are flagged.
+- **The chuck** goes into the part only where the pocket is wider than it; in a
+  pocket narrower than the chuck, or beside a wall, it is flagged as soon as
+  its face is below the material.
+
+The check uses the material grid (Settings → Material grid resolution), so it
+is as fine as that grid, and checks the tool as a straight cylinder per part:
+a tapered or necked shank is not modelled. 0 for a length means not set, and
+that part is not checked; the tool library shows an unset (or
+flute-shorter) stickout in orange, and before slicing the operation's End Z
+is orange where its depths alone suggest a part may meet the stock. Validate
 what tool is actually installed, not just the simulated requested tool.
 
 [Stock allocation](stock-and-safety.md) · [Cutting data](cutting-data.md) ·

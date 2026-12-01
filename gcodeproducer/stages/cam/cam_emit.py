@@ -127,6 +127,8 @@ class CAMEmit(SliceStage):
             job.warnings = list(job.warnings) + stock_warnings
             for warning in stock_warnings:
                 ctx.log(f"STOCK WARNING: {warning}")
+            for index in job.holder_lines:  # always shown: the tool itself would hit the material there
+                prog.lines[index].feature = "collision"
             if pref(job, "highlight_conflicts"):
                 flagged = mark_collisions(prog, stock_warnings)
                 if flagged:

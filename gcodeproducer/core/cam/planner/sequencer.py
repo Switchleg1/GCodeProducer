@@ -21,7 +21,6 @@ from gcodeproducer.core.cam.operations import generator_for
 from .operation_run import OperationRun
 from .selection import Selection
 from ..work_datum import safe_height
-from gcodeproducer.core.cam.tool_reach import reach_problems
 
 
 class Sequencer:
@@ -123,10 +122,6 @@ class Sequencer:
         if op.area_order not in ("area", "depth"):
             raise ValueError(f"{op.name}: unknown area order '{op.area_order}'")
 
-        top = setup.stock.top if setup.stock.allocated else float(job.mesh.bounds[1][2])
-        _, too_deep = reach_problems(tool, op.name, 0.0, max(top, start) - end, job.machine)
-        if too_deep:
-            raise ValueError(too_deep)
         run = OperationRun(op, tool, gi, oi, cutting, start, end, step, count, direction_for(job, op))
         generator.validate(run, selection)
         generator.generate(run, selection, planning)

@@ -55,5 +55,4 @@ def prepare_surface(run, selection, planning):
         run.count = max(1, math.ceil((run.start - run.end) / run.step))
         if run.count > 10000:
             raise ValueError(f"{op.name}: too many depth passes from the material surface")
-    planning.reach(run, surface_top)
     return region, surface_top

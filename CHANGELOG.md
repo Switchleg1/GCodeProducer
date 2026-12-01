@@ -10,6 +10,17 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.11 (2026-11-29)
+
+- **Deeper than the flutes is no longer refused.** The program is made and
+  every move is checked against the material as it stands for the shank
+  (above the flute length), the chuck (above the stickout) and the spindle
+  body. Moves where one meets material are shown as Collision in Preview and
+  reported once per part with the first line, where, and how deep.
+- Tools have a **Shank diameter** (0 = as the cutter); the catalogue's
+  cutters under 1/8 in have a 1/8 in shank. Without a Chuck diameter the
+  chuck is checked as an ER11 nut (19 mm).
+
 ## 0.3.10 (2026-11-29)
 
 - Catalogue tools run aluminium at 1,000 SFM (was 800; 900 to 1,200 is common

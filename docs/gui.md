@@ -190,8 +190,9 @@ length alone, and the chuck is not drawn without a Chuck diameter and a
 Stickout length, because its position would be a guess. The tool is the one
 of the operation the cursor's line belongs to. Switches, colours and
 transparency are in [global settings](settings.md#preview-tool-and-spindle).
-The drawing is for looking at; reach and chuck checks are made when slicing
-([tool reach](cam/operations.md)).
+The drawing is for looking at; the shank, chuck and spindle are checked
+against the material when slicing, and the moves where they meet it are shown
+as Collision ([tool reach](cam/material-state-and-leads.md)).
 See [material state and leads](cam/material-state-and-leads.md).
 
 ![Toolpath preview](pictures/preview.jpg)

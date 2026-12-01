@@ -69,7 +69,8 @@ CAM_CUT_FEATURES = {"cut", "slot", "high_engagement", "hsm", "air", "conflict"}
 FEATURE_TOOLTIPS = {
     "hsm": "HSM: low horizontal (radial) engagement, below the machine HSM threshold",
     "conflict": "Cut segments the planner could not keep on the requested climb/conventional hand",
-    "collision": "Moves the stock checks flagged: rapid/spindle-off/unexpected contact, below-bottom or deep entry",
+    "collision": "Moves the stock checks flagged: the shank, chuck or spindle meeting material, rapid/spindle-off/"
+    "unexpected contact, below-bottom or deep entry",
 }
 
 PRINT_FEATURES = [f for f in FEATURE_IDS if f not in ("custom", "unknown") and f not in CAM_FEATURES]

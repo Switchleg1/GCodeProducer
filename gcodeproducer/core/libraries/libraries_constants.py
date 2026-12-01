@@ -515,8 +515,20 @@ _TOOL_SCHEMA = [
         min=0,
         group="General",
         label="Flute length",
-        help="Length of the cutting flutes. An operation may not cut deeper than this below the material "
-        "around it (the shank would rub the wall). 0 = not checked.",
+        help="Length of the cutting flutes. Above them the shank is checked against the material, move by "
+        "move: where it would rub, the moves are reported and shown as Collision. 0 = not checked.",
+    ),
+    Param(
+        "shank_diameter",
+        "float",
+        0.0,
+        unit="mm",
+        min=0,
+        group="General",
+        label="Shank diameter",
+        help="Diameter of the shank above the flutes. A small cutter on a 1/8 in or 6 mm shank cannot go "
+        "deeper than its flutes into a pocket it cut itself: the shank meets the wall. 0 = as wide as the "
+        "cutter.",
     ),
     Param(
         "stickout",
@@ -780,7 +792,8 @@ BUILTIN_CAM_PROCESSES = ("Profile cut",)
 #   the same chart's values, which assume lubrication; for mild steel, values for two-flute carbide end
 #   mills of these sizes (0.0005 to 0.002 in/tooth), steel not being on router charts;
 # - surface speeds are carbide speeds: 1000 SFM for aluminium (900 to 1200 is common) and 350 for mild
-#   steel (HSS is about a third of that), higher for wood and plastic, where the spindle's maximum usually sets the speed anyway.
+#   steel (HSS is about a third of that), higher for wood and plastic, where the spindle's maximum
+#   usually sets the speed anyway.
 # Per material: surface speed (ft/min); chip load (in/tooth) at 1/8, 1/4, 3/8 and 1/2 in, interpolated in
 # between, in proportion to the diameter below 1/8 in, held above 1/2 in; and the Pocket / Profile /
 # Contour depth per pass (% of diameter).
@@ -844,6 +857,7 @@ CATALOG_V_BIT_AS = (3.0, 0.5)
 CATALOG_ENGRAVER_AS = (1.0, 0.5)
 CATALOG_BALL_SHARE = 0.8
 CATALOG_FLUTES = 2
+CATALOG_SHANK = 3.175  # mm: the shank of catalogue cutters narrower than it (the common 1/8 in)
 # O-flute (single-flute) end mills, for plastics and aluminium, which weld to a cutter that cannot clear its
 # chips: (name of the size, diameter mm, flute length mm). Same chip load per tooth as a two-flute; with one
 # flute the feed is half.

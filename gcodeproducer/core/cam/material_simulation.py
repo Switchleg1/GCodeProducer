@@ -7,12 +7,14 @@ from gcodeproducer.core.settings.preferences import pref
 from .cam_constants import (
     HYBRID_MAX_SWEEPS,
     HYBRID_DISPLAY_LEVELS,
+    HOLDER_TOLERANCE,
     HYBRID_SECTION_TOLERANCE,
     LIVE_DISPLAY_CELLS,
     LIVE_MAX_CELLS,
     RAMP_ANGLE,
 )
 from .hybrid_stock import HybridStock
+from .tool_reach import holder_parts, part_contact
 from .lead_angle import lead_slope
 from .live_material import LiveMaterial
 from .material_output import MaterialOutput
@@ -53,6 +55,9 @@ class MaterialSimulation:
         self.plane, self.incremental_centres = "G17", True
         self.floors, self.tip_levels = set(), set()
         self.rows = []  # every cutting sweep in order, for the material at the playback position
+        # Parts of the tool above its flutes that met material: what -> [lines, deepest mm, first (line, X, Y, Z)]
+        self.holder = {}
+        self.holder_parts = {}  # id of a tool's values: its holder_parts
         self.note = None  # a line for the log about how the outputs are drawn
 
     def warn(self, text):
@@ -87,7 +92,9 @@ class MaterialSimulation:
                 self.move(i, line)
         if self.last_op is not None:
             self.snapshot(self.last_op)
+        self.warnings.extend(self.holder_report())
         job = self.job
+        job.holder_lines = sorted({i for record in self.holder.values() for i in record[0]})
         job.material_live = LiveMaterial(
             self.stock,
             pref(job, "stock_resolution"),
@@ -138,6 +145,7 @@ class MaterialSimulation:
         a = np.array([sim.px[i], sim.py[i], sim.pz[i]])
         b = np.array([sim.x[i], sim.y[i], sim.z[i]])
         self.check(i, line, tool, a, b, radius)
+        self.check_holder(i, tool, a, b)
         command = sim.motion_cmd[i]
         cutting = self.spindle and line.feature in self.intended and line.op
         if command == "G1" and cutting:
@@ -168,6 +176,51 @@ class MaterialSimulation:
                 self.warn(f"{label}: material contact with spindle stopped.")
         if contact and line.feature in ("plunge", "lead_in") and b[2] < a[2]:
             self.check_entry(label, line, tool, a, b, radius)
+
+    def check_holder(self, i, tool, a, b):
+        """Record where the shank, the chuck or the spindle meets the material as it stands before the move."""
+        if min(a[2], b[2]) >= self.stock.top:
+            return
+        key = id(tool)
+        if key not in self.holder_parts:
+            parts = holder_parts(tool, self.job.machine)
+            reach = (min((p[1] for p in parts), default=0.0), max((p[2] for p in parts), default=0.0))
+            self.holder_parts[key] = parts, reach
+        parts, (lowest, widest) = self.holder_parts[key]
+        if not parts:
+            return
+        # Most moves: nothing near them stands as high as the lowest part, within the widest. One look decides.
+        region = self.state._box(a, b, widest)
+        if region is None or float(self.state.heights[region].max()) <= min(a[2], b[2]) + lowest + HOLDER_TOLERANCE:
+            return
+        for what, height, width, note in parts:
+            depth = part_contact(self.state, a, b, height, width)
+            if depth > HOLDER_TOLERANCE:
+                record = self.holder.setdefault(what, [[], 0.0, (i, *b), note, height, width])
+                record[0].append(i)
+                if depth > record[1]:
+                    record[1] = depth
+                break  # one part is enough to flag the move; the lowest is the first to meet material
+
+    def holder_report(self):
+        """Warnings for the parts of the tool that met material, one per part, naming the first line."""
+        names = {
+            "shank": (
+                "the shank above the flutes",
+                "Use a tool with longer flutes, or clear the material beside the wall first",
+            ),
+            "chuck": ("the chuck", "Extend the tool's stickout (and enter it), or clear around the cut first"),
+            "spindle": ("the spindle body", "Extend the tool's stickout, or cut less deep"),
+        }
+        out = []
+        for what, (lines, deepest, (first, x, y, z), note, height, width) in self.holder.items():
+            part, advice = names[what]
+            out.append(
+                f"Line {first + 1}: {part} ({2 * width:g} mm across, from {height:g} mm above the tip{note}) meets the "
+                f"material on {len(lines):,} move(s), first near X{x:.2f} Y{y:.2f} with the tip at Z{z:.2f}, up to "
+                f"{deepest:.2f} mm into it. {advice}. These moves are shown as Collision in Preview."
+            )
+        return out
 
     def check_entry(self, label, line, tool, a, b, radius):
         """Warn where a plunge, or a ramp steeper than its lead-in angle, goes deeper into stock than the tool may."""

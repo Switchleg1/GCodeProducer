@@ -119,7 +119,8 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `type` — Type | choice | `endmill` | `endmill` = endmill; `ballnose` = ballnose; `vbit` = vbit; `drill` = drill; `chamfer` = chamfer; `facemill` = facemill; `engraver` = engraver | General.  |
 | `diameter` — Diameter | float / mm | `6.0` | No schema bound | General.  |
 | `flutes` — Flutes | int | `2` | No schema bound | General.  |
-| `length` — Flute length | float / mm | `20.0` | minimum 0 | General. Length of the cutting flutes. An operation may not cut deeper than this below the material around it (the shank would rub the wall). 0 = not checked. |
+| `length` — Flute length | float / mm | `20.0` | minimum 0 | General. Length of the cutting flutes. Above them the shank is checked against the material, move by move: where it would rub, the moves are reported and shown as Collision. 0 = not checked. |
+| `shank_diameter` — Shank diameter | float / mm | `0.0` | minimum 0 | General. Diameter of the shank above the flutes. A small cutter on a 1/8 in or 6 mm shank cannot go deeper than its flutes into a pocket it cut itself: the shank meets the wall. 0 = as wide as the cutter. |
 | `stickout` — Stickout length | float / mm | `0.0` | minimum 0 | General. From the collet face to the tip, as the tool is set in the spindle. An operation may not reach deeper than this below the top of the stock (the collet would hit it). 0 = not set: not checked. |
 | `vangle` — V angle | float / ° | `0.0` | No schema bound | General. Included angle of the point. Shown for V-bits and engravers, the tools it shapes. |
 | `feed` — Fixed cut feed | float / mm/min | `800.0` | No schema bound | Fixed rates (calculation off). Used with SFM calculation off; operation unlocks can override calculated or fixed bases. |

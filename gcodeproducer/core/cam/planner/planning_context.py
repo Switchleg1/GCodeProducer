@@ -6,7 +6,6 @@ tabs, stock limits, warnings and logging instead of reaching into the job.
 
 from __future__ import annotations
 from gcodeproducer.core.cam.model_shadow import ModelShadow
-from gcodeproducer.core.cam.tool_reach import reach_problems
 
 
 class PlanningContext:
@@ -49,10 +48,3 @@ class PlanningContext:
         for warning in warnings:
             if warning not in self.job.warnings:
                 self.job.warnings.append(warning)
-
-    def reach(self, run, surface):
-        """Refuse an operation that cuts deeper below the material at ``surface`` than the tool's flutes."""
-
-        too_long, _ = reach_problems(run.tool, run.op.name, surface - run.end, 0.0)
-        if too_long:
-            raise ValueError(too_long)

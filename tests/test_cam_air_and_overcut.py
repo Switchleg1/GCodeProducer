@@ -214,17 +214,55 @@ def test_emitter_recolours_flagged_rapid_as_collision(libset):
     assert len(collisions) == len({int(w.split()[1][:-1]) for w in flagged_lines})
 
 
-def test_flute_length_is_checked_against_the_current_material_surface(libset):
-    """The first operation cuts 3 mm into fresh stock with 2.5 mm flutes: refused. The second works
-    only 1 mm below the floor the first one left: allowed, though it ends 4 mm below the top."""
+def sliced(job):
+    """Plan and emit: (warnings about the parts above the flutes, the lines shown as Collision)."""
+    job.warnings = []
+    generate(job, StageContext())
+    CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
+    found = [w for w in job.warnings if "meets the material" in w]
+    shown = [i for i, line in enumerate(job.program.lines) if line.feature == "collision"]
+    return found, shown
+
+
+def test_a_pocket_deeper_than_the_flutes_runs_and_shows_where_the_shank_rubs(libset):
+    """Cutting 3 mm into fresh stock with 2.5 mm flutes is not refused. A shank as wide as the cutter follows
+    the cutter down the walls it cut; a wider one rubs them: found move by move, reported once with its
+    first line, and every such move is a Collision."""
     mesh = stepped_part()
     job, first = job_for(mesh, [floor_ref(mesh)], libset)
     first.end = Depth("top", -3)
     tool = job.tools[0]
-    tool.values["length"] = 2.5
-    with pytest.raises(ValueError, match="flute length is 2.5 mm"):
-        generate(job, StageContext())
-    tool.values["length"] = 3
+    tool.values.update(length=2.5, stickout=0)
+    found, shown = sliced(job)
+    assert job.layers and found == [] and shown == []  # 1 mm steps, the shank no wider than the cutter
+    tool.values["shank_diameter"] = 4.0  # a 3 mm cutter on a 4 mm shank
+    found, shown = sliced(job)
+    assert len(found) == 1 and "the shank above the flutes (4 mm across, from 2.5 mm above the tip)" in found[0]
+    assert set(job.holder_lines) <= set(shown) and len(job.holder_lines) > 5
+    first_line = int(found[0].split()[1].rstrip(":")) - 1
+    assert first_line == job.holder_lines[0] and job.program.lines[first_line].feature == "collision"
+    tool.values["length"] = 3.5  # long enough: nothing to report
+    assert sliced(job) == ([], [])
+    tool.values["length"] = 0  # not set: not checked
+    assert sliced(job)[0] == []
+
+
+def test_a_step_deeper_than_the_flutes_meets_the_shank_whatever_its_width(libset):
+    """One 3 mm step with 2 mm flutes: the shank meets the uncut material in front of the cutter."""
+    mesh = stepped_part()
+    job, op = job_for(mesh, [floor_ref(mesh)], libset, stepdown=3)
+    op.end = Depth("top", -3)
+    job.tools[0].values.update(length=2.0, stickout=0, max_doc=3.0)
+    found, shown = sliced(job)
+    assert len(found) == 1 and "the shank above the flutes (3 mm across" in found[0] and "up to 1.00 mm" in found[0]
+
+
+def test_a_shank_beside_material_already_cleared_does_not_rub(libset):
+    """A second operation 1 mm below the floor the first left, on a wide shank, ends 4 mm down: clear."""
+    mesh = stepped_part()
+    job, first = job_for(mesh, [floor_ref(mesh)], libset)
+    first.end = Depth("top", -3)
+    job.tools[0].values.update(length=3.0, stickout=0)
     second = Operation(
         kind="pocket",
         name="finish",
@@ -234,23 +272,30 @@ def test_flute_length_is_checked_against_the_current_material_surface(libset):
         stepdown=1,
     )
     job.cam_setup.groups[0].operations.append(second)
-    generate(job, StageContext())  # the second: only 1 mm below Z-3
-    assert job.layers
+    found, _ = sliced(job)
+    assert found == []
 
 
-def test_stickout_is_checked_against_the_depth_below_the_top_of_the_stock(libset):
+def test_the_chuck_and_spindle_are_checked_against_the_material(libset):
+    """With the tool 2 mm out of the chuck the chuck meets the stock in a 3 mm deep pocket: reported, shown, not
+    refused. A chuck slimmer than the cutter clears the pocket; the spindle body 2.5 mm up does not."""
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
     op.end = Depth("top", -3)
     tool = job.tools[0]
-    tool.values.update(length=20, stickout=2.5)
-    with pytest.raises(ValueError, match="sticks out of the chuck only 2.5 mm"):
-        generate(job, StageContext())
-    tool.values["stickout"] = 0  # not set: not checked
-    generate(job, StageContext())
-    tool.values["stickout"] = 3.5
-    generate(job, StageContext())
-    assert job.layers
+    tool.values.update(length=20, stickout=2.0)
+    found, shown = sliced(job)  # no chuck size: an ER11 nut
+    assert len(found) == 1 and "the chuck (19 mm across, from 2 mm above the tip (the machine has no Chuck" in found[0]
+    assert shown and set(job.holder_lines) <= set(shown)
+    job.machine.values.update(chuck_diameter=40.0, chuck_stickout=20.0)
+    found, _ = sliced(job)
+    assert len(found) == 1 and "the chuck (40 mm across" in found[0] and "no Chuck diameter" not in found[0]
+    tool.values["stickout"] = 3.5  # the chuck stays above the stock
+    assert sliced(job)[0] == []
+    tool.values["stickout"] = 2.0
+    job.machine.values.update(chuck_diameter=2.8, chuck_stickout=0.5)  # spindle body 2.5 mm above the tip
+    found, _ = sliced(job)
+    assert any("the spindle body" in w for w in found)
 
 
 def test_tool_library_flags_a_missing_or_too_short_stickout():
@@ -309,34 +354,3 @@ def test_messages_migration_and_validation(tmp_path):
     prefs = app_settings.load(tmp_path)
     assert prefs["messages"]["cam_warnings"] is False and prefs["messages"]["slice_failed"] is True
     assert set(app_settings.validated({"messages": {"junk": False}})["messages"]) == set(app_settings.MESSAGES)
-
-
-def test_chuck_may_enter_the_part_where_it_clears_the_material(libset):
-    """With a chuck diameter the chuck goes below the top of the stock: fine in a pocket wider than
-    the chuck (or with enough stickout), refused where it would meet the pocket's rim, and never
-    further than its own stickout below the top (the spindle body)."""
-    mesh = stepped_part()
-    job, op = job_for(mesh, [floor_ref(mesh)], libset)
-    op.end = Depth("top", -3)
-    tool = job.tools[0]
-    tool.values.update(length=20, stickout=2.0)
-    emit = lambda: CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
-    with pytest.raises(ValueError, match="chuck would hit the stock"):  # no chuck size: stock top is the limit
-        generate(job, StageContext())
-    job.machine.values.update(chuck_diameter=1000.0, chuck_stickout=20.0)  # far wider than the pocket
-    generate(job, StageContext())
-    with pytest.raises(ValueError, match="the chuck .* would hit the material near X"):
-        emit()
-    # (Any chuck wider than the cutter meets the pocket's wall on the passes along it.)
-    job.machine.values.update(chuck_diameter=2.8)  # slimmer than the 3 mm cutter
-    generate(job, StageContext())
-    emit()
-    assert job.program.lines
-    job.machine.values.update(chuck_diameter=1000.0)
-    tool.values["stickout"] = 3.5  # the chuck stays above the stock
-    generate(job, StageContext())
-    emit()
-    tool.values["stickout"] = 2.0
-    job.machine.values.update(chuck_diameter=2.8, chuck_stickout=0.5)  # spindle body 2.5 mm above the tip
-    with pytest.raises(ValueError, match="spindle body would hit the stock"):
-        generate(job, StageContext())

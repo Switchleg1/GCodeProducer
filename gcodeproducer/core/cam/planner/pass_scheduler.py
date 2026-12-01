@@ -122,15 +122,6 @@ def schedule_planar(run, paths, region, planning):
     diameter = run.diameter
     if not paths:
         raise ValueError(f"{op.name}: no machinable paths")
-    setup = planning.setup
-    surface = setup.stock.top if setup.stock.allocated else float(planning.job.mesh.bounds[1][2])
-    if material.allocated:
-        # Current material top where this operation actually cuts: material already
-        # removed by earlier operations does not consume flute length.
-        current_top = material.top_within(PlanarStock.sweep(paths, diameter / 2), surface, end)
-        if current_top is not None:
-            surface = current_top
-    planning.reach(run, surface)
     if planning.skip_air and material.allocated:
         # Earlier operations already removed material here: begin at the first
         # depth that still holds stock instead of air-cutting from the requested start.

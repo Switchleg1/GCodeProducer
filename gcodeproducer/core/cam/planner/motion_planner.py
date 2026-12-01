@@ -23,7 +23,6 @@ from .material_model import MaterialModel
 from .feed_smoother import FeedSmoother
 from ..work_datum import clearance_height, safe_height
 from gcodeproducer.core.cam.engagement_bands import engagement_band
-from gcodeproducer.core.cam.tool_reach import chuck_contact
 from .height_sampler import HeightSampler
 from gcodeproducer.core.cam.surface_engagement import split_move
 from .planner_constants import MERGE_PHASES
@@ -35,7 +34,6 @@ from .planner_constants import INWARD_ROUTE_SAMPLE_PATHS, INWARD_ROUTE_SAMPLES
 from gcodeproducer.core.cam.cutting import resolve_cutting
 from .engagement_model import EngagementModel
 from .move_estimate import estimate_cut_segments
-from gcodeproducer.core.cam.tool_reach import chuck_of
 
 
 def _same_band(a, b):
@@ -102,7 +100,6 @@ class MotionPlanner:
         self.stay_count = self.short_count = self.samples = 0
         self.surface_totals = Counter()
         self.air_bound = None
-        self.chuck = None  # (tool stickout, (chuck radius, chuck stickout)) when both are set
         self._path_cut_material = False
         self._layer_entered = False
         self.lead_outs_skipped = 0
@@ -129,16 +126,6 @@ class MotionPlanner:
     ):
         if end is not None and start is None:
             start = self.position.copy()
-        if end is not None and self.chuck is not None:
-            stickout, chuck = self.chuck
-            if chuck_contact(self.material.height, start, end, stickout, chuck):
-                e = np.asarray(end, float)
-                raise ValueError(
-                    f"{self.name or 'CAM'}: the chuck ({2 * chuck[0]:g} mm across, {stickout:g} mm above the tip) "
-                    "would hit "
-                    f"the material near X{e[0]:.2f} Y{e[1]:.2f} with the tip at Z{e[2]:.2f}. Extend the tool's "
-                    f"stickout, clear the material around this cut first, or cut less deep."
-                )
         segment = MotionSegment(
             phase,
             start,
@@ -657,8 +644,6 @@ class MotionPlanner:
             tool = self.tool = next_tool
             self.radius = float(tool.get("diameter", 0)) / 2 if tool else 0.0
 
-            stickout, chuck = float(tool.get("stickout", 0) or 0) if tool else 0.0, chuck_of(self.machine)
-            self.chuck = (stickout, chuck) if stickout > 0 and chuck is not None else None
             self.entries = EntryExitPlanner(
                 self.safe_z,
                 self.lead_clearance,

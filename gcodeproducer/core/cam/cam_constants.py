@@ -130,6 +130,11 @@ LEAD_MODE_KEYS = frozenset(key for key, _ in LEAD_MODES)
 PLANAR_SWEEP_CHUNK = 200  # points per stretch when a path's swept area is built from buffers
 
 # Material at the playback position (LiveMaterial) and the tool drawn there (preview_tool).
+# mm of material a part of the tool above its flutes (shank, chuck, spindle) may meet before the move is flagged:
+# the material grid is a height per cell, and a cell at the edge of the part reads a little high.
+HOLDER_TOLERANCE = 0.05
+# mm: the chuck checked when the machine has no Chuck diameter: an ER11 collet nut, the smallest common one.
+ASSUMED_CHUCK_DIAMETER = 19.0
 LIVE_CHECKPOINTS = 48  # most saved material states to restart a backward seek from
 LIVE_CHECKPOINT_BYTES = 32 * 1024 * 1024  # and the most memory they may take together (kept in the window)
 LIVE_SEEK_ROWS = 200  # sweeps applied between looks at the clock while the material catches up

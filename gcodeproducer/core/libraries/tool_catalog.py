@@ -9,6 +9,7 @@ import numpy as np
 from .libraries_constants import (
     CATALOG_CHIP_SIZES,
     CATALOG_O_FLUTES,
+    CATALOG_SHANK,
     CATALOG_BALL_SHARE,
     CATALOG_CUT_DATA,
     CATALOG_ENGRAVER_AS,
@@ -64,6 +65,7 @@ def tool(name, kind, diameter, length, number, data, angle=0.0, flutes=CATALOG_F
             "tool_number": number,
             "type": kind,
             "diameter": diameter,
+            "shank_diameter": max(diameter, CATALOG_SHANK),
             "flutes": flutes,
             "length": round(length, 1),
             "stickout": 0.0,
