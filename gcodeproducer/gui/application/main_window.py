@@ -21,8 +21,13 @@ from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY
 from gcodeproducer.gui.application.application_constants import WORK_SESSION_FILTER, WORK_SESSION_KEY
 from gcodeproducer.gui.application.application_constants import (
     TWO_SIDED_CHOICE,
+    ROTARY_CHOICE,
+    CAM_CHOICES,
 )
+from gcodeproducer.core.cam.rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.cam_constants import ROTARY_AXES
 import copy
+import dataclasses
 import json
 import os
 import time
@@ -257,9 +262,14 @@ class MainWindow(QMainWindow):
                 except (ValueError, TypeError, KeyError) as exc:
                     self.log(f"Unsaved {w} process edits of the last run could not be read ({exc}).")
         w = s.value("workflow") or wf.FDM
+        turning = str(s.value("cam_rotary", "") or "")
         if w == wf.CAM and str(s.value("cam_two_sided", "")).lower() in ("true", "1"):
             w = TWO_SIDED_CHOICE
+        elif w == wf.CAM and turning in ROTARY_AXES:
+            w = ROTARY_CHOICE
         self._loading = True
+        if turning in ROTARY_AXES:
+            self.cb_rotary.setCurrentIndex(self.cb_rotary.findData(turning))
         self.cb_workflow.setCurrentIndex(max(0, self.cb_workflow.findData(w)))
         self._loading = False
         self._on_workflow()
@@ -335,6 +345,9 @@ class MainWindow(QMainWindow):
         s.setValue("messagesDockPlaced", True)
         s.setValue("workflow", self.workflow)
         s.setValue("cam_two_sided", self.cb_workflow.currentData() == TWO_SIDED_CHOICE)
+        s.setValue(
+            "cam_rotary", self.cb_rotary.currentData() if self.cb_workflow.currentData() == ROTARY_CHOICE else ""
+        )
         for w in wf.ALL:
             s.setValue(f"process/{w}", self.process_id[w] or "")
             s.setValue(f"working/{w}", json.dumps(self.pipelines[w].to_dict()) if self.dirty[w] else "")
@@ -378,7 +391,7 @@ class MainWindow(QMainWindow):
         if self.model_path:
             self.placing._save_placement()
         choice = self.cb_workflow.currentData()
-        workflow = wf.CAM if choice == TWO_SIDED_CHOICE else choice
+        workflow = wf.CAM if choice in CAM_CHOICES else choice
         if workflow != self.workflow and self.plate_models:
             reanchor_models(self.plate_models, "top" if workflow == wf.CAM else "bottom", self.plate._auto_xy())
         self.workflow = workflow
@@ -412,8 +425,10 @@ class MainWindow(QMainWindow):
             # The Workflow box decides one- or two-sided for the setup now shown (a saved setup keeps
             # both sides' operations either way).
             setup, two = self.cam_editor.setup, choice == TWO_SIDED_CHOICE
-            if setup.two_sided != two:
+            turning = self.cb_rotary.currentData() if choice == ROTARY_CHOICE else ""
+            if setup.two_sided != two or setup.rotary != turning:
                 setup.set_two_sided(two)
+                setup.set_rotary(turning)
                 self.cam_editor.set_setup(setup)
         self.plate._sync_sides()
         self._update_scene()
@@ -503,13 +518,16 @@ class MainWindow(QMainWindow):
         show_blocks = self.supports._support_mode() == "blocks"
         self.model_viewer.set_blocks(self.blocks, self.sel_block, show_blocks)
         stock = self.cam_editor.setup.stock if self.workflow == wf.CAM else None
-        self.model_viewer.set_stock(stock)
+        axis = RotaryAxis.of(self.cam_editor.setup) if self.workflow == wf.CAM else None
+        self.model_viewer.set_stock(stock, axis)
         bed_zero = stock is not None and machine is not None and machine.get("cam_z0_at_bed", False)
         self.viewer.set_bed((*rect[:4], abs(rect[4])) if bed_zero else rect)
         preview_stock = copy.copy(stock) if bed_zero else stock
         if bed_zero:
             preview_stock.top = preview_stock.height
-        self.viewer.set_stock(preview_stock)
+        if bed_zero and axis is not None:  # Preview is in bed coordinates: the axis is half the stock above it
+            axis = dataclasses.replace(axis, centre=(axis.centre[0], stock.height / 2))
+        self.viewer.set_stock(preview_stock, axis)
         if self.mesh is None:
             self.placed = self.assembly = None
             self.lbl_size.setText("")

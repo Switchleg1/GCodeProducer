@@ -10,6 +10,27 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.14 (2026-11-29)
+
+- **4-axis machining, first step** ([guide](docs/cam/four-axis.md)). Workflow
+  **CAM 4 Axis**: the stock turns about the middle of its cross-section, along
+  X (written `A`) or along Y (`B`), chosen in the Setup pane. The axis is
+  marked in both views by a circle on each end of the stock.
+- Stock **Shape**: Block or **Round bar** (one Diameter); Auto centres the
+  stock on the model. Safe Z is above everything the turning stock sweeps.
+- **Contour** in a 4-axis setup spirals round the model: a full turn at each
+  end and a stepover along the axis per turn, the cutter over the axis
+  following the surface in Z, repeated from the outside in by the depth of
+  cut. No picked geometry. Flat and ball-nose cutters.
+- Feeds on turning moves are written for the surface speed asked for, for a
+  controller that times all axes together (GRBL family, default) or XYZ only
+  (LinuxCNC, Mach): machine → Rotary axis, with a top speed for the axis.
+- Preview draws a 4-axis program on the part, the tool leaning with the
+  stock's angle.
+- Not yet: any check of a 4-axis program against the material (collisions,
+  shank and chuck, material display), Pocket / Profile / Drill on turning
+  stock, air skipping. Not run on a machine.
+
 ## 0.3.13 (2026-11-29)
 
 - A fixed-rate tool run at an unlocked spindle speed has its feeds scaled to

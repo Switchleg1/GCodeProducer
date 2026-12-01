@@ -32,7 +32,8 @@ class CamPicking:
     def _auto_stock(self):
         if self.w.placed is None:
             return
-        self.w.cam_editor.setup.stock.auto(self.w._upright)  # (Side B shows the model turned over inside it)
+        setup = self.w.cam_editor.setup
+        setup.stock.auto(self.w._upright, setup.rotary)  # (Side B shows the model turned over inside it)
         self.w.stock_editor.set_stock(self.w.cam_editor.setup.stock)
         self._stock_changed()
 

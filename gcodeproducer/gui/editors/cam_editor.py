@@ -472,6 +472,8 @@ class CAMEditor(QWidget):
         self.pick_source.blockSignals(True)
         self.pick_source.setCurrentIndex(self.pick_source.findData("both"))
         self.pick_source.blockSignals(False)
+        if setup.rotary:  # 4-axis work has Contour only so far: offer it first
+            self.kind.setCurrentIndex(self.kind.findData("contour"))
         first = next(((gi, 0) for gi, g in enumerate(setup.groups) if g.operations), (None, None))
         self.rebuild(first)
 

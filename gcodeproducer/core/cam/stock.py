@@ -12,6 +12,7 @@ import numpy as np
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.gcode.gcode_constants import CAM_CUT_FEATURES
 from .work_datum import safe_height
+from .cam_constants import ROTARY_AXES, STOCK_SHAPES
 
 
 @dataclass
@@ -28,6 +29,11 @@ class Stock:
     width: float = 0.0
     depth: float = 0.0
     height: float = 0.0
+    shape: str = "block"  # or "cylinder": a round bar along the turning axis of 4-axis work, inside this box
+
+    def __post_init__(self):
+        if self.shape not in STOCK_SHAPES:
+            raise ValueError(f"Unknown stock shape '{self.shape}'")
 
     @property
     def allocated(self):
@@ -40,9 +46,30 @@ class Stock:
             np.array([self.x + self.width, self.y + self.depth, self.top]),
         )
 
-    def auto(self, mesh):
+    def auto(self, mesh, rotary=""):
+        """Fit the stock to ``mesh`` with the margin. For 4-axis work (``rotary`` 'a' or 'b') it is centred on the
+        model, so the turning axis runs through the middle of the model's box; a round bar is as thick as the
+        model's furthest point from that axis needs.
+        """
         lo, hi = mesh.bounds
         m = max(0.0, self.margin)
+        if rotary in ROTARY_AXES:
+            along = ROTARY_AXES[rotary][1]
+            side = 1 - along
+            centre = (np.asarray(lo, float) + np.asarray(hi, float)) / 2
+            half_side, half_z = float(hi[side] - lo[side]) / 2 + m, float(hi[2] - lo[2]) / 2 + m
+            if self.shape == "cylinder":
+                vertices = np.asarray(mesh.vertices, float)
+                reach = float(np.hypot(vertices[:, side] - centre[side], vertices[:, 2] - centre[2]).max())
+                half_side = half_z = reach + m
+            low = [0.0, 0.0]
+            size = [0.0, 0.0]
+            low[along], size[along] = float(lo[along] - m), float(hi[along] - lo[along] + 2 * m)
+            low[side], size[side] = float(centre[side] - half_side), 2 * half_side
+            self.x, self.y = low
+            self.width, self.depth = size
+            self.top, self.height = float(centre[2] + half_z), max(0.001, 2 * half_z)
+            return
         self.x, self.y = float(lo[0] - m), float(lo[1] - m)
         self.width, self.depth = float(hi[0] - lo[0] + 2 * m), float(hi[1] - lo[1] + 2 * m)
         self.top = max(0.0, float(hi[2]))

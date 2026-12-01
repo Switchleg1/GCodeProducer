@@ -65,7 +65,15 @@ ACTION_BUTTON_STRETCH = (7, 3)  # width share of the two buttons
 
 # Workflow drop-down: (label, choice). "cam2" is the CAM workflow with a two-sided setup.
 TWO_SIDED_CHOICE = "cam2"
-WORKFLOW_CHOICES = (("FDM", "fdm"), ("CAM 3D", "cam"), ("CAM 3D 2Sided", TWO_SIDED_CHOICE))
+ROTARY_CHOICE = "cam4"  # the CAM workflow with a setup whose stock turns (4-axis)
+WORKFLOW_CHOICES = (
+    ("FDM", "fdm"),
+    ("CAM 3D", "cam"),
+    ("CAM 3D 2Sided", TWO_SIDED_CHOICE),
+    ("CAM 4 Axis", ROTARY_CHOICE),
+)
+CAM_CHOICES = ("cam", TWO_SIDED_CHOICE, ROTARY_CHOICE)
+ROTARY_AXIS_CHOICES = (("A: the stock turns about X", "a"), ("B: the stock turns about Y", "b"))
 SIDE_CHOICES = (("Side A (top)", "a"), ("Side B (turned over)", "b"))
 FLIP_CHOICES = (("Its X axis (front edge stays at the front)", "x"), ("Its Y axis (left edge stays on the left)", "y"))
 

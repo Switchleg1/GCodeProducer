@@ -34,6 +34,7 @@ from .planner_constants import INWARD_ROUTE_SAMPLE_PATHS, INWARD_ROUTE_SAMPLES
 from gcodeproducer.core.cam.cutting import resolve_cutting
 from .engagement_model import EngagementModel
 from .move_estimate import estimate_cut_segments
+from .rotary_motion import RotaryMotion
 
 
 def _same_band(a, b):
@@ -109,6 +110,7 @@ class MotionPlanner:
         self.feed = self.plunge = self.lead = 0.0
         self.radius = 0.0
         self.entries = self.links = None
+        self.rotary = RotaryMotion(self)
 
     # ------------------------------------------------------------- segments
     def add(
@@ -123,6 +125,7 @@ class MotionPlanner:
         force_feed=False,
         start=None,
         payload=None,
+        turn=None,
     ):
         if end is not None and start is None:
             start = self.position.copy()
@@ -139,6 +142,7 @@ class MotionPlanner:
             words,
             force_feed,
             payload,
+            turn,
         )
         self.plan.add(segment)
         if condition is not None:
@@ -672,6 +676,11 @@ class MotionPlanner:
                 self.comment(f"Operation: {layer.cam_operation}")
             previous_end = None  # never carry stay-down permission across depth/operation/tool boundaries
             self._layer_entered = False  # lead-in "Layer entry": only the first entry of each layer ramps
+            axis = getattr(layer, "cam_rotary", None)
+            if axis is not None:  # 4-axis work: the stock turns under the cutter
+                self.rotary.layer(axis, layer.paths)
+                ctx.progress((li + 1) / n)
+                continue
             surface = [np.asarray(p.points, float) for p in layer.paths]
             if surface and all(len(p) >= 2 and p.shape[1] == 3 for p in surface):
                 self.surface_layer(surface)
@@ -688,6 +697,7 @@ class MotionPlanner:
                     previous_end = self.planar_path(layer, path_index, path, previous_end)
             ctx.progress((li + 1) / n)
         self.tool, self.data = tool, data
+        self.rotary.finish()
         self.plan.finish()
         self.report()
         if not self.auto_tool_change and self.files > 1:

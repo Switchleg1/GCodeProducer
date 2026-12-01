@@ -21,6 +21,8 @@ from gcodeproducer.core.cam.operations import generator_for
 from .operation_run import OperationRun
 from .selection import Selection
 from ..work_datum import safe_height
+from ..rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.operations.rotary_contour_generator import RotaryContourGenerator
 
 
 class Sequencer:
@@ -87,6 +89,8 @@ class Sequencer:
     def operation(self, job, planning, tool, gi, oi, op):
 
         setup, topo, ctx = planning.setup, planning.topo, planning.ctx
+        if setup.rotary:
+            return self.rotary_operation(job, planning, tool, gi, oi, op)
         if op.kind not in KINDS or not op.geometry:
             raise ValueError(f"{op.name}: select machining geometry first")
         start = op.start.resolve(job.mesh, topo, op.geometry, setup.stock)
@@ -125,3 +129,21 @@ class Sequencer:
         run = OperationRun(op, tool, gi, oi, cutting, start, end, step, count, direction_for(job, op))
         generator.validate(run, selection)
         generator.generate(run, selection, planning)
+
+    @staticmethod
+    def rotary_operation(job, planning, tool, gi, oi, op):
+        """One operation of 4-axis work: it needs no picked geometry, and works the whole model about the axis."""
+        setup = planning.setup
+        if op.kind != "contour":
+            raise ValueError(
+                f"{op.name}: 4-axis work has Contour only so far; switch the {op.kind} operation off or delete it"
+            )
+        axis = RotaryAxis.of(setup, job.machine)
+        if axis is None:
+            raise ValueError("4-axis work needs allocated stock: it turns about the middle of the stock")
+        cutting = resolve_cutting(job.machine, tool, setup.stock, op)
+        step = cutting.stepdown
+        if step <= 0 or not math.isfinite(step):
+            raise ValueError(f"{op.name}: tool depth per pass must be positive")
+        run = OperationRun(op, tool, gi, oi, cutting, axis.swing, 0.0, step, 1, direction_for(job, op))
+        RotaryContourGenerator().generate(run, axis, planning)

@@ -15,8 +15,7 @@ KIND_WORKFLOW = {"material": wf.FDM, "nozzle": wf.FDM, "tool": wf.CAM}  # machin
 KIND_LABEL = {"machine": "Machine", "material": "Material", "nozzle": "Nozzle", "tool": "Tool"}
 
 
-# Machine settings by workflow. The start and end G-code follow them (schemas.machine_schema):
-# their defaults differ by workflow.
+# Machine settings by workflow. The start and end G-code (schemas.machine_schema) follow: they differ by workflow.
 _MACHINE_CAM = [
     Param("work_x", "float", 300.0, unit="mm", group="Work area"),
     Param("work_y", "float", 300.0, unit="mm", group="Work area"),
@@ -64,6 +63,26 @@ _MACHINE_CAM = [
         min=0,
         group="Speeds & feeds",
         help="Caps cutting, engagement-adjusted/link and plunge G1 feeds; 0 = no cap. Not a spindle or G0 limit.",
+    ),
+    Param(
+        "rotary_max_rate",
+        "float",
+        7200.0,
+        unit="deg/min",
+        min=0,
+        group="Rotary axis",
+        label="Rotary top speed",
+        help="4-axis: the fastest the rotary axis may turn while cutting; faster moves are slowed. 0 = no limit.",
+    ),
+    Param(
+        "rotary_feed",
+        "choice",
+        "combined",
+        group="Rotary axis",
+        label="Feed on turning moves",
+        choices=[("combined", "All axes together (GRBL, FluidNC)"), ("linear", "XYZ only (LinuxCNC, Mach)")],
+        help="How the controller reads F on a move that turns the rotary axis: over all axes (a degree counting "
+        "as a millimetre), or over XYZ alone. The wrong choice turns the stock much too fast or too slowly.",
     ),
     Param(
         "auto_tool_change",
@@ -858,9 +877,8 @@ CATALOG_ENGRAVER_AS = (1.0, 0.5)
 CATALOG_BALL_SHARE = 0.8
 CATALOG_FLUTES = 2
 CATALOG_SHANK = 3.175  # mm: the shank of catalogue cutters narrower than it (the common 1/8 in)
-# O-flute (single-flute) end mills, for plastics and aluminium, which weld to a cutter that cannot clear its
-# chips: (name of the size, diameter mm, flute length mm). Same chip load per tooth as a two-flute; with one
-# flute the feed is half.
+# O-flute (single-flute) end mills for plastics and aluminium, which weld to a cutter that cannot clear its chips:
+# (name of the size, diameter mm, flute length mm). Chip load per tooth as a two-flute, so half the feed.
 CATALOG_O_FLUTES = (
     ("2 mm", 2.0, 8.0),
     ("3 mm", 3.0, 12.0),

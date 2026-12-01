@@ -13,6 +13,7 @@ from gcodeproducer.gui.application.application_constants import (
     WORKFLOW_CHOICES,
     SIDE_CHOICES,
     FLIP_CHOICES,
+    ROTARY_AXIS_CHOICES,
 )
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
@@ -201,6 +202,17 @@ class WindowDocks:
         )
         self.w.cb_flip.currentIndexChanged.connect(self.w.plate._on_side)
         self.w.setup_form.addRow("Turn the stock about", self.w.cb_flip)
+        # 4-axis work: which axis the stock turns about.
+        self.w.cb_rotary = QComboBox()
+        for label, axis in ROTARY_AXIS_CHOICES:
+            self.w.cb_rotary.addItem(label, axis)
+        self.w.cb_rotary.setToolTip(
+            "4-axis work: the axis the stock turns about, and the word written for it in the program. The "
+            "axis runs through the middle of the stock, along X (A) or along Y (B), and is marked by a "
+            "circle on each end of the stock."
+        )
+        self.w.cb_rotary.currentIndexChanged.connect(self.w.plate._on_rotary)
+        self.w.setup_form.addRow("Turning axis", self.w.cb_rotary)
         self.w.cb_machine = QComboBox()
         self.w.cb_machine.currentIndexChanged.connect(self.w._on_machine)
         self.w.setup_form.addRow("Machine", self._with_edit(self.w.cb_machine, "machine"))

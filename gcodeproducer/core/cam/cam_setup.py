@@ -10,7 +10,7 @@ from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
 from .reference_shape import ReferenceShape
 from .cam_constants import SIDES, SETUP_SCHEMA
-from .cam_constants import FLIP_AXES
+from .cam_constants import FLIP_AXES, ROTARY_AXES
 
 
 @dataclass
@@ -31,6 +31,8 @@ class CAMSetup:
     flip_axis: str = "x"
     other_groups: list[ToolGroup] = field(default_factory=list)
     schema: int = SETUP_SCHEMA  # version of the saved form (see SETUP_SCHEMA)
+    # 4-axis work: the stock turns about its middle, 'a' along X or 'b' along Y ('' = three axes). See RotaryAxis.
+    rotary: str = ""
     # Names of saved operations from_dict could not read and left out (not a field: never saved).
     unread = ()
     # The schema number of the setup this was read from, when that is newer than this version's.
@@ -67,6 +69,16 @@ class CAMSetup:
         if not on:
             self.switch_side("a")
         self.two_sided = bool(on)
+        if on:
+            self.rotary = ""
+
+    def set_rotary(self, axis):
+        """Make this 4-axis work turning about ``axis`` ('a': along X, 'b': along Y), or three-axis work ('')."""
+        if axis and axis not in ROTARY_AXES:
+            raise ValueError(f"Unknown turning axis '{axis}'")
+        if axis:
+            self.set_two_sided(False)
+        self.rotary = axis or ""
 
     @classmethod
     def from_dict(cls, data):
@@ -119,6 +131,10 @@ class CAMSetup:
             tool_groups(data.get("other_groups", [])),
         )
         setup.unread = tuple(unread)
+        rotary = str(data.get("rotary", "") or "")
+        if rotary and rotary not in ROTARY_AXES:
+            raise ValueError("Unknown turning axis in the CAM setup")
+        setup.rotary = "" if setup.two_sided else rotary
         saved = int(data.get("schema", SETUP_SCHEMA))
         setup.newer = saved if saved > SETUP_SCHEMA else None
         return setup

@@ -261,3 +261,5 @@ MOTION_DEFAULTS = {
 MOTION_COMMENT = "MOTION"  # ";MOTION key=value ..." header written by the FDM output
 MOTION_KEYS = ("print_acceleration", "travel_acceleration", "junction_deviation")
 MOTION_HEADER_LINES = 200  # how far to look for the ;MOTION header
+
+ROTARY_VIEW_STEP = 5.0  # degrees: a move of 4-axis work is drawn on the part in chords of at most this

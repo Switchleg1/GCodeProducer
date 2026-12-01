@@ -10,7 +10,7 @@ from gcodeproducer.core.gcode.program import GCodeProgram
 from gcodeproducer.core.gcode.sim_result import SimResult
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.workflows.workflows_constants import FDM
-from .gcode_constants import EXTRUDE, TRAVEL, CUT, RAPID, RETRACT, UNRETRACT
+from .gcode_constants import EXTRUDE, TRAVEL, CUT, RAPID, RETRACT, UNRETRACT, ROTARY_VIEW_STEP
 from gcodeproducer.core.gcode.time_estimate import estimate_time
 # point events
 
@@ -35,6 +35,8 @@ class Toolpath:
     line_layer: np.ndarray  # (L,)
     line_changed: np.ndarray  # (L,) bool
     machine: str = FDM
+    line_turn: np.ndarray | None = None  # 4-axis: degrees the stock is turned to after each line (else None)
+    turn_along: int = 0  # 4-axis: the axis the stock turns about (0: X, 1: Y)
     op: np.ndarray | None = None  # (N,) int16 index into op_names
     op_names: list = field(default_factory=list)
     engagement: np.ndarray | None = None  # (N,) float32 CAM radial engagement (nan = n/a)
@@ -99,6 +101,38 @@ def _arc_points(x0, y0, x1, y1, line, cw: bool, max_seg: float = 0.5):
     return pts
 
 
+def _turned(program, sim, letter):
+    """Degrees the turning axis ``letter`` stands at before and after each line (absolute angles)."""
+    after = np.zeros(len(program.lines))
+    angle = 0.0
+    for i, ln in enumerate(program.lines):
+        if sim.motion[i] and letter in ln.params:
+            angle = float(ln.params[letter])
+        after[i] = angle
+    before = np.r_[0.0, after[:-1]] if len(after) else after
+    return before, after
+
+
+def _on_part(rotary, ends, before, after, feed):
+    """A move of 4-axis work as chords on the part: (start, end, speed over the part in mm/min) each.
+
+    The stock turns evenly along the move, so on the part the cutter's path is
+    an arc: it is drawn in steps of at most ROTARY_VIEW_STEP degrees. The speed
+    is what the programmed F comes to over the part, however the controller
+    reads it.
+    """
+    start, end = np.asarray(ends[0], float), np.asarray(ends[1], float)
+    steps = max(1, int(math.ceil(abs(after - before) / ROTARY_VIEW_STEP)))
+    share = np.linspace(0.0, 1.0, steps + 1)
+    points = rotary.on_part(start + share[:, None] * (end - start), before + share * (after - before))
+    length = float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
+    speed = feed
+    if feed > 0:
+        minutes = rotary.minutes(float(np.linalg.norm(end - start)), abs(after - before), feed)
+        speed = length / minutes if minutes > 0 else feed
+    return [(tuple(points[k]), tuple(points[k + 1]), speed) for k in range(steps)]
+
+
 def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolpath:
     """The moves of a program as a Toolpath for the viewer, with its statistics."""
     sim = sim or simulate(program)
@@ -110,8 +144,19 @@ def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolp
     X, Y, Z = sim.x, sim.y, sim.z
     PX, PY, PZ = sim.px, sim.py, sim.pz
     DE, F, MOVED, MOT = sim.de, sim.feed, sim.moved, sim.motion
+    rotary = getattr(program, "rotary", None)
+    turned = _turned(program, sim, rotary.letter) if rotary is not None else None
 
     for i, ln in enumerate(lines):
+        if turned is not None and MOT[i] and (MOVED[i] or turned[0][i] != turned[1][i]):
+            # 4-axis: drawn where the cutter is on the part, the stock turning under it.
+            kind = RAPID if sim.motion_cmd[i] == "G0" else CUT
+            fid = fnames.setdefault(ln.feature, len(fnames))
+            feed = F[i] if F[i] == F[i] else 0.0
+            ends = (PX[i], PY[i], PZ[i]), (X[i], Y[i], Z[i])
+            for p0, p1, speed in _on_part(rotary, ends, turned[0][i], turned[1][i], feed):
+                seg.append((*p0, *p1, i, ln.layer, fid, kind, speed))
+            continue
         if not MOT[i]:
             if ln.cmd == "G10":
                 ev.append((X[i], Y[i], Z[i], i, ln.layer, RETRACT))
@@ -169,6 +214,9 @@ def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolp
         line_changed=np.array([ln.is_changed for ln in lines], dtype=bool),
         machine=program.machine,
     )
+    if turned is not None and rotary is not None and n_lines:
+        tp.line_pos = rotary.on_part(np.stack([X, Y, Z], axis=1), turned[1]).astype(np.float32)
+        tp.line_turn, tp.turn_along = turned[1], rotary.along
     ops: dict = {}
     op_line = np.array([ops.setdefault(ln.op or "", len(ops)) for ln in lines], dtype=np.int16)
     tp.op_names = list(ops)

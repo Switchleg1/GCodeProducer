@@ -113,6 +113,7 @@ class ModelViewer(QOpenGLWidget):
         self.tris = None  # (m,3,3) for picking
         self.rect = (0.0, 0.0, 220.0, 220.0, 250.0)
         self.stock = None
+        self.stock_axis = None
         self.tab_bounds = []
         self.show_material = True
         self.overhang_angle = None  # None = do not show overhangs
@@ -191,8 +192,9 @@ class ModelViewer(QOpenGLWidget):
         self._update_info()
         self.update()
 
-    def set_stock(self, stock):
-        self.stock = stock
+    def set_stock(self, stock, axis=None):
+        """The stock to draw, with the turning axis of 4-axis work (a RotaryAxis) when there is one."""
+        self.stock, self.stock_axis = stock, axis
         self._dirty = True
         self.update()
 
@@ -382,7 +384,7 @@ class ModelViewer(QOpenGLWidget):
     def _upload(self):
         self._dirty = False
         self.bed.upload(self.rect)
-        self.bed.upload_stock(self.stock)
+        self.bed.upload_stock(self.stock, self.stock_axis)
         self.bed.upload_tabs(self.tab_bounds)
         if self.vertices is None:
             self.m_model.count = 0

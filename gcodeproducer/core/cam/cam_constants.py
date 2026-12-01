@@ -69,6 +69,21 @@ HYBRID_DISPLAY_LEVELS = 12
 HYBRID_PROFILE_BANDS = 12
 
 
+# 4-axis work: the stock turns about a line through the middle of its cross-section.
+ROTARY_AXES = {"a": ("A", 0), "b": ("B", 1)}  # setup choice -> (word in the program, the axis it lies along: X, Y)
+STOCK_SHAPES = ("block", "cylinder")  # a round bar is only for 4-axis work; three-axis work reads it as its box
+# How a controller reads F on a move that turns: over all axes together (a degree as a millimetre), or over
+# XYZ alone with the turn keeping pace.
+ROTARY_FEEDS = ("combined", "linear")
+ROTARY_MARK = 0.25  # the circles marking the turning axis on the stock's ends: this share of its half-thickness
+ROTARY_MARK_LEAST = 1.0  # mm: and at least this radius
+ROTARY_WIRE_SIDES = 64  # a round bar is drawn with this many sides
+ROTARY_SAMPLES_PER_CELL = 2  # points laid on a triangle per cell of the 4-axis surface grid, each way
+ROTARY_BATCH_SAMPLES = 2_000_000  # of those worked in one array operation
+ROTARY_CUT_LEAST = 0.01  # mm: a 4-axis pass is made over the rows where it comes at least this much lower
+ROTARY_PASSES = 2000  # most depth passes of one 4-axis operation
+ROTARY_THROUGH = 0.5  # mm from the axis: a pass this near it has cut the stock (all but) through, and says so
+
 # Version of the saved CAM setup. Raised when a later version saves something this one cannot read:
 # a setup with a higher number is loaded as far as it is understood, and the user is told.
 SETUP_SCHEMA = 1

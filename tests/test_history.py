@@ -640,7 +640,8 @@ def test_drawing_reference_geometry_shows_the_outline_and_size_in_the_view(win):
 def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(win):
     import numpy as np
 
-    assert [win.cb_workflow.itemText(i) for i in range(win.cb_workflow.count())] == ["FDM", "CAM 3D", "CAM 3D 2Sided"]
+    names = [win.cb_workflow.itemText(i) for i in range(win.cb_workflow.count())]
+    assert names == ["FDM", "CAM 3D", "CAM 3D 2Sided", "CAM 4 Axis"]
     ed = cam(win)  # CAM 3D with one operation
     form = win.setup_form
     assert not form.isRowVisible(win.cb_side) and not form.isRowVisible(win.cb_flip)
@@ -681,6 +682,54 @@ def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(
     setup = win.cam_editor.setup
     assert not setup.two_sided and setup.side == "a" and not form.isRowVisible(win.cb_side)
     assert setup.other_groups[0].operations[0].name == "underside"
+
+
+def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(win):
+    """CAM 4 Axis: the setup's stock turns about X (A) or Y (B) through its middle, a round bar has one
+    Diameter, and both views are given the axis to mark on the stock's ends."""
+    import numpy as np
+
+    ed = cam(win)
+    form, stock_form = win.setup_form, win.stock_editor.form
+    assert not form.isRowVisible(win.cb_rotary) and not stock_form.isRowVisible(win.stock_editor.shape)
+    assert win.model_viewer.stock_axis is None
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam4"))
+    flush(win)
+    setup = ed.setup
+    assert win.workflow == "cam" and setup.rotary == "a" and not setup.two_sided
+    assert form.isRowVisible(win.cb_rotary) and not form.isRowVisible(win.cb_side)
+    assert stock_form.isRowVisible(win.stock_editor.shape) and "turns about the middle" in win.stock_editor.info.text()
+    win.picking._auto_stock()
+    lo, hi = setup.stock.bounds
+    model_lo, model_hi = np.asarray(win.placed.vertices).min(axis=0), np.asarray(win.placed.vertices).max(axis=0)
+    assert np.allclose((lo + hi) / 2, (model_lo + model_hi) / 2)  # centred on the model
+    axis = win.model_viewer.stock_axis
+    assert axis.letter == "A" and axis.centre == pytest.approx(((lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2))
+    assert win.viewer.stock_axis == axis and len(axis.mark()) > 100
+    # A round bar: one Diameter, the thickness follows it, the middle stays put.
+    editor = win.stock_editor
+    editor.shape.setCurrentIndex(editor.shape.findData("cylinder"))
+    assert setup.stock.shape == "cylinder" and not stock_form.isRowVisible(editor.fields["height"])
+    assert stock_form.labelForField(editor.fields["depth"]).text() == "Diameter"
+    middle = setup.stock.top - setup.stock.height / 2
+    editor.fields["depth"].setValue(40)
+    assert setup.stock.height == 40 and setup.stock.top - 20 == pytest.approx(middle)
+    assert win.model_viewer.stock_axis.round and win.model_viewer.stock_axis.swing == pytest.approx(20)
+    # About Y instead: B, and the bar's diameter is its width.
+    win.cb_rotary.setCurrentIndex(win.cb_rotary.findData("b"))
+    flush(win)
+    assert setup.rotary == "b" and win.model_viewer.stock_axis.letter == "B"
+    assert stock_form.labelForField(editor.fields["width"]).text() == "Diameter"
+    assert stock_form.labelForField(editor.fields["depth"]).text() == "Depth Y"
+    win.history.undo()
+    assert win.cam_editor.setup.rotary == "a" and win.cb_rotary.currentData() == "a"
+    win.history.redo()
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam2"))  # two-sided is not 4-axis
+    flush(win)
+    setup = win.cam_editor.setup
+    assert setup.two_sided and setup.rotary == "" and not form.isRowVisible(win.cb_rotary)
+    assert win.model_viewer.stock_axis is None and not stock_form.isRowVisible(editor.shape)
+    assert stock_form.isRowVisible(editor.fields["height"])
 
 
 def test_registration_pins_follow_the_stock_and_show_in_the_view(win):

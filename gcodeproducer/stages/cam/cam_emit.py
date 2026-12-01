@@ -26,6 +26,7 @@ from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.cam.stock import check_stock
 from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.cam.two_sided import side_label
+from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 
 
 def mark_collisions(program, warnings):
@@ -119,7 +120,15 @@ class CAMEmit(SliceStage):
         prog.machine = "cam"
         prog.layer_z = [l.z for l in job.layers]
         job.program = prog
-        if job.cam_setup is not None:
+        prog.rotary = RotaryAxis.of(job.cam_setup, job.machine)
+        if prog.rotary is not None:
+            # The material models are of a blank lying still on the table: none of them is right for one that turns.
+            job.material_results = []
+            ctx.log(
+                "  4-axis: the program is not checked against the material, and the material is not shown "
+                "(no model of turning stock yet). Check the tool's reach and the chuck yourself."
+            )
+        elif job.cam_setup is not None:
             allocated = job.cam_setup.stock is not None and job.cam_setup.stock.allocated
             sim = simulate(prog) if allocated else None
             current_warnings, job.material_results = simulate_material(job, prog, ctx.log, sim=sim)
@@ -162,7 +171,20 @@ class CAMEmit(SliceStage):
                 continue
             start, end = s.start, s.end
             xy = float(np.linalg.norm(end[:2] - start[:2])) > 1e-9
-            if s.phase == "rapid":
+            if s.turn is not None:  # 4-axis: only the axes that move are written, the turning axis among them
+                letter, before, after = s.turn
+                words = "G0" if s.phase == "rapid" else "G1"
+                for k, name in enumerate("XYZ"):
+                    if abs(end[k] - start[k]) > 1e-9:
+                        words += f" {name}{format_number(end[k], 3)}"
+                if abs(after - before) > 1e-9:
+                    words += f" {letter}{format_number(after, 3)}"
+                if s.phase == "rapid":
+                    b.set_feature("rapid", comment=False)
+                    b.command(words, s.comment)
+                    last_feed = None
+                    continue
+            elif s.phase == "rapid":
                 b.set_feature("rapid", comment=False)
                 if xy:
                     b.command(
@@ -173,25 +195,28 @@ class CAMEmit(SliceStage):
                 else:
                     b.command(f"G0 Z{format_number(end[2], 3)}", s.comment)
                 continue
-            if s.phase == "travel":
+            if s.phase == "travel" and s.turn is None:
                 b.set_feature("rapid", comment=False)
                 b.command(
                     f"G1 X{format_number(end[0], 3)} Y{format_number(end[1], 3)} F{format_number(s.rate, 1)}", s.comment
                 )
                 last_feed = None
                 continue
-            words = "G1"
-            if xy:
-                words += f" X{format_number(end[0], 3)} Y{format_number(end[1], 3)}"
-            if abs(end[2] - start[2]) > 1e-9:
-                words += f" Z{format_number(end[2], 3)}"
+            if s.turn is None:
+                words = "G1"
+                if xy:
+                    words += f" X{format_number(end[0], 3)} Y{format_number(end[1], 3)}"
+                if abs(end[2] - start[2]) > 1e-9:
+                    words += f" Z{format_number(end[2], 3)}"
             c = s.condition
             key = (c.regime, c.hand) if c is not None else None
             note = s.note
             text = s.comment if s.comment is not None else (note if key is not None and key != last_key else None)
             b.set_feature(s.feature)
             stated = s.force_feed or s.rate != last_feed
-            line = b.command(words + (f" F{feed_text(s.rate)}" if stated else ""), text)
+            # (A turning move's F is not a speed along XYZ and may be a small number: three places.)
+            rate = feed_text(s.rate) if s.turn is None else format_number(s.rate, 4 if s.rate < 1 else 3)
+            line = b.command(words + (f" F{rate}" if stated else ""), text)
             if c is not None:
                 line.engagement, line.note = c.engagement, note
             last_feed = s.rate
@@ -205,6 +230,12 @@ class CAMEmit(SliceStage):
 
         if job.m("cam_z0_at_bed", False):
             b.comment(f"Work Z0: bed; stock top Z{job.cam_setup.stock.top:g}; safe Z{safe_z:g}")
+        axis = RotaryAxis.of(job.cam_setup, job.machine)
+        if axis is not None:
+            b.comment(f"4-axis: {axis.describe()}")
+            b.comment(
+                f"Set the work zero so that the {axis.letter} axis is there. {axis.letter}0 is the stock as placed."
+            )
         side = side_label(job.cam_setup)
         if side:
             turned = (

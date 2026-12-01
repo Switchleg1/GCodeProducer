@@ -114,3 +114,5 @@ CAMERA_ANGLES = {
     "left": (180, 0),
     "right": (0, 0),
 }
+
+ROTARY_MARK_COLOUR = (0.2, 0.9, 1.0, 1.0)  # the turning axis of 4-axis work, marked on the stock

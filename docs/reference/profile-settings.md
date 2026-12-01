@@ -52,6 +52,8 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `rapid_xy` — Rapid xy | float / mm/min | `3000.0` | No schema bound | Speeds & feeds.  |
 | `rapid_z` — Rapid z | float / mm/min | `1000.0` | No schema bound | Speeds & feeds.  |
 | `max_feed` — Max feed | float / mm/min | `2000.0` | minimum 0 | Speeds & feeds. Caps cutting, engagement-adjusted/link and plunge G1 feeds; 0 = no cap. Not a spindle or G0 limit. |
+| `rotary_max_rate` — Rotary top speed | float / deg/min | `7200.0` | minimum 0 | Rotary axis. 4-axis: the fastest the rotary axis may turn while cutting; faster moves are slowed. 0 = no limit. |
+| `rotary_feed` — Feed on turning moves | choice | `combined` | `combined` = All axes together (GRBL, FluidNC); `linear` = XYZ only (LinuxCNC, Mach) | Rotary axis. How the controller reads F on a move that turns the rotary axis: over all axes (a degree counting as a millimetre), or over XYZ alone. The wrong choice turns the stock much too fast or too slowly. |
 | `auto_tool_change` — Automatic tool changer | bool | `True` | No schema bound | Tool changes. On: tool groups are joined in one program with M5 / T M6 / M3. Off: one G-code file per tool group, each wrapped in the start and end G-code, for manual tool changes. |
 | `max_tool_number` — Highest tool number | int | `0` | minimum 0; maximum 999 | Tool changes. Largest T number the tool changer can load (pockets / slots). Generation warns when a tool group uses a higher one. 0 = no limit. Ignored without an automatic tool changer. |
 | `spindle_min` — Spindle min | float / rpm | `6000.0` | No schema bound | Spindle.  |

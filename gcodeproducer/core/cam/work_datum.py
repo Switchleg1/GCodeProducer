@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import replace
 import math
 import numpy as np
+from .rotary_axis import RotaryAxis
 
 
 def bed_offset(machine, stock):
@@ -17,15 +18,22 @@ def bed_offset(machine, stock):
 
 def _machine_plane(job, key, default):
     clearance = float(job.m(key, default))
+    axis = RotaryAxis.of(getattr(job, "cam_setup", None))
     if job.m("cam_z0_at_bed", False):
         stock = getattr(job.cam_setup, "stock", None)
         bed_offset(job.machine, stock)  # reject an unknown stock thickness
+        if axis is not None:  # the turning stock swings above its own top
+            return stock.height / 2 + axis.swing + clearance
         return stock.height + clearance
+    if axis is not None:  # 4-axis work: above everything the turning stock sweeps
+        return axis.top + clearance
     return clearance
 
 
 def safe_height(job):
-    """Safe Z in program coordinates: as entered above the stock top, plus the stock's thickness with Z0 at the bed."""
+    """Safe Z in program coordinates: as entered above the stock top, plus the stock's thickness with Z0 at the bed.
+    In 4-axis work it is that far above the highest the turning stock reaches.
+    """
     return _machine_plane(job, "safe_z", 15.0)
 
 

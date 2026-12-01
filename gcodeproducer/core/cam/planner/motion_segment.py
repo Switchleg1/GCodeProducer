@@ -29,6 +29,7 @@ class MotionSegment:
     words: str | None = None  # comment text / command words for non-motion segments
     force_feed: bool = False  # always state F (first cut after an entry, links)
     payload: object = None  # split: (previous tool, cutting data, next tool, cutting data)
+    turn: tuple | None = None  # 4-axis: (axis word, degrees before, degrees after) of the turning axis
 
     @property
     def motion(self):

@@ -1012,6 +1012,41 @@ def test_cam_stock_shared_slot_top_zero_and_workflow_placement(win, cube_stl):
     assert win.placed.bounds[1][2] == 0
 
 
+def test_a_four_axis_job_slices_and_is_previewed_on_the_part(win, cube_stl, app, monkeypatch):
+    """CAM 4 Axis from the window: a Contour with no picked geometry on a round bar gives a program that turns A,
+    drawn wrapped round the axis, with no material outputs (turning stock is not modelled)."""
+    from PyQt6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: QMessageBox.StandardButton.Ok)
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam4"))
+    win.plate.open_model(cube_stl)
+    editor = win.stock_editor
+    editor.shape.setCurrentIndex(editor.shape.findData("cylinder"))
+    win.picking._auto_stock()
+    ed = win.cam_editor
+    assert ed.setup.rotary == "a" and ed.kind.currentData() == "contour"
+    ed.add_tool()
+    ed.add_operation()
+    op = ed.operation()
+    assert op.kind == "contour" and not op.geometry
+    op.stepover = 80
+    win.slicing.run_slice()
+    deadline = time.monotonic() + 60
+    while win._worker is not None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    assert win._worker is None and win.program is not None
+    turning = [line for line in win.program.iter_text() if line.startswith("G1") and " A" in line]
+    assert len(turning) > 20 and win.program.rotary.letter == "A"
+    assert not win.material_results
+    tp = win.tp
+    assert tp.line_turn is not None and abs(tp.line_turn[-1]) > 360 and tp.turn_along == 0
+    axis = win.viewer.stock_axis
+    assert axis is not None and axis.round
+    reach = axis.polar(tp.p1[tp.kind != 3].astype(float))[2]  # every cutting move lies round the axis
+    assert reach.max() <= axis.swing + 1e-3 and reach.min() > 9.9  # down to the cube's flats, 10 mm from it
+
+
 def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch):
     from gcodeproducer.core.cam import Depth, Reference
     from PyQt6.QtWidgets import QMessageBox

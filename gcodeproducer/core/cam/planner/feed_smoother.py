@@ -30,6 +30,7 @@ class FeedSmoother:
             and segment.rate is not None
             and segment.start is not None
             and segment.end is not None
+            and segment.turn is None  # a turning move's F is not a speed along XYZ
         )
 
     def __call__(self, run):

@@ -57,6 +57,19 @@ def _pairs(a0, a1):
     return out
 
 
+def leaning(points, degrees, along):
+    """``points`` (N, 3) about the origin, turned as a 4-axis tool is seen from the part: by ``degrees`` about X
+    (``along`` 0) or Y (1), right-handed.
+    """
+    side = 1 - along
+    sign = -1.0 if along == 0 else 1.0
+    cos, sin = math.cos(math.radians(degrees)), sign * math.sin(math.radians(degrees))
+    out = np.array(points, np.float32)
+    out[:, side] = points[:, side] * cos + points[:, 2] * sin
+    out[:, 2] = -points[:, side] * sin + points[:, 2] * cos
+    return out
+
+
 class GCodeViewer(QOpenGLWidget):
     """The Preview view: the tool path, the bed, the calculated material and the tool at the playback position."""
 
@@ -69,6 +82,8 @@ class GCodeViewer(QOpenGLWidget):
         self.camera = camera
         self.state = state
         self.stock = None
+        self.stock_axis = None
+        self._tool_turn = None  # degrees the drawn tool is tilted by (4-axis)
         self.tab_bounds = []
         self.material_positions = None
         self.bed_rect = None  # machine plate; None = grid around the tool path
@@ -108,8 +123,9 @@ class GCodeViewer(QOpenGLWidget):
         self.info.move(6, self.height() - self.info.height() - 6)
         self.info.setVisible(bool(text))
 
-    def set_stock(self, stock):
-        self.stock = stock
+    def set_stock(self, stock, axis=None):
+        """The stock to draw, with the turning axis of 4-axis work (a RotaryAxis) when there is one."""
+        self.stock, self.stock_axis = stock, axis
         self._bed_dirty = True
         self.update()
 
@@ -305,7 +321,7 @@ class GCodeViewer(QOpenGLWidget):
         if self._bed_dirty and self.bed_rect is not None:
             self._bed_dirty = False
             self.bed.upload(self.bed_rect)
-            self.bed.upload_stock(self.stock)
+            self.bed.upload_stock(self.stock, self.stock_axis)
             self.bed.upload_tabs(self.tab_bounds)
             if self.material_positions is not None:
                 self.bed.upload_material(self.material_positions)
@@ -375,13 +391,18 @@ class GCodeViewer(QOpenGLWidget):
 
     def _draw_tool(self, mvp, head) -> bool:
         """Draw the tool's parts with their tip at ``head``; False if there is nothing to draw."""
-        if self._tool_dirty:
-            self._tool_dirty = False
+        # 4-axis: the picture is of the part, so the tool leans by the angle the stock is turned to.
+        turns = self.tp.line_turn if self.tp is not None else None
+        turn = float(turns[self.cursor]) if turns is not None and 0 <= self.cursor < len(turns) else None
+        if self._tool_dirty or turn != self._tool_turn:
+            self._tool_dirty, self._tool_turn = False, turn
             for part, mesh in self.m_tool_parts.items():
                 solid = self.tool_solids.get(part)
-                mesh.upload(
-                    np.zeros((0, 3), np.float32) if solid is None else np.asarray(solid, np.float32).reshape(-1, 3)
-                )
+                if solid is None:
+                    mesh.upload(np.zeros((0, 3), np.float32))
+                    continue
+                solid = np.asarray(solid, np.float32).reshape(-1, 3)
+                mesh.upload(solid if turn is None else leaning(solid, turn, self.tp.turn_along))
         parts = [
             (self.m_tool_parts[part], self.tool_style[part])
             for part, *_ in TOOL_PARTS

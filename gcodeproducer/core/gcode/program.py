@@ -22,6 +22,7 @@ class GCodeProgram:
         self.layer_z: list = []  # Z height per layer index
         self.parts: list = []  # (first line, label) per separate output file; [] = one file
         self.motion: dict = {}  # FDM firmware motion settings for the time estimate
+        self.rotary = None  # 4-axis CAM: the turning axis (core.cam.rotary_axis.RotaryAxis), else None
 
     # ------------------------------------------------------------ creation
     @classmethod
@@ -52,6 +53,7 @@ class GCodeProgram:
         p.layer_z = list(self.layer_z)
         p.parts = list(self.parts)
         p.motion = dict(getattr(self, "motion", {}) or {})
+        p.rotary = getattr(self, "rotary", None)
         return p
 
     # -------------------------------------------------------------- output

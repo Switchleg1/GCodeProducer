@@ -126,6 +126,20 @@ STOCK_FIELDS = (
     ("height", "Thickness Z", 0, 10000, "mm"),
 )
 
+STOCK_SHAPE_CHOICES = (("Block", "block"), ("Round bar", "cylinder"))
+# A round bar of 4-axis work, by turning axis: (the size shown as its Diameter, the size that follows it).
+STOCK_ROUND_FIELDS = {"a": ("depth", "height"), "b": ("width", "height")}
+STOCK_INFO = (
+    "Auto keeps the stock surface at Z0 (or above a raised part), "
+    "adds margin on each XY side and beneath the part. "
+    "Density is descriptive; the machining category selects per-tool SFM, chip load and axial defaults."
+)
+STOCK_ROTARY_INFO = (
+    "4-axis: the stock turns about the middle of its cross-section, wherever it is put; the axis is marked "
+    "by a circle on each end. Auto centres the stock on the model and adds the margin all round. "
+    "Density is descriptive; the machining category selects per-tool SFM, chip load and axial defaults."
+)
+
 SECTION_BODY_MARGINS = (6, 4, 4, 6)
 SECTION_STATE_PREFIX = "sections/"
 

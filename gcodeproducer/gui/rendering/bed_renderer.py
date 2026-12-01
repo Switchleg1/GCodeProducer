@@ -10,6 +10,7 @@ from __future__ import annotations
 from gcodeproducer.core.geometry.geometry_constants import BINARY_BOX_EDGES, BINARY_BOX_FACES
 import math
 import numpy as np
+from .rendering_constants import ROTARY_MARK_COLOUR
 from OpenGL import GL
 
 
@@ -54,6 +55,7 @@ class BedRenderer:
         self.m_outline = mesh_cls(False)
         self.m_volume = mesh_cls(False)
         self.m_stock = mesh_cls(False)
+        self.m_axis = mesh_cls(False)  # 4-axis work: the turning axis marked on the stock
         self.m_tabs = mesh_cls(False)
         self.m_tab_edges = mesh_cls(False)
         self.m_material = [mesh_cls(False) for _ in range(3)]
@@ -67,10 +69,18 @@ class BedRenderer:
         self.m_outline.upload(outline)
         self.m_volume.upload(vol)
 
-    def upload_stock(self, stock):
+    def upload_stock(self, stock, axis=None):
+        """The stock to draw, and for 4-axis work its turning ``axis`` (a RotaryAxis): a round bar is drawn round,
+        and the axis is marked with a circle on each end of the stock.
+        """
         points = []
         faces = []
-        if stock is not None and stock.allocated:
+        self.m_axis.upload(
+            np.zeros((0, 3), np.float32) if axis is None else np.asarray(axis.mark(), np.float32).reshape(-1, 3)
+        )
+        if axis is not None and axis.round:
+            points, faces = axis.wire(), axis.skin()
+        elif stock is not None and stock.allocated:
             lo, hi = stock.bounds
             c = np.array([[x, y, z] for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])])
             for a, b in BINARY_BOX_EDGES:
@@ -126,6 +136,11 @@ class BedRenderer:
         GL.glUniformMatrix4fv(GL.glGetUniformLocation(prog, "uMVP"), 1, GL.GL_TRUE, mvp)
         GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 0.95, 0.65, 0.22, 1.0)
         self.m_stock.draw(GL.GL_LINES)
+        if self.m_axis.count:  # seen through the stock and the model: it is a mark, not a thing
+            GL.glDisable(GL.GL_DEPTH_TEST)
+            GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), *ROTARY_MARK_COLOUR)
+            self.m_axis.draw(GL.GL_LINES)
+            GL.glEnable(GL.GL_DEPTH_TEST)
 
     def draw_plate(self, prog, mvp, alpha: float = 1.0) -> None:
         if self.rect is not None and self.rect[4] < 0:

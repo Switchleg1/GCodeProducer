@@ -117,6 +117,30 @@ MODEL_SUPPORT_KEYS = {
 }
 
 
+def revolved(profile, sides=180, along=0):
+    """A solid of revolution about the X axis (``along`` 0) or the Y axis (1) through the origin: ``profile`` is
+    [(position along the axis, radius)], closed at both ends.
+    """
+    vertices, triangles = [], []
+    for x, r in profile:
+        for k in range(sides):
+            a = 2 * np.pi * k / sides
+            vertices.append((x, r * np.sin(a), r * np.cos(a)))
+    rings = len(profile)
+    for i in range(rings - 1):
+        for k in range(sides):
+            a, b = i * sides + k, i * sides + (k + 1) % sides
+            triangles += [(a, a + sides, b), (b, a + sides, b + sides)]
+    vertices += [(profile[0][0], 0, 0), (profile[-1][0], 0, 0)]
+    for k in range(sides):
+        last = (rings - 1) * sides
+        triangles += [(len(vertices) - 2, k, (k + 1) % sides), (len(vertices) - 1, last + (k + 1) % sides, last + k)]
+    vertices = np.array(vertices, float)
+    if along == 1:
+        vertices = vertices[:, [1, 0, 2]]
+    return Mesh(vertices, np.array(triangles))
+
+
 def model_support(params: dict, enabled: bool = True):
     """Split ``params`` into (ModelSupport, remaining process settings for the support step)."""
     from gcodeproducer.core.fdm.model_support import ModelSupport

@@ -5,6 +5,7 @@ from __future__ import annotations
 from gcodeproducer.gui.application.application_constants import MODEL_FILTER
 from gcodeproducer.gui.application.application_constants import (
     TWO_SIDED_CHOICE,
+    ROTARY_CHOICE,
 )
 import copy
 import hashlib
@@ -87,6 +88,8 @@ class PlateModels:
             self.w.notify("setup_left_out", "warning", "Saved CAM setup not read in full", "\n".join(left_out))
         if not raw:  # a model without a saved setup starts in the mode chosen in the Workflow box
             setup.set_two_sided(self.w.cb_workflow.currentData() == TWO_SIDED_CHOICE)
+            if self.w.cb_workflow.currentData() == ROTARY_CHOICE:
+                setup.set_rotary(self.w.cb_rotary.currentData())
         current = fingerprint(mesh)
         if setup.fingerprint and setup.fingerprint != current:
             self.w.log("CAM geometry changed: cleared old operations to avoid stale geometry references")
@@ -109,21 +112,42 @@ class PlateModels:
         self.w._update_scene()
         self.w.picking._cam_changed()
 
-    def _sync_sides(self):
-        """Workflow choice and side controls follow the CAM setup shown."""
+    def _on_rotary(self, _i=0):
+        """4-axis work: the stock turns about the other axis."""
+        if self.w._loading or getattr(self.w, "_syncing_sides", False):
+            return
         setup = self.w.cam_editor.setup
-        two = self.w.workflow == wf.CAM and setup.two_sided
+        if not setup.rotary or self.w.workflow != wf.CAM:
+            return
+        setup.set_rotary(self.w.cb_rotary.currentData())
+        self.w.stock_editor.set_rotary(setup.rotary)
+        if self.w.material_results:
+            self.w.inspection._reset_material_outputs()
+        self.w._update_scene()
+        self.w.picking._cam_changed()
+
+    def _sync_sides(self):
+        """Workflow choice, side controls and the turning axis follow the CAM setup shown."""
+        setup = self.w.cam_editor.setup
+        cam = self.w.workflow == wf.CAM
+        two = cam and setup.two_sided
+        turning = setup.rotary if cam else ""
         self.w._syncing_sides = True
         try:
-            if self.w.workflow == wf.CAM:
+            if cam:
+                choice = ROTARY_CHOICE if turning else (TWO_SIDED_CHOICE if two else wf.CAM)
                 with QSignalBlocker(self.w.cb_workflow):
-                    self.w.cb_workflow.setCurrentIndex(self.w.cb_workflow.findData(TWO_SIDED_CHOICE if two else wf.CAM))
+                    self.w.cb_workflow.setCurrentIndex(self.w.cb_workflow.findData(choice))
             self.w.cb_side.setCurrentIndex(self.w.cb_side.findData(setup.side))
             self.w.cb_flip.setCurrentIndex(self.w.cb_flip.findData(setup.flip_axis))
+            if turning:
+                self.w.cb_rotary.setCurrentIndex(self.w.cb_rotary.findData(turning))
         finally:
             self.w._syncing_sides = False
         for box in (self.w.cb_side, self.w.cb_flip):
             self.w.setup_form.setRowVisible(box, two)
+        self.w.setup_form.setRowVisible(self.w.cb_rotary, bool(turning))
+        self.w.stock_editor.set_rotary(turning)
 
     def _show_cam_setup(self, setup):
         self.w.cam_editor.set_setup(setup)
