@@ -459,7 +459,8 @@ def test_values_not_used_as_entered_turn_orange_and_say_why(app):
     assert "12000 rpm (machine Spindle max)" in fields["rpm"].toolTip()
     editor.doc_override.setChecked(True)
     editor.stepdown.setValue(2.5)
-    editor.feed_controls["high_engagement_feed"].setValue(200)
+    # The fixed 1000 mm/min goes with 18000 rpm: at 12000 rpm it is 667 mm/min. 300 % of that is 2000.
+    editor.feed_controls["high_engagement_feed"].setValue(300)
     editor.stepover.setValue(60)
     unlock, lead = editor.rate_controls["lead_feed"]
     unlock.setChecked(True)

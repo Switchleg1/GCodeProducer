@@ -25,7 +25,24 @@ def operation_overrides(machine, tool, stock, op):
             f"{data.stepdown:g} mm deep. Raise or clear (0) Max depth/pass in the tool library "
             f"to cut deeper."
         )
-    if data.requested_rpm >= data.rpm + 1:
+    if data.feed_limit_source and data.requested_feed > data.feed + 1e-6:
+        slowed = "spindle slowed" in data.feed_limit_source
+        messages["feed"] = (
+            f"Limited by the machine: the cutting data ask for {data.requested_feed:.0f} mm/min, but the machine's "
+            f"Max feed is {data.feed:g} mm/min. "
+            + (
+                f"The spindle is slowed to {data.rpm:.0f} rpm with it, so each tooth still takes its chip; the "
+                "lead-in and plunge feeds follow from the limited feed."
+                if slowed
+                else "The spindle cannot go slower, so each tooth takes a thinner chip than asked."
+            )
+        )
+        if slowed:
+            messages["rpm"] = (
+                f"Lowered to {data.rpm:.0f} rpm: at the speed the cutting data ask for, the feed would exceed the "
+                "machine's Max feed, so the speed comes down with the feed to keep the chip load."
+            )
+    if data.requested_rpm >= data.rpm + 1 and "rpm" not in messages:
         messages["rpm"] = (
             f"Capped: {data.requested_rpm:.0f} rpm asked for, but the spindle runs at most "
             f"{data.rpm:.0f} rpm ({data.rpm_limit_source})."
@@ -34,7 +51,7 @@ def operation_overrides(machine, tool, stock, op):
     if top > 0 and math.isfinite(top):
         names = {"feed": "cut base feed", "lead_feed": "lead-in base feed", "plunge_feed": "plunge feed"}
         for field, value in (("feed", data.feed), ("lead_feed", data.lead_feed), ("plunge_feed", data.plunge)):
-            if value > top + 1e-9:
+            if value > top + 1e-9 and field not in messages:
                 messages[field] = (
                     f"Capped by the machine: the {names[field]} is {value:g} mm/min, but the machine's "
                     f"Max feed is {top:g} mm/min, so those moves run at {top:g} mm/min."

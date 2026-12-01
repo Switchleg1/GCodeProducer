@@ -71,7 +71,11 @@ def test_catalogue_cutting_data_are_for_carbide_and_follow_the_cutters_size(libr
     one = resolve_cutting(machine, library["tool"].get("o-flute-1-4-in"), acrylic, Operation(kind="pocket"))
     two = resolve_cutting(machine, library["tool"].get("end-mill-1-4-in"), acrylic, Operation(kind="pocket"))
     assert library["tool"].get("o-flute-1-4-in").resolved()["flutes"] == 1
-    assert one.rpm == two.rpm and one.feed == pytest.approx(two.feed / 2)
+    # Both ask for more than the router's 2000 mm/min. Each spindle slows until it fits, keeping the chip load:
+    # the one-flute cutter keeps twice the speed of the two-flute one.
+    assert one.feed == pytest.approx(2000, abs=1) and two.feed == pytest.approx(2000, abs=1)
+    assert one.requested_feed == pytest.approx(two.requested_feed / 2)
+    assert one.rpm == pytest.approx(2 * two.rpm, abs=2) and two.rpm < 15278
     # They are calculated tools: the planner works their rates out for the stock's material.
     tool = library["tool"].get("end-mill-3-mm")
     wood = resolve_cutting(machine, tool, Stock(category="hard_wood"), Operation(kind="pocket", auto_stepdown=True))

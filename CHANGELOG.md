@@ -10,6 +10,20 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.12 (2026-11-29)
+
+- **A feed over the machine's Max feed slows the spindle with it.** The cut
+  feed is limited to the Max feed and the spindle speed lowered in the same
+  proportion, so the chip load is kept; lead-in, plunge and engagement feeds
+  follow from the limited feed. Not below the spindle's minimum (the chip is
+  then thinner, and said so); an unlocked spindle speed is kept. The
+  Operation pane shows both in orange with the reason.
+- A fixed-rate tool whose speed the machine caps has its feeds lowered in
+  the same proportion.
+- Slot and High engagement moves, being percentages of the limited feed, now
+  run slower on a machine whose Max feed limits the cut feed (the relief
+  example: 1,242 s to 1,444 s estimated).
+
 ## 0.3.11 (2026-11-29)
 
 - **Deeper than the flutes is no longer refused.** The program is made and

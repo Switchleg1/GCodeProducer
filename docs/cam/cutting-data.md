@@ -99,12 +99,11 @@ recommendation:
   is fed for the small width it cuts at, not for its shank.
 - **These are production carbide figures, and much higher than before.** A
   1/4 in two-flute cutter in hard wood at 24,000 rpm asks for about 9,750
-  mm/min. A light router cannot hold that: the machine's maximum feed caps
-  it (shown in orange), and the chip then gets thinner, which a carbide
-  cutter tolerates less well than an HSS one (it rubs and heats). On such a
-  machine, drop to a single-flute cutter or lower the spindle speed rather
-  than accept a tiny chip, and lower the tool's chip loads if it chatters.
-  Hobby charts give a third to a half of these values.
+  mm/min. On a light router the machine's Max feed limits it, and the
+  spindle is slowed with it so the chip stays as thick as asked (see below).
+  A single-flute cutter then keeps twice the spindle speed. Lower the tool's
+  chip loads if it chatters; hobby charts give a third to a half of these
+  values.
 
 **They were not taken from FSWizard** or any other commercial calculator:
 its figures are a paid product's data and are not published as tables. If
@@ -120,8 +119,21 @@ Things the defaults will run into, by design:
   router's minimum (a 6 mm end mill at 350 SFM is 5,660 rpm): the operation
   is then refused rather than run too fast. Lower the machine's minimum only
   if the spindle really goes there.
-- **Machine feed limit.** Large cutters in wood ask for feeds a small machine
-  may not reach; the machine's maximum caps them.
+- **Machine feed limit** (since 0.3.12). When the calculated cut feed is above
+  the machine's **Max feed**, the spindle speed is lowered in the same
+  proportion, so each tooth still takes the chip load asked for, and the feed
+  is the Max feed. Everything that follows from the cut feed is then worked
+  out from the limited one: the lead-in and plunge feeds and the engagement
+  feeds (Slot, High, Cut, HSM, as percentages of it). The Operation pane shows
+  the spindle speed and the feed in orange, saying why. The spindle is not
+  taken below the machine's **Spindle min**: there it stays, and the chip is
+  thinner than asked (said so). An unlocked spindle speed is yours and is
+  kept; an unlocked feed above the Max feed is still capped move by move.
+- **Spindle limit, fixed-rate tools.** A tool with the calculation off has a
+  fixed feed for its fixed speed. When the machine (or the tool's own Max
+  spindle RPM) caps the speed, the feed and lead-in feed come down in the
+  same proportion. A calculated tool always worked out its feed from the
+  capped speed.
 - **V-bits and engravers are planned as flat cutters of their diameter.**
   The angle shapes the Preview and the material display only; carving depth
   and width are not worked out from it.

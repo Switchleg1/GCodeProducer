@@ -42,12 +42,38 @@ def resolve_cutting(machine, tool, stock=None, operation=None):
         )
     if rpm <= 0 or not math.isfinite(rpm):
         raise ValueError("Spindle RPM must be positive and finite")
-    feed = float(tool.get("feed", 800))
+    flutes = max(1, int(tool.get("flutes", 2) or 2))
     if automatic:
-        feed = float(tool.get(f"{key}_chip_load")) * int(tool.get("flutes", 2)) * rpm
+        feed = float(tool.get(f"{key}_chip_load")) * flutes * rpm
+    else:
+        # The tool's fixed feed goes with its fixed speed: a capped spindle slows the feed with it, so each
+        # tooth still takes the chip those two give.
+        feed = float(tool.get("feed", 800)) * (rpm / requested_rpm if requested_rpm > 0 else 1.0)
+    requested_feed, feed_limit = feed, ""
+    if not math.isfinite(feed) or feed <= 0:
+        raise ValueError("Cut feed must be positive and finite")
+    top = float(machine.get("max_feed", 0) or 0) if machine is not None else 0.0
+    if math.isfinite(top) and 0 < top < feed:
+        # The machine cannot feed that fast. Rather than keep the speed and thin the chip (the cutter rubs and
+        # heats), slow the spindle with the feed so each tooth still takes its chip: everything below is then
+        # worked out from the limited feed. An unlocked spindle speed is the user's and is kept.
+        feed_limit, before = "machine Max feed", rpm
+        if operation is None or not operation.unlock_rpm:
+            slower = math.floor(rpm * top / feed)
+            if slower >= minimum:
+                rpm, feed_limit = slower, "machine Max feed (spindle slowed to keep the chip load)"
+            elif rpm > minimum:
+                rpm = math.ceil(minimum)
+                feed_limit = "machine Max feed (spindle at its minimum: thinner chip)"
+            else:
+                feed_limit = "machine Max feed (spindle already at its minimum: thinner chip)"
+        feed = min(top, feed * rpm / before)
     # Calculated first (tool / machine defaults, then the operation's engagement-feed
     # percentages of the tool feed); the operation's unlocked feeds then override them.
-    lead = feed * float(tool.get("lead_feed_percent", 35)) / 100 if automatic else float(tool.get("plunge_feed", 300))
+    if automatic:
+        lead = feed * float(tool.get("lead_feed_percent", 35)) / 100
+    else:  # the tool's fixed lead-in feed, slowed in step with its cut feed
+        lead = float(tool.get("plunge_feed", 300)) * feed / float(tool.get("feed", 800) or 800)
     field, default = PLUNGE_FEED_FIELD
     percent = float(machine.get(field, default) if machine is not None else default)
     if operation is not None and float(getattr(operation, "lead_in_feed_modifier", 0) or 0) > 0:
@@ -81,5 +107,16 @@ def resolve_cutting(machine, tool, stock=None, operation=None):
     if step <= 0 or not math.isfinite(step):
         raise ValueError("Depth per pass must be positive and finite")
     return CuttingData(
-        rpm, feed, lead, step, key, depth_source, requested_stepdown, plunge, requested_rpm, limit_source
+        rpm,
+        feed,
+        lead,
+        step,
+        key,
+        depth_source,
+        requested_stepdown,
+        plunge,
+        requested_rpm,
+        limit_source,
+        requested_feed,
+        feed_limit,
     )

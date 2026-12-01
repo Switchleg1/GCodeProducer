@@ -120,7 +120,7 @@ def test_plunge_from_machine_lead_in_from_tool_operation_percent_then_unlock_ove
     machine.values["plunge_feed_modifier"] = 20
     assert resolve_cutting(machine, tool, stock).plunge == pytest.approx(data.feed * 0.2)
     tool.values["auto_cutting_data"] = False
-    tool.values.update(feed=1000, plunge_feed=250)
+    tool.values.update(feed=1000, plunge_feed=250, spindle_rpm=12000)
     data = resolve_cutting(machine, tool, stock)
     assert (data.feed, data.lead_feed, data.plunge) == (1000, 250, 200)  # fixed lead-in; machine plunge %
     # Operation engagement feeds: percentages of the tool feed, 0 = the defaults above.
@@ -213,3 +213,46 @@ def test_machine_engagement_thresholds_and_modifiers():
     machine.values["high_engagement_threshold"] = 99
     with pytest.raises(ValueError, match="boundaries"):
         engagement_band(0.5, machine)
+
+
+def test_a_feed_over_the_machines_limit_slows_the_spindle_and_everything_follows():
+    """Calculated 12,000 rpm x 3 flutes x 0.1 mm = 3,600 mm/min on a 2,000 mm/min machine: the spindle comes down
+    to 6,666 rpm so each tooth still takes 0.1 mm, and the lead-in and plunge feeds are worked out from 2,000."""
+    machine, tool, stock = fixture()
+    stock.category = "hard_wood"
+    tool.values.update(hard_wood_sfm=10000, hard_wood_chip_load=0.1)
+    machine.values["max_feed"] = 0  # no limit
+    free = resolve_cutting(machine, tool, stock, Operation(kind="pocket"))
+    assert (free.rpm, free.feed) == (12000, pytest.approx(3600)) and free.feed_limit_source == ""
+    machine.values["max_feed"] = 2000
+    data = resolve_cutting(machine, tool, stock, Operation(kind="pocket"))
+    assert data.rpm == 6666 and data.feed == pytest.approx(6666 * 3 * 0.1) and data.feed <= 2000
+    assert data.feed / (3 * data.rpm) == pytest.approx(0.1)  # the chip load is kept
+    assert data.requested_feed == pytest.approx(3600) and "spindle slowed" in data.feed_limit_source
+    assert data.lead_feed == pytest.approx(data.feed * 0.35) and data.plunge == pytest.approx(data.feed * 0.3)
+    assert "limited from 3600" in data.summary()
+    # Not below the spindle's minimum: there it stays, and the chip gets thinner.
+    machine.values["spindle_min"] = 9000
+    data = resolve_cutting(machine, tool, stock, Operation(kind="pocket"))
+    assert data.rpm == 9000 and data.feed == 2000 and "spindle at its minimum" in data.feed_limit_source
+    # An unlocked spindle speed is the user's: kept, the feed limited.
+    op = Operation(kind="pocket", unlock_rpm=True, rpm=11000)
+    data = resolve_cutting(machine, tool, stock, op)
+    assert data.rpm == 11000 and data.feed == 2000
+    # A fixed-rate tool: its feed goes with its speed. Capped at 12,000 of 18,000 rpm, the feed is two thirds.
+    machine.values.update(spindle_min=100, max_feed=0)
+    tool.values.update(auto_cutting_data=False, spindle_rpm=18000, feed=1200, plunge_feed=300)
+    data = resolve_cutting(machine, tool, stock, Operation(kind="pocket"))
+    assert (data.rpm, data.feed, data.lead_feed) == (12000, pytest.approx(800), pytest.approx(200))
+
+
+def test_the_operation_pane_says_why_the_spindle_slowed():
+    from gcodeproducer.core.cam.value_overrides import operation_overrides
+
+    machine, tool, stock = fixture()
+    stock.category = "hard_wood"
+    tool.values.update(hard_wood_sfm=10000, hard_wood_chip_load=0.1)
+    machine.values["max_feed"] = 2000
+    messages = operation_overrides(machine, tool, stock, Operation(kind="pocket"))
+    assert "3600 mm/min" in messages["feed"] and "slowed to 6666 rpm" in messages["feed"]
+    assert messages["rpm"].startswith("Lowered to 6666 rpm")
