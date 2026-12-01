@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.13 (2026-11-29)
+
+- A fixed-rate tool run at an unlocked spindle speed has its feeds scaled to
+  that speed too (they were used as entered, so the chip changed with the
+  speed). Capped or calculated speeds already took the feeds with them; the
+  spindle speed's orange note now says so.
+
 ## 0.3.12 (2026-11-29)
 
 - **A feed over the machine's Max feed slows the spindle with it.** The cut

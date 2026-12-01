@@ -46,9 +46,10 @@ def resolve_cutting(machine, tool, stock=None, operation=None):
     if automatic:
         feed = float(tool.get(f"{key}_chip_load")) * flutes * rpm
     else:
-        # The tool's fixed feed goes with its fixed speed: a capped spindle slows the feed with it, so each
-        # tooth still takes the chip those two give.
-        feed = float(tool.get("feed", 800)) * (rpm / requested_rpm if requested_rpm > 0 else 1.0)
+        # The tool's fixed feed goes with its fixed speed: at any other speed (capped by the machine, or
+        # unlocked on the operation) the feed goes with it, so each tooth still takes the chip those two give.
+        own = float(tool.get("spindle_rpm", 18000) or 18000)
+        feed = float(tool.get("feed", 800)) * rpm / own
     requested_feed, feed_limit = feed, ""
     if not math.isfinite(feed) or feed <= 0:
         raise ValueError("Cut feed must be positive and finite")

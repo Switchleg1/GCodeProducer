@@ -45,7 +45,8 @@ def operation_overrides(machine, tool, stock, op):
     if data.requested_rpm >= data.rpm + 1 and "rpm" not in messages:
         messages["rpm"] = (
             f"Capped: {data.requested_rpm:.0f} rpm asked for, but the spindle runs at most "
-            f"{data.rpm:.0f} rpm ({data.rpm_limit_source})."
+            f"{data.rpm:.0f} rpm ({data.rpm_limit_source}). The feeds are worked out for {data.rpm:.0f} rpm, so "
+            "each tooth still takes the chip load asked for."
         )
     top = float(machine.get("max_feed", 0) or 0) if machine is not None else 0.0
     if top > 0 and math.isfinite(top):

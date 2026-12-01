@@ -129,11 +129,14 @@ Things the defaults will run into, by design:
   taken below the machine's **Spindle min**: there it stays, and the chip is
   thinner than asked (said so). An unlocked spindle speed is yours and is
   kept; an unlocked feed above the Max feed is still capped move by move.
-- **Spindle limit, fixed-rate tools.** A tool with the calculation off has a
-  fixed feed for its fixed speed. When the machine (or the tool's own Max
-  spindle RPM) caps the speed, the feed and lead-in feed come down in the
-  same proportion. A calculated tool always worked out its feed from the
-  capped speed.
+- **Spindle limit, the other way round.** Whatever sets the spindle speed
+  (the cutting data, the machine's or the tool's cap, an unlocked speed on
+  the operation), the feeds are those for that speed: the cut feed is
+  chip load × flutes × the speed in use, and the lead-in, plunge and
+  engagement feeds follow from it. A tool with the calculation off has a
+  fixed feed for its fixed speed; at any other speed its feeds change in the
+  same proportion (since 0.3.13 also for an unlocked speed). The spindle
+  speed shows in orange when capped, saying the feeds follow.
 - **V-bits and engravers are planned as flat cutters of their diameter.**
   The angle shapes the Preview and the material display only; carving depth
   and width are not worked out from it.

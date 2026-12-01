@@ -4,6 +4,8 @@ from gcodeproducer.core.cam.cutting_data import CuttingData
 import math
 import pytest
 
+from gcodeproducer.core.cam.value_overrides import operation_overrides
+
 from gcodeproducer.core.cam.cam_constants import MATERIALS
 from gcodeproducer.core.cam.cutting import resolve_cutting
 from gcodeproducer.core.cam import Operation, CAMSetup, ToolGroup
@@ -256,3 +258,27 @@ def test_the_operation_pane_says_why_the_spindle_slowed():
     messages = operation_overrides(machine, tool, stock, Operation(kind="pocket"))
     assert "3600 mm/min" in messages["feed"] and "slowed to 6666 rpm" in messages["feed"]
     assert messages["rpm"].startswith("Lowered to 6666 rpm")
+
+
+@pytest.mark.parametrize("calculated", [True, False])
+def test_a_capped_or_unlocked_spindle_speed_takes_the_feeds_with_it(calculated):
+    """Whatever sets the spindle speed (the cutting data, the machine's cap, an unlocked speed), the feeds are
+    those for that speed: the chip per tooth stays what the tool asks for."""
+    machine = Profile("machine", "m", workflow="cam", values={"spindle_min": 100, "spindle_max": 12000, "max_feed": 0})
+    values = {"diameter": 6.0, "flutes": 2, "auto_cutting_data": calculated, "plunge_feed": 300}
+    if calculated:
+        values.update(hard_wood_sfm=2000, hard_wood_chip_load=0.05)  # asks for 32,000 rpm, so 0.05 mm a tooth
+    else:
+        values.update(spindle_rpm=18000, feed=1800)  # 0.05 mm a tooth at 18,000 rpm
+    tool = Profile("tool", "t", values=values)
+    stock = Stock(category="hard_wood")
+    for op, rpm in (
+        (Operation(kind="pocket"), 12000),  # capped by the machine
+        (Operation(kind="pocket", unlock_rpm=True, rpm=9000), 9000),  # slower, by the operation
+        (Operation(kind="pocket", unlock_rpm=True, rpm=30000), 12000),  # asked for more: capped
+    ):
+        data = resolve_cutting(machine, tool, stock, op)
+        assert data.rpm == rpm and data.feed == pytest.approx(rpm * 2 * 0.05)
+        assert data.plunge == pytest.approx(data.feed * 0.3)
+    message = operation_overrides(machine, tool, stock, Operation(kind="pocket"))["rpm"]
+    assert "Capped" in message and "feeds are worked out for 12000 rpm" in message
