@@ -56,6 +56,8 @@ class RotaryContourGenerator:
                 f"stock's {axis.swing:.2f} mm; resize the stock or use Auto.",
                 "STOCK",
             )
+        model_low, model_high = low, high
+        low, high = self.span(run, axis, (low, high), planning)
         model = self.surface(run, axis, low, high, planning)
         self.keep_rods(model, axis, planning)
         ball = run.tool.get("type", "endmill") == "ballnose"
@@ -71,6 +73,10 @@ class RotaryContourGenerator:
             sense,
             tolerance,
         )
+        if low < model_low - 1e-9:  # the passes go on past the model's ends to the rods: turn beside its faces
+            passes.turn_beside(model_low, -1)
+        if high > model_high + 1e-9:
+            passes.turn_beside(model_high, 1)
         clearance = max(0.05, float(pref(job, "lead_clearance")))
         conditions = self.conditions(run, planning)
         top, least = passes.top, passes.deepest
@@ -135,6 +141,28 @@ class RotaryContourGenerator:
                 "SURFACE",
             )
         return surface
+
+    @staticmethod
+    def span(run, axis, model, planning):
+        """Where along the axis the passes go: the model's length, and on to the end of the stock at an end a
+        holding tab's rod runs to (the stock beyond the model is then cut down to the rod, the cutter's edge
+        going to the stock's end plus the operation's Material boundary). Without a rod an end of the stock
+        beyond the model is left whole: it is what holds the part.
+        """
+        low, high = model
+        beyond = run.radius - float(run.op.material_limit)  # the cutter's middle, from the stock's end
+        for lo, hi in planning.tabs:
+            if lo[axis.along] <= axis.low + 1e-6:
+                low = min(low, axis.low + beyond)
+            if hi[axis.along] >= axis.high - 1e-6:
+                high = max(high, axis.high - beyond)
+        if (low, high) != model:
+            planning.log(
+                f"  {run.op.name}: holding tabs run to the stock's ends: the passes go from "
+                f"{'XY'[axis.along]}{low:.3f} to {'XY'[axis.along]}{high:.3f}, beyond the model "
+                f"({model[0]:.3f} to {model[1]:.3f})"
+            )
+        return low, high
 
     @staticmethod
     def keep_rods(model, axis, planning):

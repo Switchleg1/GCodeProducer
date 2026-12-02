@@ -10,6 +10,16 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.17 (2026-12-01)
+
+- **4-axis: the stock beyond the model is cut down to the holding rods.** At
+  an end where a holding tab's rod runs to the end of the stock, the passes go
+  on to the stock's end (the cutter's edge to it, plus Material boundary);
+  an end without a rod is left whole, as before.
+- Beside a flat end of the model the passes now make one full turn as close
+  to the face as the cutter gets, so the stock against it is cleared (it was
+  left up to a stepover wide and as high as the face).
+
 ## 0.3.16 (2026-12-01)
 
 - **Holding tabs in 4-axis work** are rods on the turning axis: click the part

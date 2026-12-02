@@ -493,3 +493,55 @@ def test_holding_tabs_keep_the_part_joined_where_it_comes_down_to_the_axis(libse
     for end in (-1.0, 0.5, 59.5, 61.0):  # a rod of stock round the axis joins each end of the part to the stock
         row = int(np.argmin(np.abs(places - end)))
         assert material.stock.grid.radius[row].min() >= 2.0 - 1e-3
+
+
+def test_the_stock_beyond_the_model_is_cut_down_to_the_rods_that_run_through_it(libset):
+    """A bar 10 mm longer than the part at each end. Without tabs it is left whole beyond the part (it holds the
+    part). With a rod at each end, the passes go on to the stock's ends and leave only the rods there."""
+    profile = [(0, 8.0), (60, 8.0)]
+
+    def bar(tabs):
+        job, _ = turned_job(libset)
+        job.mesh = revolved(profile)
+        job.cam_setup.stock.margin = 10.0
+        job.cam_setup.stock.auto(job.mesh, "a")
+        job.cam_setup.tabs = [end_anchor(job.mesh, 0, True), end_anchor(job.mesh, 0, False)] if tabs else []
+        program(job)
+        material = RotaryMaterial(job, job.program, simulate(job.program), job.program.rotary)
+        material.run()
+        grid = material.stock.grid
+        return job, grid, grid.positions()
+
+    job, grid, places = bar(False)
+    beyond = (places < -2) | (places > 62)
+    assert grid.radius[beyond].min() >= 18.0 - 1e-3  # the bar as it was (radius 18 with the 10 mm margin)
+    job, grid, places = bar(True)
+    axis = job.program.rotary
+    xs = [float(np.asarray(layer.paths[0].points)[:, 0].min()) for layer in job.layers]
+    assert min(xs) == pytest.approx(axis.low + 1.5)  # the cutter's edge at the stock's end
+    beyond = ((places > -8) & (places < -2)) | ((places > 62) & (places < 68))
+    left = grid.radius[beyond]
+    assert left.min() >= 2.0 - 1e-3 and left.max() < 2.6  # the rods, and the ridges a flat cutter leaves on them
+    assert grid.radius[(places > 5) & (places < 55)].min() >= 8.0 - 0.02  # the part itself untouched
+
+
+def test_beside_the_end_faces_every_pass_turns_once_round_close_to_the_face(libset):
+    """A 20 mm bar part with flat ends in a 10 mm longer stock, held by rods: the spiral rides up onto an end
+    face as soon as its cutter reaches it, and steps a stepover a turn, so it turns once round at each face
+    with its edge just clear of it. The stock left beside the faces is then no higher than the rods (and the
+    ridges between turns), up to within a few cells of each face."""
+    job, _ = turned_job(libset, stepover=80)
+    job.mesh = revolved([(0, 8.0), (60, 8.0)])
+    job.cam_setup.stock.margin = 10.0
+    job.cam_setup.stock.auto(job.mesh, "a")
+    job.cam_setup.tabs = [end_anchor(job.mesh, 0, True), end_anchor(job.mesh, 0, False)]
+    program(job)
+    material = RotaryMaterial(job, job.program, simulate(job.program), job.program.rotary)
+    material.run()
+    grid = material.stock.grid
+    places = grid.positions()
+    near = ((places > -1.2) & (places < -0.3)) | ((places > 60.3) & (places < 61.2))  # up to 0.3 mm of the faces
+    assert grid.radius[near].max() < 4.0  # cut down to the rods (2 mm) and the cutter's corners
+    lines = [np.asarray(layer.paths[0].points) for layer in job.layers]
+    beside = [p for p in lines if np.any(np.abs(p[:, 0] - (0 - 1.5 - 1.5 * 0.075)) < 0.08)]
+    assert beside  # the turn beside the face at X0

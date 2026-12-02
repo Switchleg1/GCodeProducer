@@ -135,14 +135,27 @@ where it should stay joined (usually each end of it). The rod:
 - is kept as if it were part of the model: no pass comes closer to the axis
   than its radius along it.
 
+**Beyond the model.** At an end where a rod runs to the end of the stock, the
+passes go on past the model to the stock's end (the cutter's edge to the end,
+plus the operation's **Material boundary**), cutting the stock there down to
+the rod. At an end without a rod the stock beyond the model is left whole: it
+is what holds the part. Where the passes go on past a flat end of the model
+(the bottom of a bust's neck), every pass also turns once round as close to
+that face as the cutter gets without riding up onto it (its edge a cell and
+a half of the surface grid away): stepping a stepover a turn, the spiral
+would otherwise leave up to a stepover of stock standing against the face.
+A fin that thin is left against the face.
+
 The purple box in the views is the box round the rod. The replayed stock
 keeps the rod, so Preview's operation output shows the part on its rods. Cut
 them through after machining. A rod clicked in the middle of a part runs
 through the part to the end, keeping everything along it at least its
 diameter thick.
 
-Without stock beyond the model at an end (Auto adds the margin), a rod has
-nothing to join to there.
+Without stock beyond the model at an end (Auto adds the margin; make it
+longer by hand for room to hold the stock), a rod has nothing to join to
+there. Keep the part of the stock the rotary's chuck holds out of the stock's
+length: the stock is all cut down to the rods.
 
 ## Feeds on turning moves
 
@@ -241,7 +254,6 @@ are passed over when they cannot lift the cutter.
   stock beyond them.
 - Pocket, Profile and Drill are refused in a 4-axis setup. Reference geometry
   is ignored.
-- The stock beyond the ends of the model (where the rods are) is not cut.
 - Two-sided work and 4-axis work exclude each other.
 - The command line has no 4-axis options; a saved work session carries the
   setup.

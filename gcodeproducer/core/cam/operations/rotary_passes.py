@@ -48,7 +48,27 @@ class RotaryPasses:
         scallop = self.radius - math.sqrt(max(self.radius**2 - (pitch / 2) ** 2, 0.0)) if self.ball else 0.0
         self.air = scallop + 2 * tolerance + ROTARY_AIR_MARGIN  # how far above what it rests on a pass is in air
         self.done = []  # (first, last, level) of the passes made, for the turns at the ends
+        self.faces = []  # points of the spiral where a pass makes a full turn on its way (beside an end face)
         self._ends = {}
+
+    def turn_beside(self, face, side):
+        """Make every pass that goes past it turn once round where its cutter just clears an end face of the
+        model at ``face`` along the axis, ``side`` -1 before it (the face looks towards lower positions) or +1
+        after it.
+
+        The spiral steps along a stepover a turn: beside a face across the axis its cutter rides up onto the
+        face as soon as it reaches it, so the turn before can be up to a stepover away, and what is between
+        is left standing. The turn is as close as the cutter can come without riding up onto the face: a face
+        point lifts the grid's node nearest to it (up to half a cell nearer), and nodes are read half a cell
+        wide, so a cell and a half clear.
+        """
+        place = face + side * (self.radius + 1.5 * self.model.step)
+        if side < 0:
+            index = int(np.searchsorted(self.along, place, side="right")) - 1
+        else:
+            index = int(np.searchsorted(self.along, place, side="left"))
+        if 0 < index < len(self.along) - 1:
+            self.faces.append(index)
 
     def _model(self, along, angle):
         return self.model.drop_at(along, angle, self.radius, self.ball) + self.leave
@@ -102,17 +122,18 @@ class RotaryPasses:
         # (or first) does there may be some at other angles, so the pass goes a turn further (in air if not).
         first = max(0, int(cuts[0]) - self.per_turn)
         last = min(len(target) - 1, int(cuts[-1]) + self.per_turn)
-        pieces = [
-            self._turn(first, level, -1),
-            self._piece(
-                self.along[first : last + 1],
-                self.angle[first : last + 1],
-                target[first : last + 1],
-                self.before[first : last + 1],
-                ROTARY_CUT,
-            ),
-            self._turn(last, level, 1),
-        ]
+        pieces = [self._turn(first, level, -1)]
+        stops = [first, *sorted(n for n in set(self.faces) if first < n < last), last]
+        turned = 0.0  # the turns made on the way: the spiral after them is that much further round
+        for a, b in zip(stops, stops[1:]):
+            points, kinds = self._piece(
+                self.along[a : b + 1], self.angle[a : b + 1], target[a : b + 1], self.before[a : b + 1], ROTARY_CUT
+            )
+            pieces.append((points + [0.0, turned, 0.0], kinds))
+            points, kinds = self._turn(b, level, 1, full=b != last)  # beside a face it may take a full width
+            pieces.append((points + [0.0, turned, 0.0], kinds))
+            if b != last:
+                turned += self.sense * 2 * math.pi
         line = np.vstack([pieces[0][0]] + [piece[0][1:] for piece in pieces[1:]])
         entry = self.left_near(float(line[0, 0]), float(line[0, 1]), float(line[0, 2]))
         self.before[first : last + 1] = np.minimum(self.before[first : last + 1], target[first : last + 1])
@@ -152,7 +173,7 @@ class RotaryPasses:
                     break
         return most
 
-    def _turn(self, index, level, side):
+    def _turn(self, index, level, side, full=None):
         """The full turn at one end of a pass: before the spiral (side -1) or after it (+1), at the spiral's
         place along the axis at ``index``.
         """
@@ -166,7 +187,7 @@ class RotaryPasses:
         for first, last, done in self.done:  # the passes before this one that went past this place
             if first <= index <= last:
                 before = np.minimum(before, np.maximum(height, done))
-        kind = ROTARY_FULL_WIDTH if side < 0 else ROTARY_CUT
+        kind = ROTARY_FULL_WIDTH if (side < 0 if full is None else full) else ROTARY_CUT
         return self._piece(along, angle, np.maximum(height, level), before, kind)
 
     def _piece(self, along, angle, height, before, kind):
