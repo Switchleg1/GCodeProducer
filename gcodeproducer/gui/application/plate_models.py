@@ -121,6 +121,7 @@ class PlateModels:
             return
         setup.set_rotary(self.w.cb_rotary.currentData())
         self.w.stock_editor.set_rotary(setup.rotary)
+        self.w.cam_editor.rebuild(self.w.cam_editor.indices())  # the strategies are named after the axis
         if self.w.material_results:
             self.w.inspection._reset_material_outputs()
         self.w._update_scene()

@@ -111,8 +111,9 @@ class RotaryPasses:
         return float(self.height.min())
 
     def cut(self, level):
-        """The pass at ``level`` (height above the axis; -inf: down to the model): (line (N, 3), the kind of each
-        of its N - 1 moves), or None where it would find no material.
+        """The pass at ``level`` (height above the axis; -inf: down to the model): ([(line (N, 3), the kind of
+        each of its N - 1 moves, the height to come down to before it)], None), or None where it would find no
+        material. (The None is where RotaryLines gives the height it goes back at between lines.)
         """
         target = np.maximum(self.height, level)
         cuts = np.flatnonzero(target < self.before - ROTARY_CUT_LEAST)
@@ -138,7 +139,7 @@ class RotaryPasses:
         entry = self.left_near(float(line[0, 0]), float(line[0, 1]), float(line[0, 2]))
         self.before[first : last + 1] = np.minimum(self.before[first : last + 1], target[first : last + 1])
         self.done.append((first, last, level))
-        return line, np.concatenate([piece[1] for piece in pieces]), entry
+        return [(line, np.concatenate([piece[1] for piece in pieces]), entry)], None
 
     def left_near(self, along, angle, height):
         """The most any material can stand above the axis under a cutter at (along, angle), ``height`` being where

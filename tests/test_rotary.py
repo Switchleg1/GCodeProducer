@@ -19,7 +19,7 @@ from gcodeproducer.core.gcode.toolpath import build_toolpath
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.helpers import revolved
+from tests.helpers import floor_ref, job_for, revolved, stepped_part
 
 
 def wavy(x):
@@ -385,7 +385,7 @@ def test_a_cutter_over_a_round_bar_cuts_it_down_from_outside_only():
     assert stock.cut((10, 0, 6), (10, 0, 6), (0.0, 360.0), (1.5, False))
     row = int(round(10 / grid.step))
     assert np.allclose(grid.radius[row], 6.0, atol=1e-3) and np.allclose(grid.radius[row + 20], 8.0)
-    assert stock.reaches(9.9, 10.1) == pytest.approx(6.0, abs=1e-3) and stock.reaches(0, 20) == pytest.approx(8.0)
+    assert stock.reaches(9.9, 10.1) >= 6.0 - 1e-3 and stock.reaches(0, 20) == pytest.approx(8.0)  # (never less)
     stock.cut((4, 0, 9), (4, 0, 7), (90.0, 90.0), (1.5, False))  # a plunge
     under = grid.radius[int(round(4 / grid.step))]
     column = int(round(math.pi / 2 / grid.turn))
@@ -545,3 +545,39 @@ def test_beside_the_end_faces_every_pass_turns_once_round_close_to_the_face(libs
     lines = [np.asarray(layer.paths[0].points) for layer in job.layers]
     beside = [p for p in lines if np.any(np.abs(p[:, 0] - (0 - 1.5 - 1.5 * 0.075)) < 0.08)]
     assert beside  # the turn beside the face at X0
+
+
+@pytest.mark.parametrize("direction", ["meander", "climb"])
+def test_raster_along_the_axis_cuts_lines_and_turns_between_them(libset, direction):
+    """Raster along X: the cutter runs along the axis at one angle, following the model, and the stock turns a
+    stepover between lines. Meander joins them at their ends; cut one way the cutter goes back above all the
+    material of the pass (not at Safe Z). Either way the part is cut down to the model and not into it."""
+    job, _ = turned_job(libset, strategy="along", cut_direction=direction, stepover=60)
+    text = program(job)
+    feeds = [words(line) for line in text if line.startswith("G1")]
+    along_only = [move for move in feeds if "X" in move and "A" not in move]
+    assert len(along_only) > 0.5 * len([move for move in feeds if "X" in move])  # mostly lines at one angle
+    rapids = [words(line) for line in text if line.startswith("G0") and "Z" in line]
+    safe = safe_height(job)
+    if direction == "meander":
+        assert all(len(layer.paths) == 1 for layer in job.layers)
+    else:
+        assert all(len(layer.paths) > 30 for layer in job.layers)
+        assert sum(move["Z"] < safe - 1e-6 for move in rapids) > 30  # lifts between lines, below Safe Z
+    assert not [w for w in job.warnings if w.startswith("Line")]  # no rapid into the stock, no holder contact
+    material = RotaryMaterial(job, job.program, simulate(job.program), job.program.rotary)
+    material.run()
+    grid = material.stock.grid
+    places = grid.positions()
+    inside = (places > 1) & (places < 59)
+    left = grid.radius[inside].min(axis=1)
+    assert np.all(left >= wavy(places[inside]) - 0.02)  # never into the model
+    crest = np.abs(places[inside] - 3 * math.pi) < 0.3
+    assert np.all(left[crest] - wavy(places[inside])[crest] < 0.3)
+
+
+def test_four_axis_strategies_are_refused_in_three_axis_work(libset):
+    mesh = stepped_part()
+    job, op = job_for(mesh, [floor_ref(mesh)], libset, kind="contour", strategy="along")
+    with pytest.raises(ValueError, match="for 4-axis work"):
+        generate(job, StageContext())

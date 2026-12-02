@@ -27,8 +27,11 @@ AREA_KINDS = ("pocket", "contour")
 # Cutting strategies by kind, the first being the one a new operation gets. Other kinds have none.
 STRATEGIES = {
     "pocket": ("contour", "raster_x", "raster_y", "adaptive"),
-    "contour": ("wall_parallel", "raster_x", "raster_y", "spiral"),
+    "contour": ("wall_parallel", "raster_x", "raster_y", "spiral", "around", "along"),
 }
+# Contour in 4-axis work: round the turning axis (a spiral) or in lines along it. The three-axis strategies are
+# not offered there, and a Contour that has one is cut round the axis; these two are refused in three-axis work.
+ROTARY_STRATEGIES = ("around", "along")
 
 SURFACE_TOLERANCE = 1e-3  # mm: model material this far above a level blocks the cutter at that level
 SHADOW_SEAL = 1e-5  # mm: closes hairline gaps between projected triangles

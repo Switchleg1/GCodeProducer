@@ -1,4 +1,6 @@
-"""RotaryContourGenerator — 4-axis Contour: the stock turns under the cutter while it steps along the axis.
+"""RotaryContourGenerator — 4-axis Contour: the stock turns under the cutter while it steps along the axis
+(Raster around: a spiral, RotaryPasses), or the cutter runs along the axis while the stock is turned a stepover
+between lines (Raster along: RotaryLines).
 
 The cutter stays over the turning axis and follows the model's surface in Z.
 One pass is a single unbroken line: a full turn at one end, a spiral advancing
@@ -29,6 +31,7 @@ from .operations_constants import (
     SURFACE_CELLS_PER_DIAMETER,
     SURFACE_MIN_RESOLUTION,
 )
+from .rotary_lines import RotaryLines
 from .rotary_passes import RotaryPasses
 
 
@@ -42,7 +45,7 @@ class RotaryContourGenerator:
             raise ValueError(f"{op.name}: stepover must be between 0 and 100 percent")
         if op.stock < 0 or not math.isfinite(op.stock):
             raise ValueError(f"{op.name}: stock to leave must be zero or positive")
-        if run.direction not in ("climb", "conventional"):
+        if run.direction not in ("climb", "conventional") and op.strategy != "along":
             raise ValueError(
                 f"{op.name}: a 4-axis Contour turns one way only; set its cutting direction to Climb or Conventional"
             )
@@ -64,15 +67,11 @@ class RotaryContourGenerator:
         pitch = run.diameter * op.stepover / 100
         sense = 1.0 if run.direction == "conventional" else -1.0
         tolerance = float(pref(job, "cam_surface_tolerance"))
-        passes = RotaryPasses(
-            model,
-            RotarySurface.of_stock(axis, model),
-            (low, high),
-            (run.radius, ball, float(op.stock)),
-            pitch,
-            sense,
-            tolerance,
-        )
+        stock, cutter = RotarySurface.of_stock(axis, model), (run.radius, ball, float(op.stock))
+        if op.strategy == "along":
+            passes = RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, run.direction == "meander")
+        else:
+            passes = RotaryPasses(model, stock, (low, high), cutter, pitch, sense, tolerance)
         if low < model_low - 1e-9:  # the passes go on past the model's ends to the rods: turn beside its faces
             passes.turn_beside(model_low, -1)
         if high > model_high + 1e-9:
@@ -89,32 +88,51 @@ class RotaryContourGenerator:
                 "the stock is cut through (or nearly) there; whatever is beyond is held from one end only.",
                 "STOCK",
             )
-        made, points, air = 0, 0, 0.0
+        made, points, air, length = 0, 0, 0.0, 0.0
         for i in range(count):
             found = passes.cut(top - (i + 1) * run.step if i < count - 1 else -math.inf)
             if found is None:
                 continue
-            line, kinds, entry = found
-            # Rapidly down to clear of whatever may be left there, then onto the first point at the plunge feed.
-            line = np.vstack([[line[0, 0], line[0, 1], entry + clearance], line])
-            kinds = np.r_[kinds[0], kinds]
-            points += len(line)
-            if points > SURFACE_MAX_POINTS:
-                raise ValueError(f"{op.name}: too many points; raise the surface tolerance or the stepover")
-            path = Path(
-                "cut", np.column_stack([axis.tip(line[:, 0], line[:, 2]), np.degrees(line[:, 1])]), width=run.diameter
-            )
-            path.cut_conditions = [conditions[k] for k in kinds]
-            layer = run.add_layer(planning, [path], axis.centre[1] + float(line[1:, 2].min()), run.step, 0)
+            lines, lift = found
+            paths, lowest = [], math.inf
+            for line, kinds, entry in lines:
+                # Rapidly down to clear of whatever may be left there, then onto the first point at the plunge feed.
+                line = np.vstack([[line[0, 0], line[0, 1], entry + clearance], line])
+                kinds = np.r_[kinds[0], kinds]
+                points += len(line)
+                if points > SURFACE_MAX_POINTS:
+                    raise ValueError(f"{op.name}: too many points; raise the surface tolerance or the stepover")
+                path = Path(
+                    "cut",
+                    np.column_stack([axis.tip(line[:, 0], line[:, 2]), np.degrees(line[:, 1])]),
+                    width=run.diameter,
+                )
+                path.cut_conditions = [conditions[k] for k in kinds]
+                paths.append(path)
+                lowest = min(lowest, float(line[1:, 2].min()))
+                # Over the part: along the axis, round it (at the height of the cutter) and in height.
+                steps = np.diff(line[1:], axis=0)
+                steps[:, 1] *= line[2:, 2]
+                moved = np.linalg.norm(steps, axis=1)
+                air += float(moved[kinds[1:] == ROTARY_AIR].sum())
+                length += float(moved.sum())
+            layer = run.add_layer(planning, paths, axis.centre[1] + lowest, run.step, 0)
             layer.cam_rotary = axis
-            air += float(np.abs(np.diff(line[1:, 1]))[kinds[1:] == ROTARY_AIR].sum()) / (2 * math.pi)
+            # Cut one way, the lines of a pass are joined above all its material rather than at Safe Z.
+            layer.cam_rotary_lift = None if lift is None else axis.centre[1] + lift + clearance
             made += 1
         if not made:
             raise ValueError(f"{op.name}: nothing of the stock stands outside the model along the turning axis")
         planning.log(
             f"  {op.name}: 4-axis Contour about {axis.letter}, {made} passes from radius {top:g} mm down to the model "
-            f"(nearest the axis {max(least, 0):g} mm), {pitch:g} mm along the axis per turn, {run.direction}, "
-            f"surface grid {model.resolution:.3f} mm; {air:,.1f} turns through air at the rapid feed"
+            f"(nearest the axis {max(least, 0):g} mm), "
+            + (
+                f"lines along {'XY'[axis.along]} {pitch:g} mm apart round the stock"
+                if op.strategy == "along"
+                else f"{pitch:g} mm along the axis per turn"
+            )
+            + f", {run.direction}, surface grid {model.resolution:.3f} mm; {air / max(length, 1e-9):.0%} of the "
+            "cutting length through air, at the rapid feed"
         )
 
     @staticmethod

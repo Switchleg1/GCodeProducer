@@ -33,23 +33,27 @@ class RotaryMotion:
         self.turned = 0.0  # degrees turned while cutting
         self.slowed = 0  # moves slowed for the rotary axis's top speed
         self.axis = None
+        self.lifted = None  # where the last path lifted to, when not to Safe Z
 
-    def layer(self, axis, paths):
-        """Plan every pass of one layer."""
+    def layer(self, axis, paths, lift=None):
+        """Plan every path of one layer; between them the cutter goes back at ``lift`` (program Z) when given,
+        else at Safe Z.
+        """
         self.axis = axis
-        for path in paths:
+        for n, path in enumerate(paths):
             points = np.asarray(path.points, float)
             if len(points) >= 2 and points.shape[1] == 4:
-                self.path(axis, points, path.cut_conditions)
+                last = n == len(paths) - 1
+                self.path(axis, points, path.cut_conditions, None if last else lift)
 
-    def path(self, axis, points, conditions):
-        """One pass: to its start, down, along it, up."""
+    def path(self, axis, points, conditions, lift=None):
+        """One pass: to its start, down, along it, up (to ``lift`` when given, else to Safe Z)."""
         planner = self.planner
         # The same place on the part is every 360 degrees: start at the turn nearest to where the stock is.
         degrees = points[:, 3] + 360.0 * round((self.angle - points[0, 3]) / 360.0)
         xyz = np.array([[float(format_number(v, 3)) for v in p] for p in points[:, :3]])
         degrees = np.array([float(format_number(v, 3)) for v in degrees])
-        if planner.position[2] < planner.safe_z - 1e-9:
+        if planner.position[2] < planner.safe_z - 1e-9 and self.lifted is None:
             planner.rapid_z(planner.safe_z)
         over = np.r_[xyz[0, :2], planner.position[2]]
         self.move("rapid", axis, over, degrees[0], rate=float(planner.rapid_feed))
@@ -64,7 +68,8 @@ class RotaryMotion:
             self.move(phase, axis, xyz[i], degrees[i], condition, surface, force=i <= 2)
             if phase == "cut":
                 self.turned += abs(degrees[i] - degrees[i - 1])
-        planner.rapid_z(planner.safe_z)
+        self.lifted = None if lift is None else min(float(lift), planner.safe_z)
+        planner.rapid_z(planner.safe_z if self.lifted is None else self.lifted)
         self.passes += 1
 
     def move(self, phase, axis, end, degrees, condition=None, surface=None, rate=None, force=False):

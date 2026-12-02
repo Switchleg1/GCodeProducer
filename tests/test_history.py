@@ -699,6 +699,13 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert win.workflow == "cam" and setup.rotary == "a" and not setup.two_sided
     assert form.isRowVisible(win.cb_rotary) and not form.isRowVisible(win.cb_side)
     assert stock_form.isRowVisible(win.stock_editor.shape) and "turns about the middle" in win.stock_editor.info.text()
+    ed.add_operation()  # 4-axis Contour: raster round the axis or along it, named after the axis
+    flush(win)
+    assert ed.operation().kind == "contour" and ed.operation().strategy == "around"
+    texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
+    assert texts == ["Raster around A (a spiral)", "Raster along X"]
+    ed.strategy.setCurrentIndex(1)
+    assert ed.operation().strategy == "along"
     tabs = win.stock_editor.tabs  # a tab is a rod on the turning axis: a diameter, no height
     assert not tabs.form.isRowVisible(tabs.height) and tabs.form.labelForField(tabs.width).text() == "Diameter"
     assert tabs.direction.itemText(0) == "Towards the nearer end" and "rod on the turning axis" in tabs.status.text()
@@ -722,6 +729,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     win.cb_rotary.setCurrentIndex(win.cb_rotary.findData("b"))
     flush(win)
     assert setup.rotary == "b" and win.model_viewer.stock_axis.letter == "B"
+    assert ed.strategy.itemText(1) == "Raster along Y" and ed.strategy.currentData() == "along"
     assert stock_form.labelForField(editor.fields["width"]).text() == "Diameter"
     assert stock_form.labelForField(editor.fields["depth"]).text() == "Depth Y"
     win.history.undo()

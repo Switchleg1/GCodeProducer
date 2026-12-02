@@ -86,6 +86,12 @@ CUTTING_STRATEGIES = {
     ),
 }
 
+# Contour in 4-axis work, by turning axis: (label, value) of its two strategies.
+ROTARY_CUTTING_STRATEGIES = {
+    "a": (("Raster around A (a spiral)", "around"), ("Raster along X", "along")),
+    "b": (("Raster around B (a spiral)", "around"), ("Raster along Y", "along")),
+}
+
 CUT_DIRECTIONS = (("Climb", "climb"), ("Conventional", "conventional"), ("Meander", "meander"))
 # Operations whose cutting direction can be unlocked. For raster lines Meander cuts them both ways,
 # joined without lifting; Climb and Conventional cut every line one way.

@@ -60,7 +60,16 @@ the whole model along the axis, from one end of the model to the other (the
 ends of the model, not of the stock, so stock left beyond the model for
 holding is not cut).
 
-One pass is a single unbroken line:
+**Cutting strategy** (in 4-axis work the list has two entries, named after
+the turning axis):
+
+- **Raster around A** (or B): a spiral round the axis, described next. Also
+  what a Contour with a three-axis strategy is cut with in a 4-axis setup.
+- **Raster along X** (or Y): lines along the axis, further down.
+
+The 4-axis entries are refused in three-axis work.
+
+A spiral pass is a single unbroken line:
 
 1. a full turn at one end of the model,
 2. a spiral: the stock turns while the cutter advances along the axis by the
@@ -97,14 +106,36 @@ on the model all over.
 
 **Cutting direction** decides which way the stock turns: advancing along the
 axis with the uncut material ahead, **Climb** turns the angle negative,
-**Conventional** positive (M3 spindle). Meander is refused: a spiral turns
-one way.
+**Conventional** positive (M3 spindle). Meander is refused for the spiral: it
+turns one way.
+
+### Raster along the axis
+
+The stock is turned to an angle and held while the cutter runs along the axis
+from one end of the pass to the other, following the model in Z; then the
+stock is turned on by the **Stepover**, measured round the outside of the
+stock (nearer the axis the lines are closer), for the next line. Every depth
+pass cuts every line, over the stretch of the axis where it still finds
+material, and the same lines at every depth.
+
+- **Meander**: the lines are cut both ways, joined at their ends by turning
+  the stock while the cutter follows the model there. One unbroken pass.
+- **Climb / Conventional**: every line is cut the same way. At its end the
+  cutter lifts to clear of all the material of the pass (and a cutter's reach
+  beyond it), goes back at that height while the stock turns to the next
+  line, and comes down to clear of what is near the start, then at the plunge
+  feed. Far slower than Meander: on the head below, 8 h 24 min against 3 h
+  50 min (the spiral: 2 h 05 min).
+
+Lines along the axis suit long features that run along it (a nose, a
+ridge); the spiral suits features that run round it. The turn beside a flat
+end face (below) is made by the spiral only.
 
 **What it uses and does not use**
 
 | Used | Not used in 4-axis work |
 |---|---|
-| Stepover, Stock to leave, depth of cut, Cutting direction, spindle speed and feeds, holding tabs (as rods on the axis) | picked geometry, Start Z / End Z, the Cutting strategy list, lead-in / lead-out, Stay down |
+| Stepover, Stock to leave, depth of cut, Cutting strategy (its two 4-axis entries), Cutting direction, spindle speed and feeds, holding tabs (as rods on the axis) | picked geometry, Start Z / End Z, lead-in / lead-out, Stay down |
 
 **Cutters.** A ball-nose cutter is planned as a ball. Every other cutter is
 planned as a flat cutter of its diameter, which is never lower than any
@@ -225,12 +256,13 @@ just before it:
   where one meets the stock are reported once per part and shown as
   **Collision**.
 
-**Never less stock than there is.** The model of the stock is lowered only
-where the cutter takes a spoke of it from some height outwards, measured from
-the far side of each cell: stock is never removed that the cutter did not
-take. Checks therefore err towards finding stock; to keep a cutter that only
-touches a wall it has cut from reading as in it, the checks take every cutter
-and part a cell and a half narrower. A contact of less than that beside a
+**Not less stock than there is, to half a cell.** The model of the stock is
+lowered only where the cutter takes a spoke of it from some height outwards,
+measured at the middle of each cell: where it takes only a middle piece of a
+spoke (beside its edge) the spoke is kept whole. Checks therefore err towards
+finding stock; to keep a cutter that only touches a wall it has cut from
+reading as in it, the checks take every cutter and part a cell and a half
+narrower. A contact of less than that beside a
 part, or on a steep face up to that times its steepness, can go unreported: Preview
 and a simulator of your own are the check for those.
 

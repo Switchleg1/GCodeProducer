@@ -8,6 +8,7 @@ from .editors_constants import (
     DEPTH_ROWS,
     OPERATION_SIDES,
     CUTTING_STRATEGIES,
+    ROTARY_CUTTING_STRATEGIES,
     CUT_DIRECTIONS,
     DIRECTED_KINDS,
     ENGAGEMENT_CONTROLS,
@@ -538,6 +539,8 @@ class CAMEditor(QWidget):
         if kind in AREA_KINDS:
             op.start = Depth("selection", extreme="max")
             op.end = Depth("selection", extreme="min")
+        if kind == "contour" and self.setup.rotary:
+            op.strategy = ROTARY_CUTTING_STRATEGIES[self.setup.rotary][0][1]
         self.setup.groups[gi].operations.append(op)
         self.rebuild((gi, len(self.setup.groups[gi].operations) - 1))
         self.changed.emit()
@@ -573,6 +576,9 @@ class CAMEditor(QWidget):
         self._refresh_selections()
         self.details.setEnabled(op is not None)
         choices = CUTTING_STRATEGIES.get(op.kind, ()) if op else ()
+        rotary = getattr(self.setup, "rotary", "")
+        if op is not None and op.kind == "contour" and rotary:
+            choices = ROTARY_CUTTING_STRATEGIES[rotary]
         self.operation_form.setRowVisible(self.strategy, bool(choices))
         # Area order is decided by the operation (a model-limited Pocket works each depth across all areas).
         self.operation_form.setRowVisible(self.area_order, False)
@@ -620,7 +626,8 @@ class CAMEditor(QWidget):
             self.overcut.setValue(op.overcut)
             self.material_limit.setValue(op.material_limit)
             self.material_limit.setEnabled(op.kind in AREA_KINDS)
-            self.strategy.setCurrentIndex(self.strategy.findData(op.strategy))
+            # (A Contour with a three-axis strategy is cut round the axis in 4-axis work: shown so, not changed.)
+            self.strategy.setCurrentIndex(max(0, self.strategy.findData(op.strategy)) if choices else -1)
             self.direction_override.setChecked(op.cut_direction != "machine")
             self.direction.setCurrentIndex(self.direction.findData(op.cut_direction))
             # (Contour keeps its own flag, off by default: the saved clearing flag was never its choice.)

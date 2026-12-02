@@ -678,7 +678,7 @@ class MotionPlanner:
             self._layer_entered = False  # lead-in "Layer entry": only the first entry of each layer ramps
             axis = getattr(layer, "cam_rotary", None)
             if axis is not None:  # 4-axis work: the stock turns under the cutter
-                self.rotary.layer(axis, layer.paths)
+                self.rotary.layer(axis, layer.paths, getattr(layer, "cam_rotary_lift", None))
                 ctx.progress((li + 1) / n)
                 continue
             surface = [np.asarray(p.points, float) for p in layer.paths]

@@ -42,9 +42,9 @@ class RotaryMaterial:
         self.layer_tools = {layer.index: by_id.get(getattr(layer, "cam_tool_id", None)) for layer in job.layers}
         self.fallback = next(iter(by_id.values()), None)
         self.turned = axis.turns(program, sim)
-        # The stock is cut from the far side of each cell and read from the near side: a cutter just touching a
-        # wall it has cut would be read a cell into it. The checks take every cutter and part a cell and a half
-        # narrower (one cell would put the two on the same boundary, decided by rounding).
+        # The stock is cut at the middle of each cell and read from its near side: a cutter just touching a wall
+        # it has cut would be read half a cell into it. The checks take every cutter and part a cell and a half
+        # narrower, a cell clear of that.
         self.shrink = 1.5 * self.stock.resolution
         self.tolerance = HOLDER_TOLERANCE
         self.warnings, self.holder, self.parts = [], {}, {}
@@ -80,7 +80,7 @@ class RotaryMaterial:
                 self.check_rapid(i, a, b, turn, (radius, ball))
             else:
                 self.check_holder(i, tool, a, b, turn)
-            self.stock.cut(a, b, turn, (radius, ball), whole=not self.turns_on(i))
+            self.stock.cut(a, b, turn, (radius, ball), whole=not self.carries_on(i))
         if last_op is not None:
             outputs.append(self.output(last_op, last_layer))
         self.report(log)
@@ -91,12 +91,20 @@ class RotaryMaterial:
         side, middle = self.axis.side, self.axis.centre[0]
         return abs(a[side] - middle) <= 1e-3 and abs(b[side] - middle) <= 1e-3
 
-    def turns_on(self, i):
-        """Whether the move after line ``i`` is a feed move that carries on turning the stock."""
-        sim, (before, after) = self.sim, self.turned
+    def carries_on(self, i):
+        """Whether the move after line ``i`` carries on as this one does (a feed move turning the stock after
+        one that turns it, or running along the axis after one that does): it then cuts where this one stops as
+        it passes. Into a corner (turning after running along, or the other way) it does not cut all round.
+        """
+        sim, (before, after), side = self.sim, self.turned, self.axis.along
+        position = (sim.px, sim.py)[side], (sim.x, sim.y)[side]
+
+        def kind(k):
+            return abs(after[k] - before[k]) > 1e-9, abs(position[1][k] - position[0][k]) > 1e-9
+
         for k in range(i + 1, min(i + 4, len(self.program.lines))):
             if sim.motion[k]:
-                return sim.motion_cmd[k] != "G0" and abs(after[k] - before[k]) > 1e-9
+                return sim.motion_cmd[k] != "G0" and kind(k) == kind(i)
         return False
 
     def tool(self, i, line):
@@ -134,7 +142,10 @@ class RotaryMaterial:
         if abs(turn[1] - turn[0]) < 1e-9 and abs(b[axis.along] - a[axis.along]) < 1e-9 and b[2] > a[2]:
             return  # straight out from the axis: away from whatever it is in
         along, angle, height = self.samples(a, b, turn, self.stock.resolution)
-        depth = float((self.stock.drop(along, angle, radius, ball) - height).max())
+        near = height < self.stock.reaches_at(along, radius) + self.tolerance  # only where stock stands as high
+        if not near.any():
+            return
+        depth = float((self.stock.drop(along[near], angle[near], radius, ball) - height[near]).max())
         if depth > self.tolerance:
             self.rapids.append(i)
             if len(self.rapids) <= 20:
@@ -159,7 +170,10 @@ class RotaryMaterial:
             if samples is None:
                 samples = self.samples(a, b, turn, 1.0)
             along, angle, tip = samples
-            depth = float((self.stock.drop(along, angle, narrower) - (tip + height)).max())
+            near = tip + height < self.stock.reaches_at(along, narrower) + self.tolerance
+            if not near.any():
+                continue
+            depth = float((self.stock.drop(along[near], angle[near], narrower) - (tip[near] + height)).max())
             if depth > self.tolerance:
                 record = self.holder.setdefault(what, [[], 0.0, (i, *b), note, height, width])
                 record[0].append(i)

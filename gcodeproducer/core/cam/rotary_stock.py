@@ -6,17 +6,18 @@ The stock is kept as how far it reaches from the turning axis on a grid of
 stock. A cutter only ever comes at it from outside, pointing at the axis, so
 what it leaves is seen from outside too.
 
-**Never less stock than there is.** A cut lowers a spoke only where the
-cutter takes the whole of it from some height outwards, and is measured
-from the far side of each cell (half a cell further along and round). Where
-it takes only a middle piece of a spoke, or reaches part of a cell, the spoke
-is left as it was. Checks against this stock therefore err towards finding
-material, and the picture towards showing too much.
+**Not less stock than there is, to half a cell.** A cut lowers a spoke only
+where the cutter takes the whole of it from some height outwards, measured at
+the middle of each cell. Where it takes only a middle piece of a spoke the
+spoke is left as it was. Checks against this stock therefore err towards
+finding material, and the picture towards showing too much. (Measured from
+the far side of each cell, a cut beside a cutter's edge would leave whole
+spokes the cutter had all but taken, and every check after it would find
+them.)
 
 A move is cut where the cutter passes straight over each column of the grid
-(it turns the stock under the cutter) and with its whole footprint at its
-end; a move that does not turn is cut with its whole footprint at steps
-along it.
+(it turns the stock under the cutter), or over each row (it runs along the
+axis), and with its whole footprint where it stops.
 """
 
 from __future__ import annotations
@@ -36,7 +37,9 @@ class RotaryStock:
         shape = RotarySurface(axis, axis.low, axis.high, resolution, max_cells, reach=axis.swing)
         self.axis = axis
         self.grid = RotarySurface.of_stock(axis, shape)
-        self.row_max = self.grid.radius.max(axis=1)
+        self._row_max = self.grid.radius.max(axis=1)
+        self._stale = np.zeros(len(self._row_max), bool)  # rows cut since their furthest was last worked out
+        self._row_cuts = 0
         self._cuts = 0
 
     @property
@@ -49,6 +52,27 @@ class RotaryStock:
         first = max(0, int(math.floor((low - g.low) / g.step)))
         last = min(g.rows, int(math.ceil((high - g.low) / g.step)))
         return float(self.row_max[first : last + 1].max()) if last >= first else 0.0
+
+    @property
+    def row_max(self):
+        """The furthest the stock reaches from the axis in each row of the grid: never less than it is, worked
+        out again for the rows cut every ROTARY_REFRESH_CUTS cuts (in between, rows cut reach no further than
+        before, which only makes the checks look closer)."""
+        stale = np.flatnonzero(self._stale) if self._row_cuts >= ROTARY_REFRESH_CUTS else ()
+        if len(stale):
+            self._row_cuts = 0
+            self._row_max[stale] = self.grid.radius[stale].max(axis=1)
+            self._stale[:] = False
+        return self._row_max
+
+    def reaches_at(self, along, half):
+        """For each of the places ``along``, the furthest the stock reaches from the axis within ``half`` of it."""
+        g = self.grid
+        width = 2 * int(math.ceil(half / g.step)) + 1
+        padded = np.pad(self.row_max, width // 2, constant_values=0.0)
+        windows = np.lib.stride_tricks.sliding_window_view(padded, width).max(axis=1)
+        rows = np.clip(np.rint((np.asarray(along, float) - g.low) / g.step).astype(np.int64), 0, g.rows)
+        return windows[rows]
 
     def beside(self, start, end, radius):
         """Whether a cutter moving from ``start`` to ``end`` stays clear of the stock sideways (never within the
@@ -70,34 +94,37 @@ class RotaryStock:
     def cut(self, start, end, degrees, cutter, whole=True):
         """Cut the move of a cutter's tip from ``start`` to ``end`` (program XYZ) while the stock turns from
         ``degrees[0]`` to ``degrees[1]``; ``cutter`` is (radius, ball nose or not). ``whole``: also cut with the
-        cutter's whole footprint where it stops (needless when the next move carries on turning, which cuts
+        cutter's whole footprint where it stops (needless when a feed move carries on from there, which cuts
         there as it passes). False when the cutter is not over the axis (not modelled).
         """
         axis, (radius, ball) = self.axis, cutter
         start, end = np.asarray(start, float), np.asarray(end, float)
         a0, a1 = float(start[axis.along]), float(end[axis.along])
         h0, h1 = float(start[2]) - axis.centre[1], float(end[2]) - axis.centre[1]
-        if min(h0, h1) >= self.reaches(min(a0, a1) - radius, max(a0, a1) + radius):
+        g = self.grid
+        first = max(0, int(math.floor((min(a0, a1) - radius - g.low) / g.step)))
+        last = min(g.rows, int(math.ceil((max(a0, a1) + radius - g.low) / g.step)))
+        # (Rows not worked out again since they were cut reach no further than before: never too low.)
+        if last < first or min(h0, h1) >= float(self._row_max[first : last + 1].max()):
             return True  # above all the stock near it
         off = max(abs(start[axis.side] - axis.centre[0]), abs(end[axis.side] - axis.centre[0]))
         if off > 1e-3:
             return off >= axis.swing + radius and self.beside(start, end, radius)  # clear of it, or not modelled
         t0, t1 = math.radians(degrees[0]), math.radians(degrees[1])
-        g = self.grid
         turning = abs(t1 - t0) > g.turn / 2
-        touched = [self._footprint(a1, t1, h1, radius, ball)] if whole or not turning else []
+        sliding = abs(a1 - a0) > g.step / 2
+        touched = [self._footprint(a1, t1, h1, radius, ball)] if whole or not (turning or sliding) else []
         if turning:
             touched.append(self._crossings((a0, a1), (t0, t1), (h0, h1), radius, ball))
-        elif abs(a1 - a0) > g.step / 2:
-            count = int(math.ceil(abs(a1 - a0) / (g.step / 2)))
-            for share in np.arange(1, count) / count:
-                touched.append(self._footprint(a0 + share * (a1 - a0), t0, h0 + share * (h1 - h0), radius, ball))
+        elif sliding:
+            touched.append(self._along((a0, a1), (t0, t1), (h0, h1), radius, ball))
         touched = [rows for rows in touched if len(rows)]
         if touched:
             low = min(int(rows.min()) for rows in touched)
             high = max(int(rows.max()) for rows in touched)
-            self.row_max[low : high + 1] = g.radius[low : high + 1].max(axis=1)
+            self._stale[low : high + 1] = True
             self._cuts += 1
+            self._row_cuts += 1
         return True
 
     def _lowest(self, height, wide2, lean, radius, ball):
@@ -132,10 +159,39 @@ class RotaryStock:
         span = min(int(math.ceil(lean / g.turn)) + 1, g.columns // 4)
         centre = int(round(angle / g.turn))
         columns = np.arange(centre - span, centre + span + 1)
-        da = np.abs(g.low + rows * g.step - along)[:, None] + g.step / 2
-        dl = np.abs(columns * g.turn - angle)[None, :] + g.turn / 2
+        da = np.abs(g.low + rows * g.step - along)[:, None]
+        dl = np.abs(columns * g.turn - angle)[None, :]
         low, high = self._lowest(height, radius * radius - da * da, dl, radius, ball)
         index = (rows[:, None], (columns % g.columns)[None, :])
+        outer = g.radius[index]
+        cut = (outer <= high) & (low < outer)
+        if cut.any():
+            outer[cut] = low[cut]
+            g.radius[index] = outer
+        return rows
+
+    def _along(self, along, angle, height, radius, ball):
+        """Cut where a move along the axis passes straight over each row of the grid (the cutter's middle over
+        it, each column round taken at its lean); the rows touched.
+        """
+        g = self.grid
+        (a0, a1), (t0, t1), (h0, h1) = along, angle, height
+        first = max(0, math.ceil((min(a0, a1) - g.low) / g.step))
+        last = min(g.rows, math.floor((max(a0, a1) - g.low) / g.step))
+        if last < first:
+            return np.zeros(0, np.int64)
+        rows = np.arange(first, last + 1)
+        share = (g.low + rows * g.step - a0) / (a1 - a0)
+        tip, turned = h0 + share * (h1 - h0), t0 + share * (t1 - t0)
+        lowest = max(min(h0, h1), 1e-9)
+        lean = math.asin(min(1.0, radius / (lowest + radius))) if ball else math.atan2(radius, lowest)
+        span = min(int(math.ceil(lean / g.turn)) + 1, g.columns // 4)
+        middle = np.rint(turned / g.turn).astype(np.int64)
+        offsets = np.arange(-span, span + 1)
+        columns = middle[:, None] + offsets[None, :]
+        dl = np.abs(columns * g.turn - turned[:, None])
+        low, high = self._lowest(tip[:, None], np.full(1, radius * radius), dl, radius, ball)
+        index = (np.broadcast_to(rows[:, None], columns.shape), columns % g.columns)
         outer = g.radius[index]
         cut = (outer <= high) & (low < outer)
         if cut.any():
@@ -157,8 +213,8 @@ class RotaryStock:
         rows = np.rint((place - g.low) / g.step).astype(np.int64)[:, None] + np.arange(-reach, reach + 1)[None, :]
         valid = (rows >= 0) & (rows <= g.rows)
         rows = np.clip(rows, 0, g.rows)
-        da = np.abs(g.low + rows * g.step - place[:, None]) + g.step / 2
-        low, _ = self._lowest(tip[:, None], radius * radius - da * da, np.full(1, g.turn / 2), radius, ball)
+        da = np.abs(g.low + rows * g.step - place[:, None])
+        low, _ = self._lowest(tip[:, None], radius * radius - da * da, np.zeros(1), radius, ball)
         low = np.where(valid, low, np.inf)
         columns = np.broadcast_to((column % g.columns)[:, None], rows.shape)
         np.minimum.at(g.radius, (rows.ravel(), columns.ravel()), low.ravel().astype(np.float32))

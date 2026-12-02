@@ -10,6 +10,21 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.20 (2026-12-01)
+
+- **4-axis Contour strategies**: the Cutting strategy list in a 4-axis setup
+  offers **Raster around A/B** (the spiral, as before) and **Raster along
+  X/Y**: lines along the axis, the stock turned a stepover between them,
+  joined at their ends (Meander) or cut one way with a lift and return above
+  the pass's material. The three-axis entries are not offered there (a
+  Contour that has one is cut round the axis); the 4-axis ones are refused in
+  three-axis work.
+- The turning-stock model is cut at the middle of each cell (it was the far
+  side): a cut beside a cutter's edge no longer leaves whole spokes that
+  every later check found. Moves along the axis are cut row by row, and the
+  checks only look closely where the stock stands high enough to matter.
+- The 4-axis log gives the share of the cutting length through air.
+
 ## 0.3.19 (2026-12-01)
 
 - CAM Prepare: **Alt+drag** moves the material in X and Y, **Ctrl+Alt+drag**
