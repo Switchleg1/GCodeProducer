@@ -10,6 +10,25 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.15 (2026-12-01)
+
+- **4-axis Contour plans in seconds, not minutes**: the model's heights are
+  found only at the points the spiral goes through (every pass follows the
+  same spiral), with the model's spokes taken in blocks that are passed over
+  when they cannot lift the cutter. A 90,000-triangle head: over ten minutes
+  to about 25 s.
+- **A model of the turning stock.** The 4-axis program is replayed against
+  it: rapid moves into the stock, and the shank, chuck and spindle body
+  meeting it, are reported and shown as Collision; Preview's Calculated
+  operation output shows the stock as placed and after each operation.
+- **Air** on a 4-axis pass (the corners of a block cut round) is shown as Air
+  and fed at the rapid feed, within the rotary top speed and Max feed.
+- Fixed: a 4-axis pass now goes a turn further at each end than where the
+  spiral last finds material (there could be some at other angles, which a
+  later, deeper pass then cut in one go), and comes down to clear of what
+  earlier passes may have left near its start rather than a depth of cut
+  above its first point.
+
 ## 0.3.14 (2026-11-29)
 
 - **4-axis machining, first step** ([guide](docs/cam/four-axis.md)). Workflow

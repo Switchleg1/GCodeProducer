@@ -1,0 +1,185 @@
+"""RotaryMaterial — a 4-axis program replayed against the turning stock, in order.
+
+Every move is checked against the stock as it stands just before it, then
+cut from it (:class:`RotaryStock`):
+
+* a rapid move that would go into the stock is reported;
+* on a feed move, the parts of the tool above its flutes (the shank, the
+  chuck, the spindle body: :func:`holder_parts`) are checked as the cutter
+  is, as flat cylinders pointing at the axis; a move where one meets the stock
+  is reported and shown as Collision.
+
+The stock is also drawn as it stands after each operation, for Preview's
+*Calculated operation output*.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from gcodeproducer.core.settings.preferences import pref
+
+from .cam_constants import HOLDER_TOLERANCE, ROTARY_CHECK_DEGREES, ROTARY_CHECK_SAMPLES, ROTARY_STOCK_CELLS
+from .cam_constants import ROTARY_VIEW_CELLS
+from .material_output import MaterialOutput
+from .rotary_stock import RotaryStock
+from .tool_reach import holder_parts, holder_warnings
+
+
+class RotaryMaterial:
+    """Replays a 4-axis program against the turning stock: the checks of each move, and the stock after each
+    operation.
+    """
+
+    def __init__(self, job, program, sim, axis):
+        self.job, self.program, self.sim, self.axis = job, program, sim, axis
+        cells = min(int(pref(job, "stock_max_cells")), ROTARY_STOCK_CELLS)
+        self.stock = RotaryStock(axis, float(pref(job, "stock_resolution")), cells)
+        by_id = {t.id: t.resolved() for t in job.tools}
+        self.tools = {int(tool.get("tool_number", 1)): tool for tool in by_id.values()}
+        self.layer_tools = {layer.index: by_id.get(getattr(layer, "cam_tool_id", None)) for layer in job.layers}
+        self.fallback = next(iter(by_id.values()), None)
+        self.turned = axis.turns(program, sim)
+        # The stock is cut from the far side of each cell and read from the near side: a cutter just touching a
+        # wall it has cut would be read a cell into it. The checks take every cutter and part a cell and a half
+        # narrower (one cell would put the two on the same boundary, decided by rounding).
+        self.shrink = 1.5 * self.stock.resolution
+        self.tolerance = HOLDER_TOLERANCE
+        self.warnings, self.holder, self.parts = [], {}, {}
+        self.rapids = []  # lines of rapid moves into the stock
+        self.outside = 0  # moves with the cutter off the axis: not modelled
+
+    def run(self, log=None):
+        """Replay the program: (warnings, the stock before and after each operation)."""
+        sim, program = self.sim, self.program
+        outputs = [self.output("Initial material", -1)]
+        last_op, last_layer = None, -1
+        before, after = self.turned
+        for i, line in enumerate(program.lines):
+            if not sim.motion[i] or (not sim.moved[i] and abs(after[i] - before[i]) < 1e-9):
+                continue
+            if line.op != last_op and last_op is not None:
+                outputs.append(self.output(last_op, last_layer))
+            last_op, last_layer = line.op, line.layer
+            tool = self.tool(i, line)
+            if tool is None:
+                continue
+            radius = float(tool.get("diameter", 0)) / 2
+            ball = tool.get("type", "endmill") == "ballnose"
+            a = np.array([sim.px[i], sim.py[i], sim.pz[i]])
+            b = np.array([sim.x[i], sim.y[i], sim.z[i]])
+            turn = (float(before[i]), float(after[i]))
+            if not self.over_axis(a, b):
+                above = min(a[2], b[2]) - self.axis.centre[1] >= self.axis.swing
+                if not (above or self.stock.beside(a, b, radius)):
+                    self.outside += 1  # off the axis but within reach of the stock: not checked, not cut
+                continue
+            if sim.motion_cmd[i] == "G0":
+                self.check_rapid(i, a, b, turn, (radius, ball))
+            else:
+                self.check_holder(i, tool, a, b, turn)
+            self.stock.cut(a, b, turn, (radius, ball), whole=not self.turns_on(i))
+        if last_op is not None:
+            outputs.append(self.output(last_op, last_layer))
+        self.report(log)
+        return self.warnings, outputs
+
+    def over_axis(self, a, b):
+        """Whether the cutter is over the turning axis all along a move (the only moves modelled)."""
+        side, middle = self.axis.side, self.axis.centre[0]
+        return abs(a[side] - middle) <= 1e-3 and abs(b[side] - middle) <= 1e-3
+
+    def turns_on(self, i):
+        """Whether the move after line ``i`` is a feed move that carries on turning the stock."""
+        sim, (before, after) = self.sim, self.turned
+        for k in range(i + 1, min(i + 4, len(self.program.lines))):
+            if sim.motion[k]:
+                return sim.motion_cmd[k] != "G0" and abs(after[k] - before[k]) > 1e-9
+        return False
+
+    def tool(self, i, line):
+        number = int(self.sim.tool[i]) if self.sim.tool is not None else -1
+        return self.tools.get(number) or self.layer_tools.get(line.layer) or self.fallback
+
+    def output(self, label, layer):
+        return MaterialOutput(label, layer, self.stock.surface(ROTARY_VIEW_CELLS), self.stock.resolution)
+
+    # -------------------------------------------------------------------- checks
+    def samples(self, a, b, turn, step_mm):
+        """Points along a move for the checks: (along, angle in radians, tip height above the axis) arrays."""
+        axis = self.axis
+        span = abs(turn[1] - turn[0])
+        count = max(
+            1,
+            math.ceil(span / ROTARY_CHECK_DEGREES),
+            math.ceil(abs(b[axis.along] - a[axis.along]) / step_mm),
+            math.ceil(abs(b[2] - a[2]) / step_mm),
+        )
+        share = np.linspace(0.0, 1.0, min(count, ROTARY_CHECK_SAMPLES) + 1)
+        along = a[axis.along] + share * (b[axis.along] - a[axis.along])
+        angle = np.radians(turn[0] + share * (turn[1] - turn[0]))
+        height = a[2] + share * (b[2] - a[2]) - axis.centre[1]
+        return along, angle, height
+
+    def check_rapid(self, i, a, b, turn, cutter):
+        """Report a rapid move that goes into the stock as it stands; ``cutter`` is (radius, ball nose or not)."""
+        axis, (radius, ball) = self.axis, cutter
+        low = min(a[2], b[2]) - axis.centre[1]
+        lo, hi = sorted((a[axis.along], b[axis.along]))
+        radius -= self.shrink
+        if radius <= 0 or low >= self.stock.reaches(lo - radius, hi + radius) + self.tolerance:
+            return
+        if abs(turn[1] - turn[0]) < 1e-9 and abs(b[axis.along] - a[axis.along]) < 1e-9 and b[2] > a[2]:
+            return  # straight out from the axis: away from whatever it is in
+        along, angle, height = self.samples(a, b, turn, self.stock.resolution)
+        depth = float((self.stock.drop(along, angle, radius, ball) - height).max())
+        if depth > self.tolerance:
+            self.rapids.append(i)
+            if len(self.rapids) <= 20:
+                self.warnings.append(
+                    f"Line {i + 1}: rapid motion meets the turning stock, up to {depth:.2f} mm into it "
+                    f"(tool radius {radius:g} mm)."
+                )
+
+    def check_holder(self, i, tool, a, b, turn):
+        """Record where the shank, the chuck or the spindle body meets the stock as it stands before the move."""
+        key = id(tool)
+        if key not in self.parts:
+            self.parts[key] = holder_parts(tool, self.job.machine)
+        axis = self.axis
+        low = min(a[2], b[2]) - axis.centre[1]
+        lo, hi = sorted((a[axis.along], b[axis.along]))
+        samples = None
+        for what, height, width, note in self.parts[key]:
+            narrower = width - self.shrink
+            if narrower <= 0 or low + height >= self.stock.reaches(lo - narrower, hi + narrower) + self.tolerance:
+                continue  # nothing near it stands as high as this part
+            if samples is None:
+                samples = self.samples(a, b, turn, 1.0)
+            along, angle, tip = samples
+            depth = float((self.stock.drop(along, angle, narrower) - (tip + height)).max())
+            if depth > self.tolerance:
+                record = self.holder.setdefault(what, [[], 0.0, (i, *b), note, height, width])
+                record[0].append(i)
+                record[1] = max(record[1], depth)
+                break  # one part is enough to flag the move; the lowest is the first to meet the stock
+
+    def report(self, log):
+        """Warnings and the lines to show as Collision."""
+        self.warnings.extend(holder_warnings(self.holder))
+        if len(self.rapids) > 20:
+            self.warnings.append(f"{len(self.rapids):,} rapid moves meet the turning stock in all (20 listed).")
+        if self.outside:
+            self.warnings.append(
+                f"{self.outside:,} moves with the cutter off the turning axis but within reach of the stock were not "
+                "checked or cut from it (not modelled): what follows them is checked against more stock than there "
+                "may be."
+            )
+        self.job.holder_lines = sorted({i for record in self.holder.values() for i in record[0]})
+        if log is not None:
+            log(
+                f"  4-axis material: stock grid {self.stock.resolution:.3f} mm, {len(self.job.holder_lines):,} moves "
+                f"where the tool above its flutes meets the stock, {len(self.rapids):,} rapid moves into it"
+            )

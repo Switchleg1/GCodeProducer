@@ -68,9 +68,24 @@ One pass is a single unbroken line:
    the model in Z,
 3. a full turn at the other end.
 
-The cutter stays over the turning axis, pointing at it. It comes down to the
-start clear of the material, goes onto the surface at the plunge feed, and
-lifts to Safe Z at the end.
+The cutter stays over the turning axis, pointing at it. It comes down rapidly
+to clear of whatever earlier passes may have left near the start (their tips
+there, plus a ball's radius; the stock where none has been), then onto the
+surface at the plunge feed, and lifts to Safe Z at the end.
+
+Every pass follows **the same spiral**: at a given place along the axis the
+stock is always at the same angle, so the heights of the model and of the
+stock are worked out once, at the points the cutter goes through, and read by
+every pass. A pass goes one turn further at each end than where it last finds
+material along the spiral, since there may be some at other angles there.
+
+**Air.** Where a pass goes through a point without coming lower than what the
+cutter would rest on there (the stock, or what the passes before it left),
+by more than the ridge a ball leaves between turns and the tolerance, the
+move is in air: shown as **Air** in Preview and fed as fast as the machine's
+rapid feed, within the rotary top speed and the Max feed. The pass is not
+shortened or reordered: it still turns the stock round. On a square block this
+is most of the outer turns.
 
 **Depth of cut.** Where there is more material over the model than one depth
 of cut, the pass is repeated from the outside in: each a depth of cut nearer
@@ -160,15 +175,47 @@ estimate) are the speed over the part's surface, whichever way F is written.
 A program opened from a file is drawn as written (X, Y, Z only): the turning
 axis is known only for a program just generated.
 
+## The turning stock: checks and the material shown
+
+After the program is written it is replayed against a model of the turning
+stock (Settings → Material grid resolution, at most 3 million cells: the log
+gives the cell size). Every move is checked against the stock as it stands
+just before it:
+
+- a **rapid move** that would go into the stock is reported with its line;
+- on a feed move, the **shank** above the flutes, the **chuck** (from the
+  tool's stickout up) and the **spindle body** are checked as the cutter is,
+  pointing at the axis ([tool reach](material-state-and-leads.md)); moves
+  where one meets the stock are reported once per part and shown as
+  **Collision**.
+
+**Never less stock than there is.** The model of the stock is lowered only
+where the cutter takes a spoke of it from some height outwards, measured from
+the far side of each cell: stock is never removed that the cutter did not
+take. Checks therefore err towards finding stock; to keep a cutter that only
+touches a wall it has cut from reading as in it, the checks take every cutter
+and part a cell and a half narrower. A contact of less than that beside a
+part, or on a steep face up to that times its steepness, can go unreported: Preview
+and a simulator of your own are the check for those.
+
+**Calculated operation output** in Preview shows the stock as placed and
+after each operation, drawn round the axis from at most 250,000 points (each
+the furthest the stock reaches over the cells it stands for).
+
+## How long it takes
+
+On a 90,000-triangle head (76 × 68 × 50 mm block, a 1/8 in ball, 22 passes,
+125,000 moves): about 25 s to plan and 22 s to replay and check, where 0.3.14
+took over ten minutes to plan. The model's heights are found only at the
+points the spiral goes through, the spokes of the model taken in blocks that
+are passed over when they cannot lift the cutter.
+
 ## What is not done yet
 
-- **No material model of turning stock.** The program is not checked against
-  the material: no collision highlighting, no shank / chuck check, no rapid
-  check, and the material is not shown in Preview. The log says so on every
-  4-axis slice. Check the tool's reach (the flutes against the depth between
-  the stock and the model) and the chuck against the stock yourself.
-- **Air is cut at the feed.** A square block is cut round from its corners
-  in: until a pass is inside the flats, most of each turn is in air.
+- **The stock at the playback position** is not shown for 4-axis work, only
+  the stock as placed and after each operation.
+- The check takes no account of the rotary chuck or tailstock, nor of the
+  stock beyond them.
 - Pocket, Profile and Drill are refused in a 4-axis setup. Holding tabs and
   reference geometry are ignored.
 - Two-sided work and 4-axis work exclude each other.

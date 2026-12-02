@@ -19,7 +19,13 @@ import math
 
 import numpy as np
 
-from .cam_constants import ROTARY_BATCH_SAMPLES, ROTARY_SAMPLES_PER_CELL
+from .cam_constants import (
+    ROTARY_BATCH_SAMPLES,
+    ROTARY_DROP_BATCH,
+    ROTARY_DROP_BLOCK,
+    ROTARY_DROP_ROUND,
+    ROTARY_SAMPLES_PER_CELL,
+)
 
 
 class RotarySurface:
@@ -36,7 +42,8 @@ class RotarySurface:
         self.low = float(low)
         self.rows = max(1, math.ceil((high - low) / resolution))
         self.step = (high - low) / self.rows  # mm along the axis per row
-        self.columns = max(8, math.ceil(around / resolution))
+        size = ROTARY_DROP_BLOCK  # whole blocks round, so that they wrap round cleanly
+        self.columns = max(1, math.ceil(around / resolution / size)) * size
         self.turn = 2 * math.pi / self.columns  # radians per column
         self.radius = np.zeros((self.rows + 1, self.columns), np.float32)  # at the nodes; 0: no model
 
@@ -45,7 +52,7 @@ class RotarySurface:
         """The surface of ``mesh`` between ``low`` and ``high`` along the axis."""
         vertices = np.asarray(mesh.vertices, float)
         reach = float(axis.polar(vertices)[2].max()) if len(vertices) else axis.swing
-        surface = cls(axis, low, high, resolution, max_cells, reach=max(reach, axis.swing))
+        surface = cls(axis, low, high, resolution, max_cells, reach=reach)
         triangles = vertices[np.asarray(mesh.triangles)]
         surface.raise_to(triangles.reshape(-1, 3))
         surface.raise_to(triangles.mean(axis=1))
@@ -134,88 +141,142 @@ class RotarySurface:
                 self.raise_to(points[inside])
 
     # ------------------------------------------------------------------- cutters
-    def drop(self, radius, ball=False):
-        """The lowest height above the axis a cutter's tip can take, at every node of the grid.
+    def drop_at(self, along, angle, radius, ball=False):
+        """The lowest height above the axis a cutter's tip can take at points (``along``, ``angle`` in radians).
 
-        The cutter stands over the axis, pointing at it. A flat cutter of
-        ``radius`` is the default (any other shape of that diameter stays
-        higher still, so it is never wrong for one); ``ball`` is a ball nose.
-        Every node of the model is the outer end of a spoke of model from the
-        axis: the cutter is raised over the highest point of each spoke that
-        lies under its footprint.
+        The cutter stands over the axis, pointing at it: a flat cutter of
+        ``radius`` (any other shape of that diameter stays higher still, so it
+        is never wrong for one), or a ball nose (``ball``). Every node of the
+        grid is the outer end of a spoke of model from the axis, standing for
+        model up to half a cell either way: the cutter is raised over the
+        highest point of each spoke under its footprint.
+
+        Not every spoke is looked at. The spokes are taken in blocks: a block
+        whose highest spoke, at the block's nearest corner, could not lift the
+        cutter above what is already found is passed over; the others are
+        taken spoke by spoke, the most promising first. The answer is the same
+        as taking every spoke.
         """
         radius = float(radius)
         if radius <= 0:
             raise ValueError("The cutter radius must be positive")
-        rows, columns = self.radius.shape
-        reach = int(math.ceil(radius / self.step)) + 1
-        padded = np.zeros((rows + 2 * reach, columns), np.float32)
-        padded[reach : reach + rows] = self.radius
-        # Half the cutter's width at each step along the axis, grown by half a cell: narrower the further along.
-        along = np.maximum(np.arange(reach + 1) - 0.5, 0) * self.step
-        wide = np.sqrt(np.maximum(radius * radius - along * along, 0.0))
-        wide = wide[wide > 0]
-        furthest = padded.max(axis=1)
-        span = len(wide) - 1  # rows either way the cutter reaches
-        window = np.max([furthest[reach + j : reach + j + rows] for j in range(-span, span + 1)], axis=0)
-        highest = float(furthest.max())
-        tip = np.full((rows, columns), -np.inf, np.float32)
-        for k in range(columns // 4 + 1):
-            # Grown by half a column: a spoke k columns round is taken as leaning k - 1/2.
-            lean = max(k - 0.5, 0) * self.turn
-            cos, sin = math.cos(lean), math.sin(lean)
-            first, last = 0, rows - 1
-            if sin > 0:
-                # No spoke leaning this far can lift the cutter above bound; rows already higher are done.
-                todo = np.flatnonzero(tip.min(axis=1) < np.minimum(window * cos, radius * cos / sin))
-                if not len(todo):
+        along, angle = np.broadcast_arrays(np.asarray(along, float).ravel(), np.asarray(angle, float).ravel())
+        out = np.zeros(len(along))
+        for start in range(0, len(along), ROTARY_DROP_BATCH):
+            part = slice(start, start + ROTARY_DROP_BATCH)
+            out[part] = self._drop_batch(along[part], angle[part], radius, ball)
+        return out
+
+    def _drop_batch(self, along, angle, radius, ball):
+        # In rows and columns of the grid (single precision: 1e-4 of a row or a column at most).
+        row = ((along - self.low) / self.step).astype(np.float32)
+        column = (np.mod(angle, 2 * math.pi) / self.turn).astype(np.float32)
+        maxima, size = self._block_maxima()
+        # A first height from the spokes round the point itself.
+        best = self._spokes(
+            row, column, np.floor(row).astype(np.int64) - 1, np.floor(column).astype(np.int64) - 1, 4, radius, ball
+        )
+        best = np.maximum(best, np.float32(0))
+        # How far round a spoke can still matter: beyond that lean the cutter's edge passes below what is found.
+        if ball:
+            lean = np.arcsin(np.minimum(1.0, radius / (best + radius)))
+        else:
+            lean = np.arctan2(radius, best)
+        reach_rows = radius / self.step + 0.5
+        first_row = np.floor((row - reach_rows) / size).astype(np.int64)
+        last_row = np.floor((row + reach_rows) / size).astype(np.int64)
+        span = lean / self.turn + 0.5
+        first_col = np.floor((column - span) / size).astype(np.int64)
+        last_col = np.floor((column + span) / size).astype(np.int64)
+        block_rows, block_cols = maxima.shape
+        first_row, last_row = np.maximum(first_row, 0), np.minimum(last_row, block_rows - 1)
+        last_col = np.minimum(last_col, first_col + block_cols - 1)  # once round at most
+        n_rows = np.maximum(last_row - first_row + 1, 0)
+        n_cols = last_col - first_col + 1
+        count = n_rows * n_cols
+        point = np.repeat(np.arange(len(row)), count)
+        index = np.arange(len(point)) - np.repeat(np.cumsum(count) - count, count)
+        br = first_row[point] + index // n_cols[point]
+        bc = first_col[point] + index % n_cols[point]
+        # The block's nearest node to the point, half a cell nearer still.
+        r0 = br * size
+        near_r = np.maximum(np.maximum(r0 - row[point], row[point] - (r0 + size - 1)), 0.0)
+        offset = np.mod(column[point] - bc * size, self.columns)  # the point's column from the block's first
+        near_c = np.where(offset <= size - 1, 0.0, np.minimum(offset - (size - 1), self.columns - offset))
+        bound = self._contribution(
+            maxima[br, bc % block_cols],
+            (np.maximum(near_r - 0.5, 0.0) * self.step).astype(np.float32),
+            (np.maximum(near_c - 0.5, 0.0) * self.turn).astype(np.float32),
+            radius,
+            ball,
+        )
+        keep = bound > best[point] + 1e-9
+        point, br, bc, bound = point[keep], br[keep], bc[keep], bound[keep]
+        order = np.lexsort((-bound, point))
+        point, br, bc, bound = point[order], br[order], bc[order], bound[order]
+        rank = np.arange(len(point)) - np.searchsorted(point, point)
+        last = int(rank.max()) if len(rank) else -1
+        for start in range(0, last + 1, ROTARY_DROP_ROUND):
+            chosen = (rank >= start) & (rank < start + ROTARY_DROP_ROUND)
+            chosen &= bound > best[point]
+            if not chosen.any():
+                later = rank >= start + ROTARY_DROP_ROUND
+                if not (later & (bound > best[point])).any():
                     break
-                first, last = int(todo[0]), int(todo[-1])
-            best = tip[first : last + 1]
-            for shift in (k, -k) if k else (0,):
-                source = np.roll(padded, -shift, axis=1) if shift else padded
-                # The highest spoke within w rows either way, w growing: under a cutter that narrows along the
-                # axis, the highest spoke of each such stretch lifts it by what the narrowest part there allows.
-                most = source[reach + first : reach + last + 1].copy()
-                for w, width in enumerate(wide):
-                    if w:
-                        np.maximum(most, source[reach + first + w : reach + last + 1 + w], out=most)
-                        np.maximum(most, source[reach + first - w : reach + last + 1 - w], out=most)
-                    if not ball and w + 1 < len(wide) and (sin <= 0 or wide[w + 1] * cos / sin >= highest * cos):
-                        continue  # the next, narrower stretch limits no spoke either, and takes in these too
-                    np.maximum(best, self._over_spoke(most, width, radius, cos, sin, ball), out=best)
-        return np.maximum(tip, 0.0)
+                continue
+            p = point[chosen]
+            found = self._spokes(row[p], column[p], br[chosen] * size, bc[chosen] * size, size, radius, ball)
+            np.maximum.at(best, p, found)
+        return best.astype(float)
+
+    def _block_maxima(self):
+        """The highest spoke of each block of ROTARY_DROP_BLOCK x ROTARY_DROP_BLOCK nodes (cached)."""
+        cached = getattr(self, "_maxima", None)
+        if cached is None or cached[1] is not self.radius:
+            size = ROTARY_DROP_BLOCK
+            rows, columns = self.radius.shape
+            padded = np.zeros((-(-rows // size) * size, -(-columns // size) * size), np.float32)
+            padded[:rows, :columns] = self.radius
+            maxima = padded.reshape(padded.shape[0] // size, size, padded.shape[1] // size, size).max(axis=(1, 3))
+            self._maxima = cached = (maxima, self.radius, size)
+        return cached[0], cached[2]
+
+    def _spokes(self, row, column, first_row, first_col, size, radius, ball):
+        """The highest the cutter is lifted at each point by the size x size spokes from (first_row, first_col)."""
+        rows, columns = self.radius.shape
+        k = np.arange(size)
+        r = first_row[:, None, None] + k[None, :, None]
+        c = first_col[:, None, None] + k[None, None, :]
+        spoke = self.radius[np.clip(r, 0, rows - 1), c % columns]  # (P, size, size)
+        half = np.float32(0.5)
+        along = np.maximum(np.abs(r - row[:, None, None]) - half, 0) * np.float32(self.step)  # (P, size, 1)
+        along = np.where((r >= 0) & (r < rows), along, np.float32(2 * radius))  # rows off the grid: out of reach
+        round_ = np.abs(np.mod(c - column[:, None, None] + columns / 2, columns) - columns / 2)  # (P, 1, size)
+        lean = np.maximum(round_ - half, 0) * np.float32(self.turn)
+        found = self._contribution(spoke, along, lean, radius, ball)
+        return found.reshape(len(row), -1).max(axis=1)
 
     @staticmethod
-    def _over_spoke(spoke, wide, radius, cos, sin, ball):
-        """Tip height that clears a spoke of model of length ``spoke`` leaning by (cos, sin) from the cutter's axis,
-        where the cutter is ``wide`` to each side.
+    def _contribution(spoke, along, lean, radius, ball):
+        """Tip height that clears spokes of length ``spoke``, ``along`` mm from the cutter's middle along the axis
+        and leaning ``lean`` radians from it (arrays that broadcast together). Spokes out of the cutter's reach
+        give 0 or less: no spoke can hold the cutter below the axis.
         """
-        if not ball:
-            if sin <= 0:
-                return spoke
-            return np.minimum(spoke * np.float32(cos), np.float32(wide * cos / sin))
-        # Ball nose: over a point p along the spoke the tip is at p cos - radius + sqrt(wide^2 - (p sin)^2);
-        # that is highest at p = wide cos / sin, or at the spoke's end when it is shorter.
-        if sin <= 0:
-            return spoke - np.float32(radius - wide)
-        p = np.minimum(spoke, np.float32(wide * cos / sin))
-        inner = np.maximum(np.float32(wide * wide) - (p * np.float32(sin)) ** 2, 0)
-        return p * np.float32(cos) - np.float32(radius) + np.sqrt(inner)
+        radius = np.float32(radius)
+        wide2 = radius * radius - along * along
+        inside = wide2 > 0
+        wide = np.sqrt(np.maximum(wide2, 0))
+        lean = np.minimum(lean, np.float32(math.pi / 2))
+        cos, sin = np.cos(lean), np.sin(lean)
+        reach = wide * cos / np.maximum(sin, np.float32(1e-20))  # the length of spoke under the cutter's edge
+        p = np.minimum(spoke * inside, reach)
+        if ball:
+            # Over a point p along the spoke the tip is at p cos - radius + sqrt(wide^2 - (p sin)^2), highest at
+            # p = wide cos / sin, or at the spoke's end when it is shorter.
+            return p * cos - radius + np.sqrt(np.maximum(wide2 - (p * sin) ** 2, 0))
+        return p * cos
 
     # -------------------------------------------------------------------- reading
-    def at(self, grid, along, angle):
-        """``grid`` (as from :meth:`drop`) between its nodes: at positions ``along`` and angles (radians)."""
-        row = np.clip((np.asarray(along, float) - self.low) / self.step, 0, self.rows)
-        column = np.mod(np.asarray(angle, float), 2 * math.pi) / self.turn
-        r0 = np.minimum(np.floor(row).astype(np.int64), self.rows - 1) if self.rows else np.zeros_like(row, np.int64)
-        c0 = np.floor(column).astype(np.int64) % self.columns
-        c1 = (c0 + 1) % self.columns
-        fr, fc = row - r0, column - np.floor(column)
-        near = grid[r0, c0] * (1 - fc) + grid[r0, c1] * fc
-        far = grid[r0 + 1, c0] * (1 - fc) + grid[r0 + 1, c1] * fc
-        return near * (1 - fr) + far * fr
-
     def positions(self):
         """Where the rows of the grid lie along the axis."""
         return self.low + np.arange(self.rows + 1) * self.step

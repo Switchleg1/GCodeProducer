@@ -1014,7 +1014,8 @@ def test_cam_stock_shared_slot_top_zero_and_workflow_placement(win, cube_stl):
 
 def test_a_four_axis_job_slices_and_is_previewed_on_the_part(win, cube_stl, app, monkeypatch):
     """CAM 4 Axis from the window: a Contour with no picked geometry on a round bar gives a program that turns A,
-    drawn wrapped round the axis, with no material outputs (turning stock is not modelled)."""
+    drawn wrapped round the axis, with the turning stock as an operation output."""
+    from PyQt6.QtCore import Qt
     from PyQt6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: QMessageBox.StandardButton.Ok)
@@ -1025,6 +1026,7 @@ def test_a_four_axis_job_slices_and_is_previewed_on_the_part(win, cube_stl, app,
     win.picking._auto_stock()
     ed = win.cam_editor
     assert ed.setup.rotary == "a" and ed.kind.currentData() == "contour"
+    ed.tool_combo.setCurrentIndex(ed.tool_combo.findText("End mill 3 mm", Qt.MatchFlag.MatchContains))
     ed.add_tool()
     ed.add_operation()
     op = ed.operation()
@@ -1038,7 +1040,7 @@ def test_a_four_axis_job_slices_and_is_previewed_on_the_part(win, cube_stl, app,
     assert win._worker is None and win.program is not None
     turning = [line for line in win.program.iter_text() if line.startswith("G1") and " A" in line]
     assert len(turning) > 20 and win.program.rotary.letter == "A"
-    assert not win.material_results
+    assert [r.label for r in win.material_results][:2] == ["Initial material", "1.1 Contour"]
     tp = win.tp
     assert tp.line_turn is not None and abs(tp.line_turn[-1]) > 360 and tp.turn_along == 0
     axis = win.viewer.stock_axis

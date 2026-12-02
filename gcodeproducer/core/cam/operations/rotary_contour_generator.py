@@ -1,8 +1,8 @@
 """RotaryContourGenerator — 4-axis Contour: the stock turns under the cutter while it steps along the axis.
 
 The cutter stays over the turning axis and follows the model's surface in Z.
-One pass is a single unbroken line: a full turn at one end of the model, a
-spiral advancing one stepover per turn, and a full turn at the other end.
+One pass is a single unbroken line: a full turn at one end, a spiral advancing
+one stepover per turn, and a full turn at the other end (RotaryPasses).
 Where there is more material than one depth of cut over the model the pass is
 repeated from the outside in, each a depth of cut nearer the axis and no
 lower than the model, over the stretch of the axis where it still finds
@@ -15,15 +15,21 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.cam_constants import ROTARY_CUT_LEAST, ROTARY_PASSES, ROTARY_THROUGH, SURFACE_MAX_POINTS
+from gcodeproducer.core.cam.cam_constants import ROTARY_PASSES, ROTARY_THROUGH, SURFACE_MAX_POINTS
 from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
-from gcodeproducer.core.cam.surface_simplifier import simplify3d
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.settings.preferences import pref
 
-from .operations_constants import SURFACE_CELLS_PER_DIAMETER, SURFACE_MIN_RESOLUTION
+from .operations_constants import (
+    ROTARY_AIR,
+    ROTARY_CUT,
+    ROTARY_FULL_WIDTH,
+    SURFACE_CELLS_PER_DIAMETER,
+    SURFACE_MIN_RESOLUTION,
+)
+from .rotary_passes import RotaryPasses
 
 
 class RotaryContourGenerator:
@@ -50,20 +56,23 @@ class RotaryContourGenerator:
                 f"stock's {axis.swing:.2f} mm; resize the stock or use Auto.",
                 "STOCK",
             )
-        surface = self.surface(run, axis, low, high, planning)
+        model = self.surface(run, axis, low, high, planning)
         ball = run.tool.get("type", "endmill") == "ballnose"
-        model = surface.drop(run.radius, ball) + np.float32(op.stock)
-        before = RotarySurface.of_stock(axis, surface).drop(run.radius, ball)  # the cutter resting on what is there
-        rows = surface.positions()
-        work = np.flatnonzero((rows >= low - 1e-9) & (rows <= high + 1e-9))
-        if len(work) < 2:
-            raise ValueError(f"{op.name}: the model is shorter along the axis than the surface grid can resolve")
         pitch = run.diameter * op.stepover / 100
         sense = 1.0 if run.direction == "conventional" else -1.0
-        clearance = max(0.05, float(pref(job, "lead_clearance")))
         tolerance = float(pref(job, "cam_surface_tolerance"))
+        passes = RotaryPasses(
+            model,
+            RotarySurface.of_stock(axis, model),
+            (low, high),
+            (run.radius, ball, float(op.stock)),
+            pitch,
+            sense,
+            tolerance,
+        )
+        clearance = max(0.05, float(pref(job, "lead_clearance")))
         conditions = self.conditions(run, planning)
-        top, least = float(before[work].max()), float(model[work].min())
+        top, least = passes.top, passes.deepest
         count = max(1, math.ceil((top - least) / run.step - 1e-9))
         if count > ROTARY_PASSES:
             raise ValueError(f"{op.name}: too many depth passes ({count}) from the stock down to the model")
@@ -73,20 +82,15 @@ class RotaryContourGenerator:
                 "the stock is cut through (or nearly) there; whatever is beyond is held from one end only.",
                 "STOCK",
             )
-        angle, made, points = 0.0, 0, 0
+        made, points, air = 0, 0, 0.0
         for i in range(count):
-            level = top - (i + 1) * run.step if i < count - 1 else -math.inf
-            target = np.maximum(model, np.float32(level))
-            cuts = np.flatnonzero((target[work] < before[work] - ROTARY_CUT_LEAST).any(axis=1))
-            if not len(cuts):
+            found = passes.cut(top - (i + 1) * run.step if i < count - 1 else -math.inf)
+            if found is None:
                 continue
-            first, last = work[cuts[0]], work[cuts[-1]]
-            # (The model's own ends are not on a row of the grid: a pass that reaches the end row goes to the end.)
-            a = low if first == work[0] else float(rows[first])
-            b = high if last == work[-1] else float(rows[last])
-            line, kinds = self.spiral(surface, target, (a, b), pitch, angle, sense, tolerance, axis.swing)
-            entry = max(float(surface.at(before, a, angle)) + clearance, float(line[0, 2]) + clearance)
-            line = np.vstack([[line[0, 0], line[0, 1], entry], line])
+            line, kinds, entry = found
+            # Rapidly down to clear of whatever may be left there, then onto the first point at the plunge feed.
+            line = np.vstack([[line[0, 0], line[0, 1], entry + clearance], line])
+            kinds = np.r_[kinds[0], kinds]
             points += len(line)
             if points > SURFACE_MAX_POINTS:
                 raise ValueError(f"{op.name}: too many points; raise the surface tolerance or the stepover")
@@ -96,15 +100,14 @@ class RotaryContourGenerator:
             path.cut_conditions = [conditions[k] for k in kinds]
             layer = run.add_layer(planning, [path], axis.centre[1] + float(line[1:, 2].min()), run.step, 0)
             layer.cam_rotary = axis
-            before[first : last + 1] = np.minimum(before[first : last + 1], target[first : last + 1])
-            angle = float(line[-1, 1])
+            air += float(np.abs(np.diff(line[1:, 1]))[kinds[1:] == ROTARY_AIR].sum()) / (2 * math.pi)
             made += 1
         if not made:
             raise ValueError(f"{op.name}: nothing of the stock stands outside the model along the turning axis")
         planning.log(
             f"  {op.name}: 4-axis Contour about {axis.letter}, {made} passes from radius {top:g} mm down to the model "
             f"(nearest the axis {max(least, 0):g} mm), {pitch:g} mm along the axis per turn, {run.direction}, "
-            f"surface grid {surface.resolution:.3f} mm"
+            f"surface grid {model.resolution:.3f} mm; {air:,.1f} turns through air at the rapid feed"
         )
 
     @staticmethod
@@ -134,41 +137,13 @@ class RotaryContourGenerator:
 
     @staticmethod
     def conditions(run, planning):
-        """How the pass cuts: the first turn at an end is a full-width cut, the rest takes a stepover each turn."""
+        """How each kind of move cuts: the first turn of a pass is a full-width cut, the rest takes a stepover a
+        turn, and some go through air.
+        """
         machine = planning.job.machine.resolved()
-        out = []
-        for engagement in (1.0, run.op.stepover / 100):
+        out = {ROTARY_AIR: CutCondition(0.0, "air", "air", 1.0)}
+        for kind, engagement in ((ROTARY_FULL_WIDTH, 1.0), (ROTARY_CUT, run.op.stepover / 100)):
             band = engagement_band(engagement, machine)
             hand = "neutral" if band == "slot" else run.direction
-            out.append(CutCondition(engagement, band, hand, feed_factor(band, run.op, run.tool, machine)))
+            out[kind] = CutCondition(engagement, band, hand, feed_factor(band, run.op, run.tool, machine))
         return out
-
-    @staticmethod
-    def spiral(surface, target, span, pitch, start, sense, tolerance, swing):
-        """One pass over ``span`` of the axis: (N, 3) of (along the axis, angle in radians, height above the axis),
-        and for each move 0 (the full-width first turn) or 1.
-
-        The angle runs on from ``start`` without wrapping, ``sense`` +1 or -1.
-        Points are thinned to ``tolerance``, measuring the angle as the arc it
-        is at the stock's ``swing`` radius, so no point is further out than
-        that from the line kept.
-        """
-        a, b = span
-        per_turn = surface.columns
-        step = 2 * math.pi / per_turn
-        between = math.ceil((b - a) / pitch * per_turn) if b - a > 1e-9 else 0
-        pieces = [(np.full(per_turn + 1, a), 0)]
-        if between:
-            pieces.append((a + (b - a) * np.arange(between + 1) / between, 1))
-            pieces.append((np.full(per_turn + 1, b), 1))
-        lines, kinds, turned = [], [], 0
-        for along, kind in pieces:
-            angle = start + sense * step * (turned + np.arange(len(along)))
-            turned += len(along) - 1
-            height = surface.at(target, along, angle)
-            kept = simplify3d(np.column_stack([along, angle * swing, height]), tolerance)
-            kept[:, 1] /= swing
-            lines.append(kept if not lines else kept[1:])
-            kinds.extend([kind] * (len(lines[-1]) - (not kinds)))
-        line = np.vstack(lines)
-        return line, [kinds[0], *kinds]  # one more for the descent onto the first point

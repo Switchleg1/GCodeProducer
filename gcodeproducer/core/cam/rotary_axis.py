@@ -162,6 +162,19 @@ class RotaryAxis:
             faces.extend((centres[0], a[k], a[k + 1], centres[1], b[k + 1], b[k]))
         return np.asarray(faces, float).reshape(-1, 3)
 
+    def turns(self, program, sim):
+        """Degrees this axis stands at before and after each line of ``program`` (absolute angles; ``sim`` its
+        simulation).
+        """
+        after = np.zeros(len(program.lines))
+        angle = 0.0
+        for i, line in enumerate(program.lines):
+            if sim.motion[i] and self.letter in line.params:
+                angle = float(line.params[self.letter])
+            after[i] = angle
+        before = np.r_[0.0, after[:-1]] if len(after) else after
+        return before, after
+
     def minutes(self, linear, degrees, programmed):
         """How long a move takes that goes ``linear`` mm in XYZ while turning ``degrees``, at F ``programmed``.
 

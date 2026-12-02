@@ -9,8 +9,11 @@ from gcodeproducer.core.cam import CAMSetup, Operation, Stock, ToolGroup
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
+from gcodeproducer.core.cam.rotary_material import RotaryMaterial
+from gcodeproducer.core.cam.rotary_stock import RotaryStock
 from gcodeproducer.core.cam.work_datum import safe_height
 from gcodeproducer.core.gcode.gcode_constants import RAPID
+from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.gcode.toolpath import build_toolpath
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
@@ -119,38 +122,42 @@ def test_safe_z_is_above_everything_the_turning_stock_sweeps(libset):
     assert safe_height(job) == pytest.approx(axis.top + job.m("safe_z"))
 
 
-def brute_drop(surface, radius, ball):
-    """The cutter's height over every node, one spoke of model at a time (what RotarySurface.drop must give)."""
+def brute_drop(surface, row, column, radius, ball):
+    """The cutter's height at a point (in rows and columns of the grid), one spoke of model at a time: what
+    RotarySurface.drop_at must give, however it gets there."""
     rows, columns = surface.radius.shape
-    reach = int(math.ceil(radius / surface.step)) + 1
-    out = np.zeros((rows, columns))
+    best = 0.0
     for i in range(rows):
+        wide2 = radius**2 - (max(abs(i - row) - 0.5, 0) * surface.step) ** 2
+        if wide2 <= 0:
+            continue
+        wide = math.sqrt(wide2)
         for c in range(columns):
-            best = 0.0
-            for j in range(-reach, reach + 1):
-                wide2 = radius**2 - (max(abs(j) - 0.5, 0) * surface.step) ** 2
-                if not 0 <= i + j < rows or wide2 <= 0:
-                    continue
-                wide = math.sqrt(wide2)
-                for k in range(-(columns // 4), columns // 4 + 1):
-                    lean = max(abs(k) - 0.5, 0) * surface.turn
-                    spoke, cos, sin = float(surface.radius[i + j, (c + k) % columns]), math.cos(lean), math.sin(lean)
-                    if ball:  # highest where the spoke meets the ball: its end, or where it is tangent
-                        reached = spoke if sin <= 0 else min(spoke, wide * cos / sin)
-                        best = max(best, reached * cos - radius + math.sqrt(max(wide2 - (reached * sin) ** 2, 0)))
-                    else:  # the part of the spoke under the flat end
-                        best = max(best, (spoke if sin <= 0 else min(spoke, wide / sin)) * cos)
-            out[i, c] = best
-    return out
+            lean = max(abs((c - column + columns / 2) % columns - columns / 2) - 0.5, 0) * surface.turn
+            spoke = float(surface.radius[i, c])
+            if lean >= math.pi / 2 or spoke <= 0:
+                continue
+            cos, sin = math.cos(lean), math.sin(lean)
+            reached = spoke if sin <= 1e-12 else min(spoke, wide * cos / sin)  # the spoke under the cutter
+            if ball:  # highest where the spoke meets the ball: its end, or where it is tangent
+                best = max(best, reached * cos - radius + math.sqrt(max(wide2 - (reached * sin) ** 2, 0)))
+            else:
+                best = max(best, reached * cos)
+    return best
 
 
 @pytest.mark.parametrize("ball", [False, True])
 def test_the_cutter_height_over_the_model_is_the_highest_any_spoke_of_it_asks(ball):
+    """Spokes passed over in blocks give the same height as every spoke taken one by one."""
     axis = RotaryAxis("A", 0, (0.0, 0.0), 0.0, 12.0, (12.0, 12.0), True)
     surface = RotarySurface(axis, 0, 12, 0.5, 10**7)
-    surface.radius[:] = np.random.default_rng(1).uniform(2, 10, surface.radius.shape).astype(np.float32)
+    rng = np.random.default_rng(1)
+    surface.radius[:] = rng.uniform(2, 10, surface.radius.shape).astype(np.float32)
     surface.radius[8:11] = 0  # a gap in the model
-    assert np.allclose(surface.drop(1.6, ball), brute_drop(surface, 1.6, ball), atol=1e-4)
+    row, column = rng.uniform(-2, surface.rows + 2, 200), rng.uniform(0, surface.columns, 200)
+    found = surface.drop_at(surface.low + row * surface.step, column * surface.turn, 1.6, ball)
+    wanted = [brute_drop(surface, r, c, 1.6, ball) for r, c in zip(row, column)]
+    assert np.allclose(found, wanted, atol=1e-9)
 
 
 def test_cutters_over_a_round_bar_and_a_square_one():
@@ -159,20 +166,23 @@ def test_cutters_over_a_round_bar_and_a_square_one():
     bar = RotaryAxis("A", 0, (0.0, 0.0), 0.0, 20.0, (8.0, 8.0), True)
     surface = RotarySurface(bar, -3, 23, 0.2, 10**7)
     stock = RotarySurface.of_stock(bar, surface)
-    middle = slice(40, 90)
+    around = np.linspace(0, 2 * math.pi, 50)
     for ball in (False, True):
-        assert np.allclose(stock.drop(1.5, ball)[middle], 8.0, atol=1e-3)
-    assert stock.drop(1.5).max() <= 8.0 + 1e-4 and stock.drop(1.5)[0].max() == 0  # nothing beyond the end
+        assert np.allclose(stock.drop_at(10.0, around, 1.5, ball), 8.0, atol=1e-3)
+        assert stock.drop_at(-2.0, around, 1.5, ball).max() < 1e-6  # nothing beyond the end
     square = RotaryAxis("A", 0, (0.0, 0.0), 0.0, 20.0, (8.0, 8.0), False)
-    tip = RotarySurface.of_stock(square, surface).drop(1.5)[60]
-    column = lambda degrees: round(math.radians(degrees) / surface.turn) % surface.columns  # noqa: E731
+    block = RotarySurface.of_stock(square, surface)
+
+    def tip(degrees):
+        return float(block.drop_at(10.0, math.radians(degrees), 1.5)[0])
+
     for flat in (0, 90):  # never below the flat, and no more than a small share of a cell above it
-        assert 8.0 - 1e-4 <= tip[column(flat)] < 8.04
-    assert tip[column(45)] == pytest.approx(math.hypot(8, 8), abs=0.02)
+        assert 8.0 - 1e-4 <= tip(flat) < 8.04
+    assert tip(45) == pytest.approx(math.hypot(8, 8), abs=0.02)
     # Leaning 20 degrees off the flat, the cutter's edge is what touches: the flat as it rises under that edge.
     lean = math.radians(20)
     true = (8 + 1.5 * math.sin(lean)) / math.cos(lean)
-    assert true - 1e-3 <= tip[column(20)] < true + 0.15  # not below it; within a cell (0.2 mm) above
+    assert true - 1e-3 <= tip(20) < true + 0.15  # not below it; within a cell (0.2 mm) above
 
 
 def test_the_model_is_read_as_its_distance_from_the_axis():
@@ -200,7 +210,8 @@ def test_a_four_axis_contour_spirals_round_the_model_without_cutting_into_it(lib
     assert sum(letter in move for move in feeds) > 100
     assert min(move[along] for move in moves if along in move) == pytest.approx(0, abs=1e-3)
     assert max(move[along] for move in moves if along in move) == pytest.approx(60, abs=1e-3)
-    assert job.material_results == [] and not [w for w in job.warnings if w.startswith("Line")]
+    assert len(job.material_results) == 2  # the stock as placed, and after the Contour
+    assert not [w for w in job.warnings if w.startswith("Line")]  # no rapid into it, nothing above the flutes
     # On the part: every cutting move is drawn where the cutter is, wrapped round the axis.
     tp = build_toolpath(job.program)
     rotary = job.program.rotary
@@ -307,17 +318,24 @@ def test_the_rotary_axis_is_not_asked_to_turn_faster_than_it_can(libset):
     rates = []
     for most in (0, 3600):
         job, _ = turned_job(libset, machine={"rotary_max_rate": most})
-        text = program(job)
+        program(job)
         tp = build_toolpath(job.program)
-        axis = job.program.rotary
-        turning = [words(line) for line in text if line.startswith("G1") and "A" in line]
-        rates.append((max(move["F"] for move in turning), tp.stats["est_time_s"]))
-        assert axis.most == job.m("rotary_max_rate")
-    assert rates[0][0] > 3700 and rates[1][0] <= 3600 * 1.001  # (F is close to degrees a minute on such moves)
+        sim = simulate(job.program)
+        turned = tp.line_turn
+        fastest = 0.0
+        for i, line in enumerate(job.program.lines):
+            if line.cmd == "G1" and i and abs(turned[i] - turned[i - 1]) > 1e-9:
+                linear = math.dist((sim.px[i], sim.py[i], sim.pz[i]), (sim.x[i], sim.y[i], sim.z[i]))
+                degrees = abs(turned[i] - turned[i - 1])
+                minutes = math.hypot(linear, degrees) / sim.feed[i]  # the controller times all axes together
+                fastest = max(fastest, degrees / minutes)
+        rates.append((fastest, tp.stats["est_time_s"]))
+        assert job.program.rotary.most == job.m("rotary_max_rate")
+    assert rates[0][0] > 3700 and rates[1][0] <= 3600 * 1.001
     assert rates[1][1] > rates[0][1]
 
 
-def test_the_program_says_where_the_axis_is_and_leaves_the_checks_it_cannot_make(libset):
+def test_the_program_says_where_the_axis_is_and_what_was_checked(libset):
     job, _ = turned_job(libset)
     log = []
 
@@ -329,6 +347,91 @@ def test_the_program_says_where_the_axis_is_and_leaves_the_checks_it_cannot_make
     CAMEmit().run(job, CAMEmit.resolve({}), Listening())
     head = "\n".join(list(job.program.iter_text())[:12])
     assert "4-axis: A axis along X at Y0.000 Z0.000" in head and "swing radius 16.000" in head
-    assert any("not checked against the material" in line for line in log)
+    assert any("4-axis material: stock grid" in line for line in log)
     assert any("4-axis Contour about A" in line for line in log) and any("turns of A" in line for line in log)
     assert job.program.clone().rotary == job.program.rotary
+
+
+def test_the_turning_stock_is_cut_down_to_what_the_program_leaves_and_never_below_it(libset):
+    """Replayed, the wavy part's program leaves the stock just outside the model: never inside it (the
+    program does not cut into the model, and the stock is never thinner than what is left), and on the crests
+    within a cell and the stock grid's rounding of it."""
+    job, _ = turned_job(libset)
+    program(job)
+    stock = RotaryMaterial(job, job.program, simulate(job.program), job.program.rotary)
+    warnings, outputs = stock.run()
+    grid = stock.stock.grid
+    places = grid.positions()
+    inside = (places > 1) & (places < 59)
+    left = grid.radius[inside].min(axis=1)  # the least stock left round each place along
+    true = wavy(places[inside])
+    assert np.all(left >= true - 0.02)
+    crest = np.abs(places[inside] - 3 * math.pi) < 0.3
+    assert np.all(left[crest] - true[crest] < 0.25)
+    assert grid.radius[~inside].max() <= 16.0 + 1e-3
+    assert [o.label for o in outputs] == ["Initial material", "1.1 Contour"] and not warnings
+    reach = np.hypot(outputs[1].positions[:, 1], outputs[1].positions[:, 2])
+    assert reach.max() < 16.0 + 1e-3 and np.percentile(reach, 50) < 15.0  # drawn round the axis, cut down
+
+
+def test_a_cutter_over_a_round_bar_cuts_it_down_from_outside_only():
+    """A full turn at 6 mm above the axis of an 8 mm bar takes it down to 6 mm under the cutter's middle; a
+    flat cutter standing still at 7 mm takes the spokes it covers from outside down to 7 / cos of their lean.
+    Beside the cutter nothing is cut."""
+    axis = RotaryAxis("A", 0, (0.0, 0.0), 0.0, 20.0, (8.0, 8.0), True)
+    stock = RotaryStock(axis, 0.1, 10**7)
+    grid = stock.grid
+    assert stock.cut((10, 0, 6), (10, 0, 6), (0.0, 360.0), (1.5, False))
+    row = int(round(10 / grid.step))
+    assert np.allclose(grid.radius[row], 6.0, atol=1e-3) and np.allclose(grid.radius[row + 20], 8.0)
+    assert stock.reaches(9.9, 10.1) == pytest.approx(6.0, abs=1e-3) and stock.reaches(0, 20) == pytest.approx(8.0)
+    stock.cut((4, 0, 9), (4, 0, 7), (90.0, 90.0), (1.5, False))  # a plunge
+    under = grid.radius[int(round(4 / grid.step))]
+    column = int(round(math.pi / 2 / grid.turn))
+    assert under[column] == pytest.approx(7.0, abs=0.01) and under[column + grid.columns // 4] == 8.0
+    lean = (np.abs(np.arange(-10, 11)) + 0.5) * grid.turn  # (measured from the far side of each cell)
+    cut = under[column - 10 : column + 11]
+    assert np.all(cut >= 7.0 - 1e-4) and np.all((cut == 8.0) | (cut <= 7.0 / np.cos(np.abs(lean)) + 1e-4))
+    assert not stock.cut((4, 1, 7), (4, 1, 6), (0.0, 0.0), (1.5, False))  # off the axis: not modelled
+
+
+def test_rapid_moves_into_the_stock_and_a_shank_in_it_are_reported(libset):
+    """Flutes 0.5 mm long cutting 1 mm a pass (the cutter's Max depth/pass): the shank goes into fresh stock on
+    every pass and is shown as Collision. With 20 mm flutes nothing is."""
+    job, _ = turned_job(libset)
+    job.tools[0].values["length"] = 20.0
+    program(job)
+    assert not job.holder_lines
+    job, _ = turned_job(libset)
+    job.tools[0].values["length"] = 0.5
+    program(job)
+    assert job.layers[0].cam_cutting.stepdown == 1.0
+    found = [w for w in job.warnings if "the shank above the flutes" in w]
+    assert len(found) == 1 and "These moves are shown as Collision" in found[0]
+    assert len(job.holder_lines) > 20
+    assert all(job.program.lines[i].feature == "collision" for i in job.holder_lines)
+    # A rapid straight down into the bar.
+    lines = job.program.lines
+    first = next(i for i, line in enumerate(lines) if "clear of the material" in (line.comment or ""))
+    lines[first].set("Z", 2.0)
+    sim = simulate(job.program)
+    warnings, _ = RotaryMaterial(job, job.program, sim, job.program.rotary).run()
+    assert any(w.startswith(f"Line {first + 1}: rapid motion meets the turning stock") for w in warnings)
+
+
+def test_the_corners_of_a_block_are_turned_through_at_the_rapid_feed(libset):
+    """Cutting a square block round: where a pass finds the stock already below it the cutter is in air; those
+    moves are Air in Preview and fed as fast as the axes allow, so the block costs less than cutting air."""
+    job, _ = turned_job(libset, shape="block", machine={"rotary_max_rate": 0})
+    program(job)
+    air = [i for i, line in enumerate(job.program.lines) if line.feature == "air" and line.cmd == "G1"]
+    cut = [i for i, line in enumerate(job.program.lines) if line.feature == "cut" and line.cmd == "G1"]
+    assert len(air) > 100 and cut
+    tp = build_toolpath(job.program)
+    speed = {i: s for i, s in zip(tp.line, tp.feed)}
+    assert np.median([speed[i] for i in air if i in speed]) == pytest.approx(job.m("rapid_xy"), rel=0.01)
+    assert max(speed[i] for i in cut if i in speed) <= job.layers[0].cam_cutting.feed * 1.001
+    # The stock is cut round all the same: the corners are gone after the passes.
+    points = job.material_results[-1].positions
+    reach = np.hypot(points[:, 1], points[:, 2])[(points[:, 0] > 1) & (points[:, 0] < 59)]  # (not past the model)
+    assert reach.max() < 16.0

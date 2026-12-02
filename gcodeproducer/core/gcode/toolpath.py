@@ -101,18 +101,6 @@ def _arc_points(x0, y0, x1, y1, line, cw: bool, max_seg: float = 0.5):
     return pts
 
 
-def _turned(program, sim, letter):
-    """Degrees the turning axis ``letter`` stands at before and after each line (absolute angles)."""
-    after = np.zeros(len(program.lines))
-    angle = 0.0
-    for i, ln in enumerate(program.lines):
-        if sim.motion[i] and letter in ln.params:
-            angle = float(ln.params[letter])
-        after[i] = angle
-    before = np.r_[0.0, after[:-1]] if len(after) else after
-    return before, after
-
-
 def _on_part(rotary, ends, before, after, feed):
     """A move of 4-axis work as chords on the part: (start, end, speed over the part in mm/min) each.
 
@@ -145,7 +133,7 @@ def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolp
     PX, PY, PZ = sim.px, sim.py, sim.pz
     DE, F, MOVED, MOT = sim.de, sim.feed, sim.moved, sim.motion
     rotary = getattr(program, "rotary", None)
-    turned = _turned(program, sim, rotary.letter) if rotary is not None else None
+    turned = rotary.turns(program, sim) if rotary is not None else None
 
     for i, ln in enumerate(lines):
         if turned is not None and MOT[i] and (MOVED[i] or turned[0][i] != turned[1][i]):

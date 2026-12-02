@@ -80,7 +80,19 @@ ROTARY_MARK_LEAST = 1.0  # mm: and at least this radius
 ROTARY_WIRE_SIDES = 64  # a round bar is drawn with this many sides
 ROTARY_SAMPLES_PER_CELL = 2  # points laid on a triangle per cell of the 4-axis surface grid, each way
 ROTARY_BATCH_SAMPLES = 2_000_000  # of those worked in one array operation
+# The 4-axis drop: spokes are looked at in blocks of this many nodes each way (a block that could not lift the
+# cutter is passed over), points this many at a time, and the most promising blocks of a point this many at a
+# time. Set on the Zombie Hunter head (90,000 triangles, 8 million nodes, 1/8 in ball).
+ROTARY_DROP_BLOCK = 8
+ROTARY_DROP_BATCH = 4096
+ROTARY_DROP_ROUND = 2
 ROTARY_CUT_LEAST = 0.01  # mm: a 4-axis pass is made over the rows where it comes at least this much lower
+ROTARY_AIR_MARGIN = 0.05  # mm: and this far above (with the ball's ridges and the tolerance) a 4-axis move is in air
+ROTARY_STOCK_CELLS = 3_000_000  # most cells of the turning stock replayed against a 4-axis program (or the cell limit)
+ROTARY_REFRESH_CUTS = 400  # cuts after which the turning stock's block maxima are worked out again (speed only)
+ROTARY_CHECK_DEGREES = 5.0  # a 4-axis move is checked for the tool above its flutes every this many degrees
+ROTARY_CHECK_SAMPLES = 4000  # and at most at this many points
+ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
 ROTARY_PASSES = 2000  # most depth passes of one 4-axis operation
 ROTARY_THROUGH = 0.5  # mm from the axis: a pass this near it has cut the stock (all but) through, and says so
 
@@ -147,6 +159,14 @@ PLANAR_SWEEP_CHUNK = 200  # points per stretch when a path's swept area is built
 # Material at the playback position (LiveMaterial) and the tool drawn there (preview_tool).
 # mm of material a part of the tool above its flutes (shank, chuck, spindle) may meet before the move is flagged:
 # the material grid is a height per cell, and a cell at the edge of the part reads a little high.
+HOLDER_PARTS = {  # the parts of the tool above its flutes: (what they are called, what to do when one meets material)
+    "shank": (
+        "the shank above the flutes",
+        "Use a tool with longer flutes, or clear the material beside the wall first",
+    ),
+    "chuck": ("the chuck", "Extend the tool's stickout (and enter it), or clear around the cut first"),
+    "spindle": ("the spindle body", "Extend the tool's stickout, or cut less deep"),
+}
 HOLDER_TOLERANCE = 0.05
 # mm: the chuck checked when the machine has no Chuck diameter: an ER11 collet nut, the smallest common one.
 ASSUMED_CHUCK_DIAMETER = 19.0

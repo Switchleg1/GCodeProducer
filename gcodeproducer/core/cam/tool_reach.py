@@ -17,7 +17,7 @@ checked.
 from __future__ import annotations
 import numpy as np
 
-from .cam_constants import ASSUMED_CHUCK_DIAMETER
+from .cam_constants import ASSUMED_CHUCK_DIAMETER, HOLDER_PARTS
 
 
 def chuck_of(machine):
@@ -88,6 +88,23 @@ def holder_parts(tool, machine):
             body = max(width, ASSUMED_CHUCK_DIAMETER / 2)  # wider than its chuck; its own width is not known
             parts.append(("spindle", stickout + chuck[1], body, " (its width is not known: at least the chuck's)"))
     return parts
+
+
+def holder_warnings(holder):
+    """Warnings for the parts of the tool that met material, one per part, naming the first line.
+
+    ``holder`` maps a part ('shank', 'chuck', 'spindle') to [lines, deepest mm, (first line, X, Y, Z), note,
+    height above the tip, radius].
+    """
+    out = []
+    for what, (lines, deepest, (first, x, y, z), note, height, width) in holder.items():
+        part, advice = HOLDER_PARTS[what]
+        out.append(
+            f"Line {first + 1}: {part} ({2 * width:g} mm across, from {height:g} mm above the tip{note}) meets the "
+            f"material on {len(lines):,} move(s), first near X{x:.2f} Y{y:.2f} with the tip at Z{z:.2f}, up to "
+            f"{deepest:.2f} mm into it. {advice}. These moves are shown as Collision in Preview."
+        )
+    return out
 
 
 def part_contact(state, a, b, height, radius):

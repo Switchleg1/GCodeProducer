@@ -9,7 +9,9 @@ feed, along the pass, and straight up again.
 **Feed.** The feed asked for is the speed of the cutter over the part's
 surface. The F written for a move that turns is worked out from it for how the
 controller reads F (:meth:`RotaryAxis.programmed`), no faster than the
-machine's Max feed along XYZ nor than its rotary axis may turn.
+machine's Max feed along XYZ nor than its rotary axis may turn. Moves the
+generator found to be in air are fed at the machine's rapid feed, within the
+same limits.
 """
 
 from __future__ import annotations
@@ -55,7 +57,10 @@ class RotaryMotion:
         for i in range(1, len(xyz)):
             condition = conditions[i - 1] if i - 1 < len(conditions) else None
             phase = "plunge" if i == 1 else "cut"
-            surface = planner.policy.rate(phase, planner.feed, planner.lead, condition, plunge_base=planner.plunge)
+            if condition is not None and condition.regime == "air":  # through air: as fast as the axes go
+                surface = float(planner.rapid_feed)
+            else:
+                surface = planner.policy.rate(phase, planner.feed, planner.lead, condition, plunge_base=planner.plunge)
             self.move(phase, axis, xyz[i], degrees[i], condition, surface, force=i <= 2)
             if phase == "cut":
                 self.turned += abs(degrees[i] - degrees[i - 1])

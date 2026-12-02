@@ -14,7 +14,7 @@ from .cam_constants import (
     RAMP_ANGLE,
 )
 from .hybrid_stock import HybridStock
-from .tool_reach import holder_parts, part_contact
+from .tool_reach import holder_parts, holder_warnings, part_contact
 from .lead_angle import lead_slope
 from .live_material import LiveMaterial
 from .material_output import MaterialOutput
@@ -92,7 +92,7 @@ class MaterialSimulation:
                 self.move(i, line)
         if self.last_op is not None:
             self.snapshot(self.last_op)
-        self.warnings.extend(self.holder_report())
+        self.warnings.extend(holder_warnings(self.holder))
         job = self.job
         job.holder_lines = sorted({i for record in self.holder.values() for i in record[0]})
         job.material_live = LiveMaterial(
@@ -201,26 +201,6 @@ class MaterialSimulation:
                 if depth > record[1]:
                     record[1] = depth
                 break  # one part is enough to flag the move; the lowest is the first to meet material
-
-    def holder_report(self):
-        """Warnings for the parts of the tool that met material, one per part, naming the first line."""
-        names = {
-            "shank": (
-                "the shank above the flutes",
-                "Use a tool with longer flutes, or clear the material beside the wall first",
-            ),
-            "chuck": ("the chuck", "Extend the tool's stickout (and enter it), or clear around the cut first"),
-            "spindle": ("the spindle body", "Extend the tool's stickout, or cut less deep"),
-        }
-        out = []
-        for what, (lines, deepest, (first, x, y, z), note, height, width) in self.holder.items():
-            part, advice = names[what]
-            out.append(
-                f"Line {first + 1}: {part} ({2 * width:g} mm across, from {height:g} mm above the tip{note}) meets the "
-                f"material on {len(lines):,} move(s), first near X{x:.2f} Y{y:.2f} with the tip at Z{z:.2f}, up to "
-                f"{deepest:.2f} mm into it. {advice}. These moves are shown as Collision in Preview."
-            )
-        return out
 
     def check_entry(self, label, line, tool, a, b, radius):
         """Warn where a plunge, or a ramp steeper than its lead-in angle, goes deeper into stock than the tool may."""

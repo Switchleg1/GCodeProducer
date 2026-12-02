@@ -27,6 +27,7 @@ from gcodeproducer.core.cam.stock import check_stock
 from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.cam.two_sided import side_label
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.rotary_material import RotaryMaterial
 
 
 def mark_collisions(program, warnings):
@@ -121,18 +122,17 @@ class CAMEmit(SliceStage):
         prog.layer_z = [l.z for l in job.layers]
         job.program = prog
         prog.rotary = RotaryAxis.of(job.cam_setup, job.machine)
-        if prog.rotary is not None:
-            # The material models are of a blank lying still on the table: none of them is right for one that turns.
-            job.material_results = []
-            ctx.log(
-                "  4-axis: the program is not checked against the material, and the material is not shown "
-                "(no model of turning stock yet). Check the tool's reach and the chuck yourself."
-            )
-        elif job.cam_setup is not None:
-            allocated = job.cam_setup.stock is not None and job.cam_setup.stock.allocated
-            sim = simulate(prog) if allocated else None
-            current_warnings, job.material_results = simulate_material(job, prog, ctx.log, sim=sim)
-            stock_warnings = check_stock(job, prog, sim=sim, progressive=bool(job.material_results)) + current_warnings
+        if job.cam_setup is not None:
+            if prog.rotary is not None:  # the turning stock has a model of its own
+                stock_warnings, job.material_results = RotaryMaterial(job, prog, simulate(prog), prog.rotary).run(
+                    ctx.log
+                )
+            else:
+                allocated = job.cam_setup.stock is not None and job.cam_setup.stock.allocated
+                sim = simulate(prog) if allocated else None
+                current_warnings, job.material_results = simulate_material(job, prog, ctx.log, sim=sim)
+                progressive = bool(job.material_results)
+                stock_warnings = check_stock(job, prog, sim=sim, progressive=progressive) + current_warnings
             job.warnings = list(job.warnings) + stock_warnings
             for warning in stock_warnings:
                 ctx.log(f"STOCK WARNING: {warning}")

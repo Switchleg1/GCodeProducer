@@ -34,3 +34,6 @@ SURFACE_CELLS_PER_DIAMETER = 40
 # is not a slot. Set on the cat-paw relief (wood-grain texture 0.03 to 0.07 mm above a 1.59 mm depth's
 # floor: the next ring's first side read Slot at half feed).
 SURFACE_SKIN = 0.1
+
+# The kinds of move of a 4-axis Contour pass (index into its cutting conditions).
+ROTARY_FULL_WIDTH, ROTARY_CUT, ROTARY_AIR = 0, 1, 2
