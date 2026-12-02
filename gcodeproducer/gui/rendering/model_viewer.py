@@ -1,6 +1,7 @@
 """Placement view: the build plate with the (placed) model on it.
 
-* left-drag on the model moves it across the bed (the GUI updates the placement)
+* Ctrl+left-drag on the model moves it across the bed (the GUI updates the placement); Alt+drag moves the
+  CAM material, Ctrl+Alt+drag both
 * *place on face* mode: click a face and it is rotated onto the bed
 * left-drag elsewhere orbits, right / middle drag pans, wheel zooms (same camera
   as the sliced preview, so switching views keeps the viewpoint)
@@ -92,6 +93,8 @@ class ModelViewer(QOpenGLWidget):
     camSelectionExited = pyqtSignal()
     moved = pyqtSignal(float, float)  # new model centre X, Y while dragging
     moveFinished = pyqtSignal()
+    stockDragged = pyqtSignal(float, float)  # CAM material: total dX, dY since the press (Alt+drag)
+    stockReleased = pyqtSignal()
     facePickRequested = pyqtSignal(object)  # ray; triangle work runs in compute process
     faceClicked = pyqtSignal(object)  # world-space normal, or None to cancel
     blockPressed = pyqtSignal(int)  # a support block was clicked (selected)
@@ -149,6 +152,7 @@ class ModelViewer(QOpenGLWidget):
         self._ready = False
         self._dirty = True
         self._drag = None  # (plane z, start point, start centre)
+        self._sdrag = None  # dragging the material: (plane z, start point)
         self._last = QPoint()
         self._buttons = Qt.MouseButton.NoButton
         self._highlight = False
@@ -204,7 +208,7 @@ class ModelViewer(QOpenGLWidget):
         self.update()
 
     def set_cam_mode(self, mode):
-        self._drag = self._bdrag = self._cam_press = None
+        self._drag = self._bdrag = self._cam_press = self._sdrag = None
         self.cam_pick_mode = mode
         self._tool_cursor()
         self._update_info()
@@ -344,6 +348,11 @@ class ModelViewer(QOpenGLWidget):
             txt = "Click a support block to remove it  •  Esc = done"
         else:
             txt = "Ctrl+drag the model to move it  \u2022  drag to orbit, right-drag to pan"
+            if self.stock is not None and self.stock.allocated:
+                txt = (
+                    "Ctrl+drag moves the model, Alt+drag the material, Ctrl+Alt+drag both  \u2022  "
+                    "drag to orbit, right-drag to pan"
+                )
         self.info.setText(txt)
         self.info.adjustSize()
         out = self.vertices is not None and not self.inside
@@ -652,6 +661,8 @@ class ModelViewer(QOpenGLWidget):
                 self._bdrag = (bi, float(bpt[2]), bpt)
                 self.setCursor(Qt.CursorShape.ClosedHandCursor)
                 return
+        if self._press_material(ev, mx, my, pt, tri):
+            return
         if tri < 0:
             return
         if len(self.model_ends):
@@ -661,8 +672,46 @@ class ModelViewer(QOpenGLWidget):
         self._drag = (float(pt[2]), pt, tuple(self.center_xy))
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
+    def _press_material(self, ev, mx, my, pt, tri):
+        """Alt+press on the material (or on the model, which lies in it) starts dragging the material; with Ctrl
+        as well the model goes with it. False when this press is not that.
+        """
+        modifiers = ev.modifiers()
+        if not modifiers & Qt.KeyboardModifier.AltModifier or self.stock is None or not self.stock.allocated:
+            return False
+        hit = pt if tri >= 0 else self.pick_stock(mx, my)
+        if hit is None:
+            return False
+        self._sdrag = (float(hit[2]), hit)
+        if modifiers & Qt.KeyboardModifier.ControlModifier and self.vertices is not None:
+            self._drag = (float(hit[2]), hit, tuple(self.center_xy))
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        return True
+
+    def pick_stock(self, mx, my):
+        """Where the ray under the mouse enters the material's box, or None."""
+        o, d = self.ray(mx, my)
+        lo, hi = (np.asarray(v, float) for v in self.stock.bounds)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t0, t1 = (lo - o) / d, (hi - o) / d
+        near = np.nanmax(np.where(np.isfinite(np.minimum(t0, t1)), np.minimum(t0, t1), -np.inf))
+        far = np.nanmin(np.where(np.isfinite(np.maximum(t0, t1)), np.maximum(t0, t1), np.inf))
+        if not near <= far or far < 0:
+            return None
+        return o + d * max(near, 0.0)
+
     def mouseMoveEvent(self, ev):
         pos = ev.position().toPoint()
+        if self._sdrag is not None:
+            z, start = self._sdrag
+            p = self._plane_point(ev.position().x(), ev.position().y(), z)
+            if p is not None:
+                self.stockDragged.emit(float(p[0] - start[0]), float(p[1] - start[1]))
+                if self._drag is not None:  # Ctrl+Alt: the model goes with it
+                    cx, cy = self._drag[2]
+                    self.moved.emit(cx + p[0] - start[0], cy + p[1] - start[1])
+            self._last = pos
+            return
         if self._bdrag is not None:
             bi, z, start = self._bdrag
             p = self._plane_point(ev.position().x(), ev.position().y(), z)
@@ -741,6 +790,14 @@ class ModelViewer(QOpenGLWidget):
             self._bdrag = None
             self.setCursor(Qt.CursorShape.ArrowCursor)
             self.blockReleased.emit(bi)
+            return
+        if self._sdrag is not None:
+            self._sdrag = None
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+            if self._drag is not None:
+                self._drag = None
+                self.moveFinished.emit()
+            self.stockReleased.emit()
             return
         if self._drag is not None:
             self._drag = None

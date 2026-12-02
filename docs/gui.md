@@ -115,7 +115,11 @@ with it ([how](fdm/support.md#blocks-stay-with-the-model)). CAM references use m
 indices and are re-evaluated after placement; an operation may become invalid
 if its selected cutting geometry is no longer horizontal.
 
-**Ctrl+left drag** on a model in ordinary Prepare mode changes its XY. A plain
+**Ctrl+left drag** on a model in ordinary Prepare mode changes its XY. In CAM,
+**Alt+left drag** on the material (or on the model inside it) moves the
+material in X and Y, and **Ctrl+Alt+left drag** moves the model and the
+material together; registration pins stay centred on the material, and the
+4-axis turning axis goes with it. A plain
 left drag always orbits, wherever it starts; a plain click on a model still
 selects it. Selecting a CAM operation automatically activates face picking. Switch to
 Select edges to pick rims; a reopened setup selects its first operation so
@@ -378,6 +382,8 @@ cutter clearance or successful workholding.
 | Ctrl+1 / Ctrl+2 | Prepare / Preview |
 | Left drag | Orbit (anywhere, including over a model) |
 | Ctrl+left drag on a model | Move the model in XY (ordinary Prepare mode) |
+| Alt+left drag on the material | CAM: move the material in XY |
+| Ctrl+Alt+left drag | CAM: move the model and the material together |
 | Right / middle drag | Pan |
 | Shift+left drag | Pan, including CAM picking mode |
 | Wheel | Zoom |

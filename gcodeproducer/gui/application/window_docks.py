@@ -104,6 +104,8 @@ class WindowDocks:
         self.w.model_viewer.moved.connect(self.w.placing._on_model_dragged)
         self.w.model_viewer.modelPicked.connect(self.w.plate._select_plate_model)
         self.w.model_viewer.moveFinished.connect(self.w.placing._save_placement)
+        self.w.model_viewer.stockDragged.connect(self.w.picking._on_stock_dragged)
+        self.w.model_viewer.stockReleased.connect(self.w.picking._on_stock_released)
         self.w.model_viewer.faceClicked.connect(self.w.placing._on_face_clicked)
         self.w.model_viewer.facePickRequested.connect(self.w.placing._pick_placement_face)
         self.w.model_viewer.blockPressed.connect(self.w.supports._on_block_pressed)

@@ -1670,3 +1670,44 @@ def test_library_dialog_exports_imports_and_adds_built_ins(win, tmp_path, monkey
     dialog._add_builtins()
     assert "already in the library" in dialog.hint.text()
     dialog.reject()
+
+
+def test_ctrl_drag_moves_the_model_alt_drag_the_material_and_both_together(win, cube_stl):
+    """In CAM Prepare: Ctrl+drag moves the model, Alt+drag moves the material, Ctrl+Alt+drag moves both, by
+    how far the mouse went over the plane of the point pressed."""
+    import numpy as np
+    from PyQt6.QtCore import QPointF, Qt
+    from PyQt6.QtGui import QMouseEvent
+
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    win.plate.open_model(cube_stl)
+    win.picking._auto_stock()
+    view, stock, placement = win.model_viewer, win.cam_editor.setup.stock, win.placement
+    view.resize(800, 600)
+    view.fit()
+
+    def screen(point):
+        m = view.camera.proj_matrix(800 / 600) @ view.camera.view_matrix()
+        clip = m @ np.r_[point, 1.0]
+        ndc = clip[:3] / clip[3]
+        return QPointF((ndc[0] + 1) * 400, (1 - ndc[1]) * 300)
+
+    def drag(modifiers, by):
+        lo, hi = (np.asarray(v, float) for v in stock.bounds)
+        start = np.r_[(lo[:2] + hi[:2]) / 2, hi[2]]  # the top of the material over the model's middle
+        a, b = screen(start), screen(start + np.r_[by, 0.0, 0.0])
+        left, none = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton
+        view.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, a, a, left, left, modifiers))
+        view.mouseMoveEvent(QMouseEvent(QMouseEvent.Type.MouseMove, b, b, none, left, modifiers))
+        view.mouseReleaseEvent(QMouseEvent(QMouseEvent.Type.MouseButtonRelease, b, b, left, none, modifiers))
+
+    ctrl, alt = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.AltModifier
+    x0, model0 = stock.x, placement.x
+    drag(alt, 10.0)
+    assert stock.x == pytest.approx(x0 + 10, abs=0.05) and placement.x == pytest.approx(model0)
+    assert win.stock_editor.fields["x"].value() == pytest.approx(stock.x)
+    assert "Alt+drag the material" in view.info.text()
+    drag(ctrl | alt, -5.0)
+    assert stock.x == pytest.approx(x0 + 5, abs=0.05) and placement.x == pytest.approx(model0 - 5, abs=0.05)
+    drag(ctrl, 3.0)
+    assert stock.x == pytest.approx(x0 + 5, abs=0.05) and placement.x == pytest.approx(model0 - 2, abs=0.05)

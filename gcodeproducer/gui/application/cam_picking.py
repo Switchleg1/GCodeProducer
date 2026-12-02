@@ -20,6 +20,7 @@ class CamPicking:
 
     def __init__(self, window):
         self.w = window
+        self._stock_start = None  # where the material was when an Alt+drag began
 
     # --------------------------------------------------------------- CAM
     def _stock_changed(self):
@@ -28,6 +29,21 @@ class CamPicking:
             self.w.reference_editor.refresh()
         self._cam_changed()
         self.w._update_scene()
+
+    def _on_stock_dragged(self, dx, dy):
+        """Alt+drag in Prepare: move the material in X and Y by (dx, dy) from where it was when pressed."""
+        stock = self.w.cam_editor.setup.stock
+        if self._stock_start is None:
+            self._stock_start = stock.x, stock.y
+        stock.x, stock.y = round(self._stock_start[0] + dx, 2), round(self._stock_start[1] + dy, 2)
+        self.w.stock_editor.set_stock(stock)
+        self.w._update_scene()
+        self.w.slicing._set_stale()
+
+    def _on_stock_released(self):
+        if self._stock_start is not None:
+            self._stock_start = None
+            self._stock_changed()
 
     def _auto_stock(self):
         if self.w.placed is None:

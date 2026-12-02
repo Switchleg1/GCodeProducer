@@ -10,6 +10,12 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.19 (2026-12-01)
+
+- CAM Prepare: **Alt+drag** moves the material in X and Y, **Ctrl+Alt+drag**
+  moves the model and the material together (Ctrl+drag still moves the model
+  alone). The view's hint says so when material is allocated.
+
 ## 0.3.18 (2026-12-01)
 
 - Holding tabs: Width / Diameter and Height show "mm" in the box, not in the
