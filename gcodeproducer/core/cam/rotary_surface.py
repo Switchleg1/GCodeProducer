@@ -272,13 +272,14 @@ class RotarySurface:
         wide = np.sqrt(np.maximum(wide2, 0))
         lean = np.minimum(lean, np.float32(math.pi / 2))
         cos, sin = np.cos(lean), np.sin(lean)
-        reach = wide * cos / np.maximum(sin, np.float32(1e-20))  # the length of spoke under the cutter's edge
-        p = np.minimum(spoke * inside, reach)
+        sin = np.maximum(sin, np.float32(1e-20))
         if ball:
             # Over a point p along the spoke the tip is at p cos - radius + sqrt(wide^2 - (p sin)^2), highest at
             # p = wide cos / sin, or at the spoke's end when it is shorter.
+            p = np.minimum(spoke * inside, wide * cos / sin)
             return p * cos - radius + np.sqrt(np.maximum(wide2 - (p * sin) ** 2, 0))
-        return p * cos
+        # A flat end: the highest point of the spoke under it, its end or where it leaves the cutter's side.
+        return np.minimum(spoke * inside, wide / sin) * cos
 
     # -------------------------------------------------------------------- reading
     def positions(self):

@@ -141,7 +141,7 @@ class RotaryStock:
         else:
             inside = (wide2 > 0) & (height * sin <= wide * cos)
             low = height / np.maximum(cos, 1e-12)
-        high = np.where(sin > 1e-12, wide * cos / np.maximum(sin, 1e-12), np.inf)  # the cutter's edge up the spoke
+        high = np.where(sin > 1e-12, wide / np.maximum(sin, 1e-12), np.inf)  # where the spoke leaves the cutter's side
         return np.where(inside & (lean < math.pi / 2), np.maximum(low, 0.0), np.inf), high
 
     def _footprint(self, along, angle, height, radius, ball):

@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.21 (2026-12-01)
+
+- **Fixed: a flat cutter in 4-axis work could go slightly into steep or upright
+  faces.** Over a spoke of model leaning away from it, its height was worked
+  out as a ball's (where the ball's side would touch), not where the spoke
+  leaves the flat end's side, which is higher. Seen on a part with upright
+  walls: up to 0.01 mm into them. Ball-nose cutters were right. The turning
+  stock was cut the same way and is corrected with it.
+
 ## 0.3.20 (2026-12-01)
 
 - **4-axis Contour strategies**: the Cutting strategy list in a 4-axis setup

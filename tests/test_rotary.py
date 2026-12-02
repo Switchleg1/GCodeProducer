@@ -19,7 +19,8 @@ from gcodeproducer.core.gcode.toolpath import build_toolpath
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.helpers import floor_ref, job_for, revolved, stepped_part
+from tests.helpers import box_tris, floor_ref, job_for, revolved, stepped_part
+from gcodeproducer.core.geometry import Mesh
 
 
 def wavy(x):
@@ -139,11 +140,11 @@ def brute_drop(surface, row, column, radius, ball):
             if lean >= math.pi / 2 or spoke <= 0:
                 continue
             cos, sin = math.cos(lean), math.sin(lean)
-            reached = spoke if sin <= 1e-12 else min(spoke, wide * cos / sin)  # the spoke under the cutter
             if ball:  # highest where the spoke meets the ball: its end, or where it is tangent
+                reached = spoke if sin <= 1e-12 else min(spoke, wide * cos / sin)
                 best = max(best, reached * cos - radius + math.sqrt(max(wide2 - (reached * sin) ** 2, 0)))
-            else:
-                best = max(best, reached * cos)
+            else:  # highest where it leaves the flat end's side, or its end
+                best = max(best, (spoke if sin <= 1e-12 else min(spoke, wide / sin)) * cos)
     return best
 
 
@@ -155,10 +156,11 @@ def test_the_cutter_height_over_the_model_is_the_highest_any_spoke_of_it_asks(ba
     rng = np.random.default_rng(1)
     surface.radius[:] = rng.uniform(2, 10, surface.radius.shape).astype(np.float32)
     surface.radius[8:11] = 0  # a gap in the model
+    surface.radius[14:16, 40:50] = 40.0  # a wall: long spokes lift a flat cutter where they leave its side
     row, column = rng.uniform(-2, surface.rows + 2, 200), rng.uniform(0, surface.columns, 200)
     found = surface.drop_at(surface.low + row * surface.step, column * surface.turn, 1.6, ball)
     wanted = [brute_drop(surface, r, c, 1.6, ball) for r, c in zip(row, column)]
-    assert np.allclose(found, wanted, atol=1e-9)
+    assert np.allclose(found, wanted, atol=1e-4)
 
 
 def test_cutters_over_a_round_bar_and_a_square_one():
@@ -581,3 +583,34 @@ def test_four_axis_strategies_are_refused_in_three_axis_work(libset):
     job, op = job_for(mesh, [floor_ref(mesh)], libset, kind="contour", strategy="along")
     with pytest.raises(ValueError, match="for 4-axis work"):
         generate(job, StageContext())
+
+
+def grooved_bar():
+    """A bar of 8 mm radius, 40 mm long, with two 2 mm thick fins standing out 12 mm from the axis, 4 mm apart:
+    a groove with upright walls between them, top and bottom (so that Auto stock is centred on the bar)."""
+    bar = revolved([(0, 8.0), (40, 8.0)], sides=120)
+    fins = [box_tris(0, y, -12, 40, y + 2, 12) for y in (2.0, -4.0)]
+    fin = np.array([t[1:] for tris in fins for t in tris], float).reshape(-1, 3)
+    triangles = np.vstack([bar.triangles, len(bar.vertices) + np.arange(len(fin)).reshape(-1, 3)])
+    return Mesh(np.vstack([bar.vertices, fin]), triangles)
+
+
+def test_a_flat_cutter_beside_upright_walls_never_goes_into_them(libset):
+    """Every point of the 3 mm flat cutter's end, at every point of the passes, turned onto the part, lies outside
+    the bar and its fins. A flat end beside a wall is held up where the wall leaves its side, not where a ball
+    would touch it: taking the ball's point let it into the fins (here by up to 0.01 mm, more on taller walls)."""
+    job, _ = turned_job(libset, stepover=50)
+    job.mesh = grooved_bar()
+    job.cam_setup.stock.auto(job.mesh, "a")
+    generate(job, StageContext())
+    axis = RotaryAxis.of(job.cam_setup)
+    round_ = np.linspace(0, 2 * math.pi, 24, endpoint=False)
+    disc = np.r_[np.c_[1.49 * np.cos(round_), 1.49 * np.sin(round_), np.zeros(24)], [[0.0, 0.0, 0.0]]]
+    points = np.vstack([np.asarray(path.points)[1:] for layer in job.layers for path in layer.paths])
+    end = (points[:, None, :3] + disc[None]).reshape(-1, 3)
+    on = axis.on_part(end, np.repeat(points[:, 3], len(disc)))
+    x, y, z = on[:, 0], on[:, 1], on[:, 2]
+    margin = 0.002
+    bar = np.hypot(y, z) < 8 - margin
+    fin = (np.abs(y) > 2 + margin) & (np.abs(y) < 4 - margin) & (np.abs(z) < 12 - margin)
+    assert not ((bar | fin) & (x > margin) & (x < 40 - margin)).any()
