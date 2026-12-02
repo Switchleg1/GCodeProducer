@@ -129,7 +129,7 @@ def highlight_geometry(payload):
     out["tabs"] = []
     if len(stocks) > 2 and stocks[2]:
         try:
-            out["tabs"] = resolve_bounds(mesh, op_stock, stocks[2])
+            out["tabs"] = resolve_bounds(mesh, op_stock, stocks[2], stocks[5] if len(stocks) > 5 else "")
         except ValueError as exc:
             out["tab_error"] = str(exc)
     if op is None or out.get("geometry_error"):

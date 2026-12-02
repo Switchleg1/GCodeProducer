@@ -110,6 +110,23 @@ TAB_DIRECTIONS = (
     ("To -Y edge", "-y"),
 )
 
+# 4-axis work: the same choices, for a rod on the turning axis running to an end of the stock.
+ROTARY_TAB_DIRECTIONS = {
+    "auto": "Towards the nearer end",
+    "+x": "To the +X end",
+    "-x": "To the -X end",
+    "+y": "To the +Y end",
+    "-y": "To the -Y end",
+}
+TAB_STATUS = (
+    "Click a side wall to place a rail to an X/Y material edge. "
+    "Width/height/direction also set the next tab. Esc leaves placement."
+)
+ROTARY_TAB_STATUS = (
+    "4-axis: click the part where it should stay joined to the stock (an end of it): a rod on the turning axis "
+    "runs from there to the end of the stock. Width is the rod's diameter. Esc leaves placement."
+)
+
 TEMPLATE_BLOCK_SNIPPETS = (
     ("{if ...}{endif} block", "{if chamber_temp > 0}\n{endif}"),
     ("{if ...}{else}{endif} block", "{if heated_chamber}\n{else}\n{endif}"),

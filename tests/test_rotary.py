@@ -5,7 +5,8 @@ import math
 import numpy as np
 import pytest
 
-from gcodeproducer.core.cam import CAMSetup, Operation, Stock, ToolGroup
+from gcodeproducer.core.cam import CAMSetup, HoldingTab, Operation, Stock, ToolGroup
+from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
@@ -435,3 +436,60 @@ def test_the_corners_of_a_block_are_turned_through_at_the_rapid_feed(libset):
     points = job.material_results[-1].positions
     reach = np.hypot(points[:, 1], points[:, 2])[(points[:, 0] > 1) & (points[:, 0] < 59)]  # (not past the model)
     assert reach.max() < 16.0
+
+
+def end_anchor(mesh, along_axis, high=True):
+    """A holding-tab anchor on the face at one end of a turned part (the triangle furthest along the axis)."""
+    centres = mesh.vertices[mesh.triangles].mean(axis=1)[:, along_axis]
+    triangle = int(np.argmax(centres) if high else np.argmin(centres))
+    return HoldingTab(triangle, [1 / 3, 1 / 3, 1 / 3], width=4.0)
+
+
+def test_a_holding_tab_in_four_axis_work_is_a_rod_on_the_axis_to_the_nearer_end(libset):
+    """Clicked on the end of the part, a tab runs on the turning axis from half its width inside the part to the
+    end of the stock: a rod as wide as the tab, centred on the axis."""
+    job, _ = turned_job(libset)
+    setup = job.cam_setup
+    setup.tabs = [end_anchor(job.mesh, 0, high=True), end_anchor(job.mesh, 0, high=False)]
+    (lo, hi), (lo2, hi2) = resolve_tabs(job.mesh, setup)
+    axis = RotaryAxis.of(setup)
+    assert (lo[0], hi[0]) == pytest.approx((60 - 2, axis.high))  # +X end: from 2 mm into the part to the stock end
+    assert (lo2[0], hi2[0]) == pytest.approx((axis.low, 0 + 2))
+    assert np.allclose([lo[1], hi[1], lo[2], hi[2]], [-2, 2, -2, 2])  # round the axis, 4 mm across
+    setup.tabs[0].direction = "-x"  # to the other end: the whole length
+    assert resolve_tabs(job.mesh, setup)[0][0][0] == pytest.approx(axis.low)
+    setup.tabs[0].direction = "+y"
+    with pytest.raises(ValueError, match="runs along the turning axis"):
+        resolve_tabs(job.mesh, setup)
+    setup.tabs[0].direction, setup.tabs[0].width = "auto", 40.0
+    with pytest.raises(ValueError, match="less than the stock"):
+        resolve_tabs(job.mesh, setup)
+
+
+def test_holding_tabs_keep_the_part_joined_where_it_comes_down_to_the_axis(libset):
+    """A part whose ends taper to points on the axis: without tabs the passes go down to the points (the stock
+    is cut through). With a 4 mm rod at each end the cutter stays 2 mm from the axis along the rods, and the
+    stock replayed keeps a rod joining the part to each end."""
+    profile = [(0, 0.2), (20, 2.0), (25, 8.0), (35, 8.0), (40, 2.0), (60, 0.2)]
+
+    def tapered(tabs):
+        job, _ = turned_job(libset)
+        job.mesh = revolved(profile)
+        job.cam_setup.stock.auto(job.mesh, "a")
+        job.cam_setup.tabs = [end_anchor(job.mesh, 0, True), end_anchor(job.mesh, 0, False)] if tabs else []
+        program(job)
+        return job
+
+    job = tapered(False)
+    assert any("cut through" in w for w in job.warnings)
+    job = tapered(True)
+    assert not any("cut through" in w for w in job.warnings)
+    points = np.vstack([np.asarray(layer.paths[0].points)[1:] for layer in job.layers])
+    on_rods = (points[:, 0] <= 0.5) | (points[:, 0] >= 59.5)  # the cutter's middle over a rod
+    assert on_rods.sum() > 10 and points[on_rods, 2].min() >= 2.0 - 1e-6
+    material = RotaryMaterial(job, job.program, simulate(job.program), job.program.rotary)
+    material.run()
+    places = material.stock.grid.positions()
+    for end in (-1.0, 0.5, 59.5, 61.0):  # a rod of stock round the axis joins each end of the part to the stock
+        row = int(np.argmin(np.abs(places - end)))
+        assert material.stock.grid.radius[row].min() >= 2.0 - 1e-3

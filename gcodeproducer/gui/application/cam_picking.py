@@ -160,5 +160,6 @@ class CamPicking:
                 copy.deepcopy(self.w.cam_editor.setup.tabs),
                 copy.deepcopy(self.w.cam_editor.setup.reference_shapes),
                 self.w.reference_editor.current().id if self.w.reference_editor.current() else None,
+                self.w.cam_editor.setup.rotary,
             ),
         )

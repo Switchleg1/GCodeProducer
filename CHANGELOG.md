@@ -10,6 +10,16 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.16 (2026-12-01)
+
+- **Holding tabs in 4-axis work** are rods on the turning axis: click the part
+  where it should stay joined (Place tabs), and a round rod of the tab's
+  width (now **Diameter**) runs on the axis from there to the nearer end of
+  the stock (or the end chosen). The Contour keeps it as part of the model,
+  so the part is not cut through where it comes down to the axis; the
+  replayed stock keeps it too. The tab pane shows a diameter and no height in
+  4-axis work.
+
 ## 0.3.15 (2026-12-01)
 
 - **4-axis Contour plans in seconds, not minutes**: the model's heights are

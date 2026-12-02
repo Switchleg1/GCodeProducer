@@ -699,6 +699,9 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert win.workflow == "cam" and setup.rotary == "a" and not setup.two_sided
     assert form.isRowVisible(win.cb_rotary) and not form.isRowVisible(win.cb_side)
     assert stock_form.isRowVisible(win.stock_editor.shape) and "turns about the middle" in win.stock_editor.info.text()
+    tabs = win.stock_editor.tabs  # a tab is a rod on the turning axis: a diameter, no height
+    assert not tabs.form.isRowVisible(tabs.height) and tabs.form.labelForField(tabs.width).text() == "Diameter (mm)"
+    assert tabs.direction.itemText(0) == "Towards the nearer end" and "rod on the turning axis" in tabs.status.text()
     win.picking._auto_stock()
     lo, hi = setup.stock.bounds
     model_lo, model_hi = np.asarray(win.placed.vertices).min(axis=0), np.asarray(win.placed.vertices).max(axis=0)
@@ -729,6 +732,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     setup = win.cam_editor.setup
     assert setup.two_sided and setup.rotary == "" and not form.isRowVisible(win.cb_rotary)
     assert win.model_viewer.stock_axis is None and not stock_form.isRowVisible(editor.shape)
+    assert tabs.form.isRowVisible(tabs.height) and tabs.direction.itemText(0) == "Outward from side wall"
     assert stock_form.isRowVisible(editor.fields["height"])
 
 

@@ -231,7 +231,12 @@ class Slicing:
                 else:
                     self.w.stock_editor.tabs.status.setText(
                         f"{len(result.get('tabs', []))} enabled holding tabs. "
-                        "Height is measured from stock bottom; use Place tabs and click side walls to add more."
+                        + (
+                            "Each is a rod on the turning axis; use Place tabs and click the part to add more."
+                            if self.w.stock_editor.tabs.rotary
+                            else "Height is measured from stock bottom; use Place tabs and click side walls to add "
+                            "more."
+                        )
                     )
                 self.w.cam_editor.depth_summary.setText(result["depths"])
                 self.w.cam_editor.cutting_summary.setText(result.get("cutting", ""))

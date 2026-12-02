@@ -1,4 +1,4 @@
-"""Model-owned holding rails from side-wall anchors to stock XY edges.
+"""Model-owned holding rails from side-wall anchors to stock XY edges (4-axis work: rods on the turning axis).
 
 Tabs are solid stock to KEEP, not additive geometry. A tab starts at stock
 bottom and ends at bottom + height. Its anchor is barycentric on an original
@@ -16,6 +16,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 from gcodeproducer.core.geometry.kernel import signed_volume
 from gcodeproducer.core.geometry.kernel import ray_triangles
+from .rotary_axis import RotaryAxis
 
 
 def tab_bounds(mesh, stock, tab, outward_sign=None):
@@ -65,9 +66,56 @@ def tab_bounds(mesh, stock, tab, outward_sign=None):
     return lo, hi
 
 
-def resolve_bounds(mesh, stock, tabs):
-    """The boxes (lo, hi) of the enabled holding tabs on a mesh inside a blank."""
+def rod_bounds(mesh, axis, tab):
+    """4-axis work: the box (lo, hi) round a tab's rod, or raise for an invalid one.
+
+    The rod is round, on the turning axis, ``tab.width`` across. It runs from
+    the stock's end to half its width into the part beyond the anchor, which
+    is on whatever face was clicked: towards the stock's nearer end ('auto'),
+    or the end its direction names (+X / -X for A, +Y / -Y for B). The box
+    holds the rod exactly: along the axis its length, across it its width.
+    """
+    if not (0 <= tab.triangle < len(mesh.triangles)):
+        raise ValueError("Holding tab anchor no longer exists; reselect the tab")
+    bary = np.asarray(tab.barycentric, float)
+    if bary.shape != (3,) or not np.isfinite(bary).all() or abs(bary.sum() - 1) > 1e-5 or bary.min() < -1e-5:
+        raise ValueError("Invalid holding tab anchor")
+    radius = float(tab.width) / 2
+    if not (math.isfinite(radius) and 0 < radius < axis.swing):
+        raise ValueError("A 4-axis holding tab is a rod on the turning axis: its width must be less than the stock's")
+    along = float(bary @ mesh.vertices[mesh.triangles[tab.triangle]][:, axis.along])
+    name = "xy"[axis.along]
+    direction = tab.direction
+    if direction == "auto":
+        direction = ("+" if axis.high - along <= along - axis.low else "-") + name
+    if direction not in ("+" + name, "-" + name):
+        raise ValueError(
+            f"A 4-axis holding tab runs along the turning axis to an end of the stock: choose To +{name.upper()} or "
+            f"To -{name.upper()} (or Outward), not {direction.upper()}"
+        )
+    first, last = (along - radius, axis.high) if direction[0] == "+" else (axis.low, along + radius)
+    first, last = max(first, axis.low), min(last, axis.high)
+    if last - first <= 1e-6:
+        raise ValueError("Holding tab has no length inside the material")
+    lo, hi = np.empty(3), np.empty(3)
+    lo[axis.along], hi[axis.along] = first, last
+    lo[axis.side], hi[axis.side] = axis.centre[0] - radius, axis.centre[0] + radius
+    lo[2], hi[2] = axis.centre[1] - radius, axis.centre[1] + radius
+    return lo, hi
+
+
+def resolve_bounds(mesh, stock, tabs, rotary=""):
+    """The boxes (lo, hi) of the enabled holding tabs on a mesh inside a blank (4-axis work, ``rotary`` 'a' or
+    'b': the boxes round their rods on the turning axis).
+    """
     enabled = [t for t in tabs if t.enabled]
+    if rotary and enabled:
+        axis = RotaryAxis.of_stock(stock, rotary)
+        if axis is None:
+            raise ValueError("Holding tabs need allocated material; use Auto or enter stock dimensions")
+        return [rod_bounds(mesh, axis, tab) for tab in enabled]
+    if rotary:
+        return []
     sign = 1
     if any(t.direction == "auto" for t in enabled):
         sign = -1 if signed_volume(mesh) < 0 else 1
@@ -76,7 +124,7 @@ def resolve_bounds(mesh, stock, tabs):
 
 def resolve_tabs(mesh, setup):
     """The boxes (lo, hi) of a setup's enabled holding tabs."""
-    return resolve_bounds(mesh, setup.stock, setup.tabs)
+    return resolve_bounds(mesh, setup.stock, setup.tabs, getattr(setup, "rotary", ""))
 
 
 def mask_at(bounds, z, radius=0.0, padding=0.002):
@@ -196,7 +244,7 @@ def tab_pick(mesh, setup, mode, origin, direction, *unused):
         return None
     tri = tris[index]
     normal = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-    if abs(normal[2]) > 0.7 * np.linalg.norm(normal):
+    if abs(normal[2]) > 0.7 * np.linalg.norm(normal) and not getattr(setup, "rotary", ""):
         return {"error": "Click a side wall, not a top or bottom face"}
     point = origin + distance * direction
     u, v = np.linalg.lstsq(np.column_stack((tri[1] - tri[0], tri[2] - tri[0])), point - tri[0], rcond=None)[0]

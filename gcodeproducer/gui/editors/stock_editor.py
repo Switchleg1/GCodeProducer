@@ -84,6 +84,7 @@ class StockEditor(QWidget):
             self.rotary = axis
             self._layout_rows()
             self._summary()
+        self.tabs.set_rotary(axis)
 
     def round_bar(self):
         """The (diameter field, field hidden because it is the diameter too) of a round bar, or None."""

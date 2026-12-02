@@ -104,7 +104,7 @@ one way.
 
 | Used | Not used in 4-axis work |
 |---|---|
-| Stepover, Stock to leave, depth of cut, Cutting direction, spindle speed and feeds | picked geometry, Start Z / End Z, the Cutting strategy list, lead-in / lead-out, holding tabs, Stay down |
+| Stepover, Stock to leave, depth of cut, Cutting direction, spindle speed and feeds, holding tabs (as rods on the axis) | picked geometry, Start Z / End Z, the Cutting strategy list, lead-in / lead-out, Stay down |
 
 **Cutters.** A ball-nose cutter is planned as a ball. Every other cutter is
 planned as a flat cutter of its diameter, which is never lower than any
@@ -118,8 +118,31 @@ touches along its own centre line.
 
 **The model's ends and the axis.** Where the model comes down to the axis (a
 point at its end, or a gap between two bodies), following it cuts the stock
-through, or nearly: a warning says so. Leave a neck in the model, or stop the
-model short of the stock you hold it by.
+through, or nearly: a warning says so. Place a **holding tab** there (below).
+
+## Holding tabs: rods on the axis
+
+In 4-axis work a holding tab keeps the part joined to the stock as a **rod on
+the turning axis**, instead of a rail down to the stock's bottom. In
+**Holding tabs** (with the stock), click **Place tabs**, then click the part
+where it should stay joined (usually each end of it). The rod:
+
+- is round and centred on the turning axis, **Diameter** across (the tab's
+  width; its height is not used);
+- runs from half its diameter inside the part at the clicked point to the
+  **end of the stock**: the nearer end, or the one chosen in **Run to**
+  (+X / −X end for A, +Y / −Y for B);
+- is kept as if it were part of the model: no pass comes closer to the axis
+  than its radius along it.
+
+The purple box in the views is the box round the rod. The replayed stock
+keeps the rod, so Preview's operation output shows the part on its rods. Cut
+them through after machining. A rod clicked in the middle of a part runs
+through the part to the end, keeping everything along it at least its
+diameter thick.
+
+Without stock beyond the model at an end (Auto adds the margin), a rod has
+nothing to join to there.
 
 ## Feeds on turning moves
 
@@ -216,8 +239,9 @@ are passed over when they cannot lift the cutter.
   the stock as placed and after each operation.
 - The check takes no account of the rotary chuck or tailstock, nor of the
   stock beyond them.
-- Pocket, Profile and Drill are refused in a 4-axis setup. Holding tabs and
-  reference geometry are ignored.
+- Pocket, Profile and Drill are refused in a 4-axis setup. Reference geometry
+  is ignored.
+- The stock beyond the ends of the model (where the rods are) is not cut.
 - Two-sided work and 4-axis work exclude each other.
 - The command line has no 4-axis options; a saved work session carries the
   setup.

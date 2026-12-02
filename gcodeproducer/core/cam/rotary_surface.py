@@ -229,6 +229,10 @@ class RotarySurface:
             np.maximum.at(best, p, found)
         return best.astype(float)
 
+    def changed(self):
+        """Say that ``radius`` was changed in place (the blocks' maxima are worked out again when next needed)."""
+        self._maxima = None
+
     def _block_maxima(self):
         """The highest spoke of each block of ROTARY_DROP_BLOCK x ROTARY_DROP_BLOCK nodes (cached)."""
         cached = getattr(self, "_maxima", None)

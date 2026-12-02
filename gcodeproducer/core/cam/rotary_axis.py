@@ -38,8 +38,11 @@ class RotaryAxis:
     @classmethod
     def of(cls, setup, machine=None):
         """The axis of ``setup``, or None when it is not 4-axis work or has no stock to turn."""
-        key = getattr(setup, "rotary", "")
-        stock = getattr(setup, "stock", None)
+        return cls.of_stock(getattr(setup, "stock", None), getattr(setup, "rotary", ""), machine)
+
+    @classmethod
+    def of_stock(cls, stock, key, machine=None):
+        """The axis ``key`` ('a' or 'b') of ``stock``, or None when there is none or no stock to turn."""
         if key not in ROTARY_AXES or stock is None or not stock.allocated:
             return None
         letter, along = ROTARY_AXES[key]

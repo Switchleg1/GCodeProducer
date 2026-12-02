@@ -62,7 +62,8 @@ class RotaryStock:
     def drop(self, along, angle, radius, ball=False):
         """How low a cutter's tip can come over the stock as it stands (see RotarySurface.drop_at)."""
         if self._cuts >= ROTARY_REFRESH_CUTS:  # (stale block maxima are still upper bounds: only slower)
-            self.grid._maxima, self._cuts = None, 0
+            self.grid.changed()
+            self._cuts = 0
         return self.grid.drop_at(along, angle, radius, ball)
 
     # ------------------------------------------------------------------- cutting

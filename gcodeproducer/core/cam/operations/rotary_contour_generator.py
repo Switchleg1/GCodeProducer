@@ -57,6 +57,7 @@ class RotaryContourGenerator:
                 "STOCK",
             )
         model = self.surface(run, axis, low, high, planning)
+        self.keep_rods(model, axis, planning)
         ball = run.tool.get("type", "endmill") == "ballnose"
         pitch = run.diameter * op.stepover / 100
         sense = 1.0 if run.direction == "conventional" else -1.0
@@ -134,6 +135,17 @@ class RotaryContourGenerator:
                 "SURFACE",
             )
         return surface
+
+    @staticmethod
+    def keep_rods(model, axis, planning):
+        """Holding tabs: each a rod on the turning axis, kept as if it were model (the stock is never cut closer
+        to the axis than the rod's radius along it)."""
+        places = model.positions()
+        for lo, hi in planning.tabs:
+            radius = np.float32((hi[2] - lo[2]) / 2)
+            rows = (places >= lo[axis.along] - model.step / 2) & (places <= hi[axis.along] + model.step / 2)
+            model.radius[rows] = np.maximum(model.radius[rows], radius)
+        model.changed()
 
     @staticmethod
     def conditions(run, planning):

@@ -1,6 +1,6 @@
 """Model-owned holding tab controls, hosted with CAM Material / stock."""
 
-from .editors_constants import TAB_DIRECTIONS
+from .editors_constants import ROTARY_TAB_DIRECTIONS, ROTARY_TAB_STATUS, TAB_DIRECTIONS, TAB_STATUS
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -25,8 +25,10 @@ class CAMTabsEditor(Section):
     def __init__(self, parent=None):
         super().__init__("Holding tabs", parent=parent, key="model.holding_tabs")
         self.setup = None
+        self.rotary = ""  # 4-axis work: 'a' or 'b'; a tab is then a rod on the turning axis
         self._loading = False
         form = QFormLayout()
+        self.form = form
         form.setContentsMargins(0, 0, 0, 0)
         self.body.addLayout(form)
         self.list = QListWidget()
@@ -59,12 +61,23 @@ class CAMTabsEditor(Section):
         form.addRow("Width (mm)", self.width)
         form.addRow("Height above stock bottom (mm)", self.height)
         form.addRow("Extend to material edge", self.direction)
-        self.status = QLabel(
-            "Click a side wall to place a rail to an X/Y material edge. "
-            "Width/height/direction also set the next tab. Esc leaves placement."
-        )
+        self.status = QLabel(TAB_STATUS)
         self.status.setWordWrap(True)
         form.addRow(self.status)
+
+    def set_rotary(self, axis):
+        """Show the tabs of 4-axis work turning about ``axis`` ('a' or 'b': rods on the turning axis, no height),
+        or of three-axis work ('')."""
+        if axis == self.rotary:
+            return
+        self.rotary = axis
+        self.form.setRowVisible(self.height, not axis)
+        self.form.labelForField(self.width).setText("Diameter (mm)" if axis else "Width (mm)")
+        self.form.labelForField(self.direction).setText("Run to" if axis else "Extend to material edge")
+        for i, (label, key) in enumerate(TAB_DIRECTIONS):
+            self.direction.setItemText(i, ROTARY_TAB_DIRECTIONS[key] if axis else label)
+        self.status.setText(ROTARY_TAB_STATUS if axis else TAB_STATUS)
+        self.rebuild(self.list.currentRow())
 
     @staticmethod
     def spin(value):
@@ -95,10 +108,8 @@ class CAMTabsEditor(Section):
         self.list.blockSignals(True)
         self.list.clear()
         for i, tab in enumerate(self.setup.tabs if self.setup else []):
-            self.list.addItem(
-                f"Tab {i + 1}: {tab.width:g} × {tab.height:g} mm, {tab.direction}"
-                + (" (off)" if not tab.enabled else "")
-            )
+            size = f"rod {tab.width:g} mm across" if self.rotary else f"{tab.width:g} × {tab.height:g} mm"
+            self.list.addItem(f"Tab {i + 1}: {size}, {tab.direction}" + (" (off)" if not tab.enabled else ""))
         self.list.setCurrentRow(selected)
         self.list.blockSignals(False)
         self.delete.setEnabled(selected >= 0)
@@ -129,7 +140,7 @@ class CAMTabsEditor(Section):
         if self.setup is None:
             return
         if not result:
-            self.status.setText("Nothing hit. Click a visible side wall to add, or a tab rail to remove.")
+            self.status.setText("Nothing hit. Click the part to add a tab, or a tab to remove it.")
             return
         if "error" in result:
             self.status.setText(result["error"])
@@ -151,7 +162,7 @@ class CAMTabsEditor(Section):
             self.setup.tabs.append(tab)
             self.rebuild(len(self.setup.tabs) - 1)
             self._selected(len(self.setup.tabs) - 1)
-        self.status.setText("Holding tabs saved with this model. Each enabled rail is protected in every operation.")
+        self.status.setText("Holding tabs saved with this model. Each enabled tab is protected in every operation.")
         self.changed.emit()
 
     def delete_selected(self):
