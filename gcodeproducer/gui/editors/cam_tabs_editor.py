@@ -58,8 +58,8 @@ class CAMTabsEditor(Section):
         for label, key in TAB_DIRECTIONS:
             self.direction.addItem(label, key)
         self.direction.currentIndexChanged.connect(self._edit)
-        form.addRow("Width (mm)", self.width)
-        form.addRow("Height above stock bottom (mm)", self.height)
+        form.addRow("Width", self.width)
+        form.addRow("Height above stock bottom", self.height)
         form.addRow("Extend to material edge", self.direction)
         self.status = QLabel(TAB_STATUS)
         self.status.setWordWrap(True)
@@ -72,7 +72,7 @@ class CAMTabsEditor(Section):
             return
         self.rotary = axis
         self.form.setRowVisible(self.height, not axis)
-        self.form.labelForField(self.width).setText("Diameter (mm)" if axis else "Width (mm)")
+        self.form.labelForField(self.width).setText("Diameter" if axis else "Width")
         self.form.labelForField(self.direction).setText("Run to" if axis else "Extend to material edge")
         for i, (label, key) in enumerate(TAB_DIRECTIONS):
             self.direction.setItemText(i, ROTARY_TAB_DIRECTIONS[key] if axis else label)
@@ -81,7 +81,7 @@ class CAMTabsEditor(Section):
 
     @staticmethod
     def spin(value):
-        return NumberBox(0.05, 10000, value, tracking=False)
+        return NumberBox(0.05, 10000, value, unit="mm", tracking=False)
 
     def set_setup(self, setup):
         if self.setup is setup:

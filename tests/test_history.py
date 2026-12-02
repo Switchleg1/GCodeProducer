@@ -700,7 +700,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert form.isRowVisible(win.cb_rotary) and not form.isRowVisible(win.cb_side)
     assert stock_form.isRowVisible(win.stock_editor.shape) and "turns about the middle" in win.stock_editor.info.text()
     tabs = win.stock_editor.tabs  # a tab is a rod on the turning axis: a diameter, no height
-    assert not tabs.form.isRowVisible(tabs.height) and tabs.form.labelForField(tabs.width).text() == "Diameter (mm)"
+    assert not tabs.form.isRowVisible(tabs.height) and tabs.form.labelForField(tabs.width).text() == "Diameter"
     assert tabs.direction.itemText(0) == "Towards the nearer end" and "rod on the turning axis" in tabs.status.text()
     win.picking._auto_stock()
     lo, hi = setup.stock.bounds

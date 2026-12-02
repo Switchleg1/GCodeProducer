@@ -1,6 +1,7 @@
 """Subsystem boundaries, compatibility exports and shared configuration sources."""
 
 import ast
+import re
 import importlib
 from pathlib import Path
 
@@ -281,6 +282,7 @@ def test_number_boxes_take_a_unit_not_raw_prefix_or_suffix():
                 "setSuffix(" in line
                 or "setPrefix(" in line
                 or ("Box(" in line and ("suffix=" in line or "prefix=" in line))
+                or re.search(r'(addRow|setText)\("[^"]*\((mm|mm/min|mm/s|%|°|rpm|°C|deg/min)\)"', line)
             ):
                 offenders.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert not offenders, offenders
