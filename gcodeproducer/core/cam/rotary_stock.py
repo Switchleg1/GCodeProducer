@@ -41,6 +41,7 @@ class RotaryStock:
         self._row_max = self.grid.radius.max(axis=1)
         self._stale = np.zeros(len(self._row_max), bool)  # rows cut since their furthest was last worked out
         self._row_cuts = 0
+        self._windows = {}  # reaches_at: the furthest within a window of rows, by window width (till row_max changes)
         self._cuts = 0
 
     @property
@@ -64,14 +65,18 @@ class RotaryStock:
             self._row_cuts = 0
             self._row_max[stale] = self.grid.radius[stale].max(axis=1)
             self._stale[:] = False
+            self._windows.clear()
         return self._row_max
 
     def reaches_at(self, along, half):
         """For each of the places ``along``, the furthest the stock reaches from the axis within ``half`` of it."""
         g = self.grid
         width = 2 * int(math.ceil(half / g.step)) + 1
-        padded = np.pad(self.row_max, width // 2, constant_values=0.0)
-        windows = np.lib.stride_tricks.sliding_window_view(padded, width).max(axis=1)
+        row_max = self.row_max
+        windows = self._windows.get(width)
+        if windows is None:
+            padded = np.pad(row_max, width // 2, constant_values=0.0)
+            windows = self._windows[width] = np.lib.stride_tricks.sliding_window_view(padded, width).max(axis=1)
         rows = np.clip(np.rint((np.asarray(along, float) - g.low) / g.step).astype(np.int64), 0, g.rows)
         return windows[rows]
 

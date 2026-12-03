@@ -30,6 +30,7 @@ class RotaryLines(RotaryPasses):
         self.model, self.stock = model, stock
         self.radius, self.ball, self.leave = cutter
         self.sense, self.tolerance, self.meander, self.offset = sense, tolerance, meander, 0.0
+        self.follow = None
         self.faces, self.done, self._ends, self._round, self._links = [], [], {}, None, {}
         low, high = span
         reach = max(float(stock.radius.max()), 1e-6)
@@ -59,7 +60,7 @@ class RotaryLines(RotaryPasses):
         """The pass at ``level``: ([(line, kinds, entry), ...], lift) with lift the height above the axis the
         cutter goes back at between lines (None: they are joined), or None where it finds no material.
         """
-        target = np.maximum(self.height, level)
+        target = self._target(level)
         found = (target < self.before - ROTARY_CUT_LEAST).any(axis=0)
         if not found.any():
             return None
@@ -86,7 +87,7 @@ class RotaryLines(RotaryPasses):
                 )
                 out.append((points, kinds, self._entry(k, first, float(points[0, 2]))))
         self.before[:, span] = np.minimum(self.before[:, span], target[:, span])
-        self.done.append((first, last, level))
+        self.done.append((first, last, None if self.follow else level))
         return out, lift
 
     def _meander(self, target, first, last, level):
@@ -106,7 +107,11 @@ class RotaryLines(RotaryPasses):
             points.append(line if not points else line[1:])
             kinds.append(line_kinds)
             if k + 1 < len(self.columns):
-                link, link_kinds = self._link(int(index[-1]), k, level)
+                end = int(index[-1])
+                # (Following what an earlier operation left, the pass has no level: the turn goes at what the
+                # pass leaves at the ends of the two lines.)
+                at = float(target[k : k + 2, end].max()) if self.follow else level
+                link, link_kinds = self._link(end, k, at)
                 points.append(link[1:])
                 kinds.append(link_kinds)
         line = np.vstack(points)

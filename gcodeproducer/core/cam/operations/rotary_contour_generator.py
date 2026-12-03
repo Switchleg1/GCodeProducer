@@ -20,11 +20,13 @@ import numpy as np
 from gcodeproducer.core.cam.cam_constants import (
     ROTARY_PASSES,
     ROTARY_REST_LEAST,
+    ROTARY_STOCK_CELLS,
     ROTARY_THROUGH,
     SURFACE_MAX_POINTS,
 )
 from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
 from gcodeproducer.core.cam.rotary_drop import RotaryDrop
+from gcodeproducer.core.cam.rotary_stock import RotaryStock
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.path import Path
@@ -73,11 +75,16 @@ class RotaryContourGenerator:
         pitch = run.diameter * op.stepover / 100
         sense = 1.0 if run.direction == "conventional" else -1.0
         tolerance = float(pref(job, "cam_surface_tolerance"))
-        stock, cutter = RotarySurface.of_stock(axis, model.grid), (run.radius, ball, float(op.stock))
+        cutter = run.radius, ball, float(op.stock)
+        # The stock as the operations before this one left it (the first: as placed).
+        left = planning.rotary_stock
+        stock = left.grid if left is not None else RotarySurface.of_stock(axis, model.grid)
         if op.strategy == "along":
             passes = RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, run.direction == "meander")
         else:
             passes = RotaryPasses(model, stock, (low, high), cutter, pitch, sense, tolerance)
+        if left is not None:  # after an earlier operation: take a depth of cut off what it left, all over
+            passes.follow = run.step
         if low < model_low - 1e-9:  # the passes go on past the model's ends to the rods: turn beside its faces
             passes.turn_beside(model_low, -1)
         if high > model_high + 1e-9:
@@ -92,6 +99,8 @@ class RotaryContourGenerator:
                 "STOCK",
             )
         made, air, length, layers = self.levels(run, axis, passes, planning)
+        if self.more_after(run, planning):
+            self.leave_stock(axis, layers, (run.radius, ball), planning)
         if not made:
             raise ValueError(f"{op.name}: nothing of the stock stands outside the model along the turning axis")
         planning.log(
@@ -114,13 +123,15 @@ class RotaryContourGenerator:
         clearance = max(0.05, float(pref(planning.job, "lead_clearance")))
         conditions = self.conditions(run, planning)
         top, least = passes.top, passes.deepest
-        count = max(1, math.ceil((top - least) / run.step - 1e-9))
+        count = ROTARY_PASSES if passes.follow else max(1, math.ceil((top - least) / run.step - 1e-9))
         if count > ROTARY_PASSES:
             raise ValueError(f"{op.name}: too many depth passes ({count}) from the stock down to the model")
         made, points, air, length, layers = 0, 0, 0.0, 0.0, []
         for i in range(count):
             found = passes.cut(top - (i + 1) * run.step if i < count - 1 else -math.inf)
             if found is None:
+                if passes.follow:
+                    break  # nothing left above the model
                 continue
             lines, lift = found
             paths, lowest = [], math.inf
@@ -152,6 +163,33 @@ class RotaryContourGenerator:
             layers.append(layer)
             made += 1
         return made, air, length, layers
+
+    @staticmethod
+    def more_after(run, planning):
+        """Whether an enabled operation comes after this one (it then starts from what this one leaves)."""
+        groups = planning.setup.groups
+        later = [op for op in groups[run.group].operations[run.index + 1 :]]
+        later += [op for group in groups[run.group + 1 :] for op in group.operations]
+        return any(op.enabled for op in later)
+
+    @staticmethod
+    def leave_stock(axis, layers, cutter, planning):
+        """Cut this operation's passes into the turning stock the next operation starts from (RotaryStock: never
+        less stock than there is, to half a cell)."""
+        stock = planning.rotary_stock
+        if stock is None:
+            job = planning.job
+            cells = min(int(pref(job, "stock_max_cells")), ROTARY_STOCK_CELLS)
+            stock = planning.rotary_stock = RotaryStock(axis, float(pref(job, "stock_resolution")), cells)
+        for layer in layers:
+            for path in layer.paths:
+                points = np.asarray(path.points, float)
+                turning = np.abs(np.diff(points[:, 3])) > 1e-9
+                for k in range(1, len(points)):
+                    # Its whole footprint where it stops, or turns a corner from turning the stock to running along.
+                    whole = k == len(points) - 1 or turning[k - 1] != turning[k]
+                    stock.cut(points[k - 1, :3], points[k, :3], (points[k - 1, 3], points[k, 3]), cutter, whole)
+        stock.grid.changed()
 
     @staticmethod
     def reach_into(run, axis, passes, planning, span):

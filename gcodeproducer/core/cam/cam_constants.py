@@ -107,6 +107,13 @@ ROTARY_STOCK_CELLS = 3_000_000  # most cells of the turning stock replayed again
 ROTARY_REFRESH_CUTS = 400  # cuts after which the turning stock's block maxima are worked out again (speed only)
 ROTARY_CHECK_DEGREES = 5.0  # a 4-axis move is checked for the tool above its flutes every this many degrees
 ROTARY_CHECK_SAMPLES = 4000  # and at most at this many points
+# The turning stock holds up to half a cell more than there is: what is checked against it, or measured on it,
+# takes the cutter this many cells narrower (so beside a wall it is not held up on the wall).
+ROTARY_CHECK_NARROWER = 1.5
+# A 4-axis Contour after an earlier operation lifts over stretches of its spiral with nothing to cut longer than
+# this many turns (turns; set on the Zombie Hunter head finished with a 2 mm ball after a 1/8 in one: below a few
+# turns, lifting and coming back down takes longer than turning on in air).
+ROTARY_FOLLOW_GAP = 3
 ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
 # 4-axis Contour, Reach into crevices (RotaryPasses.reach_into): the least the cutter over the axis must stay off
 # the model (mm, or the ridges and tolerance of air if more) for going to the side to be tried, the steps it goes

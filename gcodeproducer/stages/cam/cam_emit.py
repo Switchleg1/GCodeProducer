@@ -173,11 +173,14 @@ class CAMEmit(SliceStage):
             xy = float(np.linalg.norm(end[:2] - start[:2])) > 1e-9
             if s.turn is not None:  # 4-axis: only the axes that move are written, the turning axis among them
                 letter, before, after = s.turn
-                words = "G0" if s.phase == "rapid" else "G1"
+                rapid = s.phase == "rapid"
+                words = "G0" if rapid else "G1"
+                # A rapid states every axis, as a 3-axis rapid states X and Y: after a tool change (or at the
+                # start of the file for the next tool) the machine may not be where the last move left it.
                 for k, name in enumerate("XYZ"):
-                    if abs(end[k] - start[k]) > 1e-9:
+                    if rapid or abs(end[k] - start[k]) > 1e-9:
                         words += f" {name}{format_number(end[k], 3)}"
-                if abs(after - before) > 1e-9:
+                if rapid or abs(after - before) > 1e-9:
                     words += f" {letter}{format_number(after, 3)}"
                 if s.phase == "rapid":
                     b.set_feature("rapid", comment=False)

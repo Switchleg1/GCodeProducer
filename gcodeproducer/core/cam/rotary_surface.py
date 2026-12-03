@@ -205,10 +205,14 @@ class RotarySurface:
             longest = max(float(maxima.max()), 1e-6)
             near_side, far_side = offset - radius, offset + radius
             low_lean = np.where(
-                near_side > 0, np.arcsin(min(1.0, near_side / longest)), np.arcsin(np.clip(near_side / floor_, -1, 1))
+                near_side > 0,
+                np.arcsin(np.clip(near_side / longest, -1, 1)),
+                np.arcsin(np.clip(near_side / floor_, -1, 1)),
             )
             high_lean = np.where(
-                far_side < 0, np.arcsin(max(-1.0, far_side / longest)), np.arcsin(np.clip(far_side / floor_, -1, 1))
+                far_side < 0,
+                np.arcsin(np.clip(far_side / longest, -1, 1)),
+                np.arcsin(np.clip(far_side / floor_, -1, 1)),
             )
         elif ball:
             high_lean = np.arcsin(np.minimum(1.0, radius / (best + radius)))

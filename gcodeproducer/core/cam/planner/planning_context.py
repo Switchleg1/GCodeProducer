@@ -23,6 +23,7 @@ class PlanningContext:
         self.skip_air = skip_air
         self.layers = []
         self.debug_partial = False
+        self.rotary_stock = None  # 4-axis work: the turning stock as the operations so far left it (RotaryStock)
         self._shadow = None
 
     @property

@@ -104,6 +104,19 @@ deepest parts of the model. Start Z and End Z are not used: the work goes
 from the outside of the stock down to the model. **Stock to leave** is left
 on the model all over.
 
+**After another Contour** (finishing with a smaller cutter after roughing
+with Stock to leave, say) the passes start from what the operations before
+it left, not from the stock again (since 0.3.23). Each pass takes a depth of
+cut off what is left wherever it is, never lower than the model, so where
+1 mm was left a finishing cutter with a 0.3 mm depth of cut makes four
+passes over the whole part, and the last is on the model. Where the larger
+cutter could not get in (a crevice it was held out of), more is left and
+more passes follow, over those places only: a pass lifts over stretches of
+the spiral with nothing to cut longer than 3 turns and comes down again
+further along, in the spiral's order. What is left is read from the
+turning stock (below) with the cutter 1.5 cells narrower, so a wall beside
+the cutter does not count as material under it.
+
 **Cutting direction** decides which way the stock turns: advancing along the
 axis with the uncut material ahead, **Climb** turns the angle negative,
 **Conventional** positive (M3 spindle). Meander is refused for the spiral: it
@@ -256,6 +269,12 @@ The header says where the axis is in the program's coordinates:
 ;4-axis: A axis along X at Y0.000 Z-16.000, stock from X-2.000 to X62.000, swing radius 16.000
 ;Set the work zero so that the A axis is there. A0 is the stock as placed.
 ```
+
+Every rapid move states all the axes (X, Y, Z and the turning axis), as a
+three-axis rapid states X and Y: after a tool change, or at the start of the
+file for the next tool, the machine may not be where the last move left it.
+(Before 0.3.23 a 4-axis program wrote only the axes that moved, so after a
+tool change the cutter went on at whatever Y the machine was at.)
 
 Set your work offsets so that the rotary's centre line is at that Y (or X)
 and Z. With the model placed so the axis is at Y0 Z0 in Prepare, that is

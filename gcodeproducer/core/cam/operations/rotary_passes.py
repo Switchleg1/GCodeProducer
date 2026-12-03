@@ -20,7 +20,9 @@ import numpy as np
 
 from gcodeproducer.core.cam.cam_constants import (
     ROTARY_AIR_MARGIN,
+    ROTARY_CHECK_NARROWER,
     ROTARY_CUT_LEAST,
+    ROTARY_FOLLOW_GAP,
     ROTARY_REACH_ACROSS,
     ROTARY_REACH_EASE,
     ROTARY_REACH_STEP,
@@ -53,6 +55,10 @@ class RotaryPasses:
         self._round = None
         self.height = self._model(self.along, self.angle)
         self.before = self._stock(self.along, self.angle)
+        # After an earlier operation: each pass takes this much off what is left, wherever it is (None: passes
+        # at levels down from the top of the stock).
+        self.follow = None
+        self._end_left = {}  # (following) what the passes so far left at the turns at their ends
         self.side = np.zeros(count + 1)  # Reach into crevices: how far to the side the cutter goes at each point
         self.turned = self.angle.copy()  # and the angle the stock is turned to there
         scallop = self.radius - math.sqrt(max(self.radius**2 - (pitch / 2) ** 2, 0.0)) if self.ball else 0.0
@@ -199,7 +205,13 @@ class RotaryPasses:
         angle alone, and every angle used is one of the grid's columns: those are looked up, found once.
         """
         stock = self.stock
-        if self.offset or not getattr(stock, "as_placed", False):  # the stock as cut, or a cutter to the side
+        if not getattr(stock, "as_placed", False):
+            # The stock as an earlier operation left it holds, to half a cell, more than there is: beside a wall
+            # it would hold the cutter up on the wall. Looked at, as the checks do, with a cutter that much
+            # narrower (ROTARY_CHECK_NARROWER cells).
+            narrower = max(self.radius - ROTARY_CHECK_NARROWER * stock.step, 0.25 * self.radius)
+            return stock.drop_at(along, angle, narrower, self.ball, self.offset)
+        if self.offset:  # a cutter to the side
             return stock.drop_at(along, angle, self.radius, self.ball, self.offset)
         if self._round is None:
             axis, rows = stock.axis, stock.positions()
@@ -239,17 +251,38 @@ class RotaryPasses:
         each of its N - 1 moves, the height to come down to before it)], None), or None where it would find no
         material. (The None is where RotaryLines gives the height it goes back at between lines.)
         """
-        target = np.maximum(self.height, level)
+        target = self._target(level)
         cuts = np.flatnonzero(target < self.before - ROTARY_CUT_LEAST)
         if not len(cuts):
             return None
-        # The spiral finds material at one angle for each place along the axis: within a turn of where it last
-        # (or first) does there may be some at other angles, so the pass goes a turn further (in air if not).
-        first = max(0, int(cuts[0]) - self.per_turn)
-        last = min(len(target) - 1, int(cuts[-1]) + self.per_turn)
+        stretches = self._stretches(cuts)
+        lines = [self._stretch(first, last, target, level) for first, last in stretches]
+        self.done.extend((first, last, None if self.follow else level) for first, last in stretches)
+        return lines, None
+
+    def _stretches(self, cuts):
+        """The stretches of the spiral a pass runs, (first, last), from the points where it cuts. The spiral finds
+        material at one angle for each place along the axis: within a turn of where it last (or first) does there
+        may be some at other angles, so a stretch goes a turn further (in air if not). Taking a depth of cut off
+        what an earlier operation left, it lifts between stretches with nothing to cut for more than
+        ROTARY_FOLLOW_GAP turns, and goes on, in the spiral's order, where there is (where only crevices still
+        hold material, the deeper passes would otherwise turn the whole part in air)."""
+        last_point = len(self.along) - 1
+        if self.follow:
+            gaps = np.flatnonzero(np.diff(cuts) > ROTARY_FOLLOW_GAP * self.per_turn)
+            starts, ends = cuts[np.r_[0, gaps + 1]], cuts[np.r_[gaps, len(cuts) - 1]]
+        else:
+            starts, ends = cuts[:1], cuts[-1:]
+        return [(max(0, int(a) - self.per_turn), min(last_point, int(b) + self.per_turn)) for a, b in zip(starts, ends)]
+
+    def _stretch(self, first, last, target, level):
+        """One stretch of a pass along the spiral, (first, last): (line (N, 4), the kind of each of its N - 1
+        moves, the height to come down to before it)."""
         pieces = [self._turn(first, level, -1)]
         stops = [first, *sorted(n for n in set(self.faces) if first < n < last), last]
-        turned = 0.0  # the turns made on the way: the spiral after them is that much further round
+        # The turns made on the way (and, before this stretch, on the spiral: the angle is never wound back): the
+        # spiral after them is that much further round.
+        turned = self.sense * 2 * math.pi * sum(1 for n in set(self.faces) if n <= first)
         for a, b in zip(stops, stops[1:]):
             span = slice(a, b + 1)
             # (Where the cutter goes to the side it is never taken to be in air: what is left there is not known.)
@@ -265,8 +298,14 @@ class RotaryPasses:
         line = np.vstack([pieces[0][0]] + [piece[0][1:] for piece in pieces[1:]])
         entry = self.left_near(float(line[0, 0]), float(line[0, 1]), float(line[0, 2]))
         self.before[first : last + 1] = np.minimum(self.before[first : last + 1], target[first : last + 1])
-        self.done.append((first, last, level))
-        return [(line, np.concatenate([piece[1] for piece in pieces]), entry)], None
+        return line, np.concatenate([piece[1] for piece in pieces]), entry
+
+    def _target(self, level):
+        """Where a pass takes the cutter: down to ``level`` but not into the model, or (following what an earlier
+        operation left) a depth of cut below what is there."""
+        if self.follow:
+            return np.maximum(self.height, self.before - self.follow)
+        return np.maximum(self.height, level)
 
     def left_near(self, along, angle, height):
         """The most any material can stand above the axis under a cutter at (along, angle), ``height`` being where
@@ -285,7 +324,7 @@ class RotaryPasses:
         most = height
         for n in near:
             for first, last, level in reversed(self.done):
-                if first <= int(n) <= last:
+                if first <= int(n) <= last and level is not None:
                     most = max(most, max(float(self.height[n]), level) + above)
                     break
             else:
@@ -294,8 +333,11 @@ class RotaryPasses:
             if abs(along_end[0] - along) > reach:
                 continue
             close = _round(angle_end - angle) <= lean + 2 * self.model.turn
+            if index in self._end_left and close.any():
+                most = max(most, float(self._end_left[index][close].max()) + above)
+                continue
             for first, last, level in reversed(self.done):
-                if index in (first, last):
+                if index in (first, last) and level is not None:
                     if close.any():
                         most = max(most, float(np.maximum(height_end[close], level).max()) + above)
                     break
@@ -313,10 +355,16 @@ class RotaryPasses:
         along, angle, height, stock = self._ends[index]
         before = stock
         for first, last, done in self.done:  # the passes before this one that went past this place
-            if first <= index <= last:
+            if first <= index <= last and done is not None:
                 before = np.minimum(before, np.maximum(height, done))
         kind = ROTARY_FULL_WIDTH if (side < 0 if full is None else full) else ROTARY_CUT
-        return self._piece(along, angle, np.maximum(height, level), before, kind)
+        if self.follow:
+            before = np.minimum(before, self._end_left.get(index, before))
+            target = np.maximum(height, before - self.follow)
+            self._end_left[index] = target
+        else:
+            target = np.maximum(height, level)
+        return self._piece(along, angle, target, before, kind)
 
     def _piece(self, along, angle, height, before, kind, side=None):
         """A stretch of a pass, thinned to the tolerance in runs of moves of the same kind: (points (N, 4) of along,

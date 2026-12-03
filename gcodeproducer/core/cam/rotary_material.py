@@ -22,7 +22,7 @@ import numpy as np
 from gcodeproducer.core.settings.preferences import pref
 
 from .cam_constants import HOLDER_TOLERANCE, ROTARY_CHECK_DEGREES, ROTARY_CHECK_SAMPLES, ROTARY_STOCK_CELLS
-from .cam_constants import ROTARY_VIEW_CELLS
+from .cam_constants import ROTARY_CHECK_NARROWER, ROTARY_VIEW_CELLS
 from .material_output import MaterialOutput
 from .rotary_stock import RotaryStock
 from .tool_reach import holder_parts, holder_warnings
@@ -45,7 +45,7 @@ class RotaryMaterial:
         # The stock is cut at the middle of each cell and read from its near side: a cutter just touching a wall
         # it has cut would be read half a cell into it. The checks take every cutter and part a cell and a half
         # narrower, a cell clear of that.
-        self.shrink = 1.5 * self.stock.resolution
+        self.shrink = ROTARY_CHECK_NARROWER * self.stock.resolution
         self.tolerance = HOLDER_TOLERANCE
         self.warnings, self.holder, self.parts = [], {}, {}
         self.rapids = []  # lines of rapid moves into the stock

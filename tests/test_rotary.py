@@ -695,3 +695,37 @@ def test_reaching_into_crevices_moves_y_there_and_back_and_never_into_the_part(l
     fin = (np.abs(y) > 2 + 0.006) & (np.abs(y) < 4 - 0.006) & (np.abs(z) < 12 - 0.006)
     assert not ((bar | fin) & (x > 0.006) & (x < 40 - 0.006)).any()
     assert not [w for w in job.warnings if w.startswith("Line")]
+
+
+@pytest.mark.parametrize("strategy, direction", [("around", "climb"), ("along", "meander"), ("along", "climb")])
+def test_a_contour_after_another_takes_what_that_one_left_not_the_stock_again(libset, strategy, direction):
+    job, rough = turned_job(libset, stock=1.0, strategy=strategy, cut_direction=direction)
+    finish = Operation(
+        kind="contour", stepdown=0.5, stepover=40, cut_direction=direction, strategy=strategy, name="Finish"
+    )
+    job.cam_setup.groups[0].operations.append(finish)
+    program(job)
+    axis = RotaryAxis.of(job.cam_setup, job.machine)
+    finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
+    roughing = [layer for layer in job.layers if layer.cam_operation != "Finish"]
+    # From the top of the stock it would take (16 - 6.15) / 0.5 = 20 passes; 1 mm left (and a little more
+    # between the roughing passes) takes a few.
+    assert 2 <= len(finishing) <= 6, len(finishing)
+    # Each a depth of cut below the last: the first never above what the roughing left.
+    first = np.asarray(finishing[0].paths[0].points)
+    above = np.hypot(first[:, 1] - axis.centre[0], first[:, 2] - axis.centre[1])
+    assert above.max() < 14 + 1 + 0.6
+    # The last one is down to the model, as far as the cutter gets.
+    assert finishing[-1].z - axis.centre[1] == pytest.approx(roughing[-1].z - axis.centre[1] - 1, abs=0.1)
+    assert not job.warnings
+
+
+def test_after_a_tool_change_the_first_rapid_states_every_axis(libset):
+    job, _ = turned_job(libset, stock=1.0)
+    second = libset["tool"].get("6-mm-flat-endmill")
+    job.tools.append(second)
+    job.cam_setup.groups.append(ToolGroup(second.id, [Operation(kind="contour", stepdown=1, stepover=40)]))
+    text = program(job)
+    change = max(i for i, line in enumerate(text) if " M6" in line)
+    first = next(line for line in text[change:] if line.startswith("G0 X"))
+    assert all(f" {name}" in first for name in "XYZA"), first  # the machine may not be where it was

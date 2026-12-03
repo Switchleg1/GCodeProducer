@@ -10,6 +10,22 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.23 (2026-12-01)
+
+- **A 4-axis Contour after another one takes what that one left**, a depth
+  of cut at a time, rather than stepping down from the stock again. A
+  finishing Contour after roughing failed with "too many points"; on the
+  Zombie Hunter head it now makes 50 passes, the first four over the whole
+  part and the rest only where the 1/8 in ball could not get in, lifting over
+  stretches with nothing left.
+- **4-axis rapids state every axis.** After a tool change (or at the start
+  of the next tool's file) the program wrote only X and the angle, leaving Y
+  where the machine happened to be; the stock replay took the cutter to be
+  150 mm to the side, so the checks and the material shown after the second
+  tool were wrong.
+- The stock replay's holder check is quicker (the reach of the stock along
+  the axis is worked out once per refresh, not per move).
+
 ## 0.3.22 (2026-12-01)
 
 - **4-axis heights from the model's triangles.** The cutter's height (flat end
