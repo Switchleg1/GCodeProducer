@@ -10,6 +10,22 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.24 (2026-12-01)
+
+- **Fixed: a 4-axis finishing Contour cut deep into the part.** Where one of
+  its passes started past the full turn beside an end face (the deeper
+  passes, over what the earlier cutter could not reach), its opening turn
+  ended a whole turn short of where its spiral began, and the cutter went
+  that turn in one move while coming down: a helix through the part, up to
+  15 mm deep on the Zombie Hunter head, on most of the deeper passes.
+- **4-axis passes no longer cut the corner off an edge.** Falling off an edge
+  between two points of the spiral (the 2 mm ball fell 5 mm between points
+  0.09 degrees apart) the cutter went straight to the lower point, through
+  the edge; it now goes across and then down, or up and then across.
+- The turning stock left by a one-way Raster along pass was taken to stand
+  where its cutter, riding up onto an end face, had already cut; a Contour
+  after it went over that place again and again in air.
+
 ## 0.3.23 (2026-12-01)
 
 - **A 4-axis Contour after another one takes what that one left**, a depth

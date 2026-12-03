@@ -26,6 +26,7 @@ from gcodeproducer.core.cam.cam_constants import (
     ROTARY_REACH_ACROSS,
     ROTARY_REACH_EASE,
     ROTARY_REACH_STEP,
+    ROTARY_SQUARE_STEP,
 )
 from gcodeproducer.core.cam.surface_simplifier import simplify3d
 
@@ -278,11 +279,13 @@ class RotaryPasses:
     def _stretch(self, first, last, target, level):
         """One stretch of a pass along the spiral, (first, last): (line (N, 4), the kind of each of its N - 1
         moves, the height to come down to before it)."""
-        pieces = [self._turn(first, level, -1)]
         stops = [first, *sorted(n for n in set(self.faces) if first < n < last), last]
         # The turns made on the way (and, before this stretch, on the spiral: the angle is never wound back): the
-        # spiral after them is that much further round.
+        # spiral after them is that much further round. The turn the stretch starts with is too: it ends where
+        # the spiral begins.
         turned = self.sense * 2 * math.pi * sum(1 for n in set(self.faces) if n <= first)
+        points, kinds = self._turn(first, level, -1)
+        pieces = [(points + [0.0, turned, 0.0, 0.0], kinds)]
         for a, b in zip(stops, stops[1:]):
             span = slice(a, b + 1)
             # (Where the cutter goes to the side it is never taken to be in air: what is left there is not known.)
@@ -366,10 +369,28 @@ class RotaryPasses:
             target = np.maximum(height, level)
         return self._piece(along, angle, target, before, kind)
 
+    def _square(self, along, angle, height, before, side):
+        """Where the cutter falls off an edge (or comes up to one) between two points, more than
+        ROTARY_SQUARE_STEP of its radius: across first and then down (up first and then across). A straight move
+        between them would cut the corner through the edge."""
+        steps = np.diff(height)
+        steep = np.flatnonzero(np.abs(steps) > ROTARY_SQUARE_STEP * self.radius)
+        if not len(steep):
+            return along, angle, height, before, side
+        # The corner: at the next point at this height going down, at this point at the next height going up.
+        corner = np.where(steps[steep] < 0, steep + 1, steep)
+        level = np.maximum(height[steep], height[steep + 1])
+        out = []
+        for values, at_corner in ((along, None), (angle, None), (height, level), (before, None), (side, None)):
+            inserted = values[corner] if at_corner is None else at_corner
+            out.append(np.insert(values, steep + 1, inserted))
+        return tuple(out)
+
     def _piece(self, along, angle, height, before, kind, side=None):
         """A stretch of a pass, thinned to the tolerance in runs of moves of the same kind: (points (N, 4) of along,
         angle, height and how far to the side, kinds)."""
         side = np.zeros(len(along)) if side is None else side
+        along, angle, height, before, side = self._square(along, angle, height, before, side)
         air = (height >= before + self.air)[1:] & (height >= before + self.air)[:-1]
         kinds = np.where(air, ROTARY_AIR, kind)
         edges = np.flatnonzero(np.diff(kinds)) + 1

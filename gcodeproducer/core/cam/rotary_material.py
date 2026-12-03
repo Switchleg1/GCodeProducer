@@ -100,7 +100,8 @@ class RotaryMaterial:
     def carries_on(self, i):
         """Whether the move after line ``i`` carries on as this one does (a feed move turning the stock after
         one that turns it, or running along the axis after one that does): it then cuts where this one stops as
-        it passes. Into a corner (turning after running along, or the other way) it does not cut all round.
+        it passes. Into a corner (turning after running along, or the other way) it does not cut all round, nor
+        rising (riding up onto a face) by more than a cell of the stock.
         """
         sim, (before, after), side = self.sim, self.turned, self.axis.along
         position = (sim.px, sim.py)[side], (sim.x, sim.y)[side]
@@ -110,7 +111,8 @@ class RotaryMaterial:
 
         for k in range(i + 1, min(i + 4, len(self.program.lines))):
             if sim.motion[k]:
-                return sim.motion_cmd[k] != "G0" and kind(k) == kind(i)
+                rises = sim.z[k] - sim.z[i] > self.stock.resolution
+                return sim.motion_cmd[k] != "G0" and kind(k) == kind(i) and not rises
         return False
 
     def tool(self, i, line):

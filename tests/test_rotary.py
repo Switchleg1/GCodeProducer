@@ -606,11 +606,24 @@ def test_a_flat_cutter_beside_upright_walls_never_goes_into_them(libset):
     axis = RotaryAxis.of(job.cam_setup)
     round_ = np.linspace(0, 2 * math.pi, 24, endpoint=False)
     disc = np.r_[np.c_[1.49 * np.cos(round_), 1.49 * np.sin(round_), np.zeros(24)], [[0.0, 0.0, 0.0]]]
-    points = np.vstack([np.asarray(path.points)[1:] for layer in job.layers for path in layer.paths])
+    # At the points of the passes and between them, as the machine goes from one to the next (falling off a
+    # fin top into the groove, a straight move from the top to the floor once cut the fin's edge).
+    share = np.linspace(0, 1, 8, endpoint=False)
+    points = np.vstack(
+        [
+            (p[1:-1, None] + share[None, :, None] * np.diff(p[1:], axis=0)[:, None]).reshape(-1, 4)
+            for layer in job.layers
+            for path in layer.paths
+            for p in [np.asarray(path.points)]
+        ]
+    )
     end = (points[:, None, :3] + disc[None]).reshape(-1, 3)
     on = axis.on_part(end, np.repeat(points[:, 3], len(disc)))
     x, y, z = on[:, 0], on[:, 1], on[:, 2]
-    margin = 0.006  # (the surface tolerance the passes are thinned to is 0.005 mm)
+    # (At the points: the surface tolerance the passes are thinned to, 0.005 mm. Between them, as the cutter
+    # rides round the corner of a fin, the chord of two points of the spiral 0.34 degrees apart: 0.02 mm.)
+    at_point = np.repeat(np.arange(len(points)) % 8 == 0, len(disc))
+    margin = np.where(at_point, 0.006, 0.02)
     bar = np.hypot(y, z) < 8 - margin
     fin = (np.abs(y) > 2 + margin) & (np.abs(y) < 4 - margin) & (np.abs(z) < 12 - margin)
     assert not ((bar | fin) & (x > margin) & (x < 40 - margin)).any()
@@ -700,6 +713,10 @@ def test_reaching_into_crevices_moves_y_there_and_back_and_never_into_the_part(l
 @pytest.mark.parametrize("strategy, direction", [("around", "climb"), ("along", "meander"), ("along", "climb")])
 def test_a_contour_after_another_takes_what_that_one_left_not_the_stock_again(libset, strategy, direction):
     job, rough = turned_job(libset, stock=1.0, strategy=strategy, cut_direction=direction)
+    # Held by rods at both ends: the passes run on past the end faces and turn once round beside each.
+    job.cam_setup.stock.margin = 6.0
+    job.cam_setup.stock.auto(job.mesh, "a")
+    job.cam_setup.tabs = [end_anchor(job.mesh, 0, True), end_anchor(job.mesh, 0, False)]
     finish = Operation(
         kind="contour", stepdown=0.5, stepover=40, cut_direction=direction, strategy=strategy, name="Finish"
     )
@@ -715,6 +732,13 @@ def test_a_contour_after_another_takes_what_that_one_left_not_the_stock_again(li
     first = np.asarray(finishing[0].paths[0].points)
     above = np.hypot(first[:, 1] - axis.centre[0], first[:, 2] - axis.centre[1])
     assert above.max() < 14 + 1 + 0.6
+    # Never into the model: the tip, wherever a move takes it on the part (a stretch starting past a full turn
+    # beside an end face once began a whole turn out, and cut through in one move).
+    tp = build_toolpath(job.program)
+    rotary = job.program.rotary
+    where, _, distance = rotary.polar(tp.p1[tp.kind != RAPID].astype(float))
+    inside = (where >= 0) & (where <= 60)
+    assert np.all(distance[inside] >= wavy(where[inside]) - 0.05)
     # The last one is down to the model, as far as the cutter gets.
     assert finishing[-1].z - axis.centre[1] == pytest.approx(roughing[-1].z - axis.centre[1] - 1, abs=0.1)
     assert not job.warnings
@@ -729,3 +753,36 @@ def test_after_a_tool_change_the_first_rapid_states_every_axis(libset):
     change = max(i for i, line in enumerate(text) if " M6" in line)
     first = next(line for line in text[change:] if line.startswith("G0 X"))
     assert all(f" {name}" in first for name in "XYZA"), first  # the machine may not be where it was
+
+
+def test_finishing_only_where_a_larger_cutter_left_more_never_cuts_into_the_part(libset):
+    """Roughed with a 6 mm cutter (held out of the trough) between rods, finished with the 3 mm one: the deeper
+    passes work the trough alone, starting past the turn beside the end face, and each begins at the angle
+    its spiral does (a stretch once began a whole turn out and cut into the part in one move)."""
+    job, _ = turned_job(libset, stock=0.5)
+    job.cam_setup.stock.margin = 6.0
+    job.cam_setup.stock.auto(job.mesh, "a")
+    job.cam_setup.tabs = [end_anchor(job.mesh, 0, True), end_anchor(job.mesh, 0, False)]
+    big = libset["tool"].get("6-mm-flat-endmill")
+    job.tools.insert(0, big)
+    job.cam_setup.groups[0].tool_id = big.id
+    small = libset["tool"].get("3-mm-flat-endmill")
+    finish = Operation(kind="contour", stepdown=0.5, stepover=40, cut_direction="climb", name="Finish")
+    job.cam_setup.groups.append(ToolGroup(small.id, [finish]))
+    program(job)
+    finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
+    # The deeper passes only beside the faces, where the larger cutter could not get as close.
+    assert any(len(layer.paths) == 2 for layer in finishing)
+    # Moving along the axis it turns as the spiral does, 360 degrees a stepover (1.2 mm), never faster: a
+    # stretch goes on from the turn it starts with into its spiral, not a whole turn round in one move.
+    for layer in finishing:
+        for path in layer.paths:
+            points = np.asarray(path.points)
+            along, turns = np.abs(np.diff(points[:, 0])), np.abs(np.diff(points[:, 3]))
+            moving = along > 1e-4
+            assert np.all(turns[moving] <= 360 / 1.2 * along[moving] + 1.0)
+    tp = build_toolpath(job.program)
+    rotary = job.program.rotary
+    where, _, distance = rotary.polar(tp.p1[tp.kind != RAPID].astype(float))
+    inside = (where >= 0) & (where <= 60)
+    assert np.all(distance[inside] >= wavy(where[inside]) - 0.05)

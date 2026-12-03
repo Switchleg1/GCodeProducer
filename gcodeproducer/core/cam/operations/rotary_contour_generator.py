@@ -185,9 +185,11 @@ class RotaryContourGenerator:
             for path in layer.paths:
                 points = np.asarray(path.points, float)
                 turning = np.abs(np.diff(points[:, 3])) > 1e-9
+                rises = np.diff(points[:, 2]) > stock.grid.step
                 for k in range(1, len(points)):
-                    # Its whole footprint where it stops, or turns a corner from turning the stock to running along.
-                    whole = k == len(points) - 1 or turning[k - 1] != turning[k]
+                    # Its whole footprint where it stops, turns a corner from turning the stock to running along,
+                    # or rises (riding up onto a face, it leaves what was under it where it was).
+                    whole = k == len(points) - 1 or turning[k - 1] != turning[k] or rises[k]
                     stock.cut(points[k - 1, :3], points[k, :3], (points[k - 1, 3], points[k, 3]), cutter, whole)
         stock.grid.changed()
 

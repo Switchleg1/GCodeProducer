@@ -114,6 +114,12 @@ ROTARY_CHECK_NARROWER = 1.5
 # this many turns (turns; set on the Zombie Hunter head finished with a 2 mm ball after a 1/8 in one: below a few
 # turns, lifting and coming back down takes longer than turning on in air).
 ROTARY_FOLLOW_GAP = 3
+# A 4-axis pass whose height changes by more than this share of the cutter's radius between two points of its
+# spiral (it falls off an edge, or rides up a corner) goes across and then down, or up and then across, not
+# straight (share of the radius; set on the Zombie Hunter head, where the 2 mm ball fell 5 mm between points
+# 0.09 degrees apart and clipped the edge, and on the grooved bar of the tests, where at 0.5 the 3 mm flat
+# cutter riding onto a fin cut its corner by 0.05 mm).
+ROTARY_SQUARE_STEP = 0.1
 ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
 # 4-axis Contour, Reach into crevices (RotaryPasses.reach_into): the least the cutter over the axis must stay off
 # the model (mm, or the ridges and tolerance of air if more) for going to the side to be tried, the steps it goes

@@ -82,6 +82,12 @@ to clear of whatever earlier passes may have left near the start (their tips
 there, plus a ball's radius; the stock where none has been), then onto the
 surface at the plunge feed, and lifts to Safe Z at the end.
 
+**Over an edge.** Where the cutter falls off an edge between two points of
+the spiral (or comes up onto one), by more than a tenth of its radius, it
+goes across and then down (up and then across), not straight from one to
+the other: a straight move cuts the corner off the edge, by up to the drop
+(since 0.3.24).
+
 Every pass follows **the same spiral**: at a given place along the axis the
 stock is always at the same angle, so the heights of the model and of the
 stock are worked out once, at the points the cutter goes through, and read by
