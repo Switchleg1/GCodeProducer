@@ -9,6 +9,7 @@ from gcodeproducer.core.cam import CAMSetup, HoldingTab, Operation, Stock, ToolG
 from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.rotary_drop import RotaryDrop
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
 from gcodeproducer.core.cam.rotary_material import RotaryMaterial
 from gcodeproducer.core.cam.rotary_stock import RotaryStock
@@ -395,7 +396,6 @@ def test_a_cutter_over_a_round_bar_cuts_it_down_from_outside_only():
     lean = (np.abs(np.arange(-10, 11)) + 0.5) * grid.turn  # (measured from the far side of each cell)
     cut = under[column - 10 : column + 11]
     assert np.all(cut >= 7.0 - 1e-4) and np.all((cut == 8.0) | (cut <= 7.0 / np.cos(np.abs(lean)) + 1e-4))
-    assert not stock.cut((4, 1, 7), (4, 1, 6), (0.0, 0.0), (1.5, False))  # off the axis: not modelled
 
 
 def test_rapid_moves_into_the_stock_and_a_shank_in_it_are_reported(libset):
@@ -610,7 +610,88 @@ def test_a_flat_cutter_beside_upright_walls_never_goes_into_them(libset):
     end = (points[:, None, :3] + disc[None]).reshape(-1, 3)
     on = axis.on_part(end, np.repeat(points[:, 3], len(disc)))
     x, y, z = on[:, 0], on[:, 1], on[:, 2]
-    margin = 0.002
+    margin = 0.006  # (the surface tolerance the passes are thinned to is 0.005 mm)
     bar = np.hypot(y, z) < 8 - margin
     fin = (np.abs(y) > 2 + margin) & (np.abs(y) < 4 - margin) & (np.abs(z) < 12 - margin)
     assert not ((bar | fin) & (x > margin) & (x < 40 - margin)).any()
+
+
+@pytest.mark.parametrize("ball", [False, True])
+def test_the_drop_from_the_triangles_is_where_the_cutter_first_meets_one(ball):
+    """Against single triangles at random, upright cutters over and beside the axis: the height found is the
+    highest the cutter can rest on any point of the triangle (a fine sampling of it, which can only be lower)."""
+    rng = np.random.default_rng(5)
+    radius = 1.5
+    for _ in range(150):
+        corners = rng.uniform(-2, 2, (3, 3))
+        corners[:, 2] = rng.uniform(5, 12, 3)
+        a, x, z = (corners[:, k][None] for k in range(3))
+        heights = [
+            RotaryDrop._edge(a[:, i], x[:, i], z[:, i], a[:, j], x[:, j], z[:, j], radius, ball)[0]
+            for i, j in ((0, 1), (1, 2), (2, 0))
+        ]
+        d2 = a * a + x * x
+        corner = np.where(
+            d2 <= radius**2, z + (np.sqrt(np.maximum(radius**2 - d2, 0)) - radius if ball else 0), -np.inf
+        )
+        found = max(float(corner.max()), max(heights), float(RotaryDrop._face(a, x, z, radius, ball)[0]))
+        u, v = np.meshgrid(np.linspace(0, 1, 300), np.linspace(0, 1, 300))
+        inside = u + v <= 1
+        points = (
+            corners[0] + u[inside][:, None] * (corners[1] - corners[0]) + v[inside][:, None] * (corners[2] - corners[0])
+        )
+        flat = points[:, 0] ** 2 + points[:, 1] ** 2
+        under = flat <= radius**2
+        if not under.any():
+            continue
+        rest = points[under, 2] + (np.sqrt(radius**2 - flat[under]) - radius if ball else 0)
+        assert rest.max() - 1e-9 <= found <= rest.max() + 0.02
+
+
+def test_the_cutter_gets_down_into_a_groove_the_distance_model_held_shut(libset):
+    """The groove between the fins: every direction that passes over it and meets a fin further out counted as
+    solid all the way in, holding a cutter in the groove up. Worked out from the triangles, the 3 mm cutter over
+    the middle of the 4 mm groove goes down to its floor."""
+    job, _ = turned_job(libset, stepover=50)
+    job.mesh = grooved_bar()
+    job.cam_setup.stock.auto(job.mesh, "a")
+    generate(job, StageContext())
+    axis = RotaryAxis.of(job.cam_setup)
+    points = np.vstack([np.asarray(path.points)[1:] for layer in job.layers for path in layer.paths])
+    middle = (np.abs(np.mod(points[:, 3] + 180, 360) - 180) < 4.0) & (points[:, 0] > 5) & (points[:, 0] < 35)
+    assert middle.any() and (points[middle, 2] - axis.centre[1]).min() == pytest.approx(8.0, abs=0.01)
+
+
+def test_reaching_into_crevices_moves_y_there_and_back_and_never_into_the_part(libset):
+    """With Reach into crevices the spiral moves the cutter to the side where over the axis it stays off the
+    model (beside the fins), sliding in from where it fits, and back over the axis elsewhere: Y words in the
+    program, never further to the side than allowed, the cutter's end never inside the part, and in the groove
+    its edge gets nearer the walls at the floor than it did square on."""
+
+    def grooved(reach):
+        job, _ = turned_job(libset, stepover=50, reach_sides=reach, reach_max=4.0)
+        job.mesh = grooved_bar()
+        job.cam_setup.stock.auto(job.mesh, "a")
+        text = program(job)
+        axis = RotaryAxis.of(job.cam_setup)
+        points = np.vstack([np.asarray(path.points)[1:] for layer in job.layers for path in layer.paths])
+        tips = axis.on_part(points[:, :3], points[:, 3])
+        floor = (tips[:, 2] > 0) & (tips[:, 2] < 8.3) & (np.abs(tips[:, 1]) < 2)
+        return job, text, axis, points, float(np.abs(tips[floor, 1]).max())
+
+    _, _, _, _, square_on = grooved(False)
+    job, text, axis, points, reached = grooved(True)
+    sideways = [abs(words(line)["Y"]) for line in text if line.startswith("G1") and "Y" in words(line)]
+    assert sideways and max(sideways) <= 4.0 + 1e-6
+    over = np.abs(points[:, 1] - axis.centre[0]) < 1e-9
+    assert over.any() and np.count_nonzero(np.diff(over.astype(int)) == 1) >= 2  # out to the side and back, often
+    assert reached > square_on + 0.05
+    round_ = np.linspace(0, 2 * math.pi, 24, endpoint=False)
+    disc = np.r_[np.c_[1.49 * np.cos(round_), 1.49 * np.sin(round_), np.zeros(24)], [[0.0, 0.0, 0.0]]]
+    end = (points[:, None, :3] + disc[None]).reshape(-1, 3)
+    on = axis.on_part(end, np.repeat(points[:, 3], len(disc)))
+    x, y, z = on[:, 0], on[:, 1], on[:, 2]
+    bar = np.hypot(y, z) < 8 - 0.006
+    fin = (np.abs(y) > 2 + 0.006) & (np.abs(y) < 4 - 0.006) & (np.abs(z) < 12 - 0.006)
+    assert not ((bar | fin) & (x > 0.006) & (x < 40 - 0.006)).any()
+    assert not [w for w in job.warnings if w.startswith("Line")]

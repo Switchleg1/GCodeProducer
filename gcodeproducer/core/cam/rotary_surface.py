@@ -24,6 +24,7 @@ from .cam_constants import (
     ROTARY_DROP_BATCH,
     ROTARY_DROP_BLOCK,
     ROTARY_DROP_ROUND,
+    ROTARY_OFFSET_LEANS,
     ROTARY_SAMPLES_PER_CELL,
 )
 
@@ -72,6 +73,8 @@ class RotarySurface:
         position = like.low + np.arange(like.rows + 1) * like.step
         inside = (position >= axis.low - like.step) & (position <= axis.high + like.step)
         surface.radius = np.where(inside[:, None], row[None, :], np.float32(0)).astype(np.float32)
+        surface.as_placed = True  # the same all along it: RotaryPasses looks it up by angle
+        surface._maxima = None
         return surface
 
     # ------------------------------------------------------------------ building
@@ -141,8 +144,11 @@ class RotarySurface:
                 self.raise_to(points[inside])
 
     # ------------------------------------------------------------------- cutters
-    def drop_at(self, along, angle, radius, ball=False):
+    def drop_at(self, along, angle, radius, ball=False, offset=0.0):
         """The lowest height above the axis a cutter's tip can take at points (``along``, ``angle`` in radians).
+
+        ``offset``: the cutter is that far to the side of the axis (in the sense its angle grows), still upright:
+        it comes at the part at a slant (see RotaryAxis for the senses).
 
         The cutter stands over the axis, pointing at it: a flat cutter of
         ``radius`` (any other shape of that diameter stays higher still, so it
@@ -164,30 +170,57 @@ class RotarySurface:
         out = np.zeros(len(along))
         for start in range(0, len(along), ROTARY_DROP_BATCH):
             part = slice(start, start + ROTARY_DROP_BATCH)
-            out[part] = self._drop_batch(along[part], angle[part], radius, ball)
+            out[part] = self._drop_batch(along[part], angle[part], radius, ball, float(offset))
         return out
 
-    def _drop_batch(self, along, angle, radius, ball):
+    def _drop_batch(self, along, angle, radius, ball, offset=0.0):
         # In rows and columns of the grid (single precision: 1e-4 of a row or a column at most).
         row = ((along - self.low) / self.step).astype(np.float32)
         column = (np.mod(angle, 2 * math.pi) / self.turn).astype(np.float32)
         maxima, size = self._block_maxima()
-        # A first height from the spokes round the point itself.
+        # A first height from the spokes round where the cutter's middle meets the part (straight under it,
+        # or round by the slant of an offset cutter).
+        centre = column
+        if offset:
+            here = self.radius[
+                np.clip(np.rint(row), 0, self.rows).astype(np.int64), np.rint(column).astype(np.int64) % self.columns
+            ]
+            centre = column + np.arcsin(np.clip(offset / np.maximum(here, 1e-6), -1, 1)) / self.turn
         best = self._spokes(
-            row, column, np.floor(row).astype(np.int64) - 1, np.floor(column).astype(np.int64) - 1, 4, radius, ball
+            row,
+            column,
+            np.floor(row).astype(np.int64) - 1,
+            np.floor(centre).astype(np.int64) - 1,
+            4,
+            radius,
+            ball,
+            offset,
         )
         best = np.maximum(best, np.float32(0))
         # How far round a spoke can still matter: beyond that lean the cutter's edge passes below what is found.
-        if ball:
-            lean = np.arcsin(np.minimum(1.0, radius / (best + radius)))
+        if offset:
+            # A point of a spoke as high as what is found, within the cutter's width of its middle, and no
+            # further from the axis than the longest spoke: between these leans.
+            floor_ = np.maximum(best, 1e-6)
+            longest = max(float(maxima.max()), 1e-6)
+            near_side, far_side = offset - radius, offset + radius
+            low_lean = np.where(
+                near_side > 0, np.arcsin(min(1.0, near_side / longest)), np.arcsin(np.clip(near_side / floor_, -1, 1))
+            )
+            high_lean = np.where(
+                far_side < 0, np.arcsin(max(-1.0, far_side / longest)), np.arcsin(np.clip(far_side / floor_, -1, 1))
+            )
+        elif ball:
+            high_lean = np.arcsin(np.minimum(1.0, radius / (best + radius)))
+            low_lean = -high_lean
         else:
-            lean = np.arctan2(radius, best)
+            high_lean = np.arctan2(radius, best)
+            low_lean = -high_lean
         reach_rows = radius / self.step + 0.5
         first_row = np.floor((row - reach_rows) / size).astype(np.int64)
         last_row = np.floor((row + reach_rows) / size).astype(np.int64)
-        span = lean / self.turn + 0.5
-        first_col = np.floor((column - span) / size).astype(np.int64)
-        last_col = np.floor((column + span) / size).astype(np.int64)
+        first_col = np.floor((column + low_lean / self.turn - 0.5) / size).astype(np.int64)
+        last_col = np.floor((column + high_lean / self.turn + 0.5) / size).astype(np.int64)
         block_rows, block_cols = maxima.shape
         first_row, last_row = np.maximum(first_row, 0), np.minimum(last_row, block_rows - 1)
         last_col = np.minimum(last_col, first_col + block_cols - 1)  # once round at most
@@ -201,15 +234,28 @@ class RotarySurface:
         # The block's nearest node to the point, half a cell nearer still.
         r0 = br * size
         near_r = np.maximum(np.maximum(r0 - row[point], row[point] - (r0 + size - 1)), 0.0)
-        offset = np.mod(column[point] - bc * size, self.columns)  # the point's column from the block's first
-        near_c = np.where(offset <= size - 1, 0.0, np.minimum(offset - (size - 1), self.columns - offset))
-        bound = self._contribution(
-            maxima[br, bc % block_cols],
-            (np.maximum(near_r - 0.5, 0.0) * self.step).astype(np.float32),
-            (np.maximum(near_c - 0.5, 0.0) * self.turn).astype(np.float32),
-            radius,
-            ball,
-        )
+        along_gap = (np.maximum(near_r - 0.5, 0.0) * self.step).astype(np.float32)
+        if offset:
+            # The block's leans from the point, half a cell wider: the most any spoke in it can lift the cutter.
+            first = np.mod(bc * size - column[point] + self.columns / 2, self.columns) - self.columns / 2
+            bound = self._offset_bound(
+                maxima[br, bc % block_cols],
+                along_gap,
+                (first - 0.5) * self.turn,
+                (first + size - 0.5) * self.turn,
+                radius,
+                offset,
+            )
+        else:
+            place = np.mod(column[point] - bc * size, self.columns)  # the point's column from the block's first
+            near_c = np.where(place <= size - 1, 0.0, np.minimum(place - (size - 1), self.columns - place))
+            bound = self._contribution(
+                maxima[br, bc % block_cols],
+                along_gap,
+                (np.maximum(near_c - 0.5, 0.0) * self.turn).astype(np.float32),
+                radius,
+                ball,
+            )
         keep = bound > best[point] + 1e-9
         point, br, bc, bound = point[keep], br[keep], bc[keep], bound[keep]
         order = np.lexsort((-bound, point))
@@ -225,7 +271,7 @@ class RotarySurface:
                     break
                 continue
             p = point[chosen]
-            found = self._spokes(row[p], column[p], br[chosen] * size, bc[chosen] * size, size, radius, ball)
+            found = self._spokes(row[p], column[p], br[chosen] * size, bc[chosen] * size, size, radius, ball, offset)
             np.maximum.at(best, p, found)
         return best.astype(float)
 
@@ -245,7 +291,7 @@ class RotarySurface:
             self._maxima = cached = (maxima, self.radius, size)
         return cached[0], cached[2]
 
-    def _spokes(self, row, column, first_row, first_col, size, radius, ball):
+    def _spokes(self, row, column, first_row, first_col, size, radius, ball, offset=0.0):
         """The highest the cutter is lifted at each point by the size x size spokes from (first_row, first_col)."""
         rows, columns = self.radius.shape
         k = np.arange(size)
@@ -255,9 +301,13 @@ class RotarySurface:
         half = np.float32(0.5)
         along = np.maximum(np.abs(r - row[:, None, None]) - half, 0) * np.float32(self.step)  # (P, size, 1)
         along = np.where((r >= 0) & (r < rows), along, np.float32(2 * radius))  # rows off the grid: out of reach
-        round_ = np.abs(np.mod(c - column[:, None, None] + columns / 2, columns) - columns / 2)  # (P, 1, size)
-        lean = np.maximum(round_ - half, 0) * np.float32(self.turn)
-        found = self._contribution(spoke, along, lean, radius, ball)
+        signed = np.mod(c - column[:, None, None] + columns / 2, columns) - columns / 2  # (P, 1, size)
+        if offset:
+            # A spoke stands for model anywhere in its cell: the most it lifts the cutter over its cell's leans.
+            found = self._offset_spoke(spoke, along, signed * self.turn, self.turn / 2, radius, ball, offset)
+        else:
+            lean = np.maximum(np.abs(signed) - half, 0) * np.float32(self.turn)
+            found = self._contribution(spoke, along, lean, radius, ball)
         return found.reshape(len(row), -1).max(axis=1)
 
     @staticmethod
@@ -280,6 +330,66 @@ class RotarySurface:
             return p * cos - radius + np.sqrt(np.maximum(wide2 - (p * sin) ** 2, 0))
         # A flat end: the highest point of the spoke under it, its end or where it leaves the cutter's side.
         return np.minimum(spoke * inside, wide / sin) * cos
+
+    @staticmethod
+    def _offset_at(spoke, along, lean, radius, ball, offset):
+        """As _contribution, for a cutter ``offset`` to the side and a signed ``lean``: the spoke's points across
+        the cutter's width (``offset`` -/+ its half width there) lift it; -1e9 where none are.
+        """
+        radius = np.float32(radius)
+        wide2 = radius * radius - along * along
+        wide = np.sqrt(np.maximum(wide2, 0))
+        cos, sin = np.cos(lean), np.sin(lean)
+        flat = np.abs(sin) < 1e-9
+        safe = np.where(flat, 1.0, sin)
+        lo, hi = (offset - wide) / safe, (offset + wide) / safe  # where the spoke crosses the two sides
+        first = np.where(flat, np.where((offset - wide <= 0) & (offset + wide >= 0), 0.0, np.inf), np.minimum(lo, hi))
+        last = np.where(flat, np.inf, np.maximum(lo, hi))
+        first, last = np.maximum(first, 0.0), np.minimum(last, spoke)
+        # (A hair's breadth of slack: a spoke's end just at the cutter's side, worked out in single precision, is
+        # counted as under it.)
+        valid = (wide2 > 0) & (cos > 0) & (last >= first - 1e-4) & (spoke > 0)
+        last = np.maximum(last, first)
+        with np.errstate(invalid="ignore", over="ignore"):  # (spokes it does not meet give nan here: masked)
+            if ball:
+                # Highest where the spoke meets the ball's side square on (or at the nearest end of what it crosses).
+                best = np.where(flat, last, (offset + wide * cos * np.sign(safe)) / safe)
+                t = np.clip(best, first, last)
+                found = t * cos - radius + np.sqrt(np.maximum(wide2 - (t * sin - offset) ** 2, 0))
+            else:
+                found = last * cos
+        return np.where(valid, found, np.float32(-1e9))
+
+    @classmethod
+    def _offset_spoke(cls, spoke, along, lean, half, radius, ball, offset):
+        """The most a spoke lifts an offset cutter anywhere within ``half`` of its ``lean``: the ends of that
+        range, and where in it the cutter's side or its middle meets the spoke's end."""
+        wide = np.sqrt(np.maximum(np.float32(radius) ** 2 - along * along, 0))
+        # (A flat cutter's height over a spoke changes only at these: its ends and where a side meets the end.)
+        candidates = [lean + half * share for share in np.linspace(-1.0, 1.0, ROTARY_OFFSET_LEANS if ball else 2)]
+        for edge in (offset - wide, offset + wide, offset):
+            turned = np.arcsin(np.clip(edge / np.maximum(spoke, 1e-6), -1, 1))
+            candidates.append(np.clip(turned, lean - half, lean + half))
+        candidates.append(np.clip(0.0, lean - half, lean + half))
+        return np.max([cls._offset_at(spoke, along, c, radius, ball, offset) for c in candidates], axis=0)
+
+    @staticmethod
+    def _offset_bound(spoke, along, low, high, radius, offset):
+        """The most a block of spokes up to ``spoke`` long, between leans ``low`` and ``high``, can lift an offset
+        cutter (a flat one, which is never lower than a ball): at the lean nearest square on, the spoke cut off
+        where it leaves the cutter's width on that side."""
+        radius = np.float32(radius)
+        wide = np.sqrt(np.maximum(radius * radius - along * along, 0))
+        nearest = np.clip(0.0, low, high)
+        sin, cos = np.abs(np.sin(nearest)), np.cos(nearest)
+        edge = np.where(nearest > 0, offset + wide, wide - offset)  # how far that side of the cutter reaches out
+        length = np.where(sin < 1e-9, spoke, np.minimum(spoke, edge / np.maximum(sin, 1e-9)))
+        ok = (wide > 0) & ((sin < 1e-9) | (edge > 0)) & (cos > 0)
+        # A point under the cutter is at least the gap between its width and the axis to the side: no higher
+        # than a spoke's length allows at that distance.
+        gap = np.maximum(np.maximum(offset - wide, -(offset + wide)), 0.0)
+        highest = np.sqrt(np.maximum(spoke * spoke - gap * gap, 0.0))
+        return np.where(ok & (spoke > gap), np.minimum(length * cos, highest), np.float32(-1e9))
 
     # -------------------------------------------------------------------- reading
     def positions(self):

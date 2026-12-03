@@ -10,6 +10,22 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.22 (2026-12-01)
+
+- **4-axis heights from the model's triangles.** The cutter's height (flat end
+  or ball, over the axis or to its side) is worked out by the drop-cutter
+  test against the triangles under it. It now goes down into a groove
+  between fins and the like, which the distance-from-the-axis model held
+  shut. Checked against a fine sampling of the triangles. Planning takes
+  about twice as long.
+- **Reach into crevices with Y** (X for B) on a 4-axis Contour (Raster
+  around): where over the axis the cutter stays off the model, it slides to
+  the side, upright, from where it fits, and comes back; at most the limit
+  given, eased in and out, every point's height worked out where the cutter
+  is. The turning-stock replay and its checks follow the cutter to the side.
+- The turning stock is cut, and checked, for moves to the side of the axis
+  (they were left out).
+
 ## 0.3.21 (2026-12-01)
 
 - **Fixed: a flat cutter in 4-axis work could go slightly into steep or upright

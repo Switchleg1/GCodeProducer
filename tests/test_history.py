@@ -33,6 +33,11 @@ def win(app, tmp_path, monkeypatch):
     settings.clear()
 
 
+def form_visible(editor, row):
+    """Whether ``row`` is shown in the operation form of the CAM editor."""
+    return editor.operation_form.isRowVisible(row)
+
+
 def flush(w):
     w.history.scan()
     w.history.flush()
@@ -704,6 +709,10 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert ed.operation().kind == "contour" and ed.operation().strategy == "around"
     texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
     assert texts == ["Raster around A (a spiral)", "Raster along X"]
+    assert form_visible(ed, ed.reach) and ed.reach.reach.text() == "Reach into crevices with Y"
+    ed.reach.reach.setChecked(True)
+    ed.reach.most.setValue(6)
+    assert ed.operation().reach_sides and ed.operation().reach_max == 6
     ed.strategy.setCurrentIndex(1)
     assert ed.operation().strategy == "along"
     tabs = win.stock_editor.tabs  # a tab is a rod on the turning axis: a diameter, no height
@@ -730,6 +739,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     flush(win)
     assert setup.rotary == "b" and win.model_viewer.stock_axis.letter == "B"
     assert ed.strategy.itemText(1) == "Raster along Y" and ed.strategy.currentData() == "along"
+    assert ed.reach.reach.text() == "Reach into crevices with X"
     assert stock_form.labelForField(editor.fields["width"]).text() == "Diameter"
     assert stock_form.labelForField(editor.fields["depth"]).text() == "Depth Y"
     win.history.undo()

@@ -142,10 +142,39 @@ planned as a flat cutter of its diameter, which is never lower than any
 cutter of that diameter, so it does not cut into the model (a V-bit leaves
 material a flat cutter would).
 
-**What the cutter can reach.** Only what is seen from outside looking at the
-axis. Material behind an overhang is left, as on three axes. A flat cutter
-bridges hollows narrower than itself and rounds nothing: on a round part it
-touches along its own centre line.
+**What the cutter can reach.** The cutter's height is worked out from the
+model's triangles themselves (since 0.3.22): the classic drop-cutter test
+against each corner, edge and face under it, flat end or ball. It goes down
+into a groove between two fins, or under an ear's rim as far as it can come
+from above: what lies under an overhang, seen from the cutter, is left, as on
+three axes. A flat cutter bridges hollows narrower than itself and rounds
+nothing: on a round part it touches along its own centre line.
+
+(Before 0.3.22 the model was held as how far it reaches from the axis in
+each direction, which counted everything inside the furthest point as solid:
+a direction passing over a groove and meeting a fin beyond held the cutter
+up over the groove. Planning now takes about twice as long.)
+
+### Reach into crevices with Y
+
+Check **Reach into crevices with Y** (X for a B axis), and give how far to the
+side it may go. Raster around only.
+
+The cutter stays on its normal path, over the axis. Where there it stays
+more than a little (0.1 mm, or the ridges and tolerance of the pass) off the
+model straight under it, beside a steep face or in a crevice, the cutter
+slides in from beside: the stock turned as at the nearby place where the
+cutter gets lowest (where it fits), the cutter moved to the side in Y,
+upright, so that the place to reach comes under it. Where that leaves
+noticeably less on the part it goes there, and back: the side is held for at
+least 2 % of a turn (shorter ones are dropped, short gaps bridged) and eased
+in and out, and every point's height is worked out for where the cutter then
+is, so it never comes lower than the model allows. It never goes further to
+the side than the limit, nor than the stock reaches sideways.
+
+Going to the side turns the stock back a little to suit, so the rotary may
+reverse briefly. The turning-stock check (below) follows the cutter to the
+side.
 
 **The model's ends and the axis.** Where the model comes down to the axis (a
 point at its end, or a gap between two bodies), following it cuts the stock
@@ -255,6 +284,12 @@ just before it:
   pointing at the axis ([tool reach](material-state-and-leads.md)); moves
   where one meets the stock are reported once per part and shown as
   **Collision**.
+
+The model of the turning stock holds, like the old model, how far the stock
+reaches from the axis in each direction. Where a pass has cleared a groove
+with material standing beyond it (a fin), it still counts the groove as full:
+in grooves the checks may report the tool meeting stock that is not there,
+and the picture shows the groove filled.
 
 **Not less stock than there is, to half a cell.** The model of the stock is
 lowered only where the cutter takes a spoke of it from some height outwards,

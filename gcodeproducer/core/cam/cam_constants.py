@@ -89,6 +89,18 @@ ROTARY_BATCH_SAMPLES = 2_000_000  # of those worked in one array operation
 ROTARY_DROP_BLOCK = 8
 ROTARY_DROP_BATCH = 4096
 ROTARY_DROP_ROUND = 2
+# A spoke lifts a cutter offset to the side most somewhere within its cell's leans: looked at at this many evenly
+# spread, and where the cutter's sides and middle meet the spoke's end (exact for a flat cutter; a ball's highest
+# point between them is a share of a cell's lean of its curve lower).
+ROTARY_OFFSET_LEANS = 5
+ROTARY_OFFSET_STEP = 4  # columns: a turning move of a cutter offset to the side is cut into the stock this often
+# The 4-axis drop from the model's triangles (RotaryDrop): bins of this many mm along the axis and this many round
+# it, points this many at a time, and the triangles tried first are those that could hold the cutter above the
+# distance model's height less this margin (mm; points lower than that are tried again with all).
+ROTARY_EXACT_ALONG = 1.0
+ROTARY_EXACT_BINS = 180
+ROTARY_EXACT_BATCH = 2048
+ROTARY_EXACT_MARGIN = 0.5
 ROTARY_CUT_LEAST = 0.01  # mm: a 4-axis pass is made over the rows where it comes at least this much lower
 ROTARY_AIR_MARGIN = 0.05  # mm: and this far above (with the ball's ridges and the tolerance) a 4-axis move is in air
 ROTARY_STOCK_CELLS = 3_000_000  # most cells of the turning stock replayed against a 4-axis program (or the cell limit)
@@ -96,6 +108,14 @@ ROTARY_REFRESH_CUTS = 400  # cuts after which the turning stock's block maxima a
 ROTARY_CHECK_DEGREES = 5.0  # a 4-axis move is checked for the tool above its flutes every this many degrees
 ROTARY_CHECK_SAMPLES = 4000  # and at most at this many points
 ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
+# 4-axis Contour, Reach into crevices (RotaryPasses.reach_into): the least the cutter over the axis must stay off
+# the model (mm, or the ridges and tolerance of air if more) for going to the side to be tried, the steps it goes
+# to the side in (this share of the cutter's radius), and the share of a turn a side is held for at least, bridged
+# across and eased in and out over.
+ROTARY_REST_LEAST = 0.1
+ROTARY_REACH_STEP = 0.1
+ROTARY_REACH_ACROSS = (-0.8, -0.4, 0.0, 0.4, 0.8)  # where the place to reach is under the cutter (shares of its radius)
+ROTARY_REACH_EASE = 0.02
 ROTARY_PASSES = 2000  # most depth passes of one 4-axis operation
 ROTARY_THROUGH = 0.5  # mm from the axis: a pass this near it has cut the stock (all but) through, and says so
 

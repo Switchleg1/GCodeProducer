@@ -26,7 +26,7 @@ import math
 
 import numpy as np
 
-from .cam_constants import ROTARY_REFRESH_CUTS
+from .cam_constants import ROTARY_OFFSET_STEP, ROTARY_REFRESH_CUTS
 from .rotary_surface import RotarySurface
 
 
@@ -37,6 +37,7 @@ class RotaryStock:
         shape = RotarySurface(axis, axis.low, axis.high, resolution, max_cells, reach=axis.swing)
         self.axis = axis
         self.grid = RotarySurface.of_stock(axis, shape)
+        self.grid.as_placed = False  # cut from here on
         self._row_max = self.grid.radius.max(axis=1)
         self._stale = np.zeros(len(self._row_max), bool)  # rows cut since their furthest was last worked out
         self._row_cuts = 0
@@ -83,19 +84,20 @@ class RotaryStock:
         reach = axis.swing + radius
         return side[0] >= reach or side[1] <= -reach
 
-    def drop(self, along, angle, radius, ball=False):
+    def drop(self, along, angle, radius, ball=False, offset=0.0):
         """How low a cutter's tip can come over the stock as it stands (see RotarySurface.drop_at)."""
         if self._cuts >= ROTARY_REFRESH_CUTS:  # (stale block maxima are still upper bounds: only slower)
             self.grid.changed()
             self._cuts = 0
-        return self.grid.drop_at(along, angle, radius, ball)
+        return self.grid.drop_at(along, angle, radius, ball, offset)
 
     # ------------------------------------------------------------------- cutting
     def cut(self, start, end, degrees, cutter, whole=True):
         """Cut the move of a cutter's tip from ``start`` to ``end`` (program XYZ) while the stock turns from
         ``degrees[0]`` to ``degrees[1]``; ``cutter`` is (radius, ball nose or not). ``whole``: also cut with the
         cutter's whole footprint where it stops (needless when a feed move carries on from there, which cuts
-        there as it passes). False when the cutter is not over the axis (not modelled).
+        there as it passes). A cutter to the side of the axis by the same amount all along the move is cut
+        with its whole footprint at steps along it; False for one that moves sideways (not modelled).
         """
         axis, (radius, ball) = self.axis, cutter
         start, end = np.asarray(start, float), np.asarray(end, float)
@@ -107,10 +109,20 @@ class RotaryStock:
         # (Rows not worked out again since they were cut reach no further than before: never too low.)
         if last < first or min(h0, h1) >= float(self._row_max[first : last + 1].max()):
             return True  # above all the stock near it
-        off = max(abs(start[axis.side] - axis.centre[0]), abs(end[axis.side] - axis.centre[0]))
-        if off > 1e-3:
-            return off >= axis.swing + radius and self.beside(start, end, radius)  # clear of it, or not modelled
+        sides = start[axis.side] - axis.centre[0], end[axis.side] - axis.centre[0]
+        off = max(abs(sides[0]), abs(sides[1]))
+        if off >= axis.swing + radius and self.beside(start, end, radius):
+            return True  # clear of it to the side
         t0, t1 = math.radians(degrees[0]), math.radians(degrees[1])
+        if off > 1e-3:
+            # (The program's sideways sense is the lean's for B, the other way for A: see RotaryAxis.polar.)
+            offsets = axis.sign * float(sides[0]), axis.sign * float(sides[1])
+            touched = self._offset_cut((a0, a1), (t0, t1), (h0, h1), (radius, ball), offsets)
+            if len(touched):
+                self._stale[int(touched.min()) : int(touched.max()) + 1] = True
+                self._cuts += 1
+                self._row_cuts += 1
+            return True
         turning = abs(t1 - t0) > g.turn / 2
         sliding = abs(a1 - a0) > g.step / 2
         touched = [self._footprint(a1, t1, h1, radius, ball)] if whole or not (turning or sliding) else []
@@ -144,24 +156,87 @@ class RotaryStock:
         high = np.where(sin > 1e-12, wide / np.maximum(sin, 1e-12), np.inf)  # where the spoke leaves the cutter's side
         return np.where(inside & (lean < math.pi / 2), np.maximum(low, 0.0), np.inf), high
 
-    def _footprint(self, along, angle, height, radius, ball):
-        """Cut with the whole footprint of the cutter standing at (along, angle, height); the rows touched."""
+    def _offset_cut(self, along, angle, height, cutter, offsets):
+        """A move of a cutter to the side (from ``offsets[0]`` to ``offsets[1]``): its whole footprint at steps of
+        ROTARY_OFFSET_STEP columns round and two cells along, sideways or up (what it takes between them is left:
+        never too low)."""
+        g = self.grid
+        (a0, a1), (t0, t1), (h0, h1), (o0, o1) = along, angle, height, offsets
+        count = max(
+            1,
+            math.ceil(abs(t1 - t0) / (ROTARY_OFFSET_STEP * g.turn)),
+            math.ceil(abs(a1 - a0) / (2 * g.step)),
+            math.ceil(abs(h1 - h0) / g.step),
+            math.ceil(abs(o1 - o0) / (2 * g.step)),
+        )
+        rows = []
+        for share in np.arange(1, count + 1) / count:
+            at = (a0 + share * (a1 - a0), t0 + share * (t1 - t0), h0 + share * (h1 - h0))
+            rows.append(self._footprint(*at, *cutter, offset=o0 + share * (o1 - o0)))
+        return np.concatenate(rows) if rows else np.zeros(0, np.int64)
+
+    @staticmethod
+    def _offset_lowest(height, wide2, lean, radius, ball, offset):
+        """As _lowest, for a cutter ``offset`` to the side and signed ``lean``: (how far each spoke is cut down
+        to, inf where it is not taken from some height outwards; how far out the cutter reaches up it)."""
+        wide = np.sqrt(np.maximum(wide2, 0.0))
+        cos, sin = np.cos(lean), np.sin(lean)
+        flat = np.abs(sin) < 1e-12
+        safe = np.where(flat, 1.0, sin)
+        lo, hi = (offset - wide) / safe, (offset + wide) / safe
+        across = (offset - wide <= 0) & (offset + wide >= 0)  # a spoke straight under: the cutter's width spans it
+        first = np.where(flat, np.where(across, 0.0, np.inf), np.maximum(np.minimum(lo, hi), 0.0))
+        last = np.where(flat, np.where(across, np.inf, -np.inf), np.maximum(lo, hi))
+        positive = (cos > 1e-12) & (wide2 > 0)
+        if ball:
+            # Inside the ball, or in its cylinder above its middle: their union along the spoke.
+            centre = height + radius
+            along_c = sin * offset + cos * centre  # the spoke's direction . the ball's middle
+            reach2 = along_c**2 - (offset**2 + centre**2) + wide2
+            root = np.sqrt(np.maximum(reach2, 0.0))
+            ball_lo, ball_hi = along_c - root, along_c + root
+            cyl_lo = np.maximum(first, centre / np.maximum(cos, 1e-12))
+            in_ball, in_cyl = reach2 >= 0, positive & (last >= cyl_lo)
+            joined = in_ball & in_cyl & (ball_hi >= cyl_lo - 1e-9)
+            low = np.where(joined, np.minimum(ball_lo, cyl_lo), np.where(in_cyl, cyl_lo, ball_lo))
+            high = np.where(in_cyl, last, ball_hi)
+            ok = positive & (in_ball | in_cyl)
+        else:
+            low = np.maximum(first, height / np.maximum(cos, 1e-12))
+            high = last
+            ok = positive & (last >= low)
+        return np.where(ok, np.maximum(low, 0.0), np.inf), np.where(ok, high, -np.inf)
+
+    def _footprint(self, along, angle, height, radius, ball, offset=0.0):
+        """Cut with the whole footprint of the cutter standing at (along, angle, height), ``offset`` to the side;
+        the rows touched."""
         g = self.grid
         reach = int(math.ceil(radius / g.step)) + 1
         middle = int(round((along - g.low) / g.step))
         rows = np.arange(max(0, middle - reach), min(g.rows, middle + reach) + 1)
         if not len(rows):
             return rows
-        if ball:
-            lean = math.asin(min(1.0, radius / max(height + radius, 1e-9)))
+        if offset:  # the spokes whose points across the cutter's width stand above its tip
+            low_lean = math.atan2(offset - radius, max(height, 1e-9))
+            high_lean = math.atan2(offset + radius, max(height, 1e-9))
+        elif ball:
+            high_lean = math.asin(min(1.0, radius / max(height + radius, 1e-9)))
+            low_lean = -high_lean
         else:
-            lean = math.atan2(radius, max(height, 1e-9))
-        span = min(int(math.ceil(lean / g.turn)) + 1, g.columns // 4)
+            high_lean = math.atan2(radius, max(height, 1e-9))
+            low_lean = -high_lean
+        quarter = g.columns // 4
+        first = max(int(math.floor(low_lean / g.turn)) - 1, -quarter)
+        last = min(int(math.ceil(high_lean / g.turn)) + 1, quarter)
         centre = int(round(angle / g.turn))
-        columns = np.arange(centre - span, centre + span + 1)
+        columns = np.arange(centre + first, centre + last + 1)
         da = np.abs(g.low + rows * g.step - along)[:, None]
-        dl = np.abs(columns * g.turn - angle)[None, :]
-        low, high = self._lowest(height, radius * radius - da * da, dl, radius, ball)
+        if offset:
+            lean = (columns * g.turn - angle)[None, :]
+            low, high = self._offset_lowest(height, radius * radius - da * da, lean, radius, ball, offset)
+        else:
+            dl = np.abs(columns * g.turn - angle)[None, :]
+            low, high = self._lowest(height, radius * radius - da * da, dl, radius, ball)
         index = (rows[:, None], (columns % g.columns)[None, :])
         outer = g.radius[index]
         cut = (outer <= high) & (low < outer)

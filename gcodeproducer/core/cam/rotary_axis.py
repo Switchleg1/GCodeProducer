@@ -99,12 +99,13 @@ class RotaryAxis:
         up = points[:, 2] - self.centre[1]
         return points[:, self.along], np.mod(np.arctan2(self.sign * side, up), 2 * math.pi), np.hypot(side, up)
 
-    def tip(self, along, radius):
-        """Program XYZ of a cutter tip ``radius`` above the axis at ``along`` (arrays give (N, 3))."""
+    def tip(self, along, radius, offset=0.0):
+        """Program XYZ of a cutter tip ``radius`` above the axis at ``along`` (arrays give (N, 3)), ``offset`` to
+        the side in the sense the angle grows (see :meth:`polar`)."""
         along, radius = np.broadcast_arrays(np.asarray(along, float), np.asarray(radius, float))
         out = np.empty(along.shape + (3,))
         out[..., self.along] = along
-        out[..., self.side] = self.centre[0]
+        out[..., self.side] = self.centre[0] + self.sign * offset
         out[..., 2] = self.centre[1] + radius
         return out
 

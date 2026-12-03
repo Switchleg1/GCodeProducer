@@ -170,3 +170,10 @@ SECTION_STATE_PREFIX = "sections/"
 # Reference geometry: Snap to grid (the size field and its default; off until checked).
 SNAP_DEFAULT_MM = 1.0
 SNAP_RANGE_MM = (0.001, 1000.0)
+
+REACH_TIP = (
+    "4-axis Contour: where the cutter over the turning axis cannot get down to the model (beside a steep face, in "
+    "a crevice), it moves to the side in Y (X for B), upright, sliding in from where it fits, and back again; the "
+    "stock turns to suit. Only where that gets it noticeably lower, never further to the side than this nor than "
+    "the stock reaches, eased in and out. Made by Raster around only."
+)

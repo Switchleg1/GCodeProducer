@@ -49,7 +49,6 @@ class RotaryMaterial:
         self.tolerance = HOLDER_TOLERANCE
         self.warnings, self.holder, self.parts = [], {}, {}
         self.rapids = []  # lines of rapid moves into the stock
-        self.outside = 0  # moves with the cutter off the axis: not modelled
 
     def run(self, log=None):
         """Replay the program: (warnings, the stock before and after each operation)."""
@@ -71,25 +70,32 @@ class RotaryMaterial:
             a = np.array([sim.px[i], sim.py[i], sim.pz[i]])
             b = np.array([sim.x[i], sim.y[i], sim.z[i]])
             turn = (float(before[i]), float(after[i]))
-            if not self.over_axis(a, b):
-                above = min(a[2], b[2]) - self.axis.centre[1] >= self.axis.swing
-                if not (above or self.stock.beside(a, b, radius)):
-                    self.outside += 1  # off the axis but within reach of the stock: not checked, not cut
-                continue
+            offset = self.offset(a, b)
             if sim.motion_cmd[i] == "G0":
-                self.check_rapid(i, a, b, turn, (radius, ball))
+                self.check_rapid(i, a, b, turn, (radius, ball), offset)
             else:
-                self.check_holder(i, tool, a, b, turn)
+                self.check_holder(i, tool, a, b, turn, offset)
             self.stock.cut(a, b, turn, (radius, ball), whole=not self.carries_on(i))
         if last_op is not None:
             outputs.append(self.output(last_op, last_layer))
         self.report(log)
         return self.warnings, outputs
 
-    def over_axis(self, a, b):
-        """Whether the cutter is over the turning axis all along a move (the only moves modelled)."""
+    def offset(self, a, b):
+        """How far the cutter is to the side of the turning axis at the start and the end of a move (in the sense
+        its angle grows; 0 over it)."""
         side, middle = self.axis.side, self.axis.centre[0]
-        return abs(a[side] - middle) <= 1e-3 and abs(b[side] - middle) <= 1e-3
+        ends = [float(p[side] - middle) for p in (a, b)]
+        return tuple(0.0 if abs(v) <= 1e-3 else self.axis.sign * v for v in ends)
+
+    def drop(self, along, angle, radius, ball, offsets):
+        """The stock's drop at check points, each with its own offset (taken a value at a time)."""
+        out = np.empty(len(along))
+        values = np.round(offsets, 4)
+        for value in np.unique(values):
+            these = values == value
+            out[these] = self.stock.drop(along[these], angle[these], radius, ball, float(value))
+        return out
 
     def carries_on(self, i):
         """Whether the move after line ``i`` carries on as this one does (a feed move turning the stock after
@@ -115,8 +121,8 @@ class RotaryMaterial:
         return MaterialOutput(label, layer, self.stock.surface(ROTARY_VIEW_CELLS), self.stock.resolution)
 
     # -------------------------------------------------------------------- checks
-    def samples(self, a, b, turn, step_mm):
-        """Points along a move for the checks: (along, angle in radians, tip height above the axis) arrays."""
+    def samples(self, a, b, turn, step_mm, offsets=(0.0, 0.0)):
+        """Points along a move for the checks: (along, angle in radians, tip height above the axis, offset)."""
         axis = self.axis
         span = abs(turn[1] - turn[0])
         count = max(
@@ -124,14 +130,15 @@ class RotaryMaterial:
             math.ceil(span / ROTARY_CHECK_DEGREES),
             math.ceil(abs(b[axis.along] - a[axis.along]) / step_mm),
             math.ceil(abs(b[2] - a[2]) / step_mm),
+            math.ceil(abs(offsets[1] - offsets[0]) / step_mm),
         )
         share = np.linspace(0.0, 1.0, min(count, ROTARY_CHECK_SAMPLES) + 1)
         along = a[axis.along] + share * (b[axis.along] - a[axis.along])
         angle = np.radians(turn[0] + share * (turn[1] - turn[0]))
         height = a[2] + share * (b[2] - a[2]) - axis.centre[1]
-        return along, angle, height
+        return along, angle, height, offsets[0] + share * (offsets[1] - offsets[0])
 
-    def check_rapid(self, i, a, b, turn, cutter):
+    def check_rapid(self, i, a, b, turn, cutter, offset=(0.0, 0.0)):
         """Report a rapid move that goes into the stock as it stands; ``cutter`` is (radius, ball nose or not)."""
         axis, (radius, ball) = self.axis, cutter
         low = min(a[2], b[2]) - axis.centre[1]
@@ -139,13 +146,14 @@ class RotaryMaterial:
         radius -= self.shrink
         if radius <= 0 or low >= self.stock.reaches(lo - radius, hi + radius) + self.tolerance:
             return
-        if abs(turn[1] - turn[0]) < 1e-9 and abs(b[axis.along] - a[axis.along]) < 1e-9 and b[2] > a[2]:
-            return  # straight out from the axis: away from whatever it is in
-        along, angle, height = self.samples(a, b, turn, self.stock.resolution)
+        steady = abs(turn[1] - turn[0]) < 1e-9 and abs(b[axis.along] - a[axis.along]) < 1e-9
+        if steady and offset[0] == offset[1] and b[2] > a[2]:
+            return  # straight up: away from whatever it is in
+        along, angle, height, side = self.samples(a, b, turn, self.stock.resolution, offset)
         near = height < self.stock.reaches_at(along, radius) + self.tolerance  # only where stock stands as high
         if not near.any():
             return
-        depth = float((self.stock.drop(along[near], angle[near], radius, ball) - height[near]).max())
+        depth = float((self.drop(along[near], angle[near], radius, ball, side[near]) - height[near]).max())
         if depth > self.tolerance:
             self.rapids.append(i)
             if len(self.rapids) <= 20:
@@ -154,7 +162,7 @@ class RotaryMaterial:
                     f"(tool radius {radius:g} mm)."
                 )
 
-    def check_holder(self, i, tool, a, b, turn):
+    def check_holder(self, i, tool, a, b, turn, offset=(0.0, 0.0)):
         """Record where the shank, the chuck or the spindle body meets the stock as it stands before the move."""
         key = id(tool)
         if key not in self.parts:
@@ -168,12 +176,14 @@ class RotaryMaterial:
             if narrower <= 0 or low + height >= self.stock.reaches(lo - narrower, hi + narrower) + self.tolerance:
                 continue  # nothing near it stands as high as this part
             if samples is None:
-                samples = self.samples(a, b, turn, 1.0)
-            along, angle, tip = samples
+                samples = self.samples(a, b, turn, 1.0, offset)
+            along, angle, tip, side = samples
             near = tip + height < self.stock.reaches_at(along, narrower) + self.tolerance
             if not near.any():
                 continue
-            depth = float((self.stock.drop(along[near], angle[near], narrower) - (tip[near] + height)).max())
+            depth = float(
+                (self.drop(along[near], angle[near], narrower, False, side[near]) - (tip[near] + height)).max()
+            )
             if depth > self.tolerance:
                 record = self.holder.setdefault(what, [[], 0.0, (i, *b), note, height, width])
                 record[0].append(i)
@@ -185,12 +195,6 @@ class RotaryMaterial:
         self.warnings.extend(holder_warnings(self.holder))
         if len(self.rapids) > 20:
             self.warnings.append(f"{len(self.rapids):,} rapid moves meet the turning stock in all (20 listed).")
-        if self.outside:
-            self.warnings.append(
-                f"{self.outside:,} moves with the cutter off the turning axis but within reach of the stock were not "
-                "checked or cut from it (not modelled): what follows them is checked against more stock than there "
-                "may be."
-            )
         self.job.holder_lines = sorted({i for record in self.holder.values() for i in record[0]})
         if log is not None:
             log(

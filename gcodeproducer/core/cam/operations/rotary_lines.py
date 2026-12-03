@@ -29,7 +29,7 @@ class RotaryLines(RotaryPasses):
     def __init__(self, model, stock, span, cutter, pitch, sense, tolerance, meander):
         self.model, self.stock = model, stock
         self.radius, self.ball, self.leave = cutter
-        self.sense, self.tolerance, self.meander = sense, tolerance, meander
+        self.sense, self.tolerance, self.meander, self.offset = sense, tolerance, meander, 0.0
         self.faces, self.done, self._ends, self._round, self._links = [], [], {}, None, {}
         low, high = span
         reach = max(float(stock.radius.max()), 1e-6)
