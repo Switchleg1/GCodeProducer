@@ -10,6 +10,19 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.27 (2026-12-01)
+
+- **4-axis leads in and out.** A 4-axis Contour pass comes down onto its path
+  along it: by an arc tangent to the pass where the drop fits in one of the
+  cutter's diameter, else by a ramp at the Lead-in angle (a spiral on round
+  the turn it starts with; a line along the axis along its own start from
+  the other direction). It leaves along what it cut, rising by an arc (a ramp
+  at the Lead-out angle where there is no room). The operation's Lead-in and
+  Lead-out choices (every, layer, none) apply. Zombie Hunter head: about 10
+  min more in all.
+- The turning stock cut by a pass that turns back on itself is cut with the
+  cutter's whole footprint where it turns.
+
 ## 0.3.26 (2026-12-01)
 
 - **Machine edges first**: a checkbox on a 4-axis Contour (on by default) for

@@ -38,7 +38,11 @@ from .operations_constants import (
     ROTARY_FULL_WIDTH,
     SURFACE_CELLS_PER_DIAMETER,
     SURFACE_MIN_RESOLUTION,
+    ROTARY_LEAD_IN,
+    ROTARY_LEAD_OUT,
+    ROTARY_PHASES,
 )
+from .rotary_leads import RotaryLeads
 from .rotary_lines import RotaryLines
 from .rotary_partial import RotaryPartial
 from .rotary_passes import RotaryPasses
@@ -87,6 +91,8 @@ class RotaryContourGenerator:
             passes = RotaryPasses(model, stock, (low, high), cutter, pitch, sense, tolerance)
         if left is not None:  # after an earlier operation: take a depth of cut off what it left, all over
             passes.follow = run.step
+        leads = RotaryLeads(run.diameter, (op.lead_angle, op.lead_out_angle), model.step)
+        passes.leads, passes.lead_modes = leads, (op.lead_in, op.lead_out)
         if low < model_low - 1e-9:  # the passes go on past the model's ends to the rods: turn beside its faces
             passes.turn_beside(model_low, -1)
         if high > model_high + 1e-9:
@@ -96,7 +102,9 @@ class RotaryContourGenerator:
         if op.edges_first and op.strategy != "along" and left is None:  # outer passes in lines, not turns in air
 
             def lines():
-                return RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, False, lazy=True)
+                made = RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, False, lazy=True)
+                made.leads, made.lead_modes = leads, (op.lead_in, op.lead_out)
+                return made
 
             cutting = run.cutting
             rates = RotaryRates(
@@ -170,6 +178,7 @@ class RotaryContourGenerator:
                     width=run.diameter,
                 )
                 path.cut_conditions = [conditions[k] for k in kinds]
+                path.phases = ["plunge"] + [ROTARY_PHASES.get(int(k), "cut") for k in kinds[1:]]
                 paths.append(path)
                 lowest = min(lowest, float(line[1:, 2].min()))
                 # Over the part: along the axis, round it (at the height of the cutter) and in height.
@@ -208,10 +217,12 @@ class RotaryContourGenerator:
                 points = np.asarray(path.points, float)
                 turning = np.abs(np.diff(points[:, 3])) > 1e-9
                 rises = np.diff(points[:, 2]) > stock.grid.step
+                running = np.diff(points[:, axis.along])
+                back = np.r_[running[:-1] * running[1:] < 0, False]  # the next move goes back the way it came
                 for k in range(1, len(points)):
                     # Its whole footprint where it stops, turns a corner from turning the stock to running along,
-                    # or rises (riding up onto a face, it leaves what was under it where it was).
-                    whole = k == len(points) - 1 or turning[k - 1] != turning[k] or rises[k]
+                    # rises (riding up onto a face, it leaves what was under it where it was), or turns back.
+                    whole = k == len(points) - 1 or turning[k - 1] != turning[k] or rises[k] or back[k - 1]
                     stock.cut(points[k - 1, :3], points[k, :3], (points[k - 1, 3], points[k, 3]), cutter, whole)
         stock.grid.changed()
 
@@ -305,4 +316,6 @@ class RotaryContourGenerator:
             band = engagement_band(engagement, machine)
             hand = "neutral" if band == "slot" else run.direction
             out[kind] = CutCondition(engagement, band, hand, feed_factor(band, run.op, run.tool, machine))
+        # (Coming in, taken to be at full width; going out over what was just cut, as the passes.)
+        out[ROTARY_LEAD_IN], out[ROTARY_LEAD_OUT] = out[ROTARY_FULL_WIDTH], out[ROTARY_CUT]
         return out

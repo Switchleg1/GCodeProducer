@@ -30,7 +30,7 @@ from gcodeproducer.core.cam.cam_constants import (
 )
 from gcodeproducer.core.cam.surface_simplifier import simplify3d
 
-from .operations_constants import ROTARY_AIR, ROTARY_CUT, ROTARY_FULL_WIDTH
+from .operations_constants import ROTARY_AIR, ROTARY_CUT, ROTARY_FULL_WIDTH, ROTARY_LEAD_IN, ROTARY_LEAD_OUT
 
 
 def _round(turned):
@@ -66,6 +66,9 @@ class RotaryPasses:
         scallop = self.radius - math.sqrt(max(self.radius**2 - (pitch / 2) ** 2, 0.0)) if self.ball else 0.0
         self.air = scallop + 2 * tolerance + ROTARY_AIR_MARGIN  # how far above what it rests on a pass is in air
         self.done = []  # (first, last, level) of the passes made, for the turns at the ends
+        # Leads in and out (RotaryLeads), and for which lines of a pass ("every", "layer": the first in and the
+        # last out; "none"). None: straight down and up.
+        self.leads, self.lead_modes = None, ("none", "none")
         self.faces = []  # points of the spiral where a pass makes a full turn on its way (beside an end face)
         self._ends = {}
 
@@ -258,7 +261,10 @@ class RotaryPasses:
         if not len(cuts):
             return None
         stretches = self._stretches(cuts)
-        lines = [self._stretch(first, last, target, level) for first, last in stretches]
+        lines = [
+            self._stretch(first, last, target, level, (n == 0, n == len(stretches) - 1))
+            for n, (first, last) in enumerate(stretches)
+        ]
         self.done.extend((first, last, None if self.follow else level) for first, last in stretches)
         return lines, None
 
@@ -277,9 +283,9 @@ class RotaryPasses:
             starts, ends = cuts[:1], cuts[-1:]
         return [(max(0, int(a) - self.per_turn), min(last_point, int(b) + self.per_turn)) for a, b in zip(starts, ends)]
 
-    def _stretch(self, first, last, target, level):
+    def _stretch(self, first, last, target, level, ends=(True, True)):
         """One stretch of a pass along the spiral, (first, last): (line (N, 4), the kind of each of its N - 1
-        moves, the height to come down to before it)."""
+        moves, the height to come down to before it). ``ends``: whether it is the pass's first, and its last."""
         stops = [first, *sorted(n for n in set(self.faces) if first < n < last), last]
         # The turns made on the way (and, before this stretch, on the spiral: the angle is never wound back): the
         # spiral after them is that much further round. The turn the stretch starts with is too: it ends where
@@ -300,9 +306,41 @@ class RotaryPasses:
             if b != last:
                 turned += self.sense * 2 * math.pi
         line = np.vstack([pieces[0][0]] + [piece[0][1:] for piece in pieces[1:]])
-        entry = self.left_near(float(line[0, 0]), float(line[0, 1]), float(line[0, 2]))
+        kinds = np.concatenate([piece[1] for piece in pieces])
+        line, kinds, entry = self.with_leads(line, kinds, self.left_near, ends)
         self.before[first : last + 1] = np.minimum(self.before[first : last + 1], target[first : last + 1])
-        return line, np.concatenate([piece[1] for piece in pieces]), entry
+        return line, kinds, entry
+
+    def with_leads(self, line, kinds, clear, ends=(True, True)):
+        """``line`` and its ``kinds`` with the leads in and out its place in the pass (``ends``: first, last) is
+        given (see lead_modes), and the height to come down to before it: ``clear(along, angle, height)`` gives
+        how high material may stand there (before the pass is cut)."""
+        start = line[0]
+        entry = clear(float(start[0]), float(start[1]), float(start[2]))
+        if self.leads is None:
+            return line, kinds, entry
+        coming, going = (mode == "every" or (mode == "layer" and end) for mode, end in zip(self.lead_modes, ends))
+        if coming:
+            lead = self._on_model(self.leads.lead_in(line, entry))
+            if len(lead):
+                entry = max(clear(float(lead[0, 0]), float(lead[0, 1]), float(lead[0, 2])), float(lead[0, 2]))
+                line = np.vstack([lead, line])
+                kinds = np.r_[np.full(len(lead), ROTARY_LEAD_IN), kinds]
+        if going:
+            lead = self._on_model(self.leads.lead_out(line))
+            if len(lead):
+                line = np.vstack([line, lead])
+                kinds = np.r_[kinds, np.full(len(lead), ROTARY_LEAD_OUT)]
+        return line, kinds, entry
+
+    def _on_model(self, lead):
+        """A lead's points never lower than the model allows where they are (between the points of the path it
+        follows, the path's own straight moves would be)."""
+        if len(lead):
+            lead[:, 2] = np.maximum(lead[:, 2], self._model(lead[:, 0], lead[:, 1]))
+            columns = self._square(lead[:, 0], lead[:, 1], lead[:, 2], lead[:, 2], lead[:, 3])
+            lead = np.column_stack([columns[0], columns[1], columns[2], columns[4]])
+        return lead
 
     def cutting(self, level):
         """Where the pass at ``level`` would find material: the indices of its points that cut, or an empty array."""

@@ -19,4 +19,5 @@ class Path:
     stay_down_from: tuple | None = None  # expected preceding XY endpoint; stale metadata forces retract
     cut_conditions: list = field(default_factory=list)  # one per emitted XY segment
     link_condition: CutCondition | None = None
+    phases: list | None = None  # 4-axis: the planner's phase of each move (lead_in, cut, ...); None: worked out
     widths: np.ndarray | None = None  # FDM: per-vertex bead widths (variable-width walls / gap fill)

@@ -1045,7 +1045,9 @@ def test_a_four_axis_job_slices_and_is_previewed_on_the_part(win, cube_stl, app,
     assert tp.line_turn is not None and abs(tp.line_turn[-1]) > 360 and tp.turn_along == 0
     axis = win.viewer.stock_axis
     assert axis is not None and axis.round
-    reach = axis.polar(tp.p1[tp.kind != 3].astype(float))[2]  # every cutting move lies round the axis
+    names = np.asarray(tp.feature_names)[tp.feature]
+    cutting = (tp.kind != 3) & ~np.isin(names, ["plunge", "lead_in", "lead_out"])  # (leads start above the stock)
+    reach = axis.polar(tp.p1[cutting].astype(float))[2]  # every cutting move lies round the axis
     assert reach.max() <= axis.swing + 1e-3 and reach.min() > 9.9  # down to the cube's flats, 10 mm from it
 
 

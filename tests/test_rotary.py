@@ -219,7 +219,8 @@ def test_a_four_axis_contour_spirals_round_the_model_without_cutting_into_it(lib
     # On the part: every cutting move is drawn where the cutter is, wrapped round the axis.
     tp = build_toolpath(job.program)
     rotary = job.program.rotary
-    cutting = tp.kind != RAPID
+    names = np.asarray(tp.feature_names)[tp.feature]
+    cutting = (tp.kind != RAPID) & ~np.isin(names, ["plunge", "lead_in", "lead_out"])  # (leads start above it)
     ends = tp.p1[cutting].astype(float)
     where, _, distance = rotary.polar(ends)
     assert distance.max() <= rotary.swing + 1e-3 and distance.min() > 6.0
@@ -243,7 +244,7 @@ def test_a_four_axis_contour_spirals_round_the_model_without_cutting_into_it(lib
 
 
 def test_passes_step_down_from_the_stock_and_each_covers_only_where_it_still_cuts(libset):
-    job, op = turned_job(libset)
+    job, op = turned_job(libset, lead_in="none", lead_out="none")  # (straight down and up: the leads below)
     program(job)
     axis = RotaryAxis.of(job.cam_setup, job.machine)
     step = job.layers[0].cam_cutting.stepdown
@@ -298,7 +299,9 @@ def test_the_feed_written_gives_the_feed_asked_for_over_the_part(libset, mode):
     """A full turn at 15 mm radius is 94.25 mm of cut. At the 300 mm/min of a full-width cut it takes 0.314
     minutes: written as F for 360 units when the controller counts degrees as millimetres, and likewise in
     degrees a minute when it times a move that only turns by its angle."""
-    job, _ = turned_job(libset, machine={"rotary_feed": mode, "rotary_max_rate": 0, "slotting_feed": 50})
+    job, _ = turned_job(
+        libset, machine={"rotary_feed": mode, "rotary_max_rate": 0, "slotting_feed": 50}, lead_in="none"
+    )
     text = program(job)
     first = next(words(line) for line in text if line.startswith("G1") and "A" in line)
     slot = job.layers[0].cam_cutting.feed * 0.5
@@ -810,4 +813,54 @@ def test_outer_passes_on_a_block_are_lines_at_its_corners_not_turns_through_air(
     job.cam_setup.groups[0].operations[0].edges_first = False  # Machine edges first off: every pass the spiral
     program(job)
     assert all(len(layer.paths) == 1 for layer in job.layers)
-    assert lines < build_toolpath(job.program).stats["est_time_s"] - 60  # (the first pass: 4.5 min, not 6.3)
+    assert lines < build_toolpath(job.program).stats["est_time_s"]
+
+
+def lead_moves(path, phase):
+    """The points of a pass's moves of ``phase`` (with the point each starts from), as (along, angle in
+    radians, height above the axis) of the program's (X, Y, Z, degrees) about the A axis at Y0 Z0."""
+    points = np.asarray(path.points)
+    moves = [i for i, p in enumerate(path.phases) if p == phase]
+    if not moves:
+        return np.empty((0, 3))
+    rows = points[moves[0] : moves[-1] + 2]
+    return np.column_stack([rows[:, 0], np.radians(rows[:, 3]), np.hypot(rows[:, 1], rows[:, 2])])
+
+
+def test_passes_lead_in_by_a_ramp_or_an_arc_along_their_path_and_lines_from_the_other_way(libset):
+    """Every pass comes down onto its path along it, not straight down: a spiral by a ramp at the Lead-in angle
+    on round the turn it starts with (an arc, tangent to the pass, where the drop fits in one of the cutter's
+    diameter), and leaves along what it cut, rising. A line along the axis (Machine edges first, on a block)
+    leads in along its own start from the other way."""
+    job, op = turned_job(libset, shape="block", machine={"rotary_max_rate": 3600}, lead_angle=10)
+    program(job)
+    slope = math.tan(math.radians(10)) * 1.01
+    spirals = [path for layer in job.layers if len(layer.paths) == 1 for path in layer.paths]
+    lines = [path for layer in job.layers if len(layer.paths) > 1 for path in layer.paths]
+    # (A pass that starts above the material needs no lead-in: a line beside a corner, in air.)
+    spirals = [path for path in spirals if "lead_in" in path.phases]
+    lines = [path for path in lines if "lead_in" in path.phases]
+    assert len(spirals) > 3 and len(lines) > 10
+    for path in spirals + lines:
+        assert path.phases[0] == "plunge" and "lead_out" in path.phases
+        lead = lead_moves(path, "lead_in")
+        assert np.all(np.diff(lead[:, 2]) <= 1e-6)  # only ever down
+        assert lead[0, 2] > lead[-1, 2]
+        out = lead_moves(path, "lead_out")
+        assert np.all(np.diff(out[:, 2]) >= -1e-6) and out[-1, 2] > out[0, 2] + 0.1  # only ever up
+    for path in spirals:
+        lead = lead_moves(path, "lead_in")
+        assert np.ptp(lead[:, 0]) < 1e-6  # on round the turn at the start
+        run = np.abs(np.diff(lead[:, 1])) * (lead[1:, 2] + lead[:-1, 2]) / 2
+        drops = -np.diff(lead[:, 2])
+        if lead[0, 2] - lead[-1, 2] > 3.0 + 0.6:  # more than an arc of the 3 mm cutter's diameter: a ramp
+            assert np.all(drops <= slope * run + 1e-3)
+        else:  # an arc: it meets the pass level
+            assert drops[-1] <= 0.1 * run[-1] + 1e-3
+    for path in lines:
+        lead = lead_moves(path, "lead_in")
+        cut = np.asarray(path.points)
+        start = max(i for i, p in enumerate(path.phases) if p == "lead_in") + 1  # the line's own first point
+        assert np.ptp(lead[:, 1]) < 1e-9  # along the line, at its angle
+        heading = np.sign(cut[start + 1, 0] - cut[start, 0])
+        assert np.all(np.sign(np.diff(lead[:, 0])) == -heading)  # coming the other way

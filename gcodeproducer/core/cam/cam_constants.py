@@ -125,6 +125,8 @@ ROTARY_SQUARE_STEP = 0.1
 # Hunter head in a 90 x 68 mm block, whose first passes find material only at its corners: the estimate leaves
 # out lifting and coming down between lines).
 ROTARY_LINES_GAIN = 0.7
+# 4-axis leads (RotaryLeads): an arc off rises to this share of its radius, then straight up (share).
+ROTARY_LEAD_ARC_SHARE = 0.99
 ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
 # 4-axis Contour, Reach into crevices (RotaryPasses.reach_into): the least the cutter over the axis must stay off
 # the model (mm, or the ridges and tolerance of air if more) for going to the side to be tried, the steps it goes

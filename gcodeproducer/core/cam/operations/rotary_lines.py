@@ -112,7 +112,7 @@ class RotaryLines(RotaryPasses):
                     self.before[k, span],
                     ROTARY_FULL_WIDTH if n == 0 else ROTARY_CUT,
                 )
-                out.append((points, kinds, self._entry(k, first, float(points[0, 2]))))
+                out.append(self.with_leads(points, kinds, self._clear, (n == 0, n == len(lines) - 1)))
         self.before[:, span] = np.minimum(self.before[:, span], target[:, span])
         self.done.append((first, last, None if self.follow else level))
         if not self.follow:
@@ -143,8 +143,7 @@ class RotaryLines(RotaryPasses):
                 link, link_kinds = self._link(end, k, following, at)
                 points.append(link[1:])
                 kinds.append(link_kinds)
-        line = np.vstack(points)
-        return line, np.concatenate(kinds), self._entry(int(lines[0]), first, float(line[0, 2]))
+        return self.with_leads(np.vstack(points), np.concatenate(kinds), self._clear)
 
     def _link(self, index, k, following, level):
         """From line k to line ``following`` at the end ``index``: the stock turns while the cutter follows the
@@ -157,6 +156,13 @@ class RotaryLines(RotaryPasses):
             self._links[key] = along, angle, self._model(along, angle)
         along, angle, height = self._links[key]
         return self._piece(along, angle, np.maximum(height, level), np.full(len(angle), np.inf), ROTARY_CUT)
+
+    def _clear(self, along, angle, height):
+        """How high to come down to at (along, angle) (on or near a line): clear of what is near it."""
+        offset = np.mod(angle - self.line_angle, 2 * math.pi)
+        k = int(np.argmin(np.minimum(offset, 2 * math.pi - offset)))
+        index = int(np.clip(np.searchsorted(self.along, along), 0, len(self.along) - 1))
+        return self._entry(k, index, height)
 
     def _entry(self, k, index, height):
         """How high above the axis to come down to at the start of line k: clear of what is near it."""

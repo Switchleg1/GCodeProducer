@@ -44,11 +44,13 @@ class RotaryMotion:
             points = np.asarray(path.points, float)
             if len(points) >= 2 and points.shape[1] == 4:
                 last = n == len(paths) - 1
-                self.path(axis, points, path.cut_conditions, None if last else lift)
+                self.path(axis, points, (path.cut_conditions, path.phases), None if last else lift)
 
-    def path(self, axis, points, conditions, lift=None):
-        """One pass: to its start, down, along it, up (to ``lift`` when given, else to Safe Z)."""
+    def path(self, axis, points, moves, lift=None):
+        """One pass: to its start, down, along it, up (to ``lift`` when given, else to Safe Z). ``moves``: the
+        cutting condition and the phase of each move (phases None: the first a plunge, the rest cuts)."""
         planner = self.planner
+        conditions, phases = moves
         # The same place on the part is every 360 degrees: start at the turn nearest to where the stock is.
         degrees = points[:, 3] + 360.0 * round((self.angle - points[0, 3]) / 360.0)
         xyz = np.array([[float(format_number(v, 3)) for v in p] for p in points[:, :3]])
@@ -60,13 +62,13 @@ class RotaryMotion:
         planner.rapid_z(xyz[0, 2], comment="clear of the material before this pass")
         for i in range(1, len(xyz)):
             condition = conditions[i - 1] if i - 1 < len(conditions) else None
-            phase = "plunge" if i == 1 else "cut"
+            phase = phases[i - 1] if phases else ("plunge" if i == 1 else "cut")
             if condition is not None and condition.regime == "air":  # through air: as fast as the axes go
                 surface = float(planner.rapid_feed)
             else:
                 surface = planner.policy.rate(phase, planner.feed, planner.lead, condition, plunge_base=planner.plunge)
             self.move(phase, axis, xyz[i], degrees[i], condition, surface, force=i <= 2)
-            if phase == "cut":
+            if phase != "plunge":
                 self.turned += abs(degrees[i] - degrees[i - 1])
         self.lifted = None if lift is None else min(float(lift), planner.safe_z)
         planner.rapid_z(planner.safe_z if self.lifted is None else self.lifted)

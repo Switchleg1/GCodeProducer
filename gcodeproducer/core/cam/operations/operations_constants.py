@@ -36,4 +36,6 @@ SURFACE_CELLS_PER_DIAMETER = 40
 SURFACE_SKIN = 0.1
 
 # The kinds of move of a 4-axis Contour pass (index into its cutting conditions).
-ROTARY_FULL_WIDTH, ROTARY_CUT, ROTARY_AIR = 0, 1, 2
+ROTARY_FULL_WIDTH, ROTARY_CUT, ROTARY_AIR, ROTARY_LEAD_IN, ROTARY_LEAD_OUT = 0, 1, 2, 3, 4
+# The planner's phase of the moves of the kinds that have their own (the rest are "cut").
+ROTARY_PHASES = {ROTARY_LEAD_IN: "lead_in", ROTARY_LEAD_OUT: "lead_out"}

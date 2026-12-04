@@ -79,8 +79,28 @@ A spiral pass is a single unbroken line:
 
 The cutter stays over the turning axis, pointing at it. It comes down rapidly
 to clear of whatever earlier passes may have left near the start (their tips
-there, plus a ball's radius; the stock where none has been), then onto the
-surface at the plunge feed, and lifts to Safe Z at the end.
+there, plus a ball's radius; the stock where none has been), then leads in,
+and at the end leads out and lifts to Safe Z.
+
+**Leads** (since 0.3.27; the operation's Lead-in and Lead-out choices: every
+pass, the first and last of each depth, or none, which comes straight down
+at the plunge feed and goes straight up):
+
+- **In:** along the path the pass is about to cut. Where the drop from clear
+  of the material to the pass fits in an arc of the cutter's diameter, by an
+  arc that meets the pass tangent to it; else by a ramp at the **Lead-in
+  angle**. A spiral leads in on round the full turn it starts with (the same
+  place on the part, which that turn then cuts at depth). A line along the
+  axis (Raster along, Machine edges first) has nothing of its pass before it:
+  it leads in along its own start from the other direction, then cuts forward
+  from its start.
+- **Out:** along what it has just cut, rising by an arc off it (to the arc's
+  height, then straight up): on round the closing turn of a spiral, back
+  along a line. Where there is no room for the arc, by a ramp at the
+  **Lead-out angle**.
+
+Leads never go lower than the model allows, and are fed at the lead-in feed
+(in) and the cutting feed (out). Shown as Lead-in and Lead-out in Preview.
 
 **Over an edge.** Where the cutter falls off an edge between two points of
 the spiral (or comes up onto one), by more than a tenth of its radius, it
