@@ -40,7 +40,9 @@ from .operations_constants import (
     SURFACE_MIN_RESOLUTION,
 )
 from .rotary_lines import RotaryLines
+from .rotary_partial import RotaryPartial
 from .rotary_passes import RotaryPasses
+from .rotary_rates import RotaryRates
 
 
 class RotaryContourGenerator:
@@ -91,6 +93,20 @@ class RotaryContourGenerator:
             passes.turn_beside(model_high, 1)
         if op.reach_sides:
             self.reach_into(run, axis, passes, planning, (model_low, model_high))
+        if op.strategy != "along" and left is None:  # the outer passes in lines where the spiral turns in air
+
+            def lines():
+                return RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, False, lazy=True)
+
+            cutting = run.cutting
+            rates = RotaryRates(
+                cutting.feed,
+                cutting.plunge_feed or cutting.lead_feed,
+                float(job.m("rapid_xy", 3000)),
+                axis.most,
+                float(job.m("max_feed", 0) or 0),
+            )
+            passes = RotaryPartial(passes, lines, rates)
         top, least = passes.top, passes.deepest
         if least <= ROTARY_THROUGH:
             planning.warn(
@@ -113,6 +129,12 @@ class RotaryContourGenerator:
             )
             + f", {run.direction}, surface grid {model.resolution:.3f} mm; {air / max(length, 1e-9):.0%} of the "
             "cutting length through air, at the rapid feed"
+            + (
+                f"; the first {passes.in_lines} in lines along {'XY'[axis.along]} where material stands only part "
+                "of the way round"
+                if getattr(passes, "in_lines", 0)
+                else ""
+            )
         )
 
     def levels(self, run, axis, passes, planning):

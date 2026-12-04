@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.25 (2026-12-01)
+
+- **The outer passes of a 4-axis Contour on a block are cut in lines along
+  the axis** at the block's corners, where turning the stock round would be
+  mostly air at the rotary's top speed, while that is clearly quicker; the
+  passes further in are the spiral. Zombie Hunter head roughing: 1 h 56 min
+  to 1 h 48 min (the first two passes 3.0 and 4.6 min instead of 7.8 and
+  7.4).
+
 ## 0.3.24 (2026-12-01)
 
 - **Fixed: a 4-axis finishing Contour cut deep into the part.** Where one of

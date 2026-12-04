@@ -102,6 +102,20 @@ rapid feed, within the rotary top speed and the Max feed. The pass is not
 shortened or reordered: it still turns the stock round. On a square block this
 is most of the outer turns.
 
+**The outer passes in lines.** On a block the first passes find material
+only at its corners, and the spiral would turn the stock round at the
+rotary's top speed through air for every stepover along the axis. Where it
+is estimated to be clearly quicker (under 70 % of the spiral's time: lifting
+between lines and coming down at the plunge feed counted), such a pass is cut
+in lines along the axis at only the angles where it finds material (and a
+line either side), one way as the cutting direction asks, lifting above all
+of the pass's material between them, in the order the stock turns (since
+0.3.25). From the first pass the spiral does quicker, every pass is the
+spiral. On the Zombie Hunter head's 90 x 68 mm block the first two passes
+are lines (3.0 and 4.6 min instead of 7.8 and 7.4): the roughing goes from
+1 h 56 min to 1 h 48 min. The passes after them still turn partly through
+air: there the turn at the rotary's top speed is quicker than lines.
+
 **Depth of cut.** Where there is more material over the model than one depth
 of cut, the pass is repeated from the outside in: each a depth of cut nearer
 the axis, never lower than the model, and only over the stretch of the axis

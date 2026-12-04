@@ -12,6 +12,7 @@ from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.rotary_drop import RotaryDrop
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
 from gcodeproducer.core.cam.rotary_material import RotaryMaterial
+from gcodeproducer.core.cam.operations import rotary_partial
 from gcodeproducer.core.cam.rotary_stock import RotaryStock
 from gcodeproducer.core.cam.work_datum import safe_height
 from gcodeproducer.core.gcode.gcode_constants import RAPID
@@ -786,3 +787,28 @@ def test_finishing_only_where_a_larger_cutter_left_more_never_cuts_into_the_part
     where, _, distance = rotary.polar(tp.p1[tp.kind != RAPID].astype(float))
     inside = (where >= 0) & (where <= 60)
     assert np.all(distance[inside] >= wavy(where[inside]) - 0.05)
+
+
+def test_outer_passes_on_a_block_are_lines_at_its_corners_not_turns_through_air(libset, monkeypatch):
+    """The wavy part in a square block: the first passes find material only at the block's corners. Turning
+    the stock round for them is mostly air at the rotary's top speed; they are cut in lines along the axis at
+    the corners, and the passes further in, where material goes all round, are the spiral."""
+    job, _ = turned_job(libset, shape="block", machine={"rotary_max_rate": 3600})
+    program(job)
+    axis = RotaryAxis.of(job.cam_setup, job.machine)
+    lined = [layer for layer in job.layers if len(layer.paths) > 1]
+    assert lined and lined == job.layers[: len(lined)] and len(lined) < len(job.layers)
+    for layer in lined:
+        level = layer.z - axis.centre[1]
+        for path in layer.paths:
+            points = np.asarray(path.points)
+            assert np.ptp(points[1:, 3]) < 1e-6  # held at one angle
+            # Only where the block stands above the pass (or a line either side of there).
+            near = np.radians(points[1, 3]) + np.linspace(-0.25, 0.25, 11)
+            assert axis.stock_radius(near).max() > level
+    assert not [w for w in job.warnings if w.startswith("Line")]
+    lines = build_toolpath(job.program).stats["est_time_s"]
+    monkeypatch.setattr(rotary_partial, "ROTARY_LINES_GAIN", 0.0)  # every pass the spiral
+    program(job)
+    assert all(len(layer.paths) == 1 for layer in job.layers)
+    assert lines < build_toolpath(job.program).stats["est_time_s"] - 60  # (the first pass: 4.5 min, not 6.3)

@@ -49,6 +49,7 @@ class RotaryPasses:
         self.sense, self.tolerance = sense, tolerance
         low, high = span
         self.per_turn = model.columns
+        self.pitch = pitch  # along the axis a turn
         count = max(1, math.ceil((high - low) / pitch * self.per_turn))
         step = np.arange(count + 1)
         self.along = low + (high - low) * step / count
@@ -302,6 +303,16 @@ class RotaryPasses:
         entry = self.left_near(float(line[0, 0]), float(line[0, 1]), float(line[0, 2]))
         self.before[first : last + 1] = np.minimum(self.before[first : last + 1], target[first : last + 1])
         return line, np.concatenate([piece[1] for piece in pieces]), entry
+
+    def cutting(self, level):
+        """Where the pass at ``level`` would find material: the indices of its points that cut, or an empty array."""
+        return np.flatnonzero(self._target(level) < self.before - ROTARY_CUT_LEAST)
+
+    def cut_elsewhere(self, level):
+        """Say that a pass at ``level`` was cut otherwise (in lines along the axis, RotaryPartial): everything
+        above it is gone."""
+        self.before = np.minimum(self.before, np.maximum(self.height, level))
+        self.done.append((0, len(self.along) - 1, level))
 
     def _target(self, level):
         """Where a pass takes the cutter: down to ``level`` but not into the model, or (following what an earlier

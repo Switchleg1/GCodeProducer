@@ -26,7 +26,7 @@ from .rotary_passes import RotaryPasses
 class RotaryLines(RotaryPasses):
     """4-axis Contour passes in lines along the turning axis (see the module): each a list of lines at a level."""
 
-    def __init__(self, model, stock, span, cutter, pitch, sense, tolerance, meander):
+    def __init__(self, model, stock, span, cutter, pitch, sense, tolerance, meander, lazy=False):
         self.model, self.stock = model, stock
         self.radius, self.ball, self.leave = cutter
         self.sense, self.tolerance, self.meander, self.offset = sense, tolerance, meander, 0.0
@@ -39,14 +39,39 @@ class RotaryLines(RotaryPasses):
         self.line_angle = sense * self.columns * model.turn  # in the order the stock turns
         rows = max(1, math.ceil((high - low) / model.step))
         self.along = np.linspace(low, high, rows + 1)
-        places = np.broadcast_to(self.along, (len(self.columns), rows + 1))
-        angles = np.broadcast_to(self.line_angle[:, None], places.shape)
-        self.height = self._model(places.ravel(), angles.ravel()).reshape(places.shape)
-        self.before = self._stock(places.ravel(), angles.ravel()).reshape(places.shape)
+        # (lazy: the heights of a line are worked out when it is first wanted, see prepare.)
+        self.height = np.full((len(self.columns), rows + 1), np.nan)
+        self.before = np.full((len(self.columns), rows + 1), np.nan)
+        self.cut_down = math.inf  # the lowest level a pass of these lines has cut everything down to
+        if not lazy:
+            self.prepare(np.arange(len(self.columns)))
         scallop = self.radius - math.sqrt(max(self.radius**2 - (pitch / 2) ** 2, 0.0)) if self.ball else 0.0
         self.air = scallop + 2 * tolerance + ROTARY_AIR_MARGIN
         # Samples a pass goes on beyond where it finds material, and the cutter reaches beyond where it is.
         self.reach = max(1, math.ceil(max(pitch, self.radius) / model.step))
+
+    def prepare(self, lines):
+        """Work out the heights of the model and of the stock along the ``lines`` (indices) not yet worked out.
+        Where a pass of these lines has cut everything down to a level, the stock is no higher than that."""
+        lines = np.asarray([k for k in lines if np.isnan(self.height[k, 0])], np.int64)
+        if not len(lines):
+            return
+        places = np.broadcast_to(self.along, (len(lines), len(self.along)))
+        angles = np.broadcast_to(self.line_angle[lines, None], places.shape)
+        height = self._model(places.ravel(), angles.ravel()).reshape(places.shape)
+        before = self._stock(places.ravel(), angles.ravel()).reshape(places.shape)
+        self.height[lines] = height
+        self.before[lines] = np.minimum(before, np.maximum(height, self.cut_down))
+
+    def near(self, angles):
+        """The lines nearest the angles ``angles`` (of the spiral's frame), indices."""
+        column = np.mod(np.rint(np.asarray(angles, float) / (self.sense * self.model.turn)), self.model.columns)
+        index = np.searchsorted(self.columns, column)
+        below = np.clip(index - 1, 0, len(self.columns) - 1)
+        above = index % len(self.columns)
+        gap_above = np.mod(self.columns[above] - column, self.model.columns)
+        gap_below = np.mod(column - self.columns[below], self.model.columns)
+        return np.unique(np.where(gap_above < gap_below, above, below))
 
     @property
     def top(self):
@@ -56,12 +81,14 @@ class RotaryLines(RotaryPasses):
     def deepest(self):
         return float(self.height.min())
 
-    def cut(self, level):
+    def cut(self, level, only=None):
         """The pass at ``level``: ([(line, kinds, entry), ...], lift) with lift the height above the axis the
-        cutter goes back at between lines (None: they are joined), or None where it finds no material.
+        cutter goes back at between lines (None: they are joined), or None where it finds no material. ``only``:
+        the lines to cut (indices, worked out with prepare), every line if None.
         """
+        lines = np.arange(len(self.columns)) if only is None else np.asarray(only, np.int64)
         target = self._target(level)
-        found = (target < self.before - ROTARY_CUT_LEAST).any(axis=0)
+        found = (target[lines] < self.before[lines] - ROTARY_CUT_LEAST).any(axis=0)
         if not found.any():
             return None
         places = np.flatnonzero(found)
@@ -70,58 +97,61 @@ class RotaryLines(RotaryPasses):
         span = slice(first, last + 1)
         above = self.radius if self.ball else 0.0
         if self.meander:
-            out = [self._meander(target, first, last, level)]
+            out = [self._meander(target, first, last, level, lines)]
             lift = None
         else:
             # Above all the material the cutter can reach on its way back: the span, and a cutter's reach beyond.
             near = slice(max(0, first - self.reach), last + self.reach + 1)
-            lift = float(np.maximum(self.before[:, near], target[:, near]).max()) + above
+            lift = float(np.nanmax(np.maximum(self.before[:, near], target[:, near]))) + above
             out = []
-            for k in range(len(self.columns)):
+            for n, k in enumerate(lines):
                 points, kinds = self._piece(
                     self.along[span],
                     np.full(last - first + 1, self.line_angle[k]),
                     target[k, span],
                     self.before[k, span],
-                    ROTARY_FULL_WIDTH if k == 0 else ROTARY_CUT,
+                    ROTARY_FULL_WIDTH if n == 0 else ROTARY_CUT,
                 )
                 out.append((points, kinds, self._entry(k, first, float(points[0, 2]))))
         self.before[:, span] = np.minimum(self.before[:, span], target[:, span])
         self.done.append((first, last, None if self.follow else level))
+        if not self.follow:
+            self.cut_down = min(self.cut_down, level)
         return out, lift
 
-    def _meander(self, target, first, last, level):
-        """Every line of a pass, both ways, joined at their ends round the stock: (line, kinds, entry)."""
+    def _meander(self, target, first, last, level, lines):
+        """The ``lines`` of a pass, both ways, joined at their ends round the stock: (line, kinds, entry)."""
         points, kinds = [], []
-        for k in range(len(self.columns)):
+        for n, k in enumerate(lines):
             index = np.arange(first, last + 1)
-            if k % 2:
+            if n % 2:
                 index = index[::-1]
             line, line_kinds = self._piece(
                 self.along[index],
                 np.full(len(index), self.line_angle[k]),
                 target[k, index],
                 self.before[k, index],
-                ROTARY_FULL_WIDTH if k == 0 else ROTARY_CUT,
+                ROTARY_FULL_WIDTH if n == 0 else ROTARY_CUT,
             )
             points.append(line if not points else line[1:])
             kinds.append(line_kinds)
-            if k + 1 < len(self.columns):
-                end = int(index[-1])
+            if n + 1 < len(lines):
+                end, following = int(index[-1]), int(lines[n + 1])
                 # (Following what an earlier operation left, the pass has no level: the turn goes at what the
                 # pass leaves at the ends of the two lines.)
-                at = float(target[k : k + 2, end].max()) if self.follow else level
-                link, link_kinds = self._link(end, k, at)
+                at = float(target[[k, following], end].max()) if self.follow else level
+                link, link_kinds = self._link(end, k, following, at)
                 points.append(link[1:])
                 kinds.append(link_kinds)
         line = np.vstack(points)
-        return line, np.concatenate(kinds), self._entry(0, first, float(line[0, 2]))
+        return line, np.concatenate(kinds), self._entry(int(lines[0]), first, float(line[0, 2]))
 
-    def _link(self, index, k, level):
-        """From line k to line k + 1 at the end ``index``: the stock turns while the cutter follows the model."""
-        key = index, k
+    def _link(self, index, k, following, level):
+        """From line k to line ``following`` at the end ``index``: the stock turns while the cutter follows the
+        model."""
+        key = index, k, following
         if key not in self._links:
-            columns = np.arange(self.columns[k], self.columns[k + 1] + 1)
+            columns = np.arange(self.columns[k], self.columns[following] + 1)
             angle = self.sense * columns * self.model.turn
             along = np.full(len(angle), self.along[index])
             self._links[key] = along, angle, self._model(along, angle)
@@ -132,5 +162,5 @@ class RotaryLines(RotaryPasses):
         """How high above the axis to come down to at the start of line k: clear of what is near it."""
         lines = [(k - 1) % len(self.columns), k, (k + 1) % len(self.columns)]
         near = slice(max(0, index - self.reach), index + self.reach + 1)
-        stands = float(self.before[lines, near].max()) + (self.radius if self.ball else 0.0)
+        stands = float(np.nanmax(self.before[lines, near])) + (self.radius if self.ball else 0.0)
         return max(height, stands)

@@ -120,6 +120,11 @@ ROTARY_FOLLOW_GAP = 3
 # 0.09 degrees apart and clipped the edge, and on the grooved bar of the tests, where at 0.5 the 3 mm flat
 # cutter riding onto a fin cut its corner by 0.05 mm).
 ROTARY_SQUARE_STEP = 0.1
+# The outer passes of a 4-axis Contour spiral are cut in lines along the axis, at only the angles where they find
+# material, while that is estimated to take less than this share of the spiral's time (share; set on the Zombie
+# Hunter head in a 90 x 68 mm block, whose first passes find material only at its corners: the estimate leaves
+# out lifting and coming down between lines).
+ROTARY_LINES_GAIN = 0.7
 ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
 # 4-axis Contour, Reach into crevices (RotaryPasses.reach_into): the least the cutter over the axis must stay off
 # the model (mm, or the ridges and tolerance of air if more) for going to the side to be tried, the steps it goes
