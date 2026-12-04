@@ -102,7 +102,8 @@ rapid feed, within the rotary top speed and the Max feed. The pass is not
 shortened or reordered: it still turns the stock round. On a square block this
 is most of the outer turns.
 
-**The outer passes in lines.** On a block the first passes find material
+**Machine edges first** (a checkbox, on unless unchecked: the outer passes
+in lines). On a block the first passes find material
 only at its corners, and the spiral would turn the stock round at the
 rotary's top speed through air for every stepover along the axis. Where it
 is estimated to be clearly quicker (under 70 % of the spiral's time: lifting

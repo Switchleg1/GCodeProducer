@@ -12,7 +12,6 @@ from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.rotary_drop import RotaryDrop
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
 from gcodeproducer.core.cam.rotary_material import RotaryMaterial
-from gcodeproducer.core.cam.operations import rotary_partial
 from gcodeproducer.core.cam.rotary_stock import RotaryStock
 from gcodeproducer.core.cam.work_datum import safe_height
 from gcodeproducer.core.gcode.gcode_constants import RAPID
@@ -789,7 +788,7 @@ def test_finishing_only_where_a_larger_cutter_left_more_never_cuts_into_the_part
     assert np.all(distance[inside] >= wavy(where[inside]) - 0.05)
 
 
-def test_outer_passes_on_a_block_are_lines_at_its_corners_not_turns_through_air(libset, monkeypatch):
+def test_outer_passes_on_a_block_are_lines_at_its_corners_not_turns_through_air(libset):
     """The wavy part in a square block: the first passes find material only at the block's corners. Turning
     the stock round for them is mostly air at the rotary's top speed; they are cut in lines along the axis at
     the corners, and the passes further in, where material goes all round, are the spiral."""
@@ -808,7 +807,7 @@ def test_outer_passes_on_a_block_are_lines_at_its_corners_not_turns_through_air(
             assert axis.stock_radius(near).max() > level
     assert not [w for w in job.warnings if w.startswith("Line")]
     lines = build_toolpath(job.program).stats["est_time_s"]
-    monkeypatch.setattr(rotary_partial, "ROTARY_LINES_GAIN", 0.0)  # every pass the spiral
+    job.cam_setup.groups[0].operations[0].edges_first = False  # Machine edges first off: every pass the spiral
     program(job)
     assert all(len(layer.paths) == 1 for layer in job.layers)
     assert lines < build_toolpath(job.program).stats["est_time_s"] - 60  # (the first pass: 4.5 min, not 6.3)

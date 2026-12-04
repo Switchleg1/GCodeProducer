@@ -709,9 +709,12 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert ed.operation().kind == "contour" and ed.operation().strategy == "around"
     texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
     assert texts == ["Raster around A (a spiral)", "Raster along X"]
-    assert form_visible(ed, ed.reach) and ed.reach.reach.text() == "Reach into crevices with Y"
-    ed.reach.reach.setChecked(True)
-    ed.reach.most.setValue(6)
+    assert form_visible(ed, ed.rotary_row) and ed.rotary_row.reach.text() == "Reach into crevices with Y"
+    assert ed.rotary_row.edges.isChecked() and ed.operation().edges_first  # on by default
+    ed.rotary_row.edges.setChecked(False)
+    assert not ed.operation().edges_first
+    ed.rotary_row.reach.setChecked(True)
+    ed.rotary_row.most.setValue(6)
     assert ed.operation().reach_sides and ed.operation().reach_max == 6
     ed.strategy.setCurrentIndex(1)
     assert ed.operation().strategy == "along"
@@ -739,7 +742,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     flush(win)
     assert setup.rotary == "b" and win.model_viewer.stock_axis.letter == "B"
     assert ed.strategy.itemText(1) == "Raster along Y" and ed.strategy.currentData() == "along"
-    assert ed.reach.reach.text() == "Reach into crevices with X"
+    assert ed.rotary_row.reach.text() == "Reach into crevices with X"
     assert stock_form.labelForField(editor.fields["width"]).text() == "Diameter"
     assert stock_form.labelForField(editor.fields["depth"]).text() == "Depth Y"
     win.history.undo()

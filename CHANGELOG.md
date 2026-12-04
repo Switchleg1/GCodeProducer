@@ -10,6 +10,12 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.26 (2026-12-01)
+
+- **Machine edges first**: a checkbox on a 4-axis Contour (on by default) for
+  cutting the outer passes of a block in lines at its corners (0.3.25);
+  unchecked, every pass is the spiral.
+
 ## 0.3.25 (2026-12-01)
 
 - **The outer passes of a 4-axis Contour on a block are cut in lines along

@@ -57,6 +57,7 @@ class Operation:
     area_order: str = "area"  # area: each area to full depth; depth: all areas at each depth
     limit_by_model: bool = False  # Pocket: stop at the model (each depth clears only what stands free of it)
     follow_surface: bool = False  # model-limited Pocket: each depth rides up the model to the depth above
+    edges_first: bool = True  # 4-axis Contour: outer passes in lines along the axis where turning is mostly air
     reach_sides: bool = False  # 4-axis Contour: passes with the cutter to the side where those square on left stock
     reach_max: float = 10.0  # mm: how far to the side of the turning axis they may go
     height_references: list[Reference] = field(default_factory=list)  # picked but excluded from machining

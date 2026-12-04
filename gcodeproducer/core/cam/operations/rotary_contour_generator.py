@@ -93,7 +93,7 @@ class RotaryContourGenerator:
             passes.turn_beside(model_high, 1)
         if op.reach_sides:
             self.reach_into(run, axis, passes, planning, (model_low, model_high))
-        if op.strategy != "along" and left is None:  # the outer passes in lines where the spiral turns in air
+        if op.edges_first and op.strategy != "along" and left is None:  # outer passes in lines, not turns in air
 
             def lines():
                 return RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, False, lazy=True)

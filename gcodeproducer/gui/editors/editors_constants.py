@@ -171,6 +171,12 @@ SECTION_STATE_PREFIX = "sections/"
 SNAP_DEFAULT_MM = 1.0
 SNAP_RANGE_MM = (0.001, 1000.0)
 
+EDGES_FIRST_TIP = (
+    "4-axis Contour (Raster around): the outer passes, where material stands only part of the way round (the "
+    "corners of a block), are cut in lines along the turning axis at just those angles, where that is clearly "
+    "quicker than turning the stock round through air. Off: every pass is the spiral."
+)
+
 REACH_TIP = (
     "4-axis Contour: where the cutter over the turning axis cannot get down to the model (beside a steep face, in "
     "a crevice), it moves to the side in Y (X for B), upright, sliding in from where it fits, and back again; the "

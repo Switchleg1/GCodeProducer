@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .section import Section
-from .rotary_reach_row import RotaryReachRow
+from .rotary_contour_row import RotaryContourRow
 from .editors_constants import (
     PICK_MODES,
     DEPTH_ROWS,
@@ -389,9 +389,9 @@ class CAMEditor(QWidget):
         )
         self.follow_surface.toggled.connect(self._edit)
         form.addRow(self.follow_surface)
-        self.reach = RotaryReachRow()  # 4-axis Contour: reach into crevices with Y (X for B)
-        self.reach.changed.connect(self._edit)
-        form.addRow(self.reach)
+        self.rotary_row = RotaryContourRow()  # 4-axis Contour: edges first; reach into crevices with Y (X for B)
+        self.rotary_row.changed.connect(self._edit)
+        form.addRow(self.rotary_row)
 
     def _build_feed_rows(self, form):
         self.feed_controls = {}
@@ -592,8 +592,8 @@ class CAMEditor(QWidget):
         self.operation_form.setRowVisible(
             self.follow_surface, op is not None and op.kind == "pocket" and op.limit_by_model
         )
-        self.operation_form.setRowVisible(self.reach, op is not None and op.kind == "contour" and bool(rotary))
-        self.reach.show_for(op, rotary)
+        self.operation_form.setRowVisible(self.rotary_row, op is not None and op.kind == "contour" and bool(rotary))
+        self.rotary_row.show_for(op, rotary)
         self.strategy.clear()
         for label, value in choices:
             self.strategy.addItem(label, value)
@@ -640,7 +640,7 @@ class CAMEditor(QWidget):
             self.stay_down.setChecked(op.stay_down_lines if op.kind == "contour" else op.stay_down)
             self.limit_by_model.setChecked(op.limit_by_model)
             self.follow_surface.setChecked(op.follow_surface)
-            self.reach.load(op)
+            self.rotary_row.load(op)
             self._update_stay_down(op)
             for key, sb in self.feed_controls.items():
                 sb.setValue(getattr(op, key))
@@ -708,7 +708,7 @@ class CAMEditor(QWidget):
         if op.kind == "pocket":
             op.limit_by_model = self.limit_by_model.isChecked()
         op.follow_surface = self.follow_surface.isChecked()
-        self.reach.store(op)
+        self.rotary_row.store(op)
         for key, sb in self.feed_controls.items():
             setattr(op, key, sb.value())
         self._update_stay_down(op)
