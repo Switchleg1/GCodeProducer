@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.28 (2026-12-01)
+
+- **4-axis Pocket (3+1).** A Pocket in a 4-axis setup turns the stock to one
+  angle and holds it while X, Y and Z cut, planned as a three-axis Pocket on
+  the part as it lies there. The angle is the picked face's (**Turn to the
+  picked face**, turned to face up) or the one entered (**Hold A at**). It
+  starts from the turning stock as the operations before it left it, and
+  leaves its cuts in it for those after.
+
 ## 0.3.27 (2026-12-01)
 
 - **4-axis leads in and out.** A 4-axis Contour pass comes down onto its path

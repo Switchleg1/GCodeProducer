@@ -4,9 +4,9 @@
 
 The stock is held in a rotary axis and turned under the cutter. Choose
 **Workflow: CAM 4 Axis** in the Setup pane. This is the first step of 4-axis
-work: one operation, **Contour**, which follows the model's surface while the
-stock turns. Pocket (in rings, and moving the cutter off the axis) comes
-later.
+work: **Contour**, which follows the model's surface while the stock turns,
+and **Pocket**, which turns the stock to one angle and holds it there while
+X, Y and Z cut (3+1).
 
 **Nothing here has been run on a machine.** The program is geometry worked out
 and checked against the model; which way your rotary turns for a positive
@@ -234,6 +234,36 @@ side.
 point at its end, or a gap between two bodies), following it cuts the stock
 through, or nearly: a warning says so. Place a **holding tab** there (below).
 
+## Pocket: the stock held at one angle
+
+A **Pocket** in a 4-axis setup turns the stock to one angle and holds it
+there for the whole operation, while X, Y and Z move as in three-axis work
+(since 0.3.28). Pick the area as for a three-axis Pocket (a floor face, and
+whatever else a Pocket takes: Selected area and Overcut, Limit by model).
+
+**The angle** (Operation pane):
+
+- **Turn to the picked face** (checked by default): the stock turns so that
+  the picked face faces straight up (several faces: their area-weighted
+  direction). A face along the axis can be turned to face up exactly; one
+  that looks partly along the axis is turned as near up as it can be, and one
+  that looks straight along it is refused.
+- Unchecked: **Hold A at** (B for a B axis) the angle entered, in degrees.
+
+The Pocket is then planned exactly as a three-axis Pocket on the part as it
+lies at that angle, on a block reaching as far as the stock swings, its top
+the highest material left there. Its height field (what decides air, links
+and entries) is the turning stock as the operations before it left it, seen
+from above, so it starts where the material is, not at the top of the stock
+as placed. Its passes are cut into the turning stock for the operations after
+it (a Contour after it takes a depth of cut off what is left). Before it the
+cutter goes to Safe Z and the stock turns the nearest way round to the angle;
+the program writes the angle once.
+
+Not yet: holding tabs (the rods on the axis) are not kept by a Pocket (keep
+its floor away from the axis), reference geometry is not used, and A does not
+move during a Pocket.
+
 ## Holding tabs: rods on the axis
 
 In 4-axis work a holding tab keeps the part joined to the stock as a **rod on
@@ -379,8 +409,8 @@ are passed over when they cannot lift the cutter.
   the stock as placed and after each operation.
 - The check takes no account of the rotary chuck or tailstock, nor of the
   stock beyond them.
-- Pocket, Profile and Drill are refused in a 4-axis setup. Reference geometry
-  is ignored.
+- Profile and Drill are refused in a 4-axis setup. Reference geometry is
+  ignored. A Pocket holds one angle all through.
 - Two-sided work and 4-axis work exclude each other.
 - The command line has no 4-axis options; a saved work session carries the
   setup.

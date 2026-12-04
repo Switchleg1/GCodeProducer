@@ -718,6 +718,20 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert ed.operation().reach_sides and ed.operation().reach_max == 6
     ed.strategy.setCurrentIndex(1)
     assert ed.operation().strategy == "along"
+    # A Pocket holds the stock at one angle: the picked face's, or one entered.
+    ed.kind.setCurrentIndex(ed.kind.findData("pocket"))
+    ed.add_operation()
+    flush(win)
+    row = ed.rotary_row
+    assert ed.operation().kind == "pocket" and form_visible(ed, row)
+    assert row.index_row.isVisibleTo(row) and not row.edges.isVisibleTo(row)
+    assert row.to_face.isChecked() and not row.angle.isEnabled() and row.angle.label.text() == "Hold A at"
+    row.to_face.setChecked(False)
+    row.angle.setValue(90)
+    assert not ed.operation().index_to_face and ed.operation().index_angle == 90 and row.angle.isEnabled()
+    ed.rebuild(next((0, k) for k, op in enumerate(ed.setup.groups[0].operations) if op.kind == "contour"))
+    flush(win)
+    assert ed.operation().kind == "contour" and row.edges.isVisibleTo(row) and not row.index_row.isVisibleTo(row)
     tabs = win.stock_editor.tabs  # a tab is a rod on the turning axis: a diameter, no height
     assert not tabs.form.isRowVisible(tabs.height) and tabs.form.labelForField(tabs.width).text() == "Diameter"
     assert tabs.direction.itemText(0) == "Towards the nearer end" and "rod on the turning axis" in tabs.status.text()

@@ -23,6 +23,7 @@ from .selection import Selection
 from ..work_datum import safe_height
 from ..rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.operations.rotary_contour_generator import RotaryContourGenerator
+from .rotary_pocket import RotaryPocket
 
 
 class Sequencer:
@@ -130,17 +131,19 @@ class Sequencer:
         generator.validate(run, selection)
         generator.generate(run, selection, planning)
 
-    @staticmethod
-    def rotary_operation(job, planning, tool, gi, oi, op):
-        """One operation of 4-axis work: it needs no picked geometry, and works the whole model about the axis."""
+    def rotary_operation(self, job, planning, tool, gi, oi, op):
+        """One operation of 4-axis work: a Contour works the whole model about the axis (no picked geometry); a
+        Pocket is three-axis work with the stock held at one angle (RotaryPocket)."""
         setup = planning.setup
-        if op.kind != "contour":
+        if op.kind not in ("contour", "pocket"):
             raise ValueError(
-                f"{op.name}: 4-axis work has Contour only so far; switch the {op.kind} operation off or delete it"
+                f"{op.name}: 4-axis work has Contour and Pocket so far; switch the {op.kind} operation off or delete it"
             )
         axis = RotaryAxis.of(setup, job.machine)
         if axis is None:
             raise ValueError("4-axis work needs allocated stock: it turns about the middle of the stock")
+        if op.kind == "pocket":
+            return RotaryPocket(planning, axis).plan(self.operation, tool, (gi, oi), op)
         cutting = resolve_cutting(job.machine, tool, setup.stock, op)
         step = cutting.stepdown
         if step <= 0 or not math.isfinite(step):

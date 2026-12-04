@@ -22,6 +22,8 @@ import numpy as np
 
 from gcodeproducer.core.gcode.number_text import format_number
 
+from .material_model import MaterialModel
+
 
 class RotaryMotion:
     """Plans the moves of 4-axis passes for the motion planner that owns it, keeping the angle the stock is at."""
@@ -45,6 +47,19 @@ class RotaryMotion:
             if len(points) >= 2 and points.shape[1] == 4:
                 last = n == len(paths) - 1
                 self.path(axis, points, (path.cut_conditions, path.phases), None if last else lift)
+
+    def hold(self, index):
+        """Before a layer of three-axis work at a held angle (RotaryIndex): at Safe Z, turn the stock to it (the
+        nearest way round to that angle), and plan on the material as it lies there."""
+        planner = self.planner
+        self.axis = index.axis
+        degrees = index.degrees + 360.0 * round((self.angle - index.degrees) / 360.0)
+        if abs(degrees - self.angle) > 1e-9:
+            if planner.position[2] < planner.safe_z - 1e-9:
+                planner.rapid_z(planner.safe_z)
+            self.move("rapid", index.axis, planner.position.copy(), degrees, rate=float(planner.rapid_feed))
+        self.lifted = None
+        planner.material = index.material(MaterialModel, planner.ctx.log)
 
     def path(self, axis, points, moves, lift=None):
         """One pass: to its start, down, along it, up (to ``lift`` when given, else to Safe Z). ``moves``: the

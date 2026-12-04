@@ -123,7 +123,7 @@ class RotaryContourGenerator:
                 "STOCK",
             )
         made, air, length, layers = self.levels(run, axis, passes, planning)
-        if self.more_after(run, planning):
+        if self.more_after((run.group, run.index), planning):
             self.leave_stock(axis, layers, (run.radius, ball), planning)
         if not made:
             raise ValueError(f"{op.name}: nothing of the stock stands outside the model along the turning axis")
@@ -196,11 +196,13 @@ class RotaryContourGenerator:
         return made, air, length, layers
 
     @staticmethod
-    def more_after(run, planning):
-        """Whether an enabled operation comes after this one (it then starts from what this one leaves)."""
+    def more_after(place, planning):
+        """Whether an enabled operation comes after the one at ``place`` (its group and index): it then starts
+        from what this one leaves."""
+        group, index = place
         groups = planning.setup.groups
-        later = [op for op in groups[run.group].operations[run.index + 1 :]]
-        later += [op for group in groups[run.group + 1 :] for op in group.operations]
+        later = list(groups[group].operations[index + 1 :])
+        later += [op for later_group in groups[group + 1 :] for op in later_group.operations]
         return any(op.enabled for op in later)
 
     @staticmethod

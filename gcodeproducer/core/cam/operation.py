@@ -57,6 +57,8 @@ class Operation:
     area_order: str = "area"  # area: each area to full depth; depth: all areas at each depth
     limit_by_model: bool = False  # Pocket: stop at the model (each depth clears only what stands free of it)
     follow_surface: bool = False  # model-limited Pocket: each depth rides up the model to the depth above
+    index_to_face: bool = True  # 4-axis Pocket: hold the stock turned so the picked face faces up
+    index_angle: float = 0.0  # degrees: 4-axis Pocket, the angle to hold the stock at otherwise
     edges_first: bool = True  # 4-axis Contour: outer passes in lines along the axis where turning is mostly air
     reach_sides: bool = False  # 4-axis Contour: passes with the cutter to the side where those square on left stock
     reach_max: float = 10.0  # mm: how far to the side of the turning axis they may go

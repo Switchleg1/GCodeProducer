@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from gcodeproducer.core.cam import CAMSetup, HoldingTab, Operation, Stock, ToolGroup
+from gcodeproducer.core.cam import CAMSetup, Depth, HoldingTab, Operation, Stock, ToolGroup
 from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
@@ -20,7 +20,7 @@ from gcodeproducer.core.gcode.toolpath import build_toolpath
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.helpers import box_tris, floor_ref, job_for, revolved, stepped_part
+from tests.helpers import box_tris, floor_ref, job_for, notched_bar, revolved, stepped_part
 from gcodeproducer.core.geometry import Mesh
 
 
@@ -276,9 +276,12 @@ def test_the_cutting_direction_decides_which_way_the_stock_turns(libset):
         generate(job, StageContext())
 
 
-def test_only_contour_is_planned_for_turning_stock_and_it_needs_stock(libset):
-    job, op = turned_job(libset, kind="pocket")
-    with pytest.raises(ValueError, match="4-axis work has Contour only so far"):
+def test_contour_and_pocket_are_planned_for_turning_stock_and_need_stock(libset):
+    job, op = turned_job(libset, kind="profile")
+    with pytest.raises(ValueError, match="4-axis work has Contour and Pocket so far"):
+        generate(job, StageContext())
+    job, op = turned_job(libset, kind="pocket")  # (a Pocket needs a face to turn up, or an angle)
+    with pytest.raises(ValueError, match="pick a face of the model to turn up"):
         generate(job, StageContext())
     job, op = turned_job(libset)
     job.cam_setup.stock.height = 0
@@ -864,3 +867,56 @@ def test_passes_lead_in_by_a_ramp_or_an_arc_along_their_path_and_lines_from_the_
         assert np.ptp(lead[:, 1]) < 1e-9  # along the line, at its angle
         heading = np.sign(cut[start + 1, 0] - cut[start, 0])
         assert np.all(np.sign(np.diff(lead[:, 0])) == -heading)  # coming the other way
+
+
+def notched_job(libset, contour=False, shape="block", **fields):
+    """The notched bar (helpers.notched_bar) in turning stock about A: a Pocket of its notch, the floor picked
+    (``fields``: the Pocket's), after a Contour leaving 0.5 mm when ``contour``."""
+    mesh, floor = notched_bar()
+    tool = libset["tool"].get("3-mm-flat-endmill")
+    pocket = dict(kind="pocket", geometry=[floor], start=Depth("stock_top"), end=Depth("selection", extreme="min"))
+    ops = [Operation(kind="contour", stepdown=2, stepover=40, stock=0.5)] if contour else []
+    ops.append(Operation(**{**pocket, "stepdown": 1, "name": "Notch", **fields}))
+    setup = CAMSetup([ToolGroup(tool.id, ops)])
+    setup.set_rotary("a")
+    setup.stock.shape = shape
+    setup.stock.auto(mesh, "a")
+    router = libset.machines.get("generic-300-router")
+    return build_job("cam", router, tools=[tool], mesh=mesh, cam_setup=setup)
+
+
+@pytest.mark.parametrize("contour", [False, True])
+def test_a_four_axis_pocket_holds_the_stock_with_the_picked_face_up(libset, contour):
+    """The notch's floor faces +Y: A is turned to 270 degrees (that face up) and held while X, Y and Z cut it as a
+    three-axis Pocket down to the floor (6 mm above the axis), starting at the top of what is there (after a
+    Contour, the bar's side and the 0.5 mm it left); the turning stock is then cut down to the floor."""
+    job = notched_job(libset, contour)
+    text = program(job)
+    pocket = [layer for layer in job.layers if layer.cam_operation == "Notch"]
+    assert pocket and all(layer.cam_index.degrees == pytest.approx(270.0) for layer in pocket)
+    assert pocket[-1].z == pytest.approx(6.0, abs=1e-6)
+    assert pocket[0].z < (10.5 + 1.0 if contour else 16.2)  # never a pass above what is there
+    start = next(i for i, line in enumerate(text) if "Operation: Notch" in line)
+    moves = [words(line) for line in text[start:] if line.startswith(("G0", "G1"))]
+    turned = [move["A"] for move in moves if "A" in move]
+    assert turned and all((angle - 270.0) % 360.0 == pytest.approx(0.0, abs=1e-6) for angle in turned)
+    assert len({move["A"] for move in moves if "A" in move}) == 1  # held at one angle all through
+    cut = [move for move in moves[1:] if "Y" in move or "X" in move]
+    assert all(21.5 - 1e-6 <= move.get("X", 30) <= 38.5 + 1e-6 for move in cut if move.get("Z", 99) < 10)
+    material = RotaryMaterial(job, job.program, simulate(job.program), job.program.rotary)
+    warnings, _ = material.run()
+    assert not warnings and not [w for w in job.warnings if w.startswith("Line")]
+    grid = material.stock.grid
+    places = grid.positions()
+    column = int(round(math.radians(270.0) / grid.turn)) % grid.columns
+    floor = grid.radius[np.abs(places - 30) < 5, column]
+    assert floor.max() == pytest.approx(6.0, abs=0.1)  # the notch is cut down to its floor
+    beside = grid.radius[np.abs(places - 10) < 3, column]
+    assert beside.min() > 9.9  # and nowhere beside it
+
+
+def test_a_four_axis_pocket_holds_the_angle_entered_when_not_turned_to_the_face(libset):
+    job = notched_job(libset, index_to_face=False, index_angle=270.0, end=Depth("absolute", 7.0))
+    program(job)
+    pocket = [layer for layer in job.layers if layer.cam_operation == "Notch"]
+    assert pocket and pocket[0].cam_index.degrees == pytest.approx(270.0)

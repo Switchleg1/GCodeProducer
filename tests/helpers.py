@@ -342,3 +342,22 @@ def assert_program_clear(program, tolerance=0.02):
     )
     assert np.all(inside[below])
     assert np.all(z[below] >= floor_z(np.maximum(x[below] - RADIUS, 10)) - tolerance)
+
+
+def notched_bar():
+    """A 60 mm bar, 20 x 20 mm across, along X about Y0 Z0, with a notch 20 mm long (X20 to X40) and 4 mm deep cut
+    across its +Y side: (the mesh, the notch's floor as a picked face). The floor faces +Y."""
+    profile = [(0, -10), (60, -10), (60, 6), (60, 10), (40, 10), (40, 6), (20, 6), (20, 10), (0, 10), (0, 6)]
+    vertices = [(x, y, z) for z in (-10.0, 10.0) for x, y in profile]
+    count = len(profile)
+    triangles = []
+    for k in range(count):  # the sides, each a quad, facing out
+        a, b = k, (k + 1) % count
+        triangles += [(a, b, count + b), (a, count + b, count + a)]
+    for a, b, c, d in ((0, 1, 2, 9), (9, 6, 7, 8), (5, 2, 3, 4)):  # the ends: three rectangles each
+        triangles += [(a, c, b), (a, d, c), (count + a, count + b, count + c), (count + a, count + c, count + d)]
+    mesh = Mesh(np.asarray(vertices, float), np.asarray(triangles, np.int64))
+    floor = next(
+        i for i, t in enumerate(mesh.vertices[mesh.triangles]) if np.allclose(t[:, 1], 6) and t[:, 0].min() >= 20
+    )
+    return mesh, Reference("face", [int(floor)])

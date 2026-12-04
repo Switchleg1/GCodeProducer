@@ -177,6 +177,14 @@ EDGES_FIRST_TIP = (
     "quicker than turning the stock round through air. Off: every pass is the spiral."
 )
 
+INDEX_TIP = (
+    "4-axis Pocket: the stock is turned to one angle and held there while X, Y and Z move. Checked: turned so "
+    "the picked face faces straight up. Unchecked: held at the angle entered."
+)
+
+# The operation kinds of 4-axis work that have 4-axis choices (RotaryRow).
+ROTARY_KINDS = ("contour", "pocket")
+
 REACH_TIP = (
     "4-axis Contour: where the cutter over the turning axis cannot get down to the model (beside a steep face, in "
     "a crevice), it moves to the side in Y (X for B), upright, sliding in from where it fits, and back again; the "

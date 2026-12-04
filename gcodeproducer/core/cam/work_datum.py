@@ -18,7 +18,8 @@ def bed_offset(machine, stock):
 
 def _machine_plane(job, key, default):
     clearance = float(job.m(key, default))
-    axis = RotaryAxis.of(getattr(job, "cam_setup", None))
+    # (A 4-axis Pocket is planned as three-axis work at its held angle: its planes are the turning stock's.)
+    axis = RotaryAxis.of(getattr(job, "cam_setup", None)) or getattr(job, "held_axis", None)
     if job.m("cam_z0_at_bed", False):
         stock = getattr(job.cam_setup, "stock", None)
         bed_offset(job.machine, stock)  # reject an unknown stock thickness

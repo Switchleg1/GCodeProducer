@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from .section import Section
-from .rotary_contour_row import RotaryContourRow
+from .rotary_row import RotaryRow
 from .editors_constants import (
     PICK_MODES,
+    ROTARY_KINDS,
     DEPTH_ROWS,
     OPERATION_SIDES,
     CUTTING_STRATEGIES,
@@ -389,7 +390,7 @@ class CAMEditor(QWidget):
         )
         self.follow_surface.toggled.connect(self._edit)
         form.addRow(self.follow_surface)
-        self.rotary_row = RotaryContourRow()  # 4-axis Contour: edges first; reach into crevices with Y (X for B)
+        self.rotary_row = RotaryRow()  # 4-axis: Contour edges first and reach; Pocket held angle
         self.rotary_row.changed.connect(self._edit)
         form.addRow(self.rotary_row)
 
@@ -477,7 +478,7 @@ class CAMEditor(QWidget):
         self.pick_source.blockSignals(True)
         self.pick_source.setCurrentIndex(self.pick_source.findData("both"))
         self.pick_source.blockSignals(False)
-        if setup.rotary:  # 4-axis work has Contour only so far: offer it first
+        if setup.rotary:  # 4-axis work: Contour first (Pocket holds one angle)
             self.kind.setCurrentIndex(self.kind.findData("contour"))
         first = next(((gi, 0) for gi, g in enumerate(setup.groups) if g.operations), (None, None))
         self.rebuild(first)
@@ -592,7 +593,7 @@ class CAMEditor(QWidget):
         self.operation_form.setRowVisible(
             self.follow_surface, op is not None and op.kind == "pocket" and op.limit_by_model
         )
-        self.operation_form.setRowVisible(self.rotary_row, op is not None and op.kind == "contour" and bool(rotary))
+        self.operation_form.setRowVisible(self.rotary_row, op is not None and op.kind in ROTARY_KINDS and bool(rotary))
         self.rotary_row.show_for(op, rotary)
         self.strategy.clear()
         for label, value in choices:

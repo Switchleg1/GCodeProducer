@@ -676,6 +676,9 @@ class MotionPlanner:
                 self.comment(f"Operation: {layer.cam_operation}")
             previous_end = None  # never carry stay-down permission across depth/operation/tool boundaries
             self._layer_entered = False  # lead-in "Layer entry": only the first entry of each layer ramps
+            index = getattr(layer, "cam_index", None)
+            if index is not None:  # 4-axis work held at one angle: three-axis moves on the part as it then lies
+                self.rotary.hold(index)
             axis = getattr(layer, "cam_rotary", None)
             if axis is not None:  # 4-axis work: the stock turns under the cutter
                 self.rotary.layer(axis, layer.paths, getattr(layer, "cam_rotary_lift", None))
