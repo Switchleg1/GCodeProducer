@@ -31,6 +31,7 @@ from gcodeproducer.core.gcode.number_text import format_number
 from gcodeproducer.core.gcode.variables import render_box
 
 from .laser_beam import LaserBeam
+from .laser_material import LaserMaterial
 
 
 class LaserProgram:
@@ -49,6 +50,8 @@ class LaserProgram:
         self.axis = RotaryAxis.of(job.cam_setup, job.machine)  # Laser 4D: the turning axis, else None
         self.turned = 0.0  # degrees the material is turned to
         self.shown = {}  # line index: the height its move is drawn at in Preview
+        # The material Preview shows, burnt away (three-axis laser work only: turning material is not shown).
+        self.material = LaserMaterial(job) if self.axis is None else None
 
     def write(self):
         """Write the program (``job.program``) and the work-area warnings (``job.warnings``): the summary line."""
@@ -76,7 +79,7 @@ class LaserProgram:
             b.set_feature("rapid", comment=False)
             b.comment(f"LAYER:{index}")
             if layer.cam_operation_key != key:
-                self.end_operation(key)
+                self.end_operation(key, index - 1)
                 key = layer.cam_operation_key
                 b.comment(f"Operation: {name}")
                 self.start_operation(laser)
@@ -88,7 +91,7 @@ class LaserProgram:
                     self.turning_path(path, laser, float(layer.height))
                 else:
                     self.path(path, laser, (float(layer.z), float(layer.height)))
-        self.end_operation(key)
+        self.end_operation(key, len(job.layers) - 1)
         b.set_feature("retract", comment=False)
         b.raw(render_box(job, "end_gcode", log=self.log).rstrip("\n"))
         program = b.program()
@@ -101,7 +104,9 @@ class LaserProgram:
             program.display_z[index] = z
         job.program = program
         job.motion_plan = None
-        job.material_results = []
+        job.material_results, job.material_live = [], None
+        if self.material is not None:
+            self.material.results(self.log)
         self.check_area()
         return (
             f"{len(program.lines)} lines, {self.burnt / 1000:.2f} m burnt, {self.travelled / 1000:.2f} m with the "
@@ -118,11 +123,14 @@ class LaserProgram:
         b.command(f"{beam.on} S0", "laser on, no power")
         self.state["S"] = 0
 
-    def end_operation(self, key):
-        """The laser off (and the air, if it was on) after the operation ``key``; nothing before the first."""
+    def end_operation(self, key, layer):
+        """The laser off (and the air, if it was on) after the operation ``key``, whose last layer is ``layer``;
+        nothing before the first."""
         if key is None:
             return
         b, beam = self.b, self.beam
+        if self.material is not None:
+            self.material.end_operation(b.op, layer)
         b.set_feature("rapid", comment=False)
         b.command(beam.off, "laser off")
         self.state["S"] = None
@@ -162,7 +170,11 @@ class LaserProgram:
                 words += f" F{format_number(laser.feed, 1)}"
                 self.state["F"] = laser.feed
             b.set_feature("cut" if power > 0 else "air", comment=True)
-            self.burn(words, share, level[0] + (1.0 - float(share)) * level[1])
+            bottom = level[0] + (1.0 - float(share)) * level[1]
+            self.burn(words, share, bottom)
+            if power > 0 and self.material is not None:
+                width = self.beam.diameter(laser.depth - level[1])
+                self.material.burn(len(b.lines) - 1, self.at, point, bottom, width)
             length = float(np.linalg.norm(point - self.at))
             if power > 0:
                 self.burnt += length

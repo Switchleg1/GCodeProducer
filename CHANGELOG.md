@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.34 (2026-12-01)
+
+- **Laser Preview shows the material burnt away**: every burning move takes
+  it down to the bottom of what it burns, as wide as the beam (at least
+  three quarters of a material-grid cell). At the playback position, before
+  any pass, and after each operation. Laser 4D material is not shown.
+
 ## 0.3.33 (2026-12-01)
 
 - **Arc boxes beside Lead-in and Lead-out.** Each lead is an arc (tangent to

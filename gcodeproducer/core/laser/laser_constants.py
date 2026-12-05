@@ -134,3 +134,9 @@ LASER_POWER_STEPS = 255  # a Contour's power is written in this many steps of th
 LASER_SKIP = 2.0  # mm: a stretch of a Contour line with no power longer than this is crossed as a rapid
 LASER_LEAST_POWER = 0.004  # share of the power asked for below which a Contour move counts as off (1 of 255)
 LASER_MAX_MOVES = 4_000_000  # most moves of one laser operation
+
+# The material shown for laser work (LaserMaterial): a burning move is drawn at least this share of a cell of
+# the material grid wide, as a radius (share: 0.75 always covers a cell's middle); the material after each
+# operation is worked out up to this many burning moves (count: about 20 s of replay).
+LASER_SHOWN_CELLS = 0.75
+LASER_MATERIAL_MOVES = 600_000

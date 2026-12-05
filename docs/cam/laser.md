@@ -152,6 +152,25 @@ machine without a Z axis, whose program has no Z word at all:
 Rapids are drawn where the program puts them (at the top without a Z axis).
 Use the layer slider to look at one pass at a time.
 
+**The material is shown burnt away** (Show: Material; since 0.3.34), so the
+paths lie in what they have burnt, not under an uncut block. Every burning
+move takes the material down to the height it is drawn at, as wide as the
+beam. **Calculated operation output** offers the material at the playback
+position (it follows the cursor: pass by pass, move by move), the material
+before any pass, and after each operation.
+
+- It is a picture of what the program asks for, taking each pass to remove
+  its depth of cut. What a given power and feed really remove is not known
+  to the program.
+- The material is a grid of flat columns (Settings: material grid
+  resolution). A beam is narrower than a cell, so a move is drawn at least
+  three quarters of a cell wide: lines further apart than the cells show as
+  grooves, closer ones as a floor.
+- Above 600,000 burning moves the material after each operation is not
+  worked out (it would take too long); the material at the playback position
+  still is.
+- Laser 4D: turning material is not shown.
+
 **A Contour that shows one solid colour** is at full power everywhere: the
 model is at least a depth of cut below every pass. That is so when the
 model's top is below the top of the material (a model placed with its top at
@@ -161,8 +180,8 @@ and Auto material or its top at Z0), or give it more passes.
 
 ## What is not done
 
-- No material is modelled: Preview shows no calculated material for laser
-  work, and nothing warns of burning the same place twice.
+- The material shown is not checked against anything: nothing warns of
+  burning the same place twice, or through the material.
 - Laser 4D has Contour only; Profile and Pocket on turning material are
   refused.
 - Wall contours cannot be further apart than the beam's width.

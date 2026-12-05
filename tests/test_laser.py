@@ -102,7 +102,7 @@ def test_a_profile_is_burnt_on_the_edge_pass_after_pass_with_power_feed_and_air(
     radii = sorted({round(math.hypot(move["X"], move["Y"])) for move in cuts})
     assert radii == [10, 20]
     assert any("laser profile, 2 passes of 0.5 mm at 80 % and 1500 mm/min" in line for line in logs)
-    assert job.material_results == [] and job.tools[0].id == LASER_TOOL_ID
+    assert job.tools[0].id == LASER_TOOL_ID
     op.laser_air = False
     _, text = burnt(job)
     assert "M8 ;air assist on" not in text
@@ -371,3 +371,33 @@ def test_preview_draws_each_move_at_the_bottom_of_what_it_burns_coloured_by_its_
     tp = build_toolpath(job.program)
     burning = np.isfinite(tp.engagement)
     assert set(np.round(tp.p1[burning, 2], 3)) == {-0.5, -1.0} and np.all(tp.engagement[burning] == 1.0)
+
+
+def test_the_material_is_shown_burnt_away_pass_by_pass(libset):
+    """Preview's material for laser work: the blank, then after the operation the floor burnt down to where the
+    passes ended (two of 0.5 mm: 1 mm), untouched beside it; and the material at the playback position after
+    the first pass only is 0.5 mm down."""
+    mesh = stepped_part()
+    job, _ = laser_job(
+        libset, mesh, kind="pocket", geometry=[floor_ref(mesh)], strategy="raster_x", laser_line_distance=0.2
+    )
+    slice_job(job)
+    labels = [result.label for result in job.material_results]
+    assert labels == ["Initial material", "1.1 Pocket"] and job.material_live is not None
+    before, after = job.material_results[0].heights, job.material_results[1].heights
+    assert np.all(before == 0.0) and after.min() == pytest.approx(-1.0)
+    stock = job.cam_setup.stock
+    ny, nx = after.shape
+    x = stock.x + (np.arange(nx) + 0.5) * stock.width / nx
+    y = stock.y + (np.arange(ny) + 0.5) * stock.depth / ny
+    radius = np.hypot(*np.meshgrid(x, y))
+    floor = (radius > 11) & (radius < 19)  # the ring between the walls
+    assert np.allclose(after[floor], -1.0) and np.all(after[radius < 9] == 0.0) and np.all(after[radius > 21] == 0.0)
+    assert len(job.material_results[1].positions) > 0
+    live = job.material_live
+    first_pass = max(i for i, line in enumerate(job.program.lines) if line.layer == 0)
+    live.seek(first_pass, None, None)
+    assert live.surface() is not None and live._state.heights.min() == pytest.approx(-0.5)
+    job, _ = turning_job(libset)  # turning material is not shown
+    slice_job(job)
+    assert job.material_results == [] and job.material_live is None
