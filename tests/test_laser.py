@@ -247,10 +247,26 @@ def test_a_contour_with_a_small_depth_of_cut_burns_the_relief_in_passes(libset):
     assert sum(line.startswith(";Pass ") for line in text) == 2
 
 
-def test_the_beam_is_off_where_the_selected_area_reaches_beyond_the_model(libset):
-    job, _ = contour_job(libset, stepdown=4.0)
+def test_a_contour_covers_the_selected_area_or_only_the_model_when_asked(libset):
+    """The material goes 5 mm beyond the model all round and its top is selected. Unchecked (the default): the
+    lines cross all of it, at full power where no model is under the beam. Only over the model: off there."""
+    job, op = contour_job(libset, stepdown=4.0)
     job.cam_setup.stock.margin = 5.0
     job.cam_setup.stock.auto(job.mesh)
+    assert not op.laser_model_only
+    moves, _ = burnt(job)
+    burning = [move for move in moves if move["G"] == "G1"]
+    assert min(m["X"] for m in burning) < -4.5 and max(m["X"] for m in burning) > 44.5
+    assert min(m["Y"] for m in burning) < -4.5 and max(m["Y"] for m in burning) > 24.5
+    here, power, beyond = None, 0.0, []
+    for move in moves:
+        if move["G"] == "G1":
+            power = move.get("S", power)
+            if min(here, move["X"]) < -4 or max(here, move["X"]) > 44:  # a move over the margin at an end
+                beyond.append(power)
+        here = move["X"]
+    assert beyond and set(beyond) == {1000.0}
+    op.laser_model_only = True
     moves, _ = burnt(job)
     burning = [move for move in moves if move["G"] == "G1"]
     # (To within the surface grid, two line distances: the material goes 5 mm beyond the model all round.)

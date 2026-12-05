@@ -17,7 +17,9 @@ the relief is burnt in as many passes as it is deep, like a cutter going down
 a Contour's depth bands.
 
 Where there is no model under the beam (the selected area reaches beyond it)
-the beam is off: there is nothing to follow.
+every pass burns at full power: nothing is there to stop at, as a cutter
+would go on down to its last depth. With **Only over the model** checked the
+beam is off there instead.
 
 Stretches with the beam off at the ends of a line are left out, and one
 longer than LASER_SKIP inside a line is crossed as a rapid.
@@ -102,7 +104,8 @@ class LaserContour:
         for index, a, b in self.rows:
             points, model = self._heights(a, b)
             share = np.clip((before - np.maximum(model, level)) / step, 0.0, 1.0)
-            share[~np.isfinite(model)] = 0.0  # no model under the beam: off
+            # No model under the beam: nothing to stop at (full power), or off when only the model is wanted.
+            share[~np.isfinite(model)] = 0.0 if self.op.laser_model_only else 1.0
             share = np.round(share * LASER_POWER_STEPS) / LASER_POWER_STEPS
             on = share >= LASER_LEAST_POWER
             if not on.any():

@@ -36,9 +36,11 @@ class LaserRow(QWidget):
             box.setToolTip(LASER_TIPS[key])
             box.valueChanged.connect(self._edited)
             form.addRow(label, box)
-        self.air.setToolTip(LASER_TIPS["air"])
-        self.air.toggled.connect(self._edited)
-        form.addRow(self.air)
+        self.model_only = QCheckBox("Only over the model")
+        for key, box in (("air", self.air), ("model_only", self.model_only)):
+            box.setToolTip(LASER_TIPS[key])
+            box.toggled.connect(self._edited)
+            form.addRow(box)
         self.form = form
         self._loading = False
 
@@ -54,6 +56,8 @@ class LaserRow(QWidget):
         self.distance.setValue(float(op.laser_line_distance))
         self.form.setRowVisible(self.distance, op.kind in ("pocket", "contour"))
         self.air.setChecked(bool(op.laser_air))
+        self.model_only.setChecked(bool(op.laser_model_only))
+        self.form.setRowVisible(self.model_only, op.kind == "contour")
         self._loading = False
 
     def store(self, op):
@@ -61,6 +65,7 @@ class LaserRow(QWidget):
         op.laser_passes = int(self.passes.value())
         op.laser_power, op.laser_feed = self.power.value(), self.feed.value()
         op.laser_line_distance, op.laser_air = self.distance.value(), self.air.isChecked()
+        op.laser_model_only = self.model_only.isChecked()
 
     def _edited(self, *_):
         if not self._loading:

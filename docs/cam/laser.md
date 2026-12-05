@@ -89,7 +89,11 @@ an image** whose darkness follows the model's depth (an image loaded as a
 height map with *Lighter is higher* burns its dark parts darkest). With a
 smaller depth of cut the relief is burnt in as many passes as it is deep.
 
-Where the selected area reaches beyond the model the beam is off. Stretches
+Where the selected area reaches beyond the model, every pass burns at full
+power there: the lines cross the whole selected area, and nothing is under
+the beam to stop at (since 0.3.36; before, the beam was off there). Check
+**Only over the model** to keep the beam off where no model is under it.
+Stretches
 with the beam off at the ends of a line are left out, and one longer than
 2 mm inside a line is crossed as a rapid. Power is written in 255 steps.
 

@@ -10,6 +10,12 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.36 (2026-12-01)
+
+- **A laser Contour covers the whole selected area.** Where no model is under
+  the beam every pass now burns at full power (the beam was off there). New
+  box **Only over the model** (unchecked) keeps it off there.
+
 ## 0.3.35 (2026-12-01)
 
 - **Fixed: laser work on a machine without a Z axis drew an opaque plate at

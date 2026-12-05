@@ -63,6 +63,7 @@ class Operation:
     laser_passes: int = 1  # how many passes, each a depth of cut deeper (Contour: the most; 0 = as the model needs)
     laser_line_distance: float = 0.1  # mm between neighbouring lines (Pocket, Contour)
     laser_air: bool = True  # air assist on for this operation
+    laser_model_only: bool = False  # Contour: the beam is off where no model is under it (else: full power there)
     index_to_face: bool = True  # 4-axis Pocket: hold the stock turned so the picked face faces up
     index_angle: float = 0.0  # degrees: 4-axis Pocket, the angle to hold the stock at otherwise
     edges_first: bool = True  # 4-axis Contour: outer passes in lines along the axis where turning is mostly air
