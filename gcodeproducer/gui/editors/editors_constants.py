@@ -191,3 +191,18 @@ REACH_TIP = (
     "stock turns to suit. Only where that gets it noticeably lower, never further to the side than this nor than "
     "the stock reaches, eased in and out. Made by Raster around only."
 )
+
+# Tooltips of the laser settings of an operation (LaserRow).
+LASER_TIPS = {
+    "depth": "How deep one pass burns. With a Z axis the head goes down by this before each pass; without one "
+    "the beam is taken to be wider at each pass's depth, by its focal angle.",
+    "passes": "How many times the paths are burnt, each pass a depth of cut deeper. Contour: the most passes; "
+    "0 = as many as the model's depth needs.",
+    "power": "Percent of the machine's full power. A Contour burns with this where the model is a whole depth "
+    "of cut below the pass, with nothing where the pass above already reached the model, and with the share "
+    "between.",
+    "feed": "How fast the beam moves while burning (no faster than the machine's Max feed).",
+    "distance": "Between neighbouring lines of a Pocket or a Contour. The beam's width fills a Pocket solid; "
+    "wall contours can be no further apart than that.",
+    "air": "Switch the machine's air assist on for this operation (if the machine has it).",
+}

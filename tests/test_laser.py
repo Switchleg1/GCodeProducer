@@ -13,7 +13,7 @@ from gcodeproducer.core.jobs.session import build_job, slice_job
 from gcodeproducer.core.laser.laser_beam import LaserBeam
 from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
 from gcodeproducer.core.libraries.profile import Profile
-from tests.helpers import floor_ref, stepped_part
+from tests.helpers import floor_ref, revolved, stepped_part
 
 FLAT = "generic-400-laser"  # no Z axis
 WITH_Z = "generic-400-laser-with-z-and-rotary"
@@ -275,3 +275,66 @@ def test_a_program_beyond_the_work_area_is_warned_about_and_feed_is_limited(libs
 def test_the_laser_machine_can_be_made_in_the_library(libset):
     machine = Profile("machine", "My laser", {"work_z": 30}, workflow="laser")
     assert machine.workflow == wf.LASER and machine.get("laser_on") == "M4" and machine.get("air_off") == "M9"
+
+
+def turning_job(libset, strategy="along", machine=WITH_Z, **fields):
+    """Laser 4D: a 40 mm bar of 10 mm radius with a 2 mm deep, 10 mm long groove round its middle, in a round
+    bar of material turning about A."""
+    mesh = revolved([(0, 10.0), (15, 10.0), (15.01, 8.0), (25, 8.0), (25.01, 10.0), (40, 10.0)], sides=90)
+    mesh.vertices[:, 2] -= 10.0  # its top at Z0, where placing a model for CAM puts it
+    given = dict(kind="contour", strategy=strategy, stepdown=1.0, laser_passes=0, laser_line_distance=1.0)
+    op = Operation(**{**given, "laser_power": 100, "laser_feed": 1200, **fields})
+    setup = CAMSetup([ToolGroup(LASER_TOOL_ID, [op])])
+    setup.set_laser(True)
+    setup.set_rotary("a")
+    setup.stock.shape = "cylinder"
+    setup.stock.margin = 0.0
+    setup.stock.auto(mesh, "a")
+    return build_job("cam", libset.machines.get(machine), mesh=mesh, cam_setup=setup), op
+
+
+@pytest.mark.parametrize("strategy", ["along", "around"])
+def test_laser_4d_burns_round_turning_material_where_the_model_is_below_its_surface(libset, strategy):
+    """The groove is 2 mm deep: two passes of 1 mm, each burning only along the groove (X15 to X25), all round."""
+    job, _ = turning_job(libset, strategy)
+    assert job.cam_setup.laser and job.cam_setup.rotary == "a"
+    logs = []
+    slice_job(job, log=logs.append)
+    text = list(job.program.iter_text())
+    assert any(line.startswith(";Laser 4D: A axis along X") for line in text)
+    assert sum(line.startswith(";Pass ") for line in text) == 2 and job.program.rotary.letter == "A"
+    x = a = power = 0.0
+    burning, turned = [], []
+    for line in text:
+        code = line.split(";")[0].split()
+        if not code or code[0] not in ("G0", "G1"):
+            continue
+        words = {word[0]: float(word[1:]) for word in code[1:]}
+        before = x
+        x, a = words.get("X", x), words.get("A", a)
+        power = words.get("S", power) if code[0] == "G1" else 0.0
+        if code[0] == "G1" and power > 0:
+            burning.append(((before + x) / 2, power))
+            turned.append(a)
+    places = np.array([place for place, _ in burning])
+    assert places.min() > 14.0 and places.max() < 26.0  # only the groove
+    assert {power for _, power in burning} == {1000.0} or min(p for _, p in burning) > 400
+    if strategy == "around":  # a full turn for each line along the groove, always the same way
+        assert np.all(np.diff(turned) >= -1e-6) and np.ptp(turned) >= 360 * 8  # (never wound back)
+    else:
+        assert np.ptp(np.mod(turned, 360)) > 300  # lines all the way round
+    focus = [float(word[1:]) for line in text if line.startswith("G0") for word in line.split() if word[0] == "Z"]
+    assert {round(z, 3) for z in focus} == {0.0, -1.0}  # the head on the bar's surface, then a depth of cut down
+    assert any("laser Contour about A, 2 passes of 1 mm" in line for line in logs)
+
+
+def test_laser_4d_without_a_z_axis_writes_no_z_and_refuses_what_it_does_not_have(libset):
+    job, op = turning_job(libset, machine=FLAT)
+    slice_job(job)
+    assert not any(" Z" in line for line in job.program.iter_text() if line.startswith(("G0", "G1")))
+    op.strategy = "raster_x"
+    with pytest.raises(ValueError, match="lines along or around the turning axis"):
+        slice_job(job)
+    job, _ = turning_job(libset, kind="pocket", strategy="raster_x", laser_passes=1)
+    with pytest.raises(ValueError, match="Laser 4D has Contour only so far"):
+        slice_job(job)

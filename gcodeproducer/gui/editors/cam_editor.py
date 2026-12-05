@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from .section import Section
-from .rotary_row import RotaryRow
+from .work_rows import WorkRows
 from .editors_constants import (
     PICK_MODES,
-    ROTARY_KINDS,
     DEPTH_ROWS,
     OPERATION_SIDES,
     CUTTING_STRATEGIES,
@@ -389,16 +388,14 @@ class CAMEditor(QWidget):
         )
         self.follow_surface.toggled.connect(self._edit)
         form.addRow(self.follow_surface)
-        self.rotary_row = RotaryRow()  # 4-axis: Contour edges first and reach; Pocket held angle
-        self.rotary_row.changed.connect(self._edit)
-        form.addRow(self.rotary_row)
+        self.work = WorkRows(self, form)  # the rows of 4-axis and of laser work
 
     def _build_feed_rows(self, form):
         self.feed_controls = {}
         feeds_body = QFrame()
         ff = QFormLayout(feeds_body)
         ff.setContentsMargins(*SECTION_BODY_MARGINS)
-        feeds = Section(
+        self.feeds_section = feeds = Section(
             "Engagement feeds (% of tool feed)", feeds_body, expanded=False, key="cam.engagement_feeds", level=1
         )
         for key, label in ENGAGEMENT_CONTROLS:
@@ -472,6 +469,7 @@ class CAMEditor(QWidget):
 
     def set_setup(self, setup):
         self.setup = setup
+        self.work.prepare(setup)
         self.last_pick = None
         self.pick.setCurrentIndex(0)
         self.pick_source.blockSignals(True)
@@ -545,6 +543,7 @@ class CAMEditor(QWidget):
             op.end = Depth("selection", extreme="min")
         if kind == "contour" and self.setup.rotary:
             op.strategy = ROTARY_CUTTING_STRATEGIES[self.setup.rotary][0][1]
+        self.work.new(op, self.setup)
         self.setup.groups[gi].operations.append(op)
         self.rebuild((gi, len(self.setup.groups[gi].operations) - 1))
         self.changed.emit()
@@ -592,8 +591,6 @@ class CAMEditor(QWidget):
         self.operation_form.setRowVisible(
             self.follow_surface, op is not None and op.kind == "pocket" and op.limit_by_model
         )
-        self.operation_form.setRowVisible(self.rotary_row, op is not None and op.kind in ROTARY_KINDS and bool(rotary))
-        self.rotary_row.show_for(op, rotary)
         self.strategy.clear()
         for label, value in choices:
             self.strategy.addItem(label, value)
@@ -640,7 +637,6 @@ class CAMEditor(QWidget):
             self.stay_down.setChecked(op.stay_down_lines if op.kind == "contour" else op.stay_down)
             self.limit_by_model.setChecked(op.limit_by_model)
             self.follow_surface.setChecked(op.follow_surface)
-            self.rotary_row.load(op)
             self._update_stay_down(op)
             for key, sb in self.feed_controls.items():
                 sb.setValue(getattr(op, key))
@@ -650,6 +646,7 @@ class CAMEditor(QWidget):
             self.direction.setEnabled(op.kind in DIRECTED_KINDS and self.direction_override.isChecked())
             self.stepover.setEnabled(op.kind in AREA_KINDS)
             self.side.setEnabled(op.kind == "profile")
+        self.work.show(op)
         self._loading = False
         self.selectionChanged.emit()
 
@@ -708,7 +705,7 @@ class CAMEditor(QWidget):
         if op.kind == "pocket":
             op.limit_by_model = self.limit_by_model.isChecked()
         op.follow_surface = self.follow_surface.isChecked()
-        self.rotary_row.store(op)
+        self.work.store(op)
         for key, sb in self.feed_controls.items():
             setattr(op, key, sb.value())
         self._update_stay_down(op)

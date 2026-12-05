@@ -20,20 +20,20 @@ Worked through in this order; deleted when all are done.
 
 ## 4. Laser machines in the library
 
-- [ ] Machine kind "laser": work area, feeds (XY, Z, max feed, rapids), rotary axis, air assist,
+- [x] Machine kind "laser": work area, feeds (XY, Z, max feed, rapids), rotary axis, air assist,
       laser (spot diameter at focus, focal angle), G-code.
-- [ ] Built-in example machine(s); editor shows the right fields.
+- [x] Built-in example machine(s); editor shows the right fields.
 
 ## 5. Laser workflows: Laser 3D, Laser 4D
 
-- [ ] Workflow choices, reusing the Turning axis widgets for 4D.
-- [ ] Operations profile (engrave edges / reference geometry), pocket (raster or wall contours, never
+- [x] Workflow choices, reusing the Turning axis widgets for 4D.
+- [x] Operations profile (engrave edges / reference geometry), pocket (raster or wall contours, never
       adaptive), contour (relief / image by intensity).
-- [ ] Options: depth per pass, distance between lines, number of passes, max power, feed, air assist,
+- [x] Options: depth per pass, distance between lines, number of passes, max power, feed, air assist,
       line direction X / Y (meander).
-- [ ] Power from the material: full where the model is below the pass, 0 where it is already down to
+- [x] Power from the material: full where the model is below the pass, 0 where it is already down to
       the model.
-- [ ] Z follows the pass depth; with no Z axis (work area Z 0) Z never moves and the spot widens with
+- [x] Z follows the pass depth; with no Z axis (work area Z 0) Z never moves and the spot widens with
       depth by the focal angle.
-- [ ] No collision checks; only the work area.
-- [ ] Program output (laser on/off, power words, air assist), Preview, docs, tests.
+- [x] No collision checks; only the work area.
+- [x] Program output (laser on/off, power words, air assist), Preview, docs, tests.

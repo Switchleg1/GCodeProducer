@@ -6,6 +6,10 @@ from gcodeproducer.gui.application.application_constants import MODEL_FILTER
 from gcodeproducer.gui.application.application_constants import (
     TWO_SIDED_CHOICE,
     ROTARY_CHOICE,
+    ROTARY_CHOICES,
+    LASER_CHOICE,
+    LASER_CHOICES,
+    LASER_ROTARY_CHOICE,
 )
 import copy
 import hashlib
@@ -103,7 +107,8 @@ class PlateModels:
             self.w.notify("setup_left_out", "warning", "Saved CAM setup not read in full", "\n".join(left_out))
         if not raw:  # a model without a saved setup starts in the mode chosen in the Workflow box
             setup.set_two_sided(self.w.cb_workflow.currentData() == TWO_SIDED_CHOICE)
-            if self.w.cb_workflow.currentData() == ROTARY_CHOICE:
+            setup.set_laser(self.w.cb_workflow.currentData() in LASER_CHOICES)
+            if self.w.cb_workflow.currentData() in ROTARY_CHOICES:
                 setup.set_rotary(self.w.cb_rotary.currentData())
         current = fingerprint(mesh)
         if setup.fingerprint and setup.fingerprint != current:
@@ -152,8 +157,13 @@ class PlateModels:
         try:
             if cam:
                 choice = ROTARY_CHOICE if turning else (TWO_SIDED_CHOICE if two else wf.CAM)
+                if setup.laser:
+                    choice = LASER_ROTARY_CHOICE if turning else LASER_CHOICE
                 with QSignalBlocker(self.w.cb_workflow):
                     self.w.cb_workflow.setCurrentIndex(self.w.cb_workflow.findData(choice))
+                if self.w.laser != bool(setup.laser):  # the setup shown is the other kind of work: its machines
+                    self.w.laser = bool(setup.laser)
+                    self.w._reload_machines()
             self.w.cb_side.setCurrentIndex(self.w.cb_side.findData(setup.side))
             self.w.cb_flip.setCurrentIndex(self.w.cb_flip.findData(setup.flip_axis))
             if turning:

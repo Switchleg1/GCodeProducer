@@ -22,6 +22,10 @@ from gcodeproducer.gui.application.application_constants import WORK_SESSION_FIL
 from gcodeproducer.gui.application.application_constants import (
     TWO_SIDED_CHOICE,
     ROTARY_CHOICE,
+    ROTARY_CHOICES,
+    LASER_CHOICE,
+    LASER_CHOICES,
+    LASER_ROTARY_CHOICE,
     CAM_CHOICES,
 )
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
@@ -49,6 +53,7 @@ from PyQt6.QtWidgets import (
 from gcodeproducer import __version__
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import Placement, bed_rect, fits
+from gcodeproducer.core.laser.laser_beam import LaserBeam
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.gui.rendering.camera import Camera
@@ -112,6 +117,7 @@ class MainWindow(QMainWindow):
         self.process_id = {w: None for w in wf.ALL}
         self.session_process_names = {}
         self.dirty = {w: False for w in wf.ALL}
+        self.laser = False  # laser work chosen (the CAM workflow on a laser machine)
         self.mesh = None
         self.model_path = None
         self.plate_models = []
@@ -265,6 +271,8 @@ class MainWindow(QMainWindow):
         turning = str(s.value("cam_rotary", "") or "")
         if w == wf.CAM and str(s.value("cam_two_sided", "")).lower() in ("true", "1"):
             w = TWO_SIDED_CHOICE
+        elif w == wf.CAM and str(s.value("cam_laser", "")).lower() in ("true", "1"):
+            w = LASER_ROTARY_CHOICE if turning in ROTARY_AXES else LASER_CHOICE
         elif w == wf.CAM and turning in ROTARY_AXES:
             w = ROTARY_CHOICE
         self._loading = True
@@ -345,8 +353,9 @@ class MainWindow(QMainWindow):
         s.setValue("messagesDockPlaced", True)
         s.setValue("workflow", self.workflow)
         s.setValue("cam_two_sided", self.cb_workflow.currentData() == TWO_SIDED_CHOICE)
+        s.setValue("cam_laser", self.laser)
         s.setValue(
-            "cam_rotary", self.cb_rotary.currentData() if self.cb_workflow.currentData() == ROTARY_CHOICE else ""
+            "cam_rotary", self.cb_rotary.currentData() if self.cb_workflow.currentData() in ROTARY_CHOICES else ""
         )
         for w in wf.ALL:
             s.setValue(f"process/{w}", self.process_id[w] or "")
@@ -361,7 +370,7 @@ class MainWindow(QMainWindow):
         s = self.settings
         mid = self.cb_machine.currentData()
         if mid:
-            s.setValue(f"machine/{self.workflow}", mid)
+            s.setValue(f"machine/{self.machine_workflow()}", mid)
             for kind, (_l, _r, cb) in self.cons_rows.items():
                 if cb.isVisibleTo(self) or cb.count():
                     if cb.currentData():
@@ -392,6 +401,7 @@ class MainWindow(QMainWindow):
             self.placing._save_placement()
         choice = self.cb_workflow.currentData()
         workflow = wf.CAM if choice in CAM_CHOICES else choice
+        self.laser = choice in LASER_CHOICES
         if workflow != self.workflow and self.plate_models:
             reanchor_models(self.plate_models, "top" if workflow == wf.CAM else "bottom", self.plate._auto_xy())
         self.workflow = workflow
@@ -409,7 +419,8 @@ class MainWindow(QMainWindow):
         self.process_menu.setEnabled(self.workflow == wf.FDM)
         self.act_process_import.setEnabled(self.workflow == wf.FDM)
         self.act_process_export.setEnabled(self.workflow == wf.FDM)
-        self.dock_process.setWindowTitle("CAM setup" if self.workflow == wf.CAM else "Process")
+        title = "Laser setup" if self.laser else "CAM setup"
+        self.dock_process.setWindowTitle(title if self.workflow == wf.CAM else "Process")
         self._reload_machines()
         if self.plate_models:
             self.plate._activate_plate_model(self.plate_row)
@@ -425,9 +436,10 @@ class MainWindow(QMainWindow):
             # The Workflow box decides one- or two-sided for the setup now shown (a saved setup keeps
             # both sides' operations either way).
             setup, two = self.cam_editor.setup, choice == TWO_SIDED_CHOICE
-            turning = self.cb_rotary.currentData() if choice == ROTARY_CHOICE else ""
-            if setup.two_sided != two or setup.rotary != turning:
+            turning = self.cb_rotary.currentData() if choice in ROTARY_CHOICES else ""
+            if setup.two_sided != two or setup.rotary != turning or setup.laser != self.laser:
                 setup.set_two_sided(two)
+                setup.set_laser(self.laser)
                 setup.set_rotary(turning)
                 self.cam_editor.set_setup(setup)
         self.plate._sync_sides()
@@ -435,11 +447,15 @@ class MainWindow(QMainWindow):
         self.slicing._set_stale()
         self.slicing._update_enabled()
 
+    def machine_workflow(self):
+        """The workflow of the machines offered: laser machines for laser work, else the workflow's own."""
+        return wf.LASER if self.laser and self.workflow == wf.CAM else self.workflow
+
     def _reload_machines(self, select: str | None = None):
-        select = select or self.settings.value(f"machine/{self.workflow}") or None
+        select = select or self.settings.value(f"machine/{self.machine_workflow()}") or None
         self._loading = True
         self.cb_machine.clear()
-        for p in self.libset.machines.all(self.workflow):
+        for p in self.libset.machines.all(self.machine_workflow()):
             self.cb_machine.addItem(p.name, p.id)
         i = self.cb_machine.findData(select) if select else -1
         self.cb_machine.setCurrentIndex(max(0, i))
@@ -450,7 +466,7 @@ class MainWindow(QMainWindow):
         if self._loading:
             return
         machine = self._machine()
-        kinds = [k for k in wf.LIBRARIES[self.workflow] if k != "machine"]
+        kinds = [k for k in wf.LIBRARIES[self.machine_workflow()] if k != "machine"]
         self._loading = True
         for kind, (lab, row, cb) in self.cons_rows.items():
             show = kind in kinds and kind != "tool"  # CAM tools belong to the tool-change tree
@@ -466,9 +482,10 @@ class MainWindow(QMainWindow):
             i = cb.findData(last) if last else -1
             cb.setCurrentIndex(max(0, i))
         self._loading = False
-        self.cam_editor.set_tools(
-            self.libset.consumables_for(machine, "tool") if machine is not None and self.workflow == wf.CAM else []
-        )
+        tools = self.libset.consumables_for(machine, "tool") if machine is not None and self.workflow == wf.CAM else []
+        if machine is not None and machine.workflow == wf.LASER:
+            tools = [LaserBeam(machine).tool()]  # the beam is the tool of every laser operation
+        self.cam_editor.set_tools(tools)
         self._save_selection()
         self._update_scene()
         self.slicing._set_stale()

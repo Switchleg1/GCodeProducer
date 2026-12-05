@@ -261,6 +261,6 @@ def fits(mesh: Mesh, rect, tol: float = 1e-3) -> bool:
         and lo[1] >= y0 - tol
         and hi[0] <= x1 + tol
         and hi[1] <= y1 + tol
-        and lo[2] >= min(0, h) - tol
-        and hi[2] <= max(0, h) + tol
+        # (A volume without height, a laser machine with no Z axis, limits X and Y only.)
+        and (h == 0 or (lo[2] >= min(0, h) - tol and hi[2] <= max(0, h) + tol))
     )

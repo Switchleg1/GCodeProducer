@@ -1713,3 +1713,75 @@ def test_ctrl_drag_moves_the_model_alt_drag_the_material_and_both_together(win, 
     assert stock.x == pytest.approx(x0 + 5, abs=0.05) and placement.x == pytest.approx(model0 - 5, abs=0.05)
     drag(ctrl, 3.0)
     assert stock.x == pytest.approx(x0 + 5, abs=0.05) and placement.x == pytest.approx(model0 - 2, abs=0.05)
+
+
+def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(win, cube_stl, app, monkeypatch):
+    """Laser 3D: the machines offered are laser machines, the setup has one tool group (the beam), the Operation
+    pane shows the laser's settings instead of a cutter's, and slicing writes a program with S words and no Z."""
+    from PyQt6.QtWidgets import QMessageBox
+
+    from gcodeproducer.core.cam import Reference
+
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: QMessageBox.StandardButton.Ok)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    cam_machines = [win.cb_machine.itemText(i) for i in range(win.cb_machine.count())]
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("laser"))
+    assert win.workflow == "cam" and win.laser and win.dock_process.windowTitle() == "Laser setup"
+    machines = [win.cb_machine.itemText(i) for i in range(win.cb_machine.count())]
+    assert machines == ["Generic 400 Laser", "Generic 400 Laser with Z and rotary"] and not set(machines) & set(
+        cam_machines
+    )
+    win.plate.open_model(cube_stl)
+    win.picking._auto_stock()
+    ed = win.cam_editor
+    assert ed.setup.laser and [g.tool_id for g in ed.setup.groups] == ["laser"]
+    assert [ed.kind.itemData(i) for i in range(ed.kind.count())] == ["profile", "pocket", "contour"]
+    ed.rebuild((0, None))
+    ed.kind.setCurrentIndex(ed.kind.findData("pocket"))
+    ed.add_operation()
+    op, form, row = ed.operation(), ed.operation_form, ed.work.laser_row
+    assert op.kind == "pocket" and op.strategy == "raster_x" and not op.limit_by_model and not op.auto_stepdown
+    assert form.isRowVisible(row) and not form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.lead_in)
+    assert not form.isRowVisible(ed.doc_override) and not form.isRowVisible(ed.limit_by_model)
+    assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == [
+        "Lines along X",
+        "Lines along Y",
+        "Wall contours",
+    ]
+    row.power.setValue(60)
+    row.feed.setValue(2000)
+    row.passes.setValue(2)
+    row.depth.setValue(0.25)
+    row.distance.setValue(1.0)
+    row.air.setChecked(False)
+    assert (op.laser_power, op.laser_feed, op.laser_passes, op.stepdown) == (60, 2000, 2, 0.25)
+    assert op.laser_line_distance == 1.0 and not op.laser_air
+    op.geometry = [Reference("stock_face", [1])]  # the top of the material
+    win.slicing.run_slice()
+    deadline = time.monotonic() + 60
+    while win._worker is not None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.01)
+    assert win._worker is None and win.program is not None
+    text = list(win.program.iter_text())
+    burning = [line for line in text if line.startswith("G1")]
+    assert len(burning) > 10 and any(" S600" in line for line in burning) and any(" F2000" in line for line in burning)
+    assert not any(" Z" in line for line in text if line.startswith(("G0", "G1")))  # this machine has no Z axis
+    assert "M4 S0 ;laser on, no power" in text and not any(line.startswith("M8") for line in text)
+    assert win.tp is not None and win.tp.stats["est_time_s"] > 0
+    # Laser 4D: the turning axis, Contour only, its lines along or around the axis.
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("laser4"))
+    assert win.laser and ed.setup.laser and ed.setup.rotary == "a" and win.setup_form.isRowVisible(win.cb_rotary)
+    assert [ed.kind.itemData(i) for i in range(ed.kind.count())] == ["contour"]
+    ed.rebuild((0, None))
+    ed.add_operation()
+    assert ed.operation().kind == "contour" and ed.operation().strategy == "along" and ed.operation().laser_passes == 0
+    assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == ["Lines along X", "Lines around A"]
+    assert form.isRowVisible(ed.work.laser_row) and not form.isRowVisible(ed.work.rotary_row)
+    # Back to cutter work: the cutter's rows and machines again.
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    assert not win.laser and not win.cam_editor.setup.laser
+    assert [win.cb_machine.itemText(i) for i in range(win.cb_machine.count())] == cam_machines
+    assert form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.work.laser_row)
+    assert ed.kind.count() == 4 and not win.setup_form.isRowVisible(win.cb_rotary)

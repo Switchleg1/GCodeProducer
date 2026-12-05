@@ -74,8 +74,6 @@ class Sequencer:
     def laser(job, planning):
         """Plan a laser setup: every enabled operation, in order, by the LaserPlanner."""
         setup, ctx = planning.setup, planning.ctx
-        if setup.rotary:
-            raise ValueError("Laser 4D: no operation is planned for turning material yet")
         planner = LaserPlanner(planning)
         job.tools = [planner.beam.tool()]
         for gi, group in enumerate(setup.groups):

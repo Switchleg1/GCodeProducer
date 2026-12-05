@@ -73,6 +73,30 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `start_gcode` — Start G-code | gcode | workflow template; see [defaults](default-templates.md) | No schema bound | G-code. Written before the job. A template: {variables}, {if ...}{else}{endif}. Empty = the default. |
 | `end_gcode` — End G-code | gcode | workflow template; see [defaults](default-templates.md) | No schema bound | G-code. Written after the job. A template like the start G-code. Empty = the default. |
 
+## laser machine
+
+| Key / label | Type / unit | Default | Allowed values / range | Group / meaning |
+|---|---|---|---|---|
+| `work_x` — Work x | float / mm | `400.0` | No schema bound | Work area.  |
+| `work_y` — Work y | float / mm | `400.0` | No schema bound | Work area.  |
+| `work_z` — Work z | float / mm | `0.0` | No schema bound | Work area. Travel of the Z axis. 0 = the machine has no Z axis: Z is never written, and the beam is taken to widen with the depth of each pass by its focal angle. |
+| `rapid_xy` — Rapid xy | float / mm/min | `6000.0` | No schema bound | Speeds & feeds.  |
+| `rapid_z` — Rapid z | float / mm/min | `600.0` | No schema bound | Speeds & feeds.  |
+| `max_feed` — Max feed | float / mm/min | `6000.0` | No schema bound | Speeds & feeds. No operation is fed faster than this. 0 = no limit. |
+| `rotary_max_rate` — Rotary max rate | float / deg/min | `7200.0` | minimum 0 | Rotary axis. Laser 4D: the fastest the rotary axis may turn. 0 = no limit. |
+| `rotary_feed` — Feed on turning moves | choice | `combined` | `combined` = combined; `linear` = linear | Rotary axis. How the controller reads F on a move that turns the stock: over all axes together (a degree counting as a millimetre), or over XYZ alone. |
+| `air_assist` — Air assist fitted | bool | `True` | No schema bound | Air assist. Whether the machine has air assist an operation can switch on. |
+| `air_on` — Air on | str | `M8` | No schema bound | Air assist. Written to switch the air on. |
+| `air_off` — Air off | str | `M9` | No schema bound | Air assist. Written to switch the air off. |
+| `laser_diameter` — Beam diameter at focus | float / mm | `0.2` | minimum 0.01 | Laser. The width of the beam where it is focused (at depth 0): the width of the line it burns. |
+| `laser_focal_angle` — Focal angle | float / ° | `10.0` | minimum 0; maximum 120 | Laser. The full angle of the beam's cone about the focus. Away from the focus by a distance d the beam is wider by 2 d tan(angle / 2): on a machine without a Z axis, at the depth of each pass. |
+| `laser_max_power` — S at full power | float | `1000.0` | minimum 1 | Laser. The S word that means 100 % power on this controller (GRBL: its $30, 1000 unless changed). |
+| `laser_on` — Laser on | str | `M4` | No schema bound | Laser. Written once before an operation, with S0. M4: power follows the speed (GRBL laser mode); M3: constant power. |
+| `laser_off` — Laser off | str | `M5` | No schema bound | Laser. Written after an operation. |
+| `units` — Units | choice | `mm` | `mm` = mm; `inch` = inch | Work area.  |
+| `start_gcode` — Start G-code | gcode | workflow template; see [defaults](default-templates.md) | No schema bound | G-code. Written before the job. A template: {variables}, {if ...}{else}{endif}. Empty = the default. |
+| `end_gcode` — End G-code | gcode | workflow template; see [defaults](default-templates.md) | No schema bound | G-code. Written after the job. A template like the start G-code. Empty = the default. |
+
 ## fdm material
 
 | Key / label | Type / unit | Default | Allowed values / range | Group / meaning |

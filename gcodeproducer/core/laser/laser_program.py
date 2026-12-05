@@ -13,7 +13,11 @@ collide. Only the work area is: a move beyond it is a warning.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
+
+from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 
 from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.core.gcode.number_text import format_number
@@ -35,11 +39,19 @@ class LaserProgram:
         self.state = {"S": None, "F": None, "air": None}
         self.burnt = self.travelled = 0.0
         self.at = None  # where the head is (XY), once it has been anywhere
+        self.axis = RotaryAxis.of(job.cam_setup, job.machine)  # Laser 4D: the turning axis, else None
+        self.turned = 0.0  # degrees the material is turned to
 
     def write(self):
         """Write the program (``job.program``) and the work-area warnings (``job.warnings``): the summary line."""
         job, b = self.job, self.b
         b.comment(f"GCodeProducer Laser - {job.machine.name}")
+        if self.axis is not None:
+            b.comment(f"Laser 4D: {self.axis.describe()}")
+            b.comment(
+                f"Set the work zero so that the {self.axis.letter} axis is there. {self.axis.letter}0 is the "
+                "material as placed."
+            )
         b.comment(
             f"Beam {self.beam.spot:g} mm at focus, focal angle {self.beam.angle:g} degrees; "
             + ("Z follows the depth of each pass" if self.beam.has_z else "no Z axis: Z is never written")
@@ -61,10 +73,13 @@ class LaserProgram:
                 b.comment(f"Operation: {name}")
                 self.start_operation(laser)
             b.comment(f"Pass {laser.number}: {laser.depth:g} mm deep, {laser.power:g} % power, F{laser.feed:g}")
-            if laser.focus is not None:
+            if laser.focus is not None and self.axis is None:
                 b.command(f"G0 Z{format_number(laser.focus, 3)}", "focus")
             for path in layer.paths:
-                self.path(path, laser)
+                if self.axis is not None:
+                    self.turning_path(path, laser)
+                else:
+                    self.path(path, laser)
         self.end_operation(key)
         b.set_feature("retract", comment=False)
         b.raw(render_box(job, "end_gcode", log=self.log).rstrip("\n"))
@@ -72,7 +87,7 @@ class LaserProgram:
         program.parts = []
         program.machine = "cam"
         program.layer_z = [layer.z for layer in job.layers]
-        program.rotary = None
+        program.rotary = self.axis
         job.program = program
         job.motion_plan = None
         job.material_results = []
@@ -135,6 +150,55 @@ class LaserProgram:
             else:
                 self.travelled += length
             self.reach(point)
+
+    def turning_path(self, path, laser):
+        """Laser 4D: one path of (X, Y, Z, degrees) points. A rapid with every axis and the beam off to its
+        start (Z only with a Z axis), then its moves: only the axes that move, the feed worked out so that the
+        beam goes at the operation's feed over the surface, within the rotary's top speed."""
+        b, axis = self.b, self.axis
+        points = np.asarray(path.points, float)
+        if len(points) < 2:
+            return
+        z = self.beam.has_z
+        # The same place on the part is every 360 degrees: start at the turn nearest to where the material is.
+        points = points + [0.0, 0.0, 0.0, 360.0 * round((self.turned - points[0, 3]) / 360.0)]
+        self.turned = float(points[-1, 3])
+        start = points[0]
+        b.set_feature("rapid", comment=False)
+        words = f"G0 {self.xy(start)}" + (f" Z{format_number(start[2], 3)}" if z else "")
+        b.command(f"{words} {axis.letter}{format_number(start[3], 3)} S0 F{format_number(self.rapid, 1)}")
+        self.state["S"], self.state["F"] = 0, None
+        self.reach(start[:2])
+        shares = path.power if path.power is not None else np.ones(len(points) - 1)
+        for a, q, share in zip(points, points[1:], shares):
+            power = self.beam.power(laser.power, share)
+            words = "G1"
+            for k, name in enumerate("XYZ" if z else "XY"):
+                if abs(q[k] - a[k]) > 1e-9:
+                    words += f" {name}{format_number(q[k], 3)}"
+            turn = float(q[3] - a[3])
+            if abs(turn) > 1e-9:
+                words += f" {axis.letter}{format_number(q[3], 3)}"
+            if words == "G1":
+                continue
+            linear = float(np.linalg.norm(q[: 3 if z else 2] - a[: 3 if z else 2]))
+            above = max(0.0, (a[2] + q[2]) / 2 - axis.centre[1])
+            over = math.hypot(float(abs(q[axis.along] - a[axis.along])), math.radians(abs(turn)) * above)
+            minutes = max(over / laser.feed, abs(turn) / axis.most if axis.most > 0 else 0.0)
+            feed = round(axis.programmed(linear, abs(turn), minutes), 1) if minutes > 0 else laser.feed
+            if power != self.state["S"]:
+                words += f" S{power}"
+                self.state["S"] = power
+            if feed != self.state["F"]:
+                words += f" F{format_number(feed, 1)}"
+                self.state["F"] = feed
+            b.set_feature("cut" if power > 0 else "air", comment=True)
+            b.command(words)
+            if power > 0:
+                self.burnt += over
+            else:
+                self.travelled += over
+            self.reach(q[:2])
 
     def reach(self, point):
         """Note that the head is at ``point`` (for the lengths and the work-area check)."""

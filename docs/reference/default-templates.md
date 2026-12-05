@@ -59,3 +59,20 @@ G0 X0 Y0 ; park
 M30 ; end of program
 ```
 
+## laser start
+
+```gcode
+; {machine}
+G21 ; millimetres
+G90 ; absolute positioning
+M5 ; laser off
+```
+
+## laser end
+
+```gcode
+M5 ; laser off
+G0 X0 Y0 ; park
+M2 ; end of program
+```
+

@@ -88,6 +88,7 @@ def render_documents():
     for kind, workflow in (
         ("machine", "fdm"),
         ("machine", "cam"),
+        ("machine", "laser"),
         ("material", "fdm"),
         ("nozzle", "fdm"),
         ("tool", "cam"),
@@ -110,7 +111,7 @@ def render_documents():
         "For FDM, the emitter additionally sets extrusion mode and resets E; requested\n"
         "acceleration is emitted separately. See [templates](../gcode-templates.md).\n\n"
     )
-    for workflow in ("fdm", "cam"):
+    for workflow in ("fdm", "cam", "laser"):
         for label, registry in (("start", DEFAULT_START), ("end", DEFAULT_END)):
             defaults += f"## {workflow} {label}\n\n```gcode\n{registry[workflow].rstrip()}\n```\n\n"
     return {

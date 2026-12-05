@@ -646,7 +646,7 @@ def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(
     import numpy as np
 
     names = [win.cb_workflow.itemText(i) for i in range(win.cb_workflow.count())]
-    assert names == ["FDM", "CAM 3D", "CAM 3D 2Sided", "CAM 4 Axis"]
+    assert names == ["FDM", "CAM 3D", "CAM 3D 2Sided", "CAM 4 Axis", "Laser 3D", "Laser 4D"]
     ed = cam(win)  # CAM 3D with one operation
     form = win.setup_form
     assert not form.isRowVisible(win.cb_side) and not form.isRowVisible(win.cb_flip)
@@ -709,12 +709,12 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert ed.operation().kind == "contour" and ed.operation().strategy == "around"
     texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
     assert texts == ["Raster around A (a spiral)", "Raster along X"]
-    assert form_visible(ed, ed.rotary_row) and ed.rotary_row.reach.text() == "Reach into crevices with Y"
-    assert ed.rotary_row.edges.isChecked() and ed.operation().edges_first  # on by default
-    ed.rotary_row.edges.setChecked(False)
+    assert form_visible(ed, ed.work.rotary_row) and ed.work.rotary_row.reach.text() == "Reach into crevices with Y"
+    assert ed.work.rotary_row.edges.isChecked() and ed.operation().edges_first  # on by default
+    ed.work.rotary_row.edges.setChecked(False)
     assert not ed.operation().edges_first
-    ed.rotary_row.reach.setChecked(True)
-    ed.rotary_row.most.setValue(6)
+    ed.work.rotary_row.reach.setChecked(True)
+    ed.work.rotary_row.most.setValue(6)
     assert ed.operation().reach_sides and ed.operation().reach_max == 6
     ed.strategy.setCurrentIndex(1)
     assert ed.operation().strategy == "along"
@@ -722,7 +722,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     ed.kind.setCurrentIndex(ed.kind.findData("pocket"))
     ed.add_operation()
     flush(win)
-    row = ed.rotary_row
+    row = ed.work.rotary_row
     assert ed.operation().kind == "pocket" and form_visible(ed, row)
     assert row.index_row.isVisibleTo(row) and not row.edges.isVisibleTo(row)
     assert row.to_face.isChecked() and not row.angle.isEnabled() and row.angle.label.text() == "Hold A at"
@@ -756,7 +756,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     flush(win)
     assert setup.rotary == "b" and win.model_viewer.stock_axis.letter == "B"
     assert ed.strategy.itemText(1) == "Raster along Y" and ed.strategy.currentData() == "along"
-    assert ed.rotary_row.reach.text() == "Reach into crevices with X"
+    assert ed.work.rotary_row.reach.text() == "Reach into crevices with X"
     assert stock_form.labelForField(editor.fields["width"]).text() == "Diameter"
     assert stock_form.labelForField(editor.fields["depth"]).text() == "Depth Y"
     win.history.undo()

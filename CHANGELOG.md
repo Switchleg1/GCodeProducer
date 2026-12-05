@@ -10,6 +10,24 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.32 (2026-12-01)
+
+- **Laser work: workflows Laser 3D and Laser 4D.** CAM's setup (material,
+  picked geometry, reference shapes, the Turning axis) on a laser machine,
+  with the beam as the one tool. Operations: Profile (engrave or cut along
+  edges and reference shapes), Pocket (lines along X or Y, or wall contours;
+  never adaptive) and Contour (a relief or an image: the power of every move
+  from the model's depth under it, full where the model is below the pass,
+  off where the material is already down to it). Settings: depth of cut per
+  pass, passes, max power, feed rate, distance between lines, air assist.
+  With a Z axis the head follows the depth of each pass; without one (work
+  area Z 0) Z is never written and the beam is taken wider with depth by its
+  focal angle. No collision checks: only the work area. Laser 4D has Contour
+  (lines along or around the turning axis).
+- **Laser machines** in the library (workflow Laser): work area, rapids and
+  Max feed, rotary axis, air assist, beam diameter at focus, focal angle, S
+  at full power, laser on and off, G-code. Two built-ins.
+
 ## 0.3.31 (2026-12-01)
 
 - **Images as height maps.** A PNG, JPEG, BMP or GIF added like an STL is

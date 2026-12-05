@@ -1,0 +1,147 @@
+[Documentation](../README.md) / [CAM](README.md)
+
+# Laser work (Laser 3D, Laser 4D)
+
+Engraving and cutting with a beam instead of a cutter. Choose **Workflow:
+Laser 3D** or **Laser 4D** in the Setup pane (since 0.3.32).
+
+Laser work is CAM work on a laser machine: the same material (stock), the
+same picking of edges, faces, material and
+[reference geometry](reference-geometry.md), the same models (STL, or an
+[image as a height map](../gui.md#images-as-height-maps)), and in Laser 4D
+the same **Turning axis** (A about X, B about Y). What differs: the machines
+offered are laser machines, the one tool is the beam, and an operation has
+the laser's settings instead of a cutter's.
+
+**Nothing here has been run on a machine.** The program is geometry and
+power words worked out from the setup. What S means on your controller, how
+it switches the beam (M3, M4), and where the work zero is are yours to check,
+at low power, before burning anything.
+
+## Laser machines
+
+**Libraries → Machines → New**, workflow *Laser*, or one of the built-ins
+(*Generic 400 Laser*: no Z axis; *Generic 400 Laser with Z and rotary*). Add
+the built-ins to an existing library with **Add missing built-ins**.
+
+| Group | Setting | Meaning |
+|---|---|---|
+| Work area | Work X, Y | The program is checked against X0 to X and Y0 to Y: a move beyond is a warning. Nothing else is checked: a beam cannot collide. |
+| Work area | Work Z | Travel of the Z axis. **0 = no Z axis**: Z is never written. |
+| Speeds & feeds | Rapid XY, Rapid Z, Max feed | Rapids between paths; no operation is fed faster than Max feed. |
+| Rotary axis | Rotary max rate, Feed on turning moves | Laser 4D, as for [CAM 4-axis](four-axis.md#feeds-on-turning-moves). |
+| Air assist | Fitted, Air on, Air off | Whether an operation can switch air on, and what is written (M8, M9). |
+| Laser | Beam diameter at focus | The width of the line the beam burns where it is focused. Paths are offset by half of it. |
+| Laser | Focal angle | The full angle of the beam's cone. Without a Z axis the beam is taken to be wider at the depth of each pass by 2 x depth x tan(angle / 2). |
+| Laser | S at full power | The S word of 100 % (GRBL: $30). |
+| Laser | Laser on, Laser off | Written before (with S0) and after each operation. M4: power follows the speed (GRBL laser mode); M3: constant power. |
+| G-code | Start, End | Templates, as for other machines. |
+
+## The setup
+
+The setup has one tool group: **Laser beam**. Add operations to it:
+
+- **Profile**: along the picked edges or reference shapes. *Profile side*
+  Middle (the default here) burns on the line itself: an engraving, or a cut
+  along a drawn line. Outside and Inside put the beam's edge on a closed
+  outline, half the beam's width off it.
+- **Pocket**: the picked area burnt solid, in **lines along X**, **lines
+  along Y** (back and forth, then once round the area's edge) or **wall
+  contours** (rings in the shape of the area, at most the beam's width
+  apart). Overcut and Material boundary as for a CAM Pocket. Adaptive
+  clearing is not offered.
+- **Contour**: a relief or an image, the power of every move from the model
+  (below).
+
+The Operation pane shows, instead of a cutter's depths, feeds and leads:
+
+| Setting | Meaning |
+|---|---|
+| Depth of cut per pass | How deep one pass burns (what the power and feed you set take off: yours to find for the material). |
+| Passes | How many times the paths are burnt, each a depth of cut deeper. Contour: the most passes; 0 = as many as the model's depth needs. |
+| Max power | Percent of the machine's full power. |
+| Feed rate | mm/min while burning. |
+| Distance between lines | Pocket and Contour: between neighbouring lines. |
+| Air assist | On for this operation (when the machine has it). |
+
+**Z and the beam's width.** With a Z axis the head goes down to where each
+pass starts (the top of the material for the first, a depth of cut lower for
+each one after), so the beam stays in focus and as wide as its diameter at
+focus. Without a Z axis no Z word is written; the focus stays on the top of
+the material, and the paths of each pass are offset by half the width the
+beam has at the depth where that pass starts.
+
+## Contour: a relief, or an image, by intensity
+
+The selected area is crossed in lines along X or Y, a line distance apart,
+back and forth. Each pass takes a depth of cut: from the level the pass
+before left down to its own. Under each move the model says how much of
+that is to go, as a cutter going down a Contour's depth bands would find:
+
+- the model is at or below the pass's level: all of it: **full power** (the
+  Max power set);
+- the model is at or above the level the pass before left (the material is
+  already down to the model there): nothing: **the beam is off**;
+- between: the share of the depth of cut still above the model.
+
+So with a depth of cut as deep as the model's whole relief, **one pass burns
+an image** whose darkness follows the model's depth (an image loaded as a
+height map with *Lighter is higher* burns its dark parts darkest). With a
+smaller depth of cut the relief is burnt in as many passes as it is deep.
+
+Where the selected area reaches beyond the model the beam is off. Stretches
+with the beam off at the ends of a line are left out, and one longer than
+2 mm inside a line is crossed as a rapid. Power is written in 255 steps.
+
+## Laser 4D
+
+The material turns about its middle under a beam pointing at the axis, as in
+[CAM 4-axis](four-axis.md) (the same stock shapes, block or round bar, and
+the same place for the work zero). One operation so far: **Contour**, which
+needs no picked geometry and burns the whole model round the axis, its power
+from how far the model is below the stock's surface, a depth of cut at a
+time:
+
+- **Lines along X** (Y for B): back and forth along the axis, the material
+  turned by a line distance (measured round the outside of the stock)
+  between lines.
+- **Lines around A** (B): full turns a line distance apart along the axis,
+  always turning the same way.
+
+The feed is the beam's speed over the surface, within the rotary's top
+speed. With a Z axis the head follows the stock's surface (a block's corners
+pass higher than its flats) down by the depth of each pass.
+
+## The program
+
+```
+;GCodeProducer Laser - Generic 400 Laser
+;Beam 0.2 mm at focus, focal angle 10 degrees; no Z axis: Z is never written
+G21 ; millimetres
+G90 ; absolute positioning
+M5 ; laser off
+;Operation: Pocket
+M8 ;air assist on
+M4 S0 ;laser on, no power
+;Pass 1: 0.5 mm deep, 80 % power, F1500
+G0 X5.804 Y-19 S0 F6000
+G1 X-5.804 Y-19 S800 F1500
+G0 X-8.396 Y-18 S0 F6000
+```
+
+Every path is reached by a rapid with S0, so the beam is off on the way on
+any controller, then burnt by G1 moves that state S and F when they change.
+Preview shows burning moves as Cut and moves with the beam off as rapids or
+Air; the estimated time counts no acceleration.
+
+## What is not done
+
+- No material is modelled: Preview shows no calculated material for laser
+  work, and nothing warns of burning the same place twice.
+- Laser 4D has Contour only; Profile and Pocket on turning material are
+  refused.
+- Wall contours cannot be further apart than the beam's width.
+- The command line has no laser options; a saved work session carries the
+  setup.
+- Kerf is taken as the beam's width; what a given power and feed really
+  remove is not known to the program.

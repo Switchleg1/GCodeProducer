@@ -32,6 +32,7 @@ from .laser_beam import LaserBeam
 from .laser_constants import LASER_KINDS, LASER_STRATEGIES
 from .laser_contour import LaserContour
 from .laser_pass import LaserPass
+from .laser_rotary import LaserRotary
 
 
 class LaserPlanner:
@@ -69,6 +70,8 @@ class LaserPlanner:
         planning = self.planning
         setup = planning.setup
         step, passes = self.settings(op)
+        if setup.rotary:
+            return self.turning(gi, oi, self.view(op), (step, passes, self.feed(op)))
         if not setup.stock.allocated:
             raise ValueError("Laser work needs allocated material: its top is where the beam is focused")
         if not op.geometry:
@@ -106,7 +109,12 @@ class LaserPlanner:
         view.limit_by_model = view.follow_surface = False
         view.stay_down = True
         allowed = [value for _, value in LASER_STRATEGIES.get(op.kind, ())]
-        if op.kind in LASER_STRATEGIES and op.strategy not in allowed and op.strategy not in ROTARY_STRATEGIES:
+        if self.planning.setup.rotary:
+            if op.kind != "contour":
+                raise ValueError(f"{op.name}: Laser 4D has Contour only so far; switch the {op.kind} off or delete it")
+            if op.strategy not in ROTARY_STRATEGIES:
+                raise ValueError(f"{op.name}: choose lines along or around the turning axis as its cutting strategy")
+        elif op.kind in LASER_STRATEGIES and op.strategy not in allowed:
             raise ValueError(
                 f"{op.name}: laser work cuts a {op.kind} in lines along X or Y"
                 + (" or in wall contours" if op.kind == "pocket" else "")
@@ -136,6 +144,36 @@ class LaserPlanner:
         """The LaserPass of pass ``number`` ending ``depth`` below the top: the head at ``focus`` with a Z axis."""
         air = bool(op.laser_air) and self.beam.air
         return LaserPass(float(op.laser_power), feed, air, focus if self.beam.has_z else None, number, depth)
+
+    def turning(self, gi, oi, op, settings):
+        """Laser 4D: a Contour round the turning material (LaserRotary), down to the model's depth below the
+        stock's surface (at most ``passes`` when above 0). It needs no picked geometry: the whole model."""
+        step, passes, feed = settings
+        planning = self.planning
+        rotary = LaserRotary(op, planning, self.beam)
+        axis = rotary.axis
+        needed = max(1, math.ceil(rotary.depth() / step - 1e-9))
+        count = min(needed, passes) if passes > 0 else needed
+        cutting = CuttingData(0.0, feed, feed, step, planning.setup.stock.category)
+        made = 0
+        for k in range(1, count + 1):
+            paths = rotary.paths(k, step)
+            if not paths:
+                continue
+            top = axis.top - (k - 1) * step
+            run = OperationRun(op, self.beam.tool(0.0), gi, oi, cutting, top, top - step, step, 1, "meander")
+            layer = run.add_layer(planning, paths, top - step, step, 0)
+            layer.laser = self.laser_pass(op, feed, k, k * step, top)
+            layer.laser_axis = axis
+            made += 1
+        if not made:
+            raise ValueError(f"{op.name}: the model is nowhere below the surface of the material")
+        planning.log(
+            f"  {op.name}: laser Contour about {axis.letter}, {made} passes of {step:g} mm"
+            + (f" (the model needs {needed})" if needed != count else "")
+            + f", lines {rotary.pitch:g} mm apart {'around' if rotary.around else 'along'} the axis, power up to "
+            f"{op.laser_power:g} % by the model's depth, {feed:g} mm/min over the surface"
+        )
 
     def contour(self, gi, oi, op, selection, settings):
         """A laser Contour: LaserContour's passes, down to the model's depth (at most ``passes`` when above 0)."""
