@@ -177,6 +177,32 @@ clamp that height upward to each successive depth floor. With 0.5 mm depth/pass,
 no intermediate band starts directly at a surface several millimetres below
 uncleared stock.
 
+**After other operations** (a finishing cutter after roughing; since 0.3.29)
+a Contour does not step down from the top of the material again. The passes
+planned before it are cut into a model of the blank that never holds less
+than there is ([material state](material-state-and-leads.md)), and each pass
+of the Contour goes a depth of cut below what is left under the cutter,
+never below the model or End:
+
+- The first pass is on the model wherever no more than a depth of cut was
+  left (the stock a roughing operation leaves): one pass over the area.
+- The passes after it go only where more was left: the skin on walls taller
+  than a depth of cut, and places the larger cutter could not get into.
+- A pass lifts over stretches with nothing to cut longer than 10 cutter
+  diameters and comes down again further along, in the order of its
+  strategy; shorter ones it goes through. A stretch with nothing to cut at
+  the start or the end of a line is left out. Each piece begins and ends a
+  cutter diameter before and after its cuts, over ground with nothing to
+  cut.
+- Start is not used (the material left decides where it begins).
+
+A ball nose is taken as a flat cutter when measuring what is left under it,
+as the checks of the program take it: on slopes that is more than the ball
+meets, never less. On the cat's paw relief (190 x 190 mm, 1/8 in end mill
+leaving 1 mm, then a 2 mm ball with a 2 mm depth of cut at 25 % stepover)
+the Contour went from 10 passes over the whole area (11 h 30 min, 626 m
+through air) to 7 passes of which only the first is whole (3 h 15 min).
+
 - **Area:** selected closed XY outlines. The cutter's edge stays inside them: the
   centre keeps a cutter radius back from the outline (0.2.69; before, the centre
   ran up to the outline and the cutter cut a radius past it). Where the

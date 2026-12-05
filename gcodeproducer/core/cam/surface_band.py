@@ -31,3 +31,6 @@ class SurfaceBand:
     simplifier: Any = None  # SurfaceSimplifier shared by the bands of an operation
     direction: str = "climb"
     stay_down: bool = False  # join neighbouring contours / laps / lines without lifting
+    # xy (N, 2) -> Z the cutter stays above at each point (a Contour after other operations: a depth of cut below
+    # what they left); None: only the floor.
+    lift: Callable | None = None

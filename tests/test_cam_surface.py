@@ -8,6 +8,7 @@ from gcodeproducer.core.cam import CAMSetup, Depth, Operation, Reference
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.cam.cam_constants import KINDS, KIND_LABELS, AREA_KINDS, SURFACE_TOLERANCE
 from gcodeproducer.core.cam.drop_surface import DropSurface
+from gcodeproducer.core.cam.operations import contour_generator
 from gcodeproducer.core.cam.model_shadow import ModelShadow, clip_band
 from gcodeproducer.core.cam.reference_shape import ReferenceShape
 from gcodeproducer.core.cam.surface_paths import selection_region, simplify3d, surface_raster
@@ -875,3 +876,46 @@ def test_drop_surface_is_the_same_for_small_and_large_triangles():
     core = (gx > 0.3) & (gy > 0.3) & (gx + gy < 7.4)
     assert np.all(a.top[core] >= true[core] - 1e-9) and a.top[np.isfinite(a.top)].max() <= 4 + 1e-9
     assert np.all(b.top[core] >= true[core] - 1e-9)
+
+
+def test_a_contour_after_roughing_takes_what_was_left_not_every_depth_again(libset, monkeypatch):
+    """The wedge roughed down its slope leaving 0.5 mm, then a Contour with a 1 mm depth of cut: from the top it
+    would be ten depth bands over the whole floor, most of each through air. It takes a depth of cut off what
+    the roughing left instead: the first pass is on the model all over the floor, and the passes after it only
+    go where more than a depth of cut was left, the skin on the walls."""
+    # (The pocket is 20 mm long: lift over 6 mm of nothing to cut, not the 30 mm worth lifting for on a big part.)
+    monkeypatch.setattr(contour_generator, "FOLLOW_GAP_DIAMETERS", 2)
+    job, op = surface_job(libset, follow_surface=True, stock=0.5, strategy="raster_x")
+    finish = Operation(
+        name="Finish",
+        kind="contour",
+        strategy="raster_x",
+        geometry=list(op.geometry),
+        stepdown=1,
+        start=Depth("selection", extreme="max"),
+        end=Depth("selection", extreme="min"),
+    )
+    job.cam_setup.groups[0].operations.append(finish)
+    logs = []
+    generate(job, StageContext(logs.append))
+    finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
+    assert 2 <= len(finishing) <= 10
+
+    def length(layer):
+        return sum(float(np.linalg.norm(np.diff(np.asarray(p.points), axis=0), axis=1).sum()) for p in layer.paths)
+
+    later = [length(layer) for layer in finishing[1:]]
+    assert max(later) < 0.6 * length(finishing[0]) and sum(later) < 0.4 * len(later) * length(finishing[0])
+    for layer in finishing[1:]:  # nothing over the middle of the floor again
+        points = np.vstack([np.asarray(path.points) for path in layer.paths])
+        # (A piece goes on a cutter diameter, 3 mm, past its cuts beside the end walls.)
+        assert not np.any((points[:, 0] > 17) & (points[:, 0] < 23) & (points[:, 1] > 12) & (points[:, 1] < 18))
+    assert any("on what the operations before it left" in line for line in logs)
+    # The first pass is on the model all over the floor.
+    points = np.vstack([np.asarray(path.points) for path in finishing[0].paths])
+    inner = (points[:, 0] > 13) & (points[:, 0] < 27)
+    np.testing.assert_allclose(points[inner, 2], floor_z(points[inner, 0] - RADIUS), atol=0.05)
+    assert_clear_of_model(job)
+    CAMEmit().run(job, CAMEmit.defaults(), StageContext())
+    assert_program_clear(job.program)
+    assert not [w for w in job.warnings if "rapid" in w.lower()]

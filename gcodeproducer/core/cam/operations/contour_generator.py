@@ -11,7 +11,9 @@ from gcodeproducer.core.cam.surface_simplifier import SurfaceSimplifier
 from gcodeproducer.core.settings.preferences import pref
 from .surface_common import drop_surface, prepare_surface
 from gcodeproducer.core.cam.surface_band import SurfaceBand
-from gcodeproducer.core.cam.cam_constants import ROTARY_STRATEGIES
+from gcodeproducer.core.cam.cam_constants import FOLLOW_GAP_DIAMETERS, FOLLOW_PASSES, ROTARY_STRATEGIES
+from gcodeproducer.core.cam.follow_pieces import cutting_pieces
+import numpy as np
 
 
 class ContourGenerator(OperationGenerator):
@@ -21,7 +23,7 @@ class ContourGenerator(OperationGenerator):
     needs_closed = True
     allows_sloped = True
 
-    def band_paths(self, run, region, surface, floors, z, ceiling, planning, *, simplifier=None):
+    def band_paths(self, run, region, surface, floors, z, ceiling, planning, *, simplifier=None, lift=None):
         """XYZ paths for one depth band — pure geometry on the drop surface."""
 
         op = run.op
@@ -38,6 +40,7 @@ class ContourGenerator(OperationGenerator):
             simplifier=simplifier,
             direction=run.direction,
             stay_down=op.stay_down_lines,
+            lift=lift,
         )
         if op.strategy == "wall_parallel":
             return surface_contours(band)
@@ -100,9 +103,12 @@ class ContourGenerator(OperationGenerator):
             for lo, hi in planning.tabs
         ]
         ceiling = min(run.start, surface_top)
+        simplifier = SurfaceSimplifier(float(pref(job, "cam_surface_tolerance")))
+        left = planning.left(run.radius)
+        if left is not None:  # after other operations: a depth of cut at a time off what they left
+            return self.follow(run, (region, surface, floors, ceiling), left, planning, simplifier)
         bands = [run.depth(i) for i in range(run.count) if run.depth(i) < surface_top - 1e-6]
         produced = 0
-        simplifier = SurfaceSimplifier(float(pref(job, "cam_surface_tolerance")))
         for z in bands:
             lines = self.band_paths(run, region, surface, floors, z, ceiling, planning, simplifier=simplifier)
             if not lines:
@@ -122,4 +128,42 @@ class ContourGenerator(OperationGenerator):
         ctx.log(
             f"  {op.name}: Contour, {produced} depth-limited surface passes, "
             f"maximum depth per pass {run.step:g} mm, Z{run.start:g} to Z{run.end:g}"
+        )
+
+    def follow(self, run, where, left, planning, simplifier):
+        """A Contour after other operations: each pass goes a depth of cut below what is left (the first below
+        what the earlier passes left, as low as this cutter's tip comes on it), never below the model or End Z,
+        until nothing is left above the model. A pass lifts over stretches with nothing to cut longer than
+        FOLLOW_GAP_DIAMETERS cutter diameters and carries on, in the order of its strategy.
+        """
+        region, surface, floors, ceiling = where
+        op = run.op
+        rest = left.rest(run.radius)
+        gap = FOLLOW_GAP_DIAMETERS * run.diameter
+        produced, cut_length, air_length = 0, 0.0, 0.0
+        for k in range(1, FOLLOW_PASSES + 1):
+
+            def lift(xy, depth=k * run.step):
+                return np.minimum(rest(xy), ceiling) - depth
+
+            def before(xy, depth=(k - 1) * run.step):
+                return np.minimum(rest(xy), ceiling) - depth
+
+            lines = self.band_paths(
+                run, region, surface, floors, run.end, ceiling, planning, simplifier=simplifier, lift=lift
+            )
+            pieces, cut, air = cutting_pieces(lines, before, gap, surface.resolution, run.diameter)
+            if not pieces:
+                break
+            cut_length, air_length = cut_length + cut, air_length + air
+            low = min(float(p[:, 2].min()) for p in pieces)
+            run.add_layer(planning, [Path("cut", p, width=run.diameter) for p in pieces], low, run.step, 0)
+            produced += 1
+        if not produced:
+            raise ValueError(
+                f"{op.name}: nothing is left above the model in the selected area after the operations before it"
+            )
+        planning.log(
+            f"  {op.name}: Contour on what the operations before it left, {produced} passes of at most "
+            f"{run.step:g} mm; {air_length:,.0f} mm with nothing to cut lifted over, {cut_length:,.0f} mm kept"
         )

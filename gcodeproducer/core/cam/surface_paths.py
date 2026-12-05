@@ -79,7 +79,7 @@ def fill_dips(height, reach, depth=np.inf):
     return np.maximum(np.minimum(closed, height + depth), height)
 
 
-def _cutter_track(xy, surface, radius, allowance, floors, floor, top, area):
+def _cutter_track(xy, surface, radius, allowance, floors, floor, top, area, lift=None):
     """XYZ of the cutter along the points ``xy``: on the model, never below the floor.
 
     Outside ``area`` (a gap in the selection) it rides at ``top``. Up a wall,
@@ -90,6 +90,8 @@ def _cutter_track(xy, surface, radius, allowance, floors, floor, top, area):
     """
     xy = np.asarray(xy, float)
     z = np.maximum(follow_heights(surface, xy, radius, allowance, floors), floor)
+    if lift is not None:
+        z = np.maximum(z, lift(xy))
     inside = contains_xy(area, xy[:, 0], xy[:, 1])
     if top is not None:
         z = np.where(inside, z, np.maximum(z, top))
@@ -188,7 +190,7 @@ def surface_contours(band):
     area = region.buffer(1e-7)
 
     def track(xy):
-        return _cutter_track(xy, surface, radius, allowance, floors, floor, top, area)
+        return _cutter_track(xy, surface, radius, allowance, floors, floor, top, area, band.lift)
 
     def cuts(run):
         return top is None or bool(np.any(run[:, 2] < top - 1e-6))
@@ -283,7 +285,7 @@ def surface_spiral(band):
     area = region.buffer(1e-7)
 
     def track(xy):
-        return _cutter_track(xy, surface, radius, allowance, floors, floor, top, area)
+        return _cutter_track(xy, surface, radius, allowance, floors, floor, top, area, band.lift)
 
     runs = [track(np.asarray(g.coords, float)) for g in pieces]
     if top is not None:
@@ -367,7 +369,15 @@ def surface_raster(band, strategy="raster_x"):
         a, b = np.asarray(a, float), np.asarray(b, float)
         n = max(1, int(math.ceil(np.linalg.norm(b - a) / step)))
         return _cutter_track(
-            a + (b - a) * np.linspace(0, 1, n + 1)[:, None], surface, radius, allowance, floors, floor, top, area
+            a + (b - a) * np.linspace(0, 1, n + 1)[:, None],
+            surface,
+            radius,
+            allowance,
+            floors,
+            floor,
+            top,
+            area,
+            band.lift,
         )
 
     area = region.buffer(1e-7)

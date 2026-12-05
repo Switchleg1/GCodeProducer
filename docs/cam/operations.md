@@ -344,6 +344,9 @@ selection is cut; up a steep wall it also rises vertically. Lines at the
 start or end of a band that ride entirely on the top of the material are left
 out. Only model-limited Pocket paths may be reordered, cut short over cleared ground or
 sent to other places (Remove air cutting applies to them, not to Contour).
+A Contour **after other operations** takes a depth of cut off what they left
+and lifts over long stretches with nothing to cut, still in order: see
+[Contour](surface-operations.md#contour).
 
 **Contour: Wall-parallel contours** (0.2.89; first in the list and the
 strategy of a new Contour). Each depth is cut along contours in the shape

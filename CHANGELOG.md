@@ -10,6 +10,17 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.29 (2026-12-01)
+
+- **A Contour after other operations takes what they left**, a depth of cut
+  at a time, instead of stepping down from the top of the material again
+  through air. The first pass is on the model wherever no more than a depth
+  of cut was left; the passes after it go only where more was (wall skins,
+  places the larger cutter could not reach), lifting over stretches with
+  nothing to cut longer than 10 cutter diameters. Cat's paw relief, 2 mm
+  ball after a 1/8 in end mill: the Contour from about 11 h 30 min to 3 h 15
+  min. The relief example was recorded again (machine time 1444 s to 1215 s).
+
 ## 0.3.28 (2026-12-01)
 
 - **4-axis Pocket (3+1).** A Pocket in a 4-axis setup turns the stock to one

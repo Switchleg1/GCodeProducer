@@ -29,6 +29,7 @@ geometry is a **2.5D approximation**, not verified physical stock.
 |---|---|---|
 | Where may a planar pass cut, which hand, which band and feed? | Planning history (polygons per depth) | `planar_stock.py`, through `planner/material_model.py` |
 | Band and feed of a Contour move, of leads and of links | Height field, in the order of the emitted moves | `height_stock.py` |
+| How deep may a Contour after other operations go, and where does it cut? | The passes planned so far cut into a height field that never holds less than there is | `left_material.py` |
 | May a move be made as Air, or stay down across a gap? | Height field; a level move it reads as Air is also checked against the recorded sweeps, which can only refuse | `height_stock.py`, then `hybrid_stock.py` |
 | Warnings about rapids, plunges and tabs in the finished program | Height field, replayed from the program | `material_simulation.py` |
 | Material drawn in Preview after each operation | Recorded sweeps (falls back to the height field) | `hybrid_stock.py`, `sweep_surface.py` |

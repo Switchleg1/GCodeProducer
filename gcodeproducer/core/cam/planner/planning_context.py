@@ -5,6 +5,7 @@ tabs, stock limits, warnings and logging instead of reaching into the job.
 """
 
 from __future__ import annotations
+from gcodeproducer.core.cam.left_material import LeftMaterial
 from gcodeproducer.core.cam.model_shadow import ModelShadow
 
 
@@ -24,6 +25,7 @@ class PlanningContext:
         self.layers = []
         self.debug_partial = False
         self.rotary_stock = None  # 4-axis work: the turning stock as the operations so far left it (RotaryStock)
+        self._left = None
         self._shadow = None
 
     @property
@@ -32,6 +34,16 @@ class PlanningContext:
         if self._shadow is None:
             self._shadow = ModelShadow(self.job.mesh)
         return self._shadow
+
+    def left(self, radius):
+        """What the passes planned so far leave of the blank (LeftMaterial), for a cutter of ``radius`` that
+        follows them; None before any pass, or without allocated stock."""
+        stock = self.setup.stock
+        if not self.layers or stock is None or not stock.allocated:
+            return None
+        if self._left is None:
+            self._left = LeftMaterial(self.job, stock, self.tabs)
+        return self._left.update(self.layers, radius)
 
     def log(self, message):
         self.ctx.log(message)

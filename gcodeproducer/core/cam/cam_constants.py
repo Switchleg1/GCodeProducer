@@ -175,6 +175,17 @@ MEETING_SHORTEST = 4.0  # stepovers; a shorter stretch needing it is left to the
 
 MAX_POINTS = 20000  # guard against absurdly many laps on a microscopic contour
 
+# What earlier operations left of the blank (LeftMaterial): cells across a following cutter's radius (count: 5
+# keeps the resting height of a 2 mm ball within 0.2 mm); a cutter is taken this share of a cell narrower when it
+# is cut in (share: a cell is cut when its middle is inside the cutter, 0.71 at most).
+LEFT_CELLS_PER_RADIUS = 5
+LEFT_NARROWER = 0.75
+# A Contour after other operations: a move counts as cutting when it goes this far below what is left (mm); it
+# lifts over stretches with nothing to cut longer than this many cutter diameters (count; set on the cat's paw
+# relief finished with a 2 mm ball: below that, lifting and coming back down takes longer than going on).
+FOLLOW_CUT_LEAST = 0.02
+FOLLOW_GAP_DIAMETERS = 10
+FOLLOW_PASSES = 10000  # most passes of a Contour after other operations
 RAMP_ANGLE = 10.0  # default for legacy setups
 LEAD_ANGLE_RANGE = (0.1, 89.0)
 LEAD_OUT_ANGLE_RANGE = (0.0, 89.0)  # 0: the lead-out stays on the path's own height
