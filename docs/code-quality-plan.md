@@ -306,16 +306,16 @@ and after.
 Steps 1 to 3 are small and remove most of what makes a new kind of work
 costly to add. Step 6 is the large one and is safer after 3 to 5.
 
-## To decide before step 1
+## Decided (operator, after the review)
 
-1. The wording and order of cutting strategies (A1): CAM's, as proposed?
-2. One identifier for wall contours (needs a migration or loses old
-   setups' strategy), or two identifiers with one label?
-3. "CAM 4 Axis" and "Laser 4D": which word for both?
-4. May the saved form of an operation change (B3), or only the code's view
-   of it?
-5. Should a laser Contour offer wall contours and a laser Pocket a spiral,
-   so that each kind's list is the same in CAM and laser (less adaptive)?
+1. Wording and order of cutting strategies: CAM's, as proposed in A1.
+2. One identifier for wall contours. No migration: a saved operation with
+   the old identifier is reported as left out (`CAMSetup.left_out`).
+3. "CAM 4D" and "Laser 4D".
+4. Whether the saved form of an operation may change (B3): open.
+5. A laser Contour offers wall contours too. No adaptive clearing for laser
+   work. Each kind's list is then CAM's, less adaptive: Pocket wall, X, Y;
+   Contour wall, X, Y, spiral.
 
 ## What this review did not do
 
