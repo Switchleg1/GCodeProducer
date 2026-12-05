@@ -1,0 +1,325 @@
+[Documentation](README.md)
+
+# Code quality plan (after 0.3.40)
+
+A review of the code as it stands after 4-axis work, laser work, the leads
+and the height maps were added (0.3.14 to 0.3.40), and a plan of what to
+correct, refactor and consolidate. Nothing in this document has been done
+yet. It follows the earlier review
+([code-quality-assessment.md](code-quality-assessment.md), 0.2.97), whose
+rules are in `AGENTS.md` and enforced by `tests/test_structure.py`.
+
+The 0.3 series grew the same way the 0.2 series did: each new kind of work
+(4-axis, then laser) was added beside three-axis CAM rather than into one
+structure, each with its own tables, its own way of being switched on, and
+its own copies of a few rules. The structure tests held (no function over
+200 lines, no module over 900), so the debt is in *sameness*, not size.
+
+## The numbers
+
+Measured on `gcodeproducer/` at 0.3.40 (`python` AST scan, not a linter):
+
+| Measure | Value |
+|---|---|
+| Modules at or within 30 lines of the 900-line limit | `libraries_constants.py` 900, `cam_editor.py` 899, `window_docks.py` 875 |
+| Functions over 100 lines | 17 (longest: `plan_engagement` 189, `fdm_emit.run` 168, `surface_pocket_generator.generate` 144, `simulate` 133) |
+| `if / elif` chains of 4 or more arms | 10 (longest: `simulate` 8, `widget_state.restore` 7, `model_viewer.keyPressEvent` 7, `view_state.segment_colors` 7) |
+| Places that test `setup.rotary` / `.rotary` | 42 |
+| Places outside `core/laser` that test `setup.laser` / `.laser` | 37 |
+| Operation kinds and strategies written as string literals outside constants files | `"contour"` 30, `"pocket"` 27, `"meander"` 20, `"climb"` 19, `"endmill"` 18, `"adaptive"` 16, `"profile"` 15 |
+| Fields of `Operation` | 53, of which 11 belong to one kind of work only (`laser_*`, `index_*`, `reach_*`, `edges_first`) |
+| Attributes put on a `Layer` that are not fields of it | 12 (`cam_*` 10, `laser`, `laser_axis`), read back with `getattr(layer, "...", None)` in 18 places |
+
+## A. Lists the user sees: one table, one wording, one order
+
+### A1. Cutting strategies differ between workflows for no reason
+
+The same strategy has three names and two orders:
+
+| Strategy | CAM 3D | CAM 4 Axis | Laser 3D | Laser 4D |
+|---|---|---|---|---|
+| Lines one way | Raster lines X | Raster along X | Lines along X | Lines along X |
+| Lines the other way | Raster lines Y | Raster around A (a spiral) | Lines along Y | Lines around A |
+| Rings in the area's shape | Wall-parallel contours | none | Wall contours | none |
+| Spiral | Spiral from the centre | none | Spiral from the centre | none |
+| Order of a Pocket's list | contours, X, Y, adaptive | none | X, Y, contours | none |
+| Order of a Contour's list | contours, X, Y, spiral | around, along | X, Y, spiral | along, around |
+
+And the same strategy has two identifiers: a Pocket's rings are
+`"contour"`, a Contour's are `"wall_parallel"`.
+
+The tables are in four places: `STRATEGIES` (core, identifiers only),
+`CUTTING_STRATEGIES` and `ROTARY_CUTTING_STRATEGIES`
+(`gui/editors/editors_constants.py`, labels), `LASER_STRATEGIES` and
+`LASER_ROTARY_STRATEGIES` (`core/laser/laser_constants.py`, labels in core),
+and `LINES` (laser, a third set of words for the log).
+
+**Plan.** One table in `core/cam/cam_constants.py`, keyed by strategy, with
+its label (a template for the axis letter where it has one) and its words
+for the log; one table of which strategies each (work, kind) offers, in one
+order. The editor and the planners read only those.
+
+```
+STRATEGY_LABELS = {"wall": "Wall-parallel contours", "raster_x": "Raster lines X", ...}
+STRATEGIES_OF = {            # (work, kind): strategies, in the order shown
+    ("cam", "pocket"):    ("wall", "raster_x", "raster_y", "adaptive"),
+    ("cam", "contour"):   ("wall", "raster_x", "raster_y", "spiral"),
+    ("laser", "pocket"):  ("wall", "raster_x", "raster_y"),
+    ("laser", "contour"): ("raster_x", "raster_y", "spiral"),      # wall contours: to be added, see D3
+    ("cam4", "contour"):  ("around", "along"),
+    ("laser4", "contour"): ("around", "along"),
+}
+```
+
+**To decide (operator):** the wording (I propose CAM's: "Wall-parallel
+contours", "Raster lines X / Y", "Raster around A", "Raster along X",
+"Spiral from the centre") and the order (I propose CAM's: contours, lines
+X, lines Y, spiral, adaptive; around before along). Renaming the
+identifier `"contour"` / `"wall_parallel"` to one changes saved setups:
+under the no-migration rule the old one would be reported as unreadable, so
+either keep both identifiers and unify only the label, or you ask for a
+migration.
+
+### A2. Operation kinds: two orders
+
+`KINDS` is pocket, profile, drill, contour; `LASER_KINDS` is profile,
+pocket, contour; 4-axis offers contour first by code
+(`CAMEditor.set_setup`), Laser 4D by a tuple written inline in
+`WorkRows.prepare`. `ROTARY_KINDS` (which kinds have 4-axis settings) is in
+the GUI's constants.
+
+**Plan.** One `KINDS_OF = {work: kinds in order}` in `cam_constants.py`
+beside `KINDS`, the same order everywhere (as `KINDS`, less what a kind of
+work has not got). The planners' refusals ("4-axis work has Contour and
+Pocket so far", "Laser 4D has Contour only") read the same table instead
+of repeating it.
+
+### A3. Other lists
+
+| List | Now | Plan |
+|---|---|---|
+| Workflow choices | `WORKFLOW_CHOICES` plus four tuples of membership (`CAM_CHOICES`, `LASER_CHOICES`, `ROTARY_CHOICES`, the two-sided test) | One table of rows: choice, label, workflow, laser, turning, two-sided, machine workflow, pane title (see B1) |
+| "CAM 4 Axis" / "Laser 4D" | two words for the same thing | to decide: "4 Axis" or "4D" for both |
+| Color by | `COLOR_MODES` lists 8; the combo adds 6 by an inline tuple; which are enabled is code in `_on_workflow` | a column in the table: which kinds of work offer it |
+| Holding-tab directions | `TAB_DIRECTIONS` is (label, key) pairs, `ROTARY_TAB_DIRECTIONS` a dict of key to label | same shape, same order |
+| Lead modes | `(key, label)`; every other list is `(label, key)` | `(label, key)` |
+| Profile sides | `OPERATION_SIDES` is keys only, labelled in the editor | `(label, key)` in the table |
+| Machine settings | CAM and laser machines name the same things (work area, rapids, Max feed, rotary) in separate `Param` lists with different help texts | shared `Param`s defined once and used in both lists |
+
+## B. One structure for every kind of work
+
+Three-axis CAM, 4-axis CAM and laser work are switched on in three
+different ways and laid out in three different shapes.
+
+### B1. How a kind of work is chosen
+
+| | Three-axis CAM | 4-axis | Laser |
+|---|---|---|---|
+| In the setup | (default) | `setup.rotary` ("a" / "b" / "") | `setup.laser` (bool) |
+| In the window | `workflow == "cam"` | choice `cam4`, read from the setup | choice `laser` / `laser4`, plus `window.laser` |
+| Planner entry | `Sequencer.operation` | `if setup.rotary` inside `Sequencer.operation` | `if setup.laser` at the top of `Sequencer.run` |
+| Per operation | `generator_for(op)` (a table) | `if op.kind == "pocket"` / else | `if op.kind == "contour"` / else |
+| Program | `MotionPlanner` + `CAMEmit` | `layer.cam_rotary` tested per layer in `MotionPlanner.run` | `if setup.laser` at the top of `CAMEmit.run` |
+| Material replay | `simulate_material` | `if prog.rotary` in `CAMEmit.run` | inside `LaserProgram` |
+
+**Plan.** One description of a kind of work, and one table of them:
+
+```
+@dataclass(frozen=True)
+class WorkMode:            # core/cam/work_mode.py
+    key: str               # "cam", "cam2", "cam4", "laser", "laser4"
+    label: str
+    laser: bool
+    turning: bool
+    two_sided: bool
+    machine_workflow: str  # which machines are offered
+    planner: type          # plans one operation into layers
+    program: type          # writes the layers as G-code
+    material: type | None  # replays the program for Preview
+```
+
+`CAMSetup.mode` gives it (from `rotary`, `laser`, `two_sided`: no saved
+data changes). The sequencer, the emitter and the window ask the mode
+instead of testing the three flags: the 79 tests of `.rotary` and `.laser`
+fall to a handful.
+
+### B2. Where the code of a kind of work lives
+
+| | Three-axis | 4-axis | Laser |
+|---|---|---|---|
+| Generators | `core/cam/operations/*_generator.py` | `core/cam/operations/rotary_*.py` (6 files) | `core/laser/laser_contour.py`, `laser_rotary.py`, and in `laser_planner.py` |
+| Motion | `core/cam/planner/motion_planner.py` | `planner/rotary_motion.py`, `planner/rotary_pocket.py` | `core/laser/laser_program.py` (plans and writes) |
+| Material | `core/cam/material*.py`, `height_stock.py` | `core/cam/rotary_stock.py`, `rotary_material.py` | `core/laser/laser_material.py` |
+| Program writer | `stages/cam/cam_emit.py` | same, branches on `s.turn` | `core/laser/laser_program.py` |
+| GUI rows | inline in `cam_editor.py` | `rotary_row.py` | `laser_row.py`, both via `work_rows.py` |
+
+**Plan.** The same four parts for each, under the same names:
+
+```
+core/cam/three_axis/   operations/  motion.py  material.py  program.py
+core/cam/four_axis/    operations/  motion.py  material.py  program.py
+core/laser/            operations/  motion.py  material.py  program.py
+```
+
+with a shared base for what is the same (an `OperationPlanner` giving
+layers; a `ProgramWriter` taking moves). `LaserProgram` is split into its
+planning of moves and its writing, as CAM's are; `CAMEmit._serialize_segments`
+(one function for three-axis and turning moves, told apart by `s.turn`) is
+split the same way. The cutter's rows of the Operation pane become a
+`CutterRows` class beside `LaserRow` and `RotaryRow`, which takes
+`cam_editor.py` (899 lines) well under the limit.
+
+This is the largest item: it moves about 25 files and changes no behaviour.
+It should be done in three steps (4-axis, laser, three-axis), each with the
+whole suite, the relief example and the Yoda check before and after.
+
+### B3. What crosses between the parts is not declared
+
+- A `Layer` is given 12 attributes it does not declare (`cam_rotary`,
+  `cam_rotary_lift`, `cam_index`, `laser`, `laser_axis`, ...), read back
+  with `getattr(layer, "...", None)`. **Plan:** a `LayerPlan` dataclass
+  (tool, operation, cutting data, and one optional part per kind of work)
+  as a declared field of `Layer`.
+- `Path` grew `phases` (4-axis) and `power` (laser) beside
+  `cut_conditions`: three parallel per-move lists. **Plan:** one per-move
+  record.
+- `Operation` holds every kind of work's settings flat (53 fields).
+  **Plan:** keep the saved form (no migration), but give the planners a
+  typed view per kind of work (`op.laser`, `op.four_axis`) so that a laser
+  planner cannot read a cutter's field by mistake. Decide whether the saved
+  form may change.
+- `GCodeProgram` has `rotary` and `display_z` added by attribute and copied
+  by hand in `clone`.
+
+## C. Rules that exist more than once
+
+| Rule | Copies | Plan |
+|---|---|---|
+| "Does this move cut?" (below what is left by more than a little) | `FOLLOW_CUT_LEAST` 0.02 (`follow_pieces.py`), `ROTARY_CUT_LEAST` 0.01 (`rotary_passes.py`, `rotary_lines.py`), `LASER_LEAST_POWER` | one function and one constant |
+| "Lift over a stretch with nothing to cut longer than ..." | `FOLLOW_GAP_DIAMETERS` 10 (Contour after another), `ROTARY_FOLLOW_GAP` 3 turns, `LASER_SKIP` 2 mm, `AIR_GAP_DIAMETERS` 2 (model-limited Pocket), each with its own splitting code (`cutting_pieces`, `RotaryPasses._stretches`, `LaserDepth.burnt`, `LaserRotary._stretches`, `MotionPlanner._material_runs`) | one `stretches(flags, lengths, gap)`; the four gaps stay as constants, stated in one place with why they differ |
+| The material an operation leaves for the next | `LeftMaterial` (three-axis), `RotaryContourGenerator.leave_stock`, `RotaryPocket.leave_stock` | one interface (`cut(layers)`, `rest(...)`) with a flat and a turning implementation |
+| Replaying the program for Preview | `MaterialSimulation`, `RotaryMaterial`, `LaserMaterial` | one interface giving outputs and the live material; three implementations behind it |
+| Power or height from the model under a move | `LaserDepth` (flat) and `LaserRotary.paths` (turning) repeat the share, quantising, stretch and merge code | `LaserRotary` uses `LaserDepth`'s with a turning surface |
+| "A pass no lower than the model, a depth of cut below what is left" | `ContourGenerator.follow`, `RotaryPasses._target`, `LaserDepth.burnt` | one statement of the rule; three surfaces |
+| Lines across an area | `surface_raster`, `scan_fill` via `pocket_paths`, `LaserContour._rows` | the laser Contour uses `surface_raster`'s rows, as its spiral already uses `surface_spiral` |
+| Whether an operation follows this one | `RotaryContourGenerator.more_after`, used by `RotaryPocket` from another class | a method of the planning context |
+| Joining neighbouring moves | `simplify3d`, `LaserDepth.burnt` (the 0.3.38 fault: joined across corners) | one function, with the corner rule |
+
+## D. Logic that should be a table
+
+### D1. Chains of `if / elif`
+
+| Function | Chain | Table |
+|---|---|---|
+| `core/gcode/simulation.simulate` (133 lines, 36 branches, 33 comparisons with strings) | G0/G1/G2/G3/G90/G91/G92/M82/M83/T... | `{command: handler}` |
+| `gui/rendering/view_state.segment_colors` | 7 colour modes | `{mode: colouring function}`, the same table as the Color by list (A3) |
+| `gui/history/widget_state.restore` and `capture` | 7 widget classes | `{widget class: (read, write)}` |
+| `gui/rendering/model_viewer.keyPressEvent`, `_update_info` | 7 and 6 arms | `{key: action}`, `{mode: text}` |
+| `gui/application/preview_inspection._update_legend` | 4 modes | a column of the Color by table |
+| `core/settings/preferences.validated` | 4 arms by type | `{type: check}` |
+| `CAMEmit._serialize_segments` | by phase, then by `s.turn` | `{phase: writer}` per program writer (B2) |
+
+### D2. Visibility and enabling in the Operation pane
+
+`CAMEditor._selected` decides which rows show with 9 comparisons against
+kind names (`op.kind == "profile"`, `== "pocket"`, `in AREA_KINDS`, ...),
+then `WorkRows.show` hides a list of them again for laser work, then
+`_update_stay_down`, `_limit_toggled` adjust further.
+
+**Plan.** One table:
+
+```
+ROWS = {            # row: the (work, kind) pairs that show it
+    "side":           {("cam", "profile"), ("laser", "profile")},
+    "overcut":        {("cam", "pocket"), ("laser", "pocket")},
+    "limit_by_model": {("cam", "pocket")},
+    "stepover":       {("cam", "pocket"), ("cam", "contour")},
+    ...
+}
+```
+
+and one loop. The same for which fields a new operation starts with
+(`CAMEditor.add_operation` and `WorkRows.new` set them in code).
+
+### D3. What a kind of work has
+
+Refusals are written out where they happen ("laser work has Profile, Pocket
+and Contour", "Laser 4D has Contour only so far", "wall contours can be at
+most the beam's width apart", 4-axis strategies refused in three-axis work
+in `ContourGenerator.generate`). With A1 and A2 these become one check
+against the tables, with one sentence.
+
+## E. Other findings
+
+- **Long functions** (over 100 lines, the "split now" mark in `AGENTS.md`):
+  `plan_engagement` 189, `fdm_emit.run` 168,
+  `surface_pocket_generator.generate` 144, `simulate` 133,
+  `surface_raster` 123, `MotionPlanner.feed_move` 122 and `run` 115,
+  `param_editor._make` 122, `resolve_cutting` 112. `MotionPlanner.run`
+  gained branches for 4-axis and held angles; B1 takes them out again.
+- **Modules at the limit:** `libraries_constants.py` (900) cannot take
+  another line: the laser machine's table already had to go elsewhere
+  (`laser_constants.py`), so machine schemas are now in two packages.
+  **Plan:** one `*_constants.py` per profile kind (`machine_constants.py`
+  with FDM, CAM and laser side by side; `tool_constants.py`;
+  `catalog_constants.py`).
+- **`getattr(obj, "name", default)` for things that always exist** (23 in
+  the planner): hides a missing field. Goes with B3.
+- **String literals for kinds, strategies, cutter types and directions**
+  (150+): `op.kind == "contour"` in 30 places. **Plan:** named constants
+  (`KIND_CONTOUR`) or, better, the tables of A and D so that the code rarely
+  names one at all.
+- **The beam as a tool:** `LaserBeam.tool()` makes a tool profile of type
+  `"endmill"` because the tool schema has no laser. It works; it is a
+  disguise. **Plan:** with B1 a kind of work says what its tool is.
+- **Laser machines and the CAM workflow:** `wf.LASER` is a machine's
+  workflow but not in `wf.ALL`; `render_box` reads `job.machine.workflow`
+  where everything else reads `job.workflow`. With B1 this is one place.
+- **Tests:** `test_gui.py` is 1,795 lines, `test_rotary.py` 938; laser
+  tests parse G-code text with three hand-written loops. **Plan:** a shared
+  `moves(program)` helper in `tests/helpers.py`; split `test_gui.py` by
+  workflow.
+- **Guides:** `four-axis.md` and `laser.md` each describe leads, feeds on
+  turning moves and Preview material that also apply to the other. **Plan:**
+  state each once and link.
+- **The 0.3.35 fault** (a laser machine without Z drew a printer's bed) came
+  from a rule spread over two files with no name: "a work volume's height is
+  negative for CAM". **Plan:** the `WorkMode` says whether work is below Z0.
+
+## Suggested order
+
+Each step is one request: behaviour unchanged unless stated, the whole
+suite, the relief example, the Yoda check and the benchmark table before
+and after.
+
+| Step | What | Changes what the user sees |
+|---|---|---|
+| 1 | A1, A2, A3: the tables of strategies, kinds and other lists, in core; one wording and order | Yes: names and order of list entries (your decisions above) |
+| 2 | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
+| 3 | B1: `WorkMode`; the flags' tests replaced | No |
+| 4 | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
+| 5 | B3: `LayerPlan`, per-move record, typed views of `Operation` | No |
+| 6 | B2: the same four parts per kind of work, in three sub-steps | No |
+| 7 | D1: the `if / elif` chains as tables | No |
+| 8 | E: long functions, constants files split, tests and guides | No |
+
+Steps 1 to 3 are small and remove most of what makes a new kind of work
+costly to add. Step 6 is the large one and is safer after 3 to 5.
+
+## To decide before step 1
+
+1. The wording and order of cutting strategies (A1): CAM's, as proposed?
+2. One identifier for wall contours (needs a migration or loses old
+   setups' strategy), or two identifiers with one label?
+3. "CAM 4 Axis" and "Laser 4D": which word for both?
+4. May the saved form of an operation change (B3), or only the code's view
+   of it?
+5. Should a laser Contour offer wall contours and a laser Pocket a spiral,
+   so that each kind's list is the same in CAM and laser (less adaptive)?
+
+## What this review did not do
+
+It did not run a duplicate-code detector, measure test coverage, or profile.
+The counts are from an AST scan and `grep`; the judgements of what is "the
+same rule" are from having written or read each copy, and each should be
+checked against its tests when it is consolidated.
