@@ -38,7 +38,7 @@ from gcodeproducer.core.cam.planner.operation_run import OperationRun
 from gcodeproducer.core.cam.planner.selection import Selection
 
 from .laser_beam import LaserBeam
-from .laser_constants import LASER_KINDS, LASER_STRATEGIES
+from .laser_constants import LASER_KINDS, LASER_STRATEGIES, LINES
 from .laser_contour import LaserContour
 from .laser_depth import LaserDepth
 from .laser_pass import LaserPass
@@ -135,7 +135,7 @@ class LaserPlanner:
         elif op.kind in LASER_STRATEGIES and op.strategy not in allowed:
             raise ValueError(
                 f"{op.name}: laser work cuts a {op.kind} in lines along X or Y"
-                + (" or in wall contours" if op.kind == "pocket" else "")
+                + (" or in wall contours" if op.kind == "pocket" else " or in a spiral from the centre")
                 + "; choose one of those as its cutting strategy"
             )
         return view
@@ -238,6 +238,6 @@ class LaserPlanner:
         planning.log(
             f"  {op.name}: laser Contour, {made} passes of {step:g} mm"
             + (f" (the model needs {needed})" if needed != count else "")
-            + f", lines {contour.pitch:g} mm apart along {'Y' if op.strategy == 'raster_y' else 'X'}, power up to "
+            + f", {LINES[op.strategy]} {contour.pitch:g} mm apart, power up to "
             f"{op.laser_power:g} % by the model's depth, {feed:g} mm/min"
         )

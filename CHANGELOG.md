@@ -10,6 +10,12 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.39 (2026-12-01)
+
+- **Spiral from the centre** for a laser Contour: its turns a line distance
+  apart, then a pass round the edge of the area, the power from the model
+  under each move as for lines.
+
 ## 0.3.38 (2026-12-01)
 
 - **Fixed: a laser Pocket's wall contours (and the pass round its edge) cut

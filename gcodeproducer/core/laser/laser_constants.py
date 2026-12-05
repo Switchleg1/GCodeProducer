@@ -123,7 +123,7 @@ LASER_PROFILE_SPECS = (
 LASER_KINDS = ("profile", "pocket", "contour")
 LASER_STRATEGIES = {
     "pocket": (("Lines along X", "raster_x"), ("Lines along Y", "raster_y"), ("Wall contours", "contour")),
-    "contour": (("Lines along X", "raster_x"), ("Lines along Y", "raster_y")),
+    "contour": (("Lines along X", "raster_x"), ("Lines along Y", "raster_y"), ("Spiral from the centre", "spiral")),
 }
 LASER_ROTARY_STRATEGIES = {
     "a": (("Lines along X", "along"), ("Lines around A", "around")),
@@ -140,3 +140,6 @@ LASER_MAX_MOVES = 4_000_000  # most moves of one laser operation
 # operation is worked out up to this many burning moves (count: about 20 s of replay).
 LASER_SHOWN_CELLS = 0.75
 LASER_MATERIAL_MOVES = 600_000
+
+# How a laser Contour's strategy is put in the log.
+LINES = {"raster_x": "lines along X", "raster_y": "lines along Y", "spiral": "a spiral from the centre, its turns"}

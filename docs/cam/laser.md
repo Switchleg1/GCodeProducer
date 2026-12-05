@@ -79,8 +79,10 @@ beam has at the depth where that pass starts.
 
 ## Contour: a relief, or an image, by intensity
 
-The selected area is crossed in lines along X or Y, a line distance apart,
-back and forth. Each pass takes a depth of cut: from the level the pass
+The selected area is crossed in **lines along X** or **Y**, a line distance
+apart, back and forth, or in a **spiral from the centre** outwards whose
+turns are a line distance apart, ending with a pass round the edge of the
+area (since 0.3.39; the CAM Contour's spiral). Each pass takes a depth of cut: from the level the pass
 before left down to its own. Under each move the model says how much of
 that is to go, as a cutter going down a Contour's depth bands would find:
 

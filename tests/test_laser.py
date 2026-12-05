@@ -483,3 +483,27 @@ def test_a_pocket_stops_at_the_model_its_power_from_the_depth_under_each_move(li
     middle = heights[heights.shape[0] // 2]
     inside = (x > 3) & (x < 37)
     assert np.allclose(middle[inside], -4.0 * (1 - x[inside] / 40), atol=0.35)  # burnt down to the model
+
+
+def test_a_contour_can_be_burnt_in_a_spiral_from_the_centre(libset):
+    """Spiral from the centre: turns a line distance apart from the middle of the area outwards, then a pass
+    round its edge, the power from the model under each move as for lines (never below the model)."""
+    job, _ = contour_job(libset, strategy="spiral", stepdown=4.0, laser_line_distance=1.0)
+    logs = []
+    slice_job(job, log=logs.append)
+    assert any("a spiral from the centre, its turns 1 mm apart" in line for line in logs)
+    (layer,) = job.layers
+    first = np.asarray(layer.paths[0].points)
+    centre = np.array([20.0, 10.0])
+    reach = np.linalg.norm(first - centre, axis=1)
+    assert reach[0] < 1.5 and reach.max() > 8.0  # from the middle outwards
+    angle = np.unwrap(np.arctan2(*(first - centre).T[::-1]))
+    turns = (angle[-1] - angle[0]) / (2 * math.pi)
+    assert abs(turns) > 5 and (reach[-1] - reach[0]) / abs(turns) == pytest.approx(1.0, rel=0.15)  # 1 mm a turn
+    for path in layer.paths:
+        points = np.asarray(path.points)
+        assert np.linalg.norm(np.diff(points, axis=0), axis=1).max() < 41.0  # (the edge pass has the long ones)
+        middle = (points[1:] + points[:-1]) / 2
+        on_model = (middle[:, 0] > 1) & (middle[:, 0] < 39) & (middle[:, 1] > 1) & (middle[:, 1] < 19)
+        wanted = 1 - middle[on_model, 0] / 40  # the share of the 4 mm the model is down
+        assert np.allclose(path.power[on_model], wanted, atol=0.1)  # (to the 1 mm surface grid on the slope)

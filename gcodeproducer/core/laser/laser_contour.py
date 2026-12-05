@@ -1,7 +1,9 @@
 """LaserContour — a relief or an image burnt in lines, the power of every move from the model under it.
 
 The area is crossed in lines along X or Y, a line distance apart, back and
-forth (meander), and each line is burnt with the power the model's depth under
+forth (meander), or in a spiral from its centre outwards whose turns are a
+line distance apart (the CAM Contour's spiral, laid out flat, with its pass
+round the edge of the area), and each line is burnt with the power the model's depth under
 it gives (LaserDepth): full where the model is a whole depth of cut below the
 pass, none where the pass above already reached it, the share between.
 
@@ -18,8 +20,10 @@ import math
 import numpy as np
 from shapely.geometry import LineString
 
-from gcodeproducer.core.cam.surface_paths import selection_region
+from gcodeproducer.core.cam.surface_band import SurfaceBand
+from gcodeproducer.core.cam.surface_paths import selection_region, surface_spiral
 
+from .flat_surface import FlatSurface
 from .laser_constants import LASER_MAX_MOVES
 from .laser_depth import LaserDepth
 
@@ -34,10 +38,12 @@ class LaserContour:
         if not self.pitch > 0 or not math.isfinite(self.pitch):
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
         self.model = LaserDepth(planning.job, self.region.bounds, self.pitch, beam, op.laser_model_only)
-        self.rows = self._rows()
+        spiral = op.strategy == "spiral"
+        self.lines = self._spiral(beam, planning) if spiral else self._rows()
 
     def _rows(self):
-        """The lines across the area, in order, each (line number, start, end) of its part inside the area."""
+        """The lines across the area, in order, back along every other one: each the two ends of its part
+        inside the area."""
         minx, miny, maxx, maxy = self.region.bounds
         along_x = self.op.strategy != "raster_y"
         low, high = (miny, maxy) if along_x else (minx, maxx)
@@ -55,20 +61,26 @@ class LaserContour:
                     a, b = (np.asarray(c, float) for c in piece.coords[:: len(piece.coords) - 1])
                     if a[0 if along_x else 1] > b[0 if along_x else 1]:
                         a, b = b, a
-                    rows.append((i, a, b))
+                    rows.append(np.array([b, a] if i % 2 else [a, b]))
         return rows
+
+    def _spiral(self, beam, planning):
+        """The spiral from the centre of the area outwards and the pass round its edge, as polylines in order."""
+        band = SurfaceBand(
+            self.region, FlatSurface(self.pitch), beam.spot / 2, self.pitch, 0.0, log=planning.ctx.log, stay_down=True
+        )
+        return [np.asarray(path, float)[:, :2] for path in surface_spiral(band)]
 
     def depth(self, top):
         """How far below ``top`` the model goes under the lines (0 where it is nowhere below it)."""
-        lowest = min((self.model.lowest(np.array([a, b])) for _, a, b in self.rows), default=math.inf)
+        lowest = min((self.model.lowest(line) for line in self.lines), default=math.inf)
         return max(0.0, top - lowest) if math.isfinite(lowest) else 0.0
 
     def paths(self, before, level):
-        """The paths of the pass from the level ``before`` down to ``level`` (program Z), in order, back and
-        forth: each a Path with the share of the power of each of its moves."""
+        """The paths of the pass from the level ``before`` down to ``level`` (program Z), in order: each a Path
+        with the share of the power of each of its moves."""
         paths, moves = [], 0
-        for index, a, b in self.rows:
-            line = np.array([b, a] if index % 2 else [a, b])  # back along every other line
+        for line in self.lines:
             for path in self.model.burnt(line, before, level):
                 paths.append(path)
                 moves += len(path.points) - 1
