@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass
 from gcodeproducer.core.geometry.mesh import Mesh
 from gcodeproducer.core.jobs.model_frame import ModelFrame
 import gcodeproducer.core.workflows as wf
+from gcodeproducer.core.jobs.jobs_constants import FLAT_VOLUME
 
 
 def rot_x(a):
@@ -247,6 +248,9 @@ def bed_rect(machine, workflow: str):
             return (-bx / 2, -by / 2, bx / 2, by / 2, h)
         return (0.0, 0.0, bx, by, h)
     wx, wy, wz = machine.get("work_x", 300), machine.get("work_y", 300), machine.get("work_z", 100)
+    # The work is below Z0 (a negative height: the views then draw no plate over it). A laser machine without a
+    # Z axis (work Z 0) has no height to speak of, but its work is below Z0 all the same.
+    wz = wz if wz > 0 else FLAT_VOLUME
     if machine.get("origin") == "center":
         return (-wx / 2, -wy / 2, wx / 2, wy / 2, -wz)
     return (0.0, 0.0, wx, wy, -wz)
@@ -262,5 +266,5 @@ def fits(mesh: Mesh, rect, tol: float = 1e-3) -> bool:
         and hi[0] <= x1 + tol
         and hi[1] <= y1 + tol
         # (A volume without height, a laser machine with no Z axis, limits X and Y only.)
-        and (h == 0 or (lo[2] >= min(0, h) - tol and hi[2] <= max(0, h) + tol))
+        and (abs(h) <= FLAT_VOLUME or (lo[2] >= min(0, h) - tol and hi[2] <= max(0, h) + tol))
     )

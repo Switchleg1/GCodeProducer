@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.35 (2026-12-01)
+
+- **Fixed: laser work on a machine without a Z axis drew an opaque plate at
+  Z0**, over the model in Prepare and over the paths in Preview (they showed
+  only from underneath). Its work volume had no height, which the views took
+  for a printer's bed. Laser work now looks as CAM work does: translucent
+  material with the model inside in Prepare, the material burnt away with
+  the paths in it in Preview.
+
 ## 0.3.34 (2026-12-01)
 
 - **Laser Preview shows the material burnt away**: every burning move takes

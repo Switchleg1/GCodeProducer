@@ -401,3 +401,18 @@ def test_the_material_is_shown_burnt_away_pass_by_pass(libset):
     job, _ = turning_job(libset)  # turning material is not shown
     slice_job(job)
     assert job.material_results == [] and job.material_live is None
+
+
+def test_a_laser_machines_work_is_below_z0_like_cam_work_so_no_plate_is_drawn_over_it(libset):
+    """The views draw an opaque plate at Z0 unless the work volume's height is negative (CAM work, below Z0).
+    A laser machine without a Z axis has no height at all: it once counted as a plate, which hid the model in
+    Prepare and the paths in Preview under the top of the material."""
+    from gcodeproducer.core.jobs.placement import bed_rect, fits
+
+    flat, with_z = libset.machines.get(FLAT), libset.machines.get(WITH_Z)
+    assert bed_rect(flat, "cam")[4] < 0 and bed_rect(with_z, "cam")[4] == -50
+    mesh = stepped_part()  # 10 mm thick, below Z0
+    mesh.vertices[:, :2] += 100.0
+    assert fits(mesh, bed_rect(flat, "cam"))  # no Z axis: only X and Y are limits
+    mesh.vertices[:, 0] += 400.0
+    assert not fits(mesh, bed_rect(flat, "cam"))
