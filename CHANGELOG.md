@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.40 (2026-12-01)
+
+- **Fixed: a laser Contour's spiral failed with "too many surface samples"**
+  at a fine line distance over a large area (0.1 mm over 190 mm). Its points
+  are now at least 0.5 mm apart along it (its power is still worked out
+  every line distance), and a pass may have up to 8 million moves.
+- The spiral's stretches are no longer joined along the edge of the area,
+  which burnt that edge again at every turn: the beam crosses with no power.
+
 ## 0.3.39 (2026-12-01)
 
 - **Spiral from the centre** for a laser Contour: its turns a line distance

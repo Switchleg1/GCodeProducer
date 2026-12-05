@@ -507,3 +507,27 @@ def test_a_contour_can_be_burnt_in_a_spiral_from_the_centre(libset):
         on_model = (middle[:, 0] > 1) & (middle[:, 0] < 39) & (middle[:, 1] > 1) & (middle[:, 1] < 19)
         wanted = 1 - middle[on_model, 0] / 40  # the share of the 4 mm the model is down
         assert np.allclose(path.power[on_model], wanted, atol=0.1)  # (to the 1 mm surface grid on the slope)
+
+
+def test_a_fine_spiral_is_laid_out_in_coarser_steps_and_not_joined_along_the_edge(libset):
+    """Turns 0.1 mm apart: the spiral's own points stay 0.5 mm apart (stepped as finely as its turns it was "too
+    many surface samples" over a large area), its power still worked out every 0.1 mm. Each stretch inside the
+    area is a path of its own: joined along the edge, the beam would burn the edge again at every turn."""
+    from gcodeproducer.core.cam.planner.planning_context import PlanningContext
+    from gcodeproducer.core.cam.planner.selection import Selection
+    from gcodeproducer.core.cam.topology import cached_topology
+    from gcodeproducer.core.laser.laser_contour import LaserContour
+    from gcodeproducer.stages.base import StageContext
+
+    job, op = contour_job(libset, strategy="spiral", stepdown=4.0, laser_line_distance=0.1)
+    topo = cached_topology(job.mesh, [])
+    planning = PlanningContext(job, StageContext(), topo, None, [], False)
+    contour = LaserContour(op, Selection.resolve(op, topo, job.cam_setup, False), planning, LaserBeam(job.machine))
+    spiral = contour.lines[0]
+    steps = np.linalg.norm(np.diff(spiral, axis=0), axis=1)
+    assert np.median(steps) == pytest.approx(0.5, abs=0.05) and len(contour.lines) > 50  # many stretches, apart
+    paths = contour.paths(0.0, -4.0)
+    moves = np.concatenate([np.linalg.norm(np.diff(np.asarray(p.points), axis=0), axis=1) for p in paths[:20]])
+    assert np.median(moves) < 0.2  # the power is worked out every line distance along it
+    edge = [p for p in paths[:-1] if np.all(np.abs(np.asarray(p.points)[:, 1] - 20.0) < 0.05) and len(p.points) > 30]
+    assert not edge  # no stretch runs along the far edge of the area (only the last pass round it does)

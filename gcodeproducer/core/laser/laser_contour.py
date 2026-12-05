@@ -24,7 +24,7 @@ from gcodeproducer.core.cam.surface_band import SurfaceBand
 from gcodeproducer.core.cam.surface_paths import selection_region, surface_spiral
 
 from .flat_surface import FlatSurface
-from .laser_constants import LASER_MAX_MOVES
+from .laser_constants import LASER_MAX_MOVES, LASER_SPIRAL_STEP
 from .laser_depth import LaserDepth
 
 
@@ -67,7 +67,17 @@ class LaserContour:
     def _spiral(self, beam, planning):
         """The spiral from the centre of the area outwards and the pass round its edge, as polylines in order."""
         band = SurfaceBand(
-            self.region, FlatSurface(self.pitch), beam.spot / 2, self.pitch, 0.0, log=planning.ctx.log, stay_down=True
+            self.region,
+            # (The spiral's own points: further apart than its turns where those are fine. Its power is worked
+            # out every line distance along it all the same: LaserDepth.)
+            FlatSurface(max(self.pitch, LASER_SPIRAL_STEP)),
+            beam.spot / 2,
+            self.pitch,
+            0.0,
+            log=planning.ctx.log,
+            # (Each stretch inside the area is a path of its own, reached with the beam off: joined along the
+            # edge of the area, as a cutter staying down is, the beam would burn that edge again at every turn.)
+            stay_down=False,
         )
         return [np.asarray(path, float)[:, :2] for path in surface_spiral(band)]
 
