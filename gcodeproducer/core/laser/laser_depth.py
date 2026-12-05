@@ -79,10 +79,18 @@ class LaserDepth:
                 stretches.append((first, int(a)))
                 first = int(b)
         stretches.append((first, int(on[-1])))
+        # Neighbouring moves are made one only where they have the same power and go the same way: a path may
+        # turn (a wall contour, the edge of the area), and its corners are kept.
+        move = np.diff(dense, axis=0)
+        turns = np.abs(move[1:, 0] * move[:-1, 1] - move[1:, 1] * move[:-1, 0]) > 1e-9 * np.maximum(
+            length[1:] * length[:-1], 1e-12
+        )
+        back = (move[1:] * move[:-1]).sum(axis=1) < 0
         paths = []
         for first, last in stretches:
             powers = share[first : last + 1]
-            starts = np.flatnonzero(np.r_[True, powers[1:] != powers[:-1]])
+            corner = (turns | back)[first:last]
+            starts = np.flatnonzero(np.r_[True, (powers[1:] != powers[:-1]) | corner])
             kept = np.vstack([dense[first + starts], dense[last + 1 : last + 2]])
             paths.append(Path("cut", kept, power=powers[starts].astype(float)))
         return paths

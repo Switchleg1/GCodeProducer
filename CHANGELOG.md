@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.38 (2026-12-01)
+
+- **Fixed: a laser Pocket's wall contours (and the pass round its edge) cut
+  straight lines across the work.** Neighbouring moves of the same power
+  were made one move even round a corner, so a ring at one power became a
+  chord (up to 207 mm long through the cat's paw relief, at full power).
+  Moves are now joined only where they also go the same way. Lines (and a
+  Contour, which is all lines) were not affected.
+
 ## 0.3.37 (2026-12-01)
 
 - **A laser Pocket stops at the model**, as a CAM Pocket limited by the model

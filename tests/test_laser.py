@@ -171,6 +171,10 @@ def test_a_pocket_in_wall_contours_and_what_laser_work_refuses(libset):
     moves, _ = burnt(job)
     radii = np.array([math.hypot(m["X"], m["Y"]) for m in moves if m["G"] == "G1"])
     assert radii.min() > 10 and radii.max() < 20 and len(np.unique(np.round(radii, 1))) > 20  # rings between the walls
+    # Every ring keeps its corners: all at one power, its moves were once made one chord across the work.
+    points = [np.asarray(path.points) for layer in job.layers for path in layer.paths]
+    steps = np.concatenate([np.linalg.norm(np.diff(p, axis=0), axis=1) for p in points])
+    assert steps.max() < 3.0 and sum(len(p) for p in points) > 2000
     op.laser_line_distance = 1.0
     with pytest.raises(ValueError, match="at most the beam's width apart"):
         slice_job(job)
@@ -458,6 +462,21 @@ def test_a_pocket_stops_at_the_model_its_power_from_the_depth_under_each_move(li
             assert len(full) and full.max() <= 40 - 10 * number + 1.0
         shares = np.concatenate([path.power for path in layer.paths])
         assert shares.min() < 0.5 and shares.max() > 0.9  # a share where the model is within the pass
+    # No move leaves the path it was planned on: wall contours turn corners, which stay corners (moves of the
+    # same power were once made one across them: a chord through the finished work).
+    longest = max(
+        float(np.linalg.norm(np.diff(np.asarray(p.points), axis=0), axis=1).max())
+        for layer in job.layers
+        for p in layer.paths
+    )
+    assert longest <= 40.0 + 1e-6
+    for layer in job.layers:
+        for path in layer.paths:
+            points = np.asarray(path.points)
+            middle = (points[1:] + points[:-1]) / 2
+            bottom = layer.z + (1 - path.power) * layer.height
+            model = -4.0 * (1 - np.clip(middle[:, 0], 0, 40) / 40)
+            assert np.all(bottom >= model - 0.3)  # never below the model under it
     heights = job.material_results[-1].heights
     stock = job.cam_setup.stock
     x = stock.x + (np.arange(heights.shape[1]) + 0.5) * stock.width / heights.shape[1]
