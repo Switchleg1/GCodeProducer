@@ -240,11 +240,11 @@ class Slicing:
                             "more."
                         )
                     )
-                self.w.cam_editor.depth_summary.setText(result["depths"])
-                self.w.cam_editor.cutting_summary.setText(result.get("cutting", ""))
-                self.w.cam_editor.set_calculated(result.get("cutting_values", {}))
+                self.w.cam_editor.cutter.depth_summary.setText(result["depths"])
+                self.w.cam_editor.cutter.cutting_summary.setText(result.get("cutting", ""))
+                self.w.cam_editor.cutter.set_calculated(result.get("cutting_values", {}))
                 if "overrides" in result:
-                    self.w.cam_editor.show_overrides(result["overrides"])
+                    self.w.cam_editor.cutter.show_overrides(result["overrides"])
             return
         if tid == self.w._worker:
             self._slice_done(result)

@@ -8,19 +8,20 @@ from .editors_constants import LEAD_ARC_TIPS
 
 
 class LeadArcs:
-    """Puts an **Arc** box beside the CAM editor's Lead-in and Lead-out boxes, and loads and stores them.
+    """Puts an **Arc** box beside the Lead-in and Lead-out boxes of a form, and loads and stores them.
 
-    Owned by the CAM editor. Checked, that lead is an arc tangent to the path where one fits; unchecked, a
+    Owned by CutterRows. Checked, that lead is an arc tangent to the path where one fits; unchecked, a
     straight ramp at its angle.
     """
 
-    def __init__(self, editor, form):
+    def __init__(self, combos, form, edited):
+        """``combos``: the Lead-in and Lead-out boxes, already in ``form``; ``edited``: called on a change."""
         self.boxes, self.rows = [], []
-        for combo, tip in zip((editor.lead_in, editor.lead_out), LEAD_ARC_TIPS):
+        for combo, tip in zip(combos, LEAD_ARC_TIPS):
             row, _ = form.getWidgetPosition(combo)
             box = QCheckBox("Arc")
             box.setToolTip(tip)
-            box.toggled.connect(editor._edit)
+            box.toggled.connect(edited)
             holder = QWidget()
             line = QHBoxLayout(holder)
             line.setContentsMargins(0, 0, 0, 0)

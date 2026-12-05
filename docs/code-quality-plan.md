@@ -295,7 +295,7 @@ and after.
 | Step | What | Changes what the user sees |
 |---|---|---|
 | 1 (done, 0.3.41) | A1, A2, A3: the tables of strategies, kinds and other lists, in core; one wording and order | Yes: names and order of list entries |
-| 2 | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
+| 2 (done) | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
 | 3 | B1: `WorkMode`; the flags' tests replaced | No |
 | 4 | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
 | 5 | B3: `LayerPlan`, per-move record, typed views of `Operation` | No |
@@ -339,6 +339,21 @@ is filled in one place (`CAMEditor._selected`) for every kind of work;
 Left for later steps: the workflow choices' four membership tuples (step 3,
 with `WorkMode`); the machine settings shared by CAM and laser machines
 (step 8, when `libraries_constants.py` is split: it is at 900 lines).
+
+**Step 2 (after 0.3.41, no change to what the program does).** Which rows
+of the Operation pane show, and which are enabled, are two tables
+(`OPERATION_ROWS`: row, kinds of work, operation kinds, a flag of the
+operation; `OPERATION_ENABLED`: row, (kind, strategy) pairs) read by one
+method, `CAMEditor.show_rows`; gone are 14 visibility and enabling
+statements spread over `_selected`, `_edit`, `_update_stay_down`,
+`_limit_toggled` and `WorkRows.show`/`cutter_rows`. What a new operation
+starts with by kind of work is `NEW_OPERATIONS` (was `WorkRows.new` and an
+inline test in `add_operation`). The cutter's rows (Start and End Z, depth
+of cut, spindle and feeds, direction, leads, stepover, roughing clearance,
+engagement feeds) are `CutterRows` (`gui/editors/cutter_rows.py`), with
+their own load and store; their tooltips are a table (`CUTTER_TIPS`).
+`cam_editor.py` went from 895 to 650 lines. `LeadArcs` takes its two boxes
+and a callback instead of the editor.
 
 ## What this review did not do
 

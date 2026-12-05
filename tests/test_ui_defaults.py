@@ -64,7 +64,7 @@ def test_new_cam_operation_uses_shared_preference_and_rate_defaults(app, monkeyp
     from gcodeproducer.gui.editors.cam_editor import CAMEditor
 
     editor = CAMEditor()
-    for key, (_unlock, value) in editor.rate_controls.items():
+    for key, (_unlock, value) in editor.cutter.rate_controls.items():
         assert value.value() == getattr(Operation(), key)
     monkeypatch.setitem(DEFAULTS, "default_area_order", "depth")
     monkeypatch.setitem(DEFAULTS, "default_material_limit", -0.5)
@@ -153,22 +153,22 @@ def test_direction_unlock_is_below_the_feeds_and_preserves_legacy_override(app):
     editor.set_tools([Profile("tool", "Test cutter")])
     editor.add_tool()
     editor.add_operation()
-    form = editor.direction.parentWidget().layout()
+    form = editor.cutter.direction.parentWidget().layout()
     assert (
-        form.getWidgetPosition(editor.direction)[0]
-        == form.getWidgetPosition(editor.rate_controls["plunge_feed"][1])[0] + 1
+        form.getWidgetPosition(editor.cutter.direction)[0]
+        == form.getWidgetPosition(editor.cutter.rate_controls["plunge_feed"][1])[0] + 1
     )
-    assert not editor.direction_override.isChecked() and not editor.direction.isEnabled()
-    editor.set_calculated({"cut_direction": "meander"})
-    assert editor.direction.currentData() == "meander" and editor.operation().cut_direction == "machine"
-    editor.direction_override.setChecked(True)
+    assert not editor.cutter.direction_override.isChecked() and not editor.cutter.direction.isEnabled()
+    editor.cutter.set_calculated({"cut_direction": "meander"})
+    assert editor.cutter.direction.currentData() == "meander" and editor.operation().cut_direction == "machine"
+    editor.cutter.direction_override.setChecked(True)
     assert editor.operation().cut_direction == "meander"
-    editor.direction.setCurrentIndex(editor.direction.findData("conventional"))
+    editor.cutter.direction.setCurrentIndex(editor.cutter.direction.findData("conventional"))
     assert editor.operation().cut_direction == "conventional"
     editor._selected()
-    assert editor.direction_override.isChecked() and editor.direction.currentData() == "conventional"
-    editor.direction_override.setChecked(False)
-    assert editor.operation().cut_direction == "machine" and not editor.direction.isEnabled()
+    assert editor.cutter.direction_override.isChecked() and editor.cutter.direction.currentData() == "conventional"
+    editor.cutter.direction_override.setChecked(False)
+    assert editor.operation().cut_direction == "machine" and not editor.cutter.direction.isEnabled()
     editor.close()
 
 
@@ -337,9 +337,9 @@ def test_3d_operation_kinds_labels_defaults_and_model_surface_option(app):
             "min",
         )
         assert KIND_LABELS[kind] in editor.tree.currentItem().text(0)
-        assert not editor.b_selection_depths.isHidden()
-        assert editor.stepover.isEnabled()
-        assert editor.direction_override.isEnabled()  # Contour too: Meander is a direction
+        assert not editor.cutter.b_selection_depths.isHidden()
+        assert editor.cutter.stepover.isEnabled()
+        assert editor.cutter.direction_override.isEnabled()  # Contour too: Meander is a direction
         assert editor.area_order.isHidden()
         assert editor.stay_down.isEnabled() and editor.stay_down.isChecked() == (kind != "contour")
         if kind == "contour":  # its own flag: off by default, set by the same checkbox
@@ -448,24 +448,24 @@ def test_values_not_used_as_entered_turn_orange_and_say_why(app):
     editor.add_tool()
     editor.add_operation()
     op = editor.operation()
-    fields = editor.override_fields()
+    fields = editor.cutter.override_fields()
     plain = {key: box.toolTip() for key, box in fields.items()}
 
     def show():
-        editor.show_overrides(operation_overrides(machine, tool, None, op))
+        editor.cutter.show_overrides(operation_overrides(machine, tool, None, op))
         return {key for key, box in fields.items() if box.warning()}
 
     assert show() == {"rpm"}  # 18000 asked, the machine stops at 12000
     assert "12000 rpm (machine Spindle max)" in fields["rpm"].toolTip()
-    editor.doc_override.setChecked(True)
-    editor.stepdown.setValue(2.5)
+    editor.cutter.doc_override.setChecked(True)
+    editor.cutter.stepdown.setValue(2.5)
     # The fixed 1000 mm/min goes with 18000 rpm: at 12000 rpm it is 667 mm/min. 300 % of that is 2000.
-    editor.feed_controls["high_engagement_feed"].setValue(300)
-    editor.stepover.setValue(60)
-    unlock, lead = editor.rate_controls["lead_feed"]
+    editor.cutter.feed_controls["high_engagement_feed"].setValue(300)
+    editor.cutter.stepover.setValue(60)
+    unlock, lead = editor.cutter.rate_controls["lead_feed"]
     unlock.setChecked(True)
     lead.setValue(2000)
-    editor.feed_controls["lead_in_feed_modifier"].setValue(40)
+    editor.cutter.feed_controls["lead_in_feed_modifier"].setValue(40)
     assert show() == {"rpm", "stepdown", "high_engagement_feed", "stepover", "lead_feed", "lead_in_feed_modifier"}
     assert WARNING_COLOUR in fields["stepdown"].styleSheet()
     tip = fields["stepdown"].toolTip()
@@ -475,10 +475,10 @@ def test_values_not_used_as_entered_turn_orange_and_say_why(app):
     )
     assert "Not used" in fields["lead_in_feed_modifier"].toolTip()
     assert "50 %" in fields["stepover"].toolTip()
-    editor.stepdown.setValue(1.5)
-    editor.stepover.setValue(40)
+    editor.cutter.stepdown.setValue(1.5)
+    editor.cutter.stepover.setValue(40)
     lead.setValue(800)
-    editor.feed_controls["high_engagement_feed"].setValue(100)
+    editor.cutter.feed_controls["high_engagement_feed"].setValue(100)
     unlock.setChecked(False)
     assert show() == {"rpm"}
     assert all(box.toolTip() == plain[key] and box.styleSheet() == "" for key, box in fields.items() if key != "rpm")
@@ -642,3 +642,41 @@ def test_reference_line_and_snap_to_grid(app):
     editor.snap.setChecked(False)
     assert np.allclose(editor.snapped(np.array([1.234, 5.678, 0.0])), (1.234, 5.678, 0.0))
     editor.close()
+
+
+@pytest.mark.parametrize("work", ["cam", "cam4", "laser", "laser4"])
+def test_the_operation_pane_shows_the_rows_its_tables_name_for_each_kind_of_work_and_operation(app, work):
+    """Which rows of the Operation pane show and which are enabled is read from OPERATION_ROWS and
+    OPERATION_ENABLED for every kind of work and operation kind; a new operation starts as NEW_OPERATIONS say."""
+    from gcodeproducer.core.cam import CAMSetup
+    from gcodeproducer.core.cam.cam_constants import KINDS_OF
+    from gcodeproducer.core.libraries.profile import Profile
+    from gcodeproducer.gui.editors.cam_editor import CAMEditor
+    from gcodeproducer.gui.editors.editors_constants import NEW_OPERATIONS, OPERATION_ENABLED, OPERATION_ROWS
+
+    editor = CAMEditor()
+    setup = CAMSetup()
+    setup.set_laser(work.startswith("laser"))
+    setup.set_rotary("a" if work.endswith("4") else "")
+    editor.set_tools([Profile("tool", "Illustrative cutter")])
+    editor.set_setup(setup)
+    assert setup.work == work
+    if not setup.groups:
+        editor.add_tool()
+    form, rows = editor.operation_form, editor._row_widgets
+    for kind in KINDS_OF[work]:
+        editor.rebuild((0, None))
+        editor.kind.setCurrentIndex(editor.kind.findData(kind))
+        editor.add_operation()
+        op = editor.operation()
+        assert op.kind == kind
+        for works, kinds, values in NEW_OPERATIONS:
+            if work in works and kinds in (None, kind):
+                assert all(getattr(op, name) == value for name, value in values.items())
+        for name, (works, kinds, flag) in OPERATION_ROWS.items():
+            shown = work in works and (kinds is None or kind in kinds) and (flag is None or getattr(op, flag))
+            assert all(form.isRowVisible(widget) == shown for widget in rows[name]), (work, kind, name)
+        for name, uses in OPERATION_ENABLED.items():
+            on = any(op.kind == k and s in (None, op.strategy) for k, s in uses)
+            assert all(widget.isEnabled() == on for widget in rows[name]), (work, kind, name)
+    assert [editor.kind.itemData(i) for i in range(editor.kind.count())] == list(KINDS_OF[work])

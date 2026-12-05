@@ -49,13 +49,13 @@ def test_operation_specific_choices_and_hidden_rows(app):
             assert editor.side.isHidden() == (kind != "profile")
             assert form.labelForField(editor.side).isHidden() == (kind != "profile")
             assert [editor.side.itemText(i) for i in range(editor.side.count())] == ["Outside", "Inside", "Middle"]
-            editor.lead_angle.setValue(4.5)
+            editor.cutter.lead_angle.setValue(4.5)
             assert editor.operation().lead_angle == 4.5
             assert CAMSetup.from_dict(editor.setup.to_dict()).groups[0].operations[-1].lead_angle == 4.5
             if kind == "contour":
-                assert editor.lead_in.isEnabled() and editor.lead_out.isEnabled()
-                assert all(field.isEnabled() for field in editor.feed_controls.values())
-                editor.feed_controls["slotting_feed"].setValue(42)
+                assert editor.cutter.lead_in.isEnabled() and editor.cutter.lead_out.isEnabled()
+                assert all(field.isEnabled() for field in editor.cutter.feed_controls.values())
+                editor.cutter.feed_controls["slotting_feed"].setValue(42)
                 assert editor.operation().slotting_feed == 42
             if expected:
                 strategy = "adaptive" if kind == "pocket" else "raster_y"
@@ -64,9 +64,9 @@ def test_operation_specific_choices_and_hidden_rows(app):
                 restored = CAMSetup.from_dict(editor.setup.to_dict())
                 assert restored.groups[0].operations[-1].strategy == strategy
                 assert not hasattr(editor, "adaptive_engagement")  # the stepover is Adaptive's limit
-                assert "engagement limit" in editor.stepover.toolTip()
+                assert "engagement limit" in editor.cutter.stepover.toolTip()
                 if strategy == "adaptive":
-                    editor.stepover.setValue(12.5)
+                    editor.cutter.stepover.setValue(12.5)
                     assert CAMSetup.from_dict(editor.setup.to_dict()).groups[0].operations[-1].stepover == 12.5
     finally:
         editor.close()
@@ -527,18 +527,18 @@ def test_every_number_in_the_operation_pane_shows_its_unit(app):
     editor.add_tool()
     editor.add_operation()
     units = {
-        "Start Z": editor.depth_controls["start"][1].unit(),
-        "End Z": editor.depth_controls["end"][1].unit(),
-        "rpm": editor.rate_controls["rpm"][1].unit(),
-        "feed": editor.rate_controls["feed"][1].unit(),
-        "lead feed": editor.rate_controls["lead_feed"][1].unit(),
-        "plunge feed": editor.rate_controls["plunge_feed"][1].unit(),
-        "depth of cut": editor.stepdown.unit(),
-        "lead length": editor.lead_length.unit(),
-        "lead-in angle": editor.lead_angle.unit(),
-        "lead-out angle": editor.lead_out_angle.unit(),
-        "stepover": editor.stepover.unit(),
-        "roughing clearance": editor.stock.unit(),
+        "Start Z": editor.cutter.depth_controls["start"][1].unit(),
+        "End Z": editor.cutter.depth_controls["end"][1].unit(),
+        "rpm": editor.cutter.rate_controls["rpm"][1].unit(),
+        "feed": editor.cutter.rate_controls["feed"][1].unit(),
+        "lead feed": editor.cutter.rate_controls["lead_feed"][1].unit(),
+        "plunge feed": editor.cutter.rate_controls["plunge_feed"][1].unit(),
+        "depth of cut": editor.cutter.stepdown.unit(),
+        "lead length": editor.cutter.lead_length.unit(),
+        "lead-in angle": editor.cutter.lead_angle.unit(),
+        "lead-out angle": editor.cutter.lead_out_angle.unit(),
+        "stepover": editor.cutter.stepover.unit(),
+        "roughing clearance": editor.cutter.stock.unit(),
         "overcut": editor.overcut.unit(),
         "material boundary": editor.material_limit.unit(),
     }

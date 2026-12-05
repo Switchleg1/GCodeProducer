@@ -116,9 +116,9 @@ def test_fdm_process_checkbox_dropdown_and_spin(win):
 
 def test_cam_overrides_lists_and_operation_deletion(win):
     ed = cam(win)
-    ed.doc_override.setChecked(True)
+    ed.cutter.doc_override.setChecked(True)
     flush(win)
-    ed.stepdown.setValue(0.37)
+    ed.cutter.stepdown.setValue(0.37)
     flush(win)
     win.history.undo()
     assert ed.operation().stepdown != 0.37 and not ed.operation().auto_stepdown
@@ -434,7 +434,7 @@ def test_undo_cancels_queued_pick_and_persists_restored_cam(win):
 
     ed = cam(win)
     old = ed.setup.to_dict()
-    ed.doc_override.setChecked(True)
+    ed.cutter.doc_override.setChecked(True)
     flush(win)
     win._cam_pick_task = 123
     old_operation = ed.operation()
@@ -710,8 +710,8 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
     assert texts == ["Raster around A", "Raster along X"]
     assert form_visible(ed, ed.work.rotary_row) and ed.work.rotary_row.reach.text() == "Reach into crevices with Y"
-    arc_in, arc_out = ed.lead_arcs.boxes  # an Arc box beside Lead-in (off) and Lead-out (on)
-    assert not arc_in.isChecked() and arc_out.isChecked() and arc_in.parentWidget() is ed.lead_in.parentWidget()
+    arc_in, arc_out = ed.cutter.lead_arcs.boxes  # an Arc box beside Lead-in (off) and Lead-out (on)
+    assert not arc_in.isChecked() and arc_out.isChecked() and arc_in.parentWidget() is ed.cutter.lead_in.parentWidget()
     arc_in.setChecked(True)
     arc_out.setChecked(False)
     assert ed.operation().lead_in_arc and not ed.operation().lead_out_arc

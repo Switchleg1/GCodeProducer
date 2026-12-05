@@ -217,7 +217,7 @@ def test_saved_pocket_can_explicitly_switch_to_selection_depths(win, cube_stl):
     ed.operation().start, ed.operation().end = Depth("top"), Depth("bottom")
     ed.set_setup(CAMSetup.from_dict(ed.setup.to_dict()))
     assert ed.operation().end.source == "bottom"  # no silent migration of existing cuts
-    ed.b_selection_depths.click()
+    ed.cutter.b_selection_depths.click()
     assert ed.operation().start.source == "selection" and ed.operation().start.extreme == "max"
     assert ed.operation().end.source == "selection"
     assert ed.operation().end.extreme == "min"

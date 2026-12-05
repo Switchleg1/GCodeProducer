@@ -4,16 +4,10 @@ from __future__ import annotations
 
 from .section import Section
 from .work_rows import WorkRows
-from .lead_arcs import LeadArcs
+from .cutter_rows import CutterRows
+from .editors_constants import NEW_OPERATIONS, OPERATION_ENABLED, OPERATION_ROWS
 from .editors_constants import (
     PICK_MODES,
-    DEPTH_ROWS,
-    CUT_DIRECTIONS,
-    DIRECTED_KINDS,
-    ENGAGEMENT_CONTROLS,
-    MACHINE_FEED_DEFAULTS,
-    RATE_FIELDS,
-    DEPTH_SOURCES,
     SECTION_BODY_MARGINS,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -39,11 +33,7 @@ from gcodeproducer.core.cam.work_offers import strategies, strategy_choices
 from gcodeproducer.core.cam.cam_constants import (
     KINDS,
     KIND_LABELS,
-    LEAD_ANGLE_RANGE,
-    LEAD_MODES,
     PROFILE_SIDE_LABELS,
-    LEAD_OUT_ANGLE_RANGE,
-    RAMP_ANGLE,
     AREA_KINDS,
 )
 from gcodeproducer.core.settings.settings_constants import DEFAULTS
@@ -60,7 +50,6 @@ class CAMEditor(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setup = CAMSetup()
-        operation_defaults = Operation()
         self.tools = []
         self.defaults = {}  # global "default operation settings" (core.app_settings)
         self.last_pick = None
@@ -73,12 +62,14 @@ class CAMEditor(QWidget):
         self._build_tool_tree(layout)
         (form,) = self._build_operation_form()
         self._build_selection_rows(form)
-        self._build_depth_rows(form)
-        self._build_cutting_rows(form, operation_defaults)
-        self._build_lead_rows(form)
+        self.cutter = CutterRows(self)  # the rows of a cutter (not of a beam)
+        self.cutter.build_depths(form)
+        self.cutter.build_cutting(form)
+        self.cutter.build_leads(form)
         self._build_area_rows()
         self._build_option_rows(form)
-        self._build_feed_rows(form)
+        self.cutter.build_feeds(form)
+        self._row_widgets = self._rows()
         self._finish_layout(form, layout)
 
     def _build_tool_tree(self, layout):
@@ -182,133 +173,6 @@ class CAMEditor(QWidget):
         self.pick_status.setWordWrap(True)
         form.addRow(self.pick_status)
 
-    def _build_depth_rows(self, form):
-        self.depth_controls = {}
-        for key, title in DEPTH_ROWS:
-            source = QComboBox()
-            for label, val in DEPTH_SOURCES:
-                source.addItem(label, val)
-            val = self.spin(-10000, 10000, 0, "mm")
-            extreme = QComboBox()
-            extreme.addItem("Maximum Z", "max")
-            extreme.addItem("Minimum Z", "min")
-            use = QPushButton("Use selected reference")
-            use.setToolTip(
-                "Use the selected reference row (or last viewport pick) as a live height reference, with an offset"
-            )
-            use.clicked.connect(lambda _=False, k=key: self.use_depth(k))
-            source.currentIndexChanged.connect(self._edit)
-            val.valueChanged.connect(self._edit)
-            extreme.currentIndexChanged.connect(self._edit)
-            box = QWidget()
-            v = QVBoxLayout(box)
-            v.setContentsMargins(0, 0, 0, 0)
-            v.addWidget(source)
-            r = QHBoxLayout()
-            r.addWidget(val, 1)
-            r.addWidget(extreme, 1)
-            v.addLayout(r)
-            v.addWidget(use)
-            form.addRow(title, box)
-            self.depth_controls[key] = (source, val, extreme)
-        self.depth_summary = QLabel("")
-        self.depth_summary.setWordWrap(True)
-        form.addRow(self.depth_summary)
-        self.b_selection_depths = QPushButton("Use selection depths")
-        self.b_selection_depths.setToolTip(
-            "Start at the highest selected face/edge Z; end at the lowest. Replaces both depth definitions. "
-            "With 'Remove air cutting' (Settings) the start also drops below material removed by earlier operations."
-        )
-        self.b_selection_depths.clicked.connect(self.use_selection_depths)
-        form.addRow(self.b_selection_depths)
-
-    def _build_cutting_rows(self, form, operation_defaults):
-        self.doc_override = QCheckBox("Unlock depth of cut")
-        self.doc_override.setToolTip(
-            "Override this operation's axial depth per pass in mm. Unchecked uses the tool/material "
-            "Slot/Pocket/Profile axial default. Tool Max depth/pass still caps the request."
-        )
-        self.doc_override.toggled.connect(self._edit)
-        self.stepdown = self.spin(0.001, 1000, 1, "mm/pass")
-        self.stepdown.setToolTip(self.doc_override.toolTip())
-        self.stepdown.valueChanged.connect(self._edit)
-        self.cutting_summary = QLabel("")
-        self.cutting_summary.setWordWrap(True)
-        form.addRow(self.cutting_summary)
-        self.rate_controls = {}
-        for key, (label, maximum, _flag, unit) in RATE_FIELDS.items():
-            unlock = QCheckBox("Unlock " + label)
-            unlock.toggled.connect(self._edit)
-            value = self.spin(1, maximum, getattr(operation_defaults, key), unit)
-            value.setDecimals(0 if unit == "rpm" else 1)  # whole rpm; feeds to 0.1 mm/min
-            value.valueChanged.connect(self._edit)
-            form.addRow(unlock, value)
-            self.rate_controls[key] = (unlock, value)
-            if key == "feed":
-                form.addRow(self.doc_override, self.stepdown)
-        self.direction_override = QCheckBox("Unlock cutting direction")
-        self.direction_override.setToolTip(
-            "Unchecked inherits the machine cutting direction. Checked overrides it for this operation."
-        )
-        self.direction_override.toggled.connect(self._edit)
-        self.direction = QComboBox()
-        self.direction.setPlaceholderText("Machine default")
-        self.direction.setToolTip(
-            "M3: choose hand from remaining material. A full-width first slot has no unique climb/conventional hand. "
-            "Raster lines: Meander cuts them both ways, joined without lifting; Climb and Conventional "
-            "cut every line the same way."
-        )
-        for label, key in CUT_DIRECTIONS:
-            self.direction.addItem(label, key)
-        self.direction.currentIndexChanged.connect(self._edit)
-        form.addRow(self.direction_override, self.direction)
-
-    def _build_lead_rows(self, form):
-        self.lead_in = QComboBox()
-        self.lead_out = QComboBox()
-        for box in (self.lead_in, self.lead_out):
-            for label, key in LEAD_MODES:
-                box.addItem(label, key)
-            box.currentIndexChanged.connect(self._edit)
-        self.lead_in.setToolTip(
-            "Ramp along the path (helix around a closed path, zigzag along an open one) when an entry "
-            "meets remaining material: on every entry, only the first entry of each layer (depth), or "
-            "never (entries then plunge at the plunge feed). Already-clear entries never ramp. "
-            "The same rule for flat and surface-following paths."
-        )
-        self.lead_out.setToolTip(
-            "After cutting, follow an already-cut part of the path before retracting: on every exit, "
-            "only the last exit of each layer, or never. Retracts instead where remaining material "
-            "makes the exit uncertain."
-        )
-        form.addRow("Lead-in", self.lead_in)
-        form.addRow("Lead-out", self.lead_out)
-        self.lead_arcs = LeadArcs(self, form)  # an Arc box beside each
-        self.lead_length = self.spin(0, 1000, 0, "mm")
-        self.lead_length.setSpecialValueText("Auto length")
-        self.lead_length.valueChanged.connect(self._edit)
-        form.addRow("Lead length", self.lead_length)
-        self.lead_angle = self.spin(*LEAD_ANGLE_RANGE, RAMP_ANGLE, "\u00b0")
-        self.lead_angle.setToolTip(
-            "Maximum descent angle of the lead-in ramp. Shallower angles need more horizontal travel."
-        )
-        self.lead_angle.valueChanged.connect(self._edit)
-        form.addRow("Lead-in angle", self.lead_angle)
-        self.lead_out_angle = self.spin(*LEAD_OUT_ANGLE_RANGE, RAMP_ANGLE, "\u00b0")
-        self.lead_out_angle.setToolTip(
-            "The lead-out leaves by an arc off the path (its radius the lead length). Where the way "
-            "out is shorter than that arc it climbs at this angle instead; 0 keeps it level."
-        )
-        self.lead_out_angle.valueChanged.connect(self._edit)
-        form.addRow("Lead-out angle", self.lead_out_angle)
-        self.stepover = self.spin(0.1, 100, 40, "%")
-        self.stepover.setToolTip(
-            "Distance between neighbouring passes, as a percentage of the cutter diameter. "
-            "With Adaptive clearing it is the engagement limit instead: the most of the "
-            "cutter's width (measured square to its travel) any cut may engage; the "
-            "spacing of the passes follows from the material. Does not apply to the lead-in."
-        )
-
     def _build_area_rows(self):
         self.area_order = QComboBox()
         self.area_order.addItem("Each area to full depth", "area")
@@ -328,10 +192,6 @@ class CAMEditor(QWidget):
         )
         for label, k in PROFILE_SIDE_LABELS:
             self.side.addItem(label, k)
-        self.stock = self.spin(0, 100, 0, "mm")
-        self.stock.setToolTip(
-            "Pocket/Profile: radial material left on walls/islands. Contour: axial stock above the surface."
-        )
         self.overcut = self.spin(0, 1000, 0, "mm")
         self.overcut.setToolTip(
             "Pocket: extend the removal region outward into stock that is not part of the model "
@@ -350,9 +210,9 @@ class CAMEditor(QWidget):
     def _build_option_rows(self, form):
         for label, w in (
             ("Area order", self.area_order),
-            ("Stepover", self.stepover),
+            ("Stepover", self.cutter.stepover),
             ("Profile side", self.side),
-            ("Roughing clearance", self.stock),
+            ("Roughing clearance", self.cutter.stock),
             ("Overcut", self.overcut),
             ("Material boundary", self.material_limit),
             ("Cutting strategy", self.strategy),
@@ -360,7 +220,7 @@ class CAMEditor(QWidget):
             form.addRow(label, w)
             if isinstance(w, QComboBox):
                 w.currentIndexChanged.connect(self._edit)
-            else:
+            elif w not in (self.cutter.stepover, self.cutter.stock):  # (those report to the editor themselves)
                 w.valueChanged.connect(self._edit)
         self.stay_down = QCheckBox("Stay down between contours")
         self.stay_down.setToolTip(
@@ -391,39 +251,42 @@ class CAMEditor(QWidget):
         form.addRow(self.follow_surface)
         self.work = WorkRows(self, form)  # the rows of 4-axis and of laser work
 
-    def _build_feed_rows(self, form):
-        self.feed_controls = {}
-        feeds_body = QFrame()
-        ff = QFormLayout(feeds_body)
-        ff.setContentsMargins(*SECTION_BODY_MARGINS)
-        self.feeds_section = feeds = Section(
-            "Engagement feeds (% of tool feed)", feeds_body, expanded=False, key="cam.engagement_feeds", level=1
-        )
-        for key, label in ENGAGEMENT_CONTROLS:
-            sb = self.spin(0, 300, 0, "%")
-            sb.setDecimals(0)
-            sb.setSpecialValueText("Machine default" if key in MACHINE_FEED_DEFAULTS else "Tool default")
-            sb.setToolTip(
-                ("HSM = low horizontal (radial) engagement. " if key == "low_engagement_feed" else "")
-                + ("Lead-in ramps, arcs and lead-outs. " if key == "lead_in_feed_modifier" else "")
-                + (
-                    "Straight down into material; steeper descents blend toward it. "
-                    if key == "plunge_feed_modifier"
-                    else ""
-                )
-                + f"0 inherits the {'machine' if key in MACHINE_FEED_DEFAULTS else 'tool'} default. "
-                "100% is base tool feed; values above 100% increase it, subject to machine max feed. "
-                "Unlocked lead-in / plunge feeds above override these."
+    def _rows(self):
+        """The widgets of the form by the names OPERATION_ROWS and OPERATION_ENABLED use."""
+        cutter = self.cutter
+        return {
+            "area_order": [self.area_order],
+            "side": [self.side],
+            "overcut": [self.overcut],
+            "limit_by_model": [self.limit_by_model],
+            "follow_surface": [self.follow_surface],
+            "stay_down": [self.stay_down],
+            "cutter": cutter.rows(),
+            "selection_depths": [cutter.b_selection_depths],
+            "rotary": [self.work.rotary_row],
+            "laser": [self.work.laser_row],
+            "material_limit": [self.material_limit],
+            "stepover": [cutter.stepover],
+            "direction": [cutter.direction_override],
+            "feeds": list(cutter.feed_controls.values()),
+        }
+
+    def show_rows(self, op):
+        """Show, hide, enable and grey the rows of the form for ``op`` (or none), as the tables say."""
+        work = self.setup.work
+        for name, (works, kinds, flag) in OPERATION_ROWS.items():
+            shown = op is not None and work in works and (kinds is None or op.kind in kinds)
+            shown = shown and (flag is None or bool(getattr(op, flag)))
+            for widget in self._row_widgets[name]:
+                self.operation_form.setRowVisible(widget, shown)
+        for name, uses in OPERATION_ENABLED.items():
+            on = op is not None and any(op.kind == kind and strategy in (None, op.strategy) for kind, strategy in uses)
+            for widget in self._row_widgets[name]:
+                widget.setEnabled(on)
+        if op is not None:
+            self.cutter.direction.setEnabled(
+                self.cutter.direction_override.isEnabled() and self.cutter.direction_override.isChecked()
             )
-            sb.valueChanged.connect(self._edit)
-            self.feed_controls[key] = sb
-            ff.addRow(label, sb)
-        feed_note = QLabel(
-            "Approximate remaining-material estimate, not machine telemetry. Full slots have no unique cutting hand."
-        )
-        feed_note.setWordWrap(True)
-        ff.addRow(feed_note)
-        form.addRow(feeds)
 
     def _finish_layout(self, form, layout):
         layout.addWidget(self.details_section)
@@ -441,7 +304,7 @@ class CAMEditor(QWidget):
         # Wrapped QLabel size hints can reserve a needlessly narrow label column
         # despite spare room before the field. Keep these short labels intact;
         # WrapLongRows can still move their fields below them in a narrow dock.
-        for field in (self.stock, self.material_limit):
+        for field in (self.cutter.stock, self.material_limit):
             form.labelForField(field).setWordWrap(False)
         self.rebuild()
 
@@ -530,7 +393,6 @@ class CAMEditor(QWidget):
         tool = next((t for t in self.tools if t.id == self.setup.groups[gi].tool_id), None)
         op = Operation(
             kind=kind,  # named after its kind, with the kind's first cutting strategy
-            limit_by_model=kind == "pocket",
             auto_stepdown=True,
             stepdown=float(tool.get("max_doc", 1) or 1) if tool else 1,
             area_order=self.defaults.get("default_area_order", DEFAULTS["default_area_order"]),
@@ -543,7 +405,10 @@ class CAMEditor(QWidget):
             op.start = Depth("selection", extreme="max")
             op.end = Depth("selection", extreme="min")
         op.strategy = next(iter(strategies(self.setup.work, kind)), None)  # the first this kind of work offers
-        self.work.new(op, self.setup)
+        for works, kinds, values in NEW_OPERATIONS:
+            if self.setup.work in works and kinds in (None, kind):
+                for name, value in values.items():
+                    setattr(op, name, value)
         self.setup.groups[gi].operations.append(op)
         self.rebuild((gi, len(self.setup.groups[gi].operations) - 1))
         self.changed.emit()
@@ -582,18 +447,9 @@ class CAMEditor(QWidget):
         if choices and op.strategy not in [value for _, value in choices]:
             op.strategy = choices[0][1]  # shown in another kind of work than it was made in: that work's first
         self.operation_form.setRowVisible(self.strategy, bool(choices))
-        # Area order is decided by the operation (a model-limited Pocket works each depth across all areas).
-        self.operation_form.setRowVisible(self.area_order, False)
-        self.operation_form.setRowVisible(self.side, op is not None and op.kind == "profile")
-        self.operation_form.setRowVisible(self.overcut, op is not None and op.kind == "pocket")
-        self.operation_form.setRowVisible(self.limit_by_model, op is not None and op.kind == "pocket")
-        self.operation_form.setRowVisible(
-            self.follow_surface, op is not None and op.kind == "pocket" and op.limit_by_model
-        )
         self.strategy.clear()
         for label, value in choices:
             self.strategy.addItem(label, value)
-        self.b_selection_depths.setVisible(op is not None and op.kind in AREA_KINDS)
         if op:
             self.name.setText(op.name)
             self.enabled.setChecked(op.enabled)
@@ -602,64 +458,24 @@ class CAMEditor(QWidget):
                 "Pick part, material or drawn reference boundaries. For an outside pocket, select an inner rim and a "
                 "material edge."
             )
-            self.depth_summary.setText("")
-            for key, (source, val, extreme) in self.depth_controls.items():
-                d = getattr(op, key)
-                source.setCurrentIndex(source.findData(d.source))
-                val.setValue(d.value)
-                extreme.setCurrentIndex(extreme.findData(d.extreme))
-            self.doc_override.setChecked(not op.auto_stepdown)
-            self.stepdown.setValue(op.stepdown)
-            self.stepdown.setEnabled(not op.auto_stepdown)
-            for key, (unlock, value) in self.rate_controls.items():
-                flag = RATE_FIELDS[key][2]
-                unlock.setChecked(getattr(op, flag))
-                value.setValue(getattr(op, key))
-                value.setEnabled(unlock.isChecked())
-            self.lead_in.setCurrentIndex(self.lead_in.findData(Operation.lead_mode(op.lead_in)))
-            self.lead_out.setCurrentIndex(self.lead_out.findData(Operation.lead_mode(op.lead_out)))
-            self.lead_arcs.load(op)
-            self.lead_length.setValue(op.lead_length)
-            self.lead_angle.setValue(op.lead_angle)
-            self.lead_out_angle.setValue(op.lead_out_angle)
-            self.stepover.setValue(op.stepover)
+            self.cutter.load(op)
             self.area_order.setCurrentIndex(self.area_order.findData(op.area_order))
             self.side.setCurrentIndex(self.side.findData(op.side))
-            self.stock.setValue(op.stock)
             self.overcut.setValue(op.overcut)
             self.material_limit.setValue(op.material_limit)
-            self.material_limit.setEnabled(op.kind in AREA_KINDS)
-            # (A Contour with a three-axis strategy is cut round the axis in 4-axis work: shown so, not changed.)
             self.strategy.setCurrentIndex(max(0, self.strategy.findData(op.strategy)) if choices else -1)
-            self.direction_override.setChecked(op.cut_direction != "machine")
-            self.direction.setCurrentIndex(self.direction.findData(op.cut_direction))
             # (Contour keeps its own flag, off by default: the saved clearing flag was never its choice.)
             self.stay_down.setChecked(op.stay_down_lines if op.kind == "contour" else op.stay_down)
             self.limit_by_model.setChecked(op.limit_by_model)
             self.follow_surface.setChecked(op.follow_surface)
-            self._update_stay_down(op)
-            for key, sb in self.feed_controls.items():
-                sb.setValue(getattr(op, key))
-                sb.setEnabled(op.kind != "drill")
             self.strategy.setEnabled(bool(choices))
-            self.direction_override.setEnabled(op.kind in DIRECTED_KINDS)
-            self.direction.setEnabled(op.kind in DIRECTED_KINDS and self.direction_override.isChecked())
-            self.stepover.setEnabled(op.kind in AREA_KINDS)
-            self.side.setEnabled(op.kind == "profile")
         self.work.show(op)
+        self.show_rows(op)
         self._loading = False
         self.selectionChanged.emit()
 
-    def _update_stay_down(self, op):
-        self.stay_down.setEnabled(
-            (op.kind == "pocket" and op.strategy in ("wall_parallel", "adaptive")) or op.kind == "contour"
-        )
-
     def _limit_toggled(self, checked):
-        """Limit by the model surface: Follow the surface belongs to it and shows only with it."""
-        op = self.operation()
-        if op is not None and not self._loading:
-            self.operation_form.setRowVisible(self.follow_surface, op.kind == "pocket" and checked)
+        """Limit by the model surface: Follow the surface belongs to it and shows only with it (OPERATION_ROWS)."""
         self._edit()
 
     def _edit(self, *_):
@@ -669,36 +485,14 @@ class CAMEditor(QWidget):
         if not op:
             return
         op.name, op.enabled = self.name.text(), self.enabled.isChecked()
-        for key, (source, val, extreme) in self.depth_controls.items():
-            d = getattr(op, key)
-            d.source, d.value, d.extreme = source.currentData(), val.value(), extreme.currentData()
-        op.auto_stepdown = not self.doc_override.isChecked()
-        self.stepdown.setEnabled(not op.auto_stepdown)
-        op.stepdown, op.stepover = self.stepdown.value(), self.stepover.value()
+        self.cutter.store(op)
         op.area_order = self.area_order.currentData()
-        for key, (unlock, value) in self.rate_controls.items():
-            flag = RATE_FIELDS[key][2]
-            setattr(op, flag, unlock.isChecked())
-            setattr(op, key, value.value())
-            value.setEnabled(unlock.isChecked())
-        op.lead_in, op.lead_out = self.lead_in.currentData() or "every", self.lead_out.currentData() or "every"
-        self.lead_arcs.store(op)
-        op.lead_length = self.lead_length.value()
-        op.lead_angle = self.lead_angle.value()
-        op.lead_out_angle = self.lead_out_angle.value()
         if op.kind == "profile" and self.side.currentData() is not None:
             op.side = self.side.currentData()
-        op.stock = self.stock.value()
         op.overcut = self.overcut.value()
         op.material_limit = self.material_limit.value()
         if self.strategy.count() and self.strategy.currentData() is not None:
             op.strategy = self.strategy.currentData()
-        if self.direction_override.isChecked() and self.direction.currentIndex() < 0:
-            self.direction.blockSignals(True)
-            self.direction.setCurrentIndex(0)
-            self.direction.blockSignals(False)
-        op.cut_direction = self.direction.currentData() if self.direction_override.isChecked() else "machine"
-        self.direction.setEnabled(op.kind in DIRECTED_KINDS and self.direction_override.isChecked())
         if op.kind == "contour":
             op.stay_down_lines = self.stay_down.isChecked()
         else:
@@ -707,9 +501,7 @@ class CAMEditor(QWidget):
             op.limit_by_model = self.limit_by_model.isChecked()
         op.follow_surface = self.follow_surface.isChecked()
         self.work.store(op)
-        for key, sb in self.feed_controls.items():
-            setattr(op, key, sb.value())
-        self._update_stay_down(op)
+        self.show_rows(op)
         item = self.tree.currentItem()
         item.setText(
             0, f"{KIND_LABELS.get(op.kind, op.kind.title())}: {op.name}" + (" (off)" if not op.enabled else "")
@@ -802,9 +594,8 @@ class CAMEditor(QWidget):
             else (self.last_pick["reference"] if self.last_pick else None)
         )
         if op and ref is not None:
-            _, _, extreme = self.depth_controls[key]
+            source, val, extreme = self.cutter.depth_controls[key]
             setattr(op, key, Depth("geometry", 0, ref, extreme.currentData()))
-            source, val, _ = self.depth_controls[key]
             self._loading = True
             source.setCurrentIndex(source.findData("geometry"))
             val.setValue(0)
@@ -812,49 +603,13 @@ class CAMEditor(QWidget):
             self._refresh_selections(ref)
             self.changed.emit()
 
-    def set_calculated(self, values):
-        if not self.direction_override.isChecked() and "cut_direction" in values:
-            self.direction.blockSignals(True)
-            self.direction.setCurrentIndex(self.direction.findData(values["cut_direction"]))
-            self.direction.blockSignals(False)
-        for key, (unlock, value) in self.rate_controls.items():
-            if not unlock.isChecked() and key in values:
-                value.blockSignals(True)
-                value.setValue(values[key])
-                value.blockSignals(False)
-        if not self.doc_override.isChecked() and "stepdown" in values:
-            self.stepdown.blockSignals(True)
-            self.stepdown.setValue(values["stepdown"])
-            self.stepdown.blockSignals(False)
-
-    def override_fields(self):
-        """The operation's number boxes by field name (operation attribute), for value warnings."""
-        fields = {"stepdown": self.stepdown, "stepover": self.stepover, "end": self.depth_controls["end"][1]}
-        fields.update({key: value for key, (_unlock, value) in self.rate_controls.items()})
-        fields.update(self.feed_controls)
-        return fields
-
-    def show_overrides(self, messages, skip=()):
-        """Warn on every field whose value is not used as entered (see value_overrides); clear the rest.
-
-        ``skip``: fields left as they are (End Z is judged with the resolved depths, which only the
-        background planning result has).
-        """
-        for key, box in self.override_fields().items():
-            if key not in skip:
-                box.set_warning(messages.get(key))
-
     def use_selection_depths(self):
         op = self.operation()
         if op is None or op.kind not in AREA_KINDS:
             return
         op.start, op.end = Depth("selection", extreme="max"), Depth("selection", extreme="min")
         self._loading = True
-        for key, (source, val, extreme) in self.depth_controls.items():
-            d = getattr(op, key)
-            source.setCurrentIndex(source.findData(d.source))
-            val.setValue(d.value)
-            extreme.setCurrentIndex(extreme.findData(d.extreme))
+        self.cutter.load_depths(op)
         self._loading = False
         self.changed.emit()
 

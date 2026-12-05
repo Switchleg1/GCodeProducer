@@ -1,5 +1,7 @@
 """Shared editor choices and operation-override bindings."""
 
+from gcodeproducer.core.cam.cam_constants import AREA_KINDS, KINDS, KINDS_OF
+
 REFERENCE_DRAW_MODES = (
     ("Circle — center then rim", "circle", "center", "center", "point on the circle"),
     ("Circle — diameter endpoints", "circle", "edge", "first diameter endpoint", "opposite diameter endpoint"),
@@ -191,3 +193,71 @@ LEAD_ARC_TIPS = (
     "Lead out by an arc off the path, with the lead length as its radius, where the way out is at least that "
     "long. Unchecked, or where it is shorter: a straight ramp at the Lead-out angle.",
 )
+
+# The Operation pane: which rows show, by row (a name the CAM editor knows the row's widgets by): the kinds of
+# work that have it, the operation kinds (None: every kind), and an Operation flag that must be set as well.
+CUTTER_WORK = ("cam", "cam4")
+LASER_WORK = ("laser", "laser4")
+OPERATION_ROWS = {
+    "area_order": ((), None, None),  # decided by the operation (a model-limited Pocket works each depth at once)
+    "side": (CUTTER_WORK + LASER_WORK, ("profile",), None),
+    "overcut": (CUTTER_WORK + LASER_WORK, ("pocket",), None),
+    "limit_by_model": (CUTTER_WORK, ("pocket",), None),
+    "follow_surface": (CUTTER_WORK, ("pocket",), "limit_by_model"),
+    "stay_down": (CUTTER_WORK, None, None),
+    "cutter": (CUTTER_WORK, None, None),  # every row of CutterRows
+    "selection_depths": (CUTTER_WORK, AREA_KINDS, None),
+    "rotary": (("cam4",), KINDS_OF["cam4"], None),
+    "laser": (LASER_WORK, None, None),
+}
+# And which rows are enabled where they show, by row: (operation kind, strategy or None: any) pairs.
+OPERATION_ENABLED = {
+    "material_limit": tuple((kind, None) for kind in AREA_KINDS),
+    "stepover": tuple((kind, None) for kind in AREA_KINDS),
+    "side": (("profile", None),),
+    "direction": tuple((kind, None) for kind in ("pocket", "profile", "contour")),
+    "feeds": tuple((kind, None) for kind in KINDS if kind != "drill"),
+    "stay_down": (("pocket", "wall_parallel"), ("pocket", "adaptive"), ("contour", None)),
+}
+# What a new operation starts with besides its kind's own defaults (Operation) and those from Settings and its
+# tool (CAMEditor.add_operation), by (kinds of work, operation kind or None: every kind), applied in this order.
+NEW_OPERATIONS = (
+    (CUTTER_WORK, "pocket", {"limit_by_model": True}),
+    (LASER_WORK, None, {"auto_stepdown": False, "stepdown": 0.1, "limit_by_model": False}),
+    (LASER_WORK, "contour", {"laser_passes": 0}),  # as many passes as the model needs
+    (LASER_WORK, "profile", {"side": "middle"}),  # on the line: an engraving
+)
+
+# Tooltips of the cutter's rows (CutterRows).
+CUTTER_TIPS = {
+    "stepover": "Distance between neighbouring passes, as a percentage of the cutter diameter. With Adaptive "
+    "clearing it is the engagement limit instead: the most of the cutter's width (measured square to its travel) "
+    "any cut may engage; the spacing of the passes follows from the material. Does not apply to the lead-in.",
+    "stock": "Pocket/Profile: radial material left on walls/islands. Contour: axial stock above the surface.",
+    "use_reference": "Use the selected reference row (or last viewport pick) as a live height reference, with an "
+    "offset",
+    "selection_depths": "Start at the highest selected face/edge Z; end at the lowest. Replaces both depth "
+    "definitions. With 'Remove air cutting' (Settings) the start also drops below material removed by earlier "
+    "operations.",
+    "depth_of_cut": "Override this operation's axial depth per pass in mm. Unchecked uses the tool/material "
+    "Slot/Pocket/Profile axial default. Tool Max depth/pass still caps the request.",
+    "direction_override": "Unchecked inherits the machine cutting direction. Checked overrides it for this operation.",
+    "direction": "M3: choose hand from remaining material. A full-width first slot has no unique climb/"
+    "conventional hand. Raster lines: Meander cuts them both ways, joined without lifting; Climb and Conventional "
+    "cut every line the same way.",
+    "lead_in": "Ramp along the path (helix around a closed path, zigzag along an open one) when an entry meets "
+    "remaining material: on every entry, only the first entry of each layer (depth), or never (entries then plunge "
+    "at the plunge feed). Already-clear entries never ramp. The same rule for flat and surface-following paths.",
+    "lead_out": "After cutting, follow an already-cut part of the path before retracting: on every exit, only the "
+    "last exit of each layer, or never. Retracts instead where remaining material makes the exit uncertain.",
+    "lead_angle": "Maximum descent angle of the lead-in ramp. Shallower angles need more horizontal travel.",
+    "lead_out_angle": "The lead-out leaves by an arc off the path (its radius the lead length). Where the way out "
+    "is shorter than that arc it climbs at this angle instead; 0 keeps it level.",
+    "low_engagement_feed": "HSM = low horizontal (radial) engagement. ",
+    "lead_in_feed_modifier": "Lead-in ramps, arcs and lead-outs. ",
+    "plunge_feed_modifier": "Straight down into material; steeper descents blend toward it. ",
+    "engagement_feed": "100% is base tool feed; values above 100% increase it, subject to machine max feed. "
+    "Unlocked lead-in / plunge feeds above override these.",
+    "engagement_note": "Approximate remaining-material estimate, not machine telemetry. Full slots have no unique "
+    "cutting hand.",
+}

@@ -122,8 +122,8 @@ def test_save_stale_preview_can_cancel_or_keep_and_remember(win, tmp_path, monke
     win.program = GCodeProgram.from_text(text)
     win.program.machine = workflow
     if workflow == "cam":
-        editor.stock.setValue(editor.stock.value() + 1)
-        assert editor.operation().stock == editor.stock.value()
+        editor.cutter.stock.setValue(editor.cutter.stock.value() + 1)
+        assert editor.operation().stock == editor.cutter.stock.value()
     else:
         win.slicing._set_stale()
     assert win.stale
@@ -932,13 +932,13 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
     ed.add_operation()
     op = ed.operation()
     assert op.kind == "pocket"
-    assert ed.feed_controls["standard_engagement_feed"].specialValueText() == "Tool default"
-    assert ed.feed_controls["lead_in_feed_modifier"].specialValueText() == "Tool default"
-    assert ed.feed_controls["plunge_feed_modifier"].specialValueText() == "Machine default"
-    ed.feed_controls["plunge_feed_modifier"].setValue(20)
+    assert ed.cutter.feed_controls["standard_engagement_feed"].specialValueText() == "Tool default"
+    assert ed.cutter.feed_controls["lead_in_feed_modifier"].specialValueText() == "Tool default"
+    assert ed.cutter.feed_controls["plunge_feed_modifier"].specialValueText() == "Machine default"
+    ed.cutter.feed_controls["plunge_feed_modifier"].setValue(20)
     assert ed.operation().plunge_feed_modifier == 20
-    ed.feed_controls["plunge_feed_modifier"].setValue(0)
-    ed.feed_controls["standard_engagement_feed"].setValue(150)
+    ed.cutter.feed_controls["plunge_feed_modifier"].setValue(0)
+    ed.cutter.feed_controls["standard_engagement_feed"].setValue(150)
     assert op.standard_engagement_feed == 150
     ed.pick.setCurrentIndex(ed.pick.findData("face"))
     assert win.model_viewer.cam_pick_mode == "face"
@@ -961,7 +961,7 @@ def test_cam_tree_depth_picking_and_persistence(win, cube_stl, app):
     saved = ed.setup.to_dict()
     win.plate.open_model(cube_stl, replace=True)
     assert ed.setup.to_dict() == saved
-    assert ed.feed_controls["standard_engagement_feed"].value() == 150
+    assert ed.cutter.feed_controls["standard_engagement_feed"].value() == 150
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("fdm"))
     win.presets.select_process("0-20-mm-standard")
     assert ed.setup.to_dict() == saved
@@ -1072,10 +1072,10 @@ def test_cam_material_output_and_unlock_controls(win, cube_stl, app, monkeypatch
     assert op.limit_by_model
     ed.limit_by_model.setChecked(False)  # this pocket cuts 1 mm into the top face of the model itself
     assert not op.limit_by_model
-    assert op.auto_stepdown and not ed.stepdown.isEnabled()
-    ed.doc_override.setChecked(True)
-    assert not op.auto_stepdown and ed.stepdown.isEnabled()
-    unlock, value = ed.rate_controls["feed"]
+    assert op.auto_stepdown and not ed.cutter.stepdown.isEnabled()
+    ed.cutter.doc_override.setChecked(True)
+    assert not op.auto_stepdown and ed.cutter.stepdown.isEnabled()
+    unlock, value = ed.cutter.rate_controls["feed"]
     unlock.setChecked(True)
     value.setValue(1200)
     assert op.unlock_feed and op.feed == 1200 and value.isEnabled()
@@ -1150,24 +1150,24 @@ def test_depth_of_cut_override_is_next_to_feed_and_persists_independently(win):
     ed.add_operation()
     op = ed.operation()
     form = ed.details.layout()
-    feed_row, _ = form.getWidgetPosition(ed.rate_controls["feed"][0])
-    doc_row, _ = form.getWidgetPosition(ed.doc_override)
+    feed_row, _ = form.getWidgetPosition(ed.cutter.rate_controls["feed"][0])
+    doc_row, _ = form.getWidgetPosition(ed.cutter.doc_override)
     assert doc_row == feed_row + 1
-    assert not ed.doc_override.isChecked() and op.auto_stepdown and not ed.stepdown.isEnabled()
-    ed.set_calculated({"stepdown": 0.6})
-    ed.doc_override.setChecked(True)
-    ed.stepdown.setValue(0.4)
-    assert not op.auto_stepdown and op.stepdown == 0.4 and ed.stepdown.isEnabled()
+    assert not ed.cutter.doc_override.isChecked() and op.auto_stepdown and not ed.cutter.stepdown.isEnabled()
+    ed.cutter.set_calculated({"stepdown": 0.6})
+    ed.cutter.doc_override.setChecked(True)
+    ed.cutter.stepdown.setValue(0.4)
+    assert not op.auto_stepdown and op.stepdown == 0.4 and ed.cutter.stepdown.isEnabled()
     assert not op.unlock_feed and not op.unlock_rpm and not op.unlock_lead_feed
-    ed.set_calculated({"stepdown": 0.9})
-    assert ed.stepdown.value() == 0.4  # requested override is never replaced by async calculated output
+    ed.cutter.set_calculated({"stepdown": 0.9})
+    assert ed.cutter.stepdown.value() == 0.4  # requested override is never replaced by async calculated output
     ed.set_setup(CAMSetup.from_dict(ed.setup.to_dict()))
-    assert ed.doc_override.isChecked() and ed.stepdown.value() == 0.4
+    assert ed.cutter.doc_override.isChecked() and ed.cutter.stepdown.value() == 0.4
     tool = next(t for t in ed.tools if t.id == ed.setup.groups[0].tool_id)
     tool.values["max_doc"] = 0.3
     assert resolve_cutting(win._machine(), tool, ed.setup.stock, ed.operation()).stepdown == 0.3
-    ed.doc_override.setChecked(False)
-    assert ed.operation().auto_stepdown and not ed.stepdown.isEnabled()
+    ed.cutter.doc_override.setChecked(False)
+    assert ed.operation().auto_stepdown and not ed.cutter.stepdown.isEnabled()
 
 
 def test_new_cam_tool_enables_material_calculation(win, monkeypatch):
@@ -1200,8 +1200,8 @@ def test_material_tables_keep_order_mark_active_and_auto_depth_refreshes_after_s
     ed.tool_combo.setCurrentIndex(ed.tool_combo.findData(tool.id))
     ed.add_tool()
     ed.add_operation()
-    assert ed.stepdown.value() == 0.7
-    assert "Non-iron metal" in ed.cutting_summary.text() and "Pocket 17.5% D" in ed.cutting_summary.text()
+    assert ed.cutter.stepdown.value() == 0.7
+    assert "Non-iron metal" in ed.cutter.cutting_summary.text() and "Pocket 17.5% D" in ed.cutter.cutting_summary.text()
     dlg = LibraryDialog(win.libset, win, "tool", tool.id)
     editor = dlg.editor_area.widget()
     from gcodeproducer.core.cam.cam_constants import MATERIALS
@@ -1215,12 +1215,12 @@ def test_material_tables_keep_order_mark_active_and_auto_depth_refreshes_after_s
     dlg.accept()
     win.libset.save()
     win._reload_machines(win.cb_machine.currentData())
-    assert ed.stepdown.value() == 0.48
-    assert "Pocket 12% D" in ed.cutting_summary.text()
+    assert ed.cutter.stepdown.value() == 0.48
+    assert "Pocket 12% D" in ed.cutter.cutting_summary.text()
     tool.values["non_iron_metal_profile_axial"] = 30
     ed.kind.setCurrentIndex(ed.kind.findData("profile"))
     ed.add_operation()
-    assert ed.stepdown.value() == 1.2 and "Profile 30% D" in ed.cutting_summary.text()
+    assert ed.cutter.stepdown.value() == 1.2 and "Profile 30% D" in ed.cutter.cutting_summary.text()
 
 
 def test_highest_tool_number_shown_only_with_tool_changer(win):
@@ -1315,7 +1315,7 @@ def test_feature_list_has_hsm_and_conflict_tooltips(win):
 
     assert FEATURE_LABELS["hsm"] == "HSM" and "low horizontal" in FEATURE_TOOLTIPS["hsm"]
     assert "conflict" in FEATURE_TOOLTIPS and "collision" in FEATURE_TOOLTIPS
-    assert "(low horizontal" not in win.cam_editor.feed_controls["low_engagement_feed"].specialValueText()
+    assert "(low horizontal" not in win.cam_editor.cutter.feed_controls["low_engagement_feed"].specialValueText()
 
 
 def test_messages_dock_records_and_dont_show_again(win, monkeypatch):
@@ -1742,8 +1742,12 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     ed.add_operation()
     op, form, row = ed.operation(), ed.operation_form, ed.work.laser_row
     assert op.kind == "pocket" and op.strategy == "wall_parallel" and not op.limit_by_model and not op.auto_stepdown
-    assert form.isRowVisible(row) and not form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.lead_arcs.rows[0])
-    assert not form.isRowVisible(ed.doc_override) and not form.isRowVisible(ed.limit_by_model)
+    assert (
+        form.isRowVisible(row)
+        and not form.isRowVisible(ed.cutter.stepover)
+        and not form.isRowVisible(ed.cutter.lead_arcs.rows[0])
+    )
+    assert not form.isRowVisible(ed.cutter.doc_override) and not form.isRowVisible(ed.limit_by_model)
     assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == [
         "Wall-parallel contours",
         "Raster lines X",
@@ -1792,6 +1796,6 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     assert not win.laser and not win.cam_editor.setup.laser
     assert [win.cb_machine.itemText(i) for i in range(win.cb_machine.count())] == cam_machines
-    assert form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.work.laser_row)
+    assert form.isRowVisible(ed.cutter.stepover) and not form.isRowVisible(ed.work.laser_row)
     assert ed.kind.count() == 4 and not win.setup_form.isRowVisible(win.cb_rotary)
     assert combo.currentData() != "power" and not combo.model().item(combo.findData("power")).isEnabled()

@@ -142,13 +142,13 @@ class CamPicking:
             if op and tool and self.w._machine():
                 try:
                     data = resolve_cutting(self.w._machine(), tool, self.w.cam_editor.setup.stock, op)
-                    self.w.cam_editor.cutting_summary.setText(data.summary())
-                    self.w.cam_editor.set_calculated(asdict(data))
-                    self.w.cam_editor.show_overrides(
+                    self.w.cam_editor.cutter.cutting_summary.setText(data.summary())
+                    self.w.cam_editor.cutter.set_calculated(asdict(data))
+                    self.w.cam_editor.cutter.show_overrides(
                         operation_overrides(self.w._machine(), tool, self.w.cam_editor.setup.stock, op), skip=("end",)
                     )
                 except ValueError as exc:
-                    self.w.cam_editor.cutting_summary.setText(str(exc))
+                    self.w.cam_editor.cutter.cutting_summary.setText(str(exc))
         self.w._cam_highlight_task = None
         self.w._cam_highlight_timer.stop()
         self.w.model_viewer.set_cam_selection()
