@@ -10,3 +10,8 @@ _HINT = {
     "tool": "Cutter: geometry, feeds & speeds and engagement limits.",
 }
 PROFILE_FILE_FILTER = "Profiles (*.json);;All files (*)"  # file dialogs of library import and export
+
+HEIGHT_MAP_HINT = (
+    "{name} is made into a solid whose top stands as high as the image is bright, and saved as an STL beside the "
+    "image. The model can be scaled and placed afterwards like any other."
+)

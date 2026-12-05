@@ -16,7 +16,7 @@ Worked through in this order; deleted when all are done.
 
 ## 3. Images as height maps (all workflows)
 
-- [ ] Loading an image makes a mesh (brightness = height), placed like an STL.
+- [x] Loading an image makes a mesh (brightness = height), placed like an STL.
 
 ## 4. Laser machines in the library
 

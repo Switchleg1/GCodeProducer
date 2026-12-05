@@ -35,3 +35,7 @@ OFFSET_MITRE_LIMIT = 10.0  # sharp corners of an offset outline are clamped at t
 REDUCE_ROUNDS = 4  # tries at a cell size when a mesh is reduced to a triangle count for drawing
 REDUCE_NEAR = 0.8  # a count this share of the limit, or more, is near enough
 REDUCE_AIM = 0.9  # the share of the limit the next try aims at
+
+# An image loaded as a height map is averaged down to at most this many cells along its longer side (count: 400
+# gives 320,000 triangles on top, about the size of the models the CAM planner is used with).
+HEIGHT_MAP_CELLS = 400

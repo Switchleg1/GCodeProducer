@@ -74,6 +74,28 @@ CAM picking mode. Both workflows share the same model list and selection.
 Binary and ASCII STL are welded to shared vertices; STL units are not
 self-describing, so verify displayed dimensions in millimetres.
 
+### Images as height maps
+
+An image (PNG, JPEG, BMP or GIF), added or dropped like an STL, is made into
+a solid whose top stands as high as the image is bright (since 0.3.31). A
+dialog asks for:
+
+| Field | Meaning |
+|---|---|
+| Width | Of the solid, across the image (mm). Its depth follows from the image's proportions. |
+| Relief height | Between black and white (mm). |
+| Base | Solid under the lowest point (mm). |
+| Lighter is higher | Checked: white stands highest. Unchecked: black does. |
+| Most points across | The image is averaged down to this many points along its longer side (400: 320,000 triangles on top). |
+
+The solid is written as `<image name>.heightmap.stl` beside the image and that
+STL is what is opened, so sessions refer to an ordinary model, which can be
+scaled and placed like any other. Colour is read as brightness; transparent
+counts as black. The top row of the image is at the far side (+Y). On the
+command line an image is read with the defaults (100 mm wide, 5 mm relief on
+a 1 mm base). In every workflow: a relief to print, to mill, or (Laser) to
+engrave by intensity.
+
 ## Work sessions
 
 **File → Export work session…** saves a `.gcpsession` file. **File → Import

@@ -37,6 +37,20 @@ def load_stl(path: str) -> Mesh:
     return _load_binary_stl(data)
 
 
+def save_stl(mesh: Mesh, path: str, title: str = "GCodeProducer") -> None:
+    """Write ``mesh`` as a binary STL file."""
+    corners = np.asarray(mesh.vertices, np.float32)[np.asarray(mesh.triangles)]
+    normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    length = np.linalg.norm(normals, axis=1, keepdims=True)
+    records = np.zeros(len(corners), dtype=_STL_RECORD)
+    records["normal"] = normals / np.where(length > 0, length, 1.0)
+    records["v"] = corners
+    with open(path, "wb") as out:
+        out.write(title.encode("ascii", "replace")[:80].ljust(80, b" "))
+        out.write(struct.pack("<I", len(corners)))
+        out.write(records.tobytes())
+
+
 def _load_binary_stl(data: bytes) -> Mesh:
     """Binary STL, read in one numpy pass (50-byte records: normal, 3 vertices, attribute)."""
     n = struct.unpack_from("<I", data, 80)[0]

@@ -10,6 +10,7 @@ from gcodeproducer.gui.application.application_constants import (
 import copy
 import hashlib
 import json
+import os
 import gcodeproducer.core.workflows as wf
 from pathlib import Path
 from PyQt6.QtCore import QSignalBlocker
@@ -22,6 +23,8 @@ from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.fdm.support_block import SupportBlock
 from gcodeproducer.core.jobs.session import find_importer, load_mesh
+from gcodeproducer.gui.dialogs.height_map_dialog import HeightMapDialog
+from gcodeproducer.importers.image_importer import ImageImporter
 from gcodeproducer.core.fdm.plate_model import PlateModel
 from gcodeproducer.core.cam.assembly import fingerprint
 from gcodeproducer.core.fdm.plate import free_position
@@ -44,10 +47,22 @@ class PlateModels:
         for path in paths:
             self.open_model(path)
 
+    def height_map(self, path: str):
+        """Ask for the size of an image's solid and write it as an STL beside the image: the STL's path, or None
+        when cancelled."""
+        dialog = HeightMapDialog(os.path.basename(path), self.w)
+        if dialog.exec() != HeightMapDialog.DialogCode.Accepted:
+            return None
+        return ImageImporter().convert(path, dialog.options())
+
     def open_model(self, path: str, *, replace=False):
         if self.w._worker is not None:
             return
         try:
+            if ImageImporter.handles(path):  # an image: made into a solid, saved as an STL, and that opened
+                path = self.height_map(path)
+                if path is None:
+                    return
             find_importer(path)
             mesh = load_mesh(path)
         except Exception as exc:  # importers are plug-ins: whatever one raises is shown, not a crash

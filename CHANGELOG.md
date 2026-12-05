@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.31 (2026-12-01)
+
+- **Images as height maps.** A PNG, JPEG, BMP or GIF added like an STL is
+  made into a solid whose top stands as high as the image is bright (width,
+  relief height, base, lighter or darker higher, most points across), saved
+  as `<name>.heightmap.stl` beside the image and opened. For every workflow.
+
 ## 0.3.30 (2026-12-01)
 
 - **Leads have one shape in three-axis and 4-axis work** (`LeadShape`): in by
