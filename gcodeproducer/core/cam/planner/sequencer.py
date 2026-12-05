@@ -24,6 +24,7 @@ from ..work_datum import safe_height
 from ..rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.operations.rotary_contour_generator import RotaryContourGenerator
 from .rotary_pocket import RotaryPocket
+from gcodeproducer.core.laser.laser_planner import LaserPlanner
 
 
 class Sequencer:
@@ -44,6 +45,8 @@ class Sequencer:
             bool(pref(job, "skip_air_cuts")),
         )
         job.warnings = []
+        if setup.laser:  # laser work: the beam is the tool of every operation (core.laser)
+            return self.laser(job, planning)
         tools = {t.id: t for t in job.tools}
         if job.m("auto_tool_change", True):  # manual changes are per file, not by T number
             self.check_tool_numbers(setup, tools, planning, int(job.m("max_tool_number", 0) or 0))
@@ -66,6 +69,24 @@ class Sequencer:
             raise ValueError("CAM setup has no enabled operations that remove material")
         job.layers = planning.layers
         return f"{len(setup.groups)} tool groups, {len(planning.layers)} depth passes"
+
+    @staticmethod
+    def laser(job, planning):
+        """Plan a laser setup: every enabled operation, in order, by the LaserPlanner."""
+        setup, ctx = planning.setup, planning.ctx
+        if setup.rotary:
+            raise ValueError("Laser 4D: no operation is planned for turning material yet")
+        planner = LaserPlanner(planning)
+        job.tools = [planner.beam.tool()]
+        for gi, group in enumerate(setup.groups):
+            for oi, op in enumerate(group.operations):
+                if op.enabled:
+                    planner.operation(gi, oi, op)
+            ctx.progress((gi + 1) / max(1, len(setup.groups)))
+        if not planning.layers:
+            raise ValueError("The laser setup has no enabled operations")
+        job.layers = planning.layers
+        return f"laser, {len(planning.layers)} passes"
 
     @staticmethod
     def check_tool_numbers(setup, tools, planning, highest=0):

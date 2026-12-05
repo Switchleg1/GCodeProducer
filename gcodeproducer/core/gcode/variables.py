@@ -175,7 +175,8 @@ def render_box(job, key: str, temps: dict | None = None, extra: dict | None = No
 
     text = job.m(key) or ""
     if not text.strip():
-        text = (DEFAULT_START if key == "start_gcode" else DEFAULT_END)[job.workflow]
+        # (The machine's own workflow: a laser machine runs CAM jobs with its own defaults.)
+        text = (DEFAULT_START if key == "start_gcode" else DEFAULT_END)[job.machine.workflow]
     out, problems = render(text, job_variables(job, temps, extra))
     for p in problems:
         if log:

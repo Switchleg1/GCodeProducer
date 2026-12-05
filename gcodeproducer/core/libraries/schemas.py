@@ -36,6 +36,7 @@ from gcodeproducer.core.libraries.libraries_constants import (
 from pathlib import Path
 from gcodeproducer.core.cam.cutting_parameters import material_parameters
 from gcodeproducer.core.gcode.gcode_constants import DEFAULT_END, DEFAULT_START
+from gcodeproducer.core.laser.laser_constants import MACHINE_LASER
 from gcodeproducer.core.parameters.param import Param
 import gcodeproducer.core.workflows as wf
 import os
@@ -67,7 +68,8 @@ def machine_schema(workflow: str) -> list:
             help="Written after the job. A template like the start G-code. Empty = the default.",
         ),
     ]
-    return [*(_MACHINE_CAM if w == wf.CAM else _MACHINE_FDM), *gcode]
+    machine = {wf.CAM: _MACHINE_CAM, wf.LASER: MACHINE_LASER}.get(w, _MACHINE_FDM)
+    return [*machine, *gcode]
 
 
 def schema(kind: str, workflow: str = wf.FDM) -> list:

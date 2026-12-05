@@ -223,11 +223,11 @@ class LibraryDialog(QDialog):
         kind = self.kind()
         workflow = wf.FDM
         if kind == "machine":
-            labels = [wf.label(w) for w in wf.ALL]
+            labels = [wf.label(w) for w in wf.MACHINE_WORKFLOWS]
             sel, ok = QInputDialog.getItem(self, "New machine", "Workflow:", labels, 0, False)
             if not ok:
                 return
-            workflow = wf.ALL[labels.index(sel)]
+            workflow = wf.MACHINE_WORKFLOWS[labels.index(sel)]
         name, ok = QInputDialog.getText(self, f"New {kind}", "Name:")
         if ok and name.strip():
             p = self._unique(

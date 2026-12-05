@@ -33,6 +33,8 @@ class CAMSetup:
     schema: int = SETUP_SCHEMA  # version of the saved form (see SETUP_SCHEMA)
     # 4-axis work: the stock turns about its middle, 'a' along X or 'b' along Y ('' = three axes). See RotaryAxis.
     rotary: str = ""
+    # Laser work (core.laser): the operations are burnt by a laser machine's beam, not cut. Not two-sided.
+    laser: bool = False
     # Names of saved operations from_dict could not read and left out (not a field: never saved).
     unread = ()
     # The schema number of the setup this was read from, when that is newer than this version's.
@@ -71,13 +73,22 @@ class CAMSetup:
         self.two_sided = bool(on)
         if on:
             self.rotary = ""
+            self.laser = False
+
+    def set_laser(self, on):
+        """Make this laser work (or cutter work again). Laser work is never two-sided."""
+        if on:
+            self.set_two_sided(False)
+        self.laser = bool(on)
 
     def set_rotary(self, axis):
         """Make this 4-axis work turning about ``axis`` ('a': along X, 'b': along Y), or three-axis work ('')."""
         if axis and axis not in ROTARY_AXES:
             raise ValueError(f"Unknown turning axis '{axis}'")
         if axis:
+            laser = self.laser
             self.set_two_sided(False)
+            self.laser = laser
         self.rotary = axis or ""
 
     @classmethod
@@ -135,6 +146,7 @@ class CAMSetup:
         if rotary and rotary not in ROTARY_AXES:
             raise ValueError("Unknown turning axis in the CAM setup")
         setup.rotary = "" if setup.two_sided else rotary
+        setup.laser = bool(data.get("laser", False)) and not setup.two_sided
         saved = int(data.get("schema", SETUP_SCHEMA))
         setup.newer = saved if saved > SETUP_SCHEMA else None
         return setup

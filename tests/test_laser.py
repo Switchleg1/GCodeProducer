@@ -1,0 +1,277 @@
+"""Laser work: the machine, the beam, Profile, Pocket and Contour passes, and the program."""
+
+import math
+
+import numpy as np
+import pytest
+
+import gcodeproducer.core.workflows as wf
+from gcodeproducer.core.cam import CAMSetup, Operation, Reference, ToolGroup
+from gcodeproducer.core.geometry.height_map import height_map_mesh
+from gcodeproducer.core.geometry.height_map_options import HeightMapOptions
+from gcodeproducer.core.jobs.session import build_job, slice_job
+from gcodeproducer.core.laser.laser_beam import LaserBeam
+from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
+from gcodeproducer.core.libraries.profile import Profile
+from tests.helpers import floor_ref, stepped_part
+
+FLAT = "generic-400-laser"  # no Z axis
+WITH_Z = "generic-400-laser-with-z-and-rotary"
+
+
+def laser_job(libset, mesh, machine=FLAT, values=(), **fields):
+    """(job, operation): one laser operation on ``mesh`` in Auto material, on a built-in laser machine (with
+    ``values`` changed)."""
+    given = dict(kind="profile", side="middle", stepdown=0.5, laser_power=80, laser_feed=1500, laser_passes=2)
+    op = Operation(**{**given, **fields})
+    setup = CAMSetup([ToolGroup(LASER_TOOL_ID, [op])])
+    setup.set_laser(True)
+    setup.stock.auto(mesh)
+    profile = libset.machines.get(machine)
+    profile.values.update(dict(values))
+    return build_job("cam", profile, mesh=mesh, cam_setup=setup), op
+
+
+def burnt(job, log=None):
+    """Slice the job: its program as (word dicts of the motion lines, text lines)."""
+    slice_job(job, log=log)
+    text = list(job.program.iter_text())
+    moves = []
+    for line in text:
+        code = line.split(";")[0].split()
+        if code and code[0] in ("G0", "G1"):
+            moves.append({"G": code[0], **{word[0]: float(word[1:]) for word in code[1:]}})
+    return moves, text
+
+
+def test_a_laser_machine_is_a_machine_of_its_own_workflow_with_the_beam_and_air_settings(libset):
+    assert wf.normalize("laser") == wf.LASER and wf.LASER not in wf.ALL and wf.LASER in wf.MACHINE_WORKFLOWS
+    machine = libset.machines.get(FLAT)
+    assert machine.workflow == wf.LASER and libset.machines.get(WITH_Z).get("work_z") == 50
+    names = {p.name: p for p in machine.schema()}
+    for name in ("work_x", "work_y", "work_z", "rapid_xy", "rapid_z", "max_feed", "rotary_max_rate", "air_assist"):
+        assert name in names
+    assert names["laser_diameter"].group == "Laser" and names["laser_focal_angle"].group == "Laser"
+    assert "M5" in names["start_gcode"].default and "spindle" not in names["start_gcode"].default
+    assert [m.id for m in libset.machines.all(wf.LASER)] == [FLAT, WITH_Z]
+    assert FLAT not in [m.id for m in libset.machines.all(wf.CAM)]
+
+
+def test_the_beam_widens_with_depth_only_without_a_z_axis(libset):
+    flat, with_z = LaserBeam(libset.machines.get(FLAT)), LaserBeam(libset.machines.get(WITH_Z))
+    assert not flat.has_z and with_z.has_z
+    assert flat.diameter(0) == pytest.approx(0.2)
+    assert flat.diameter(3) == pytest.approx(0.2 + 2 * 3 * math.tan(math.radians(5)))  # a 10 degree cone
+    assert with_z.diameter(3) == pytest.approx(0.2)  # the head follows the depth: in focus
+    assert flat.power(50) == 500 and flat.power(80, 0.5) == 400 and flat.power(100) == 1000
+    assert flat.tool(1.0).get("diameter") == pytest.approx(flat.diameter(1.0))
+
+
+def test_laser_work_needs_a_laser_machine_and_a_laser_setup(libset):
+    mesh = stepped_part()
+    job, _ = laser_job(libset, mesh, geometry=[floor_ref(mesh)])
+    with pytest.raises(ValueError, match="needs a laser machine"):
+        build_job("cam", libset.machines.get("generic-300-router"), mesh=mesh, cam_setup=job.cam_setup)
+    cutter = CAMSetup()
+    with pytest.raises(ValueError, match="needs a laser setup"):
+        build_job("cam", libset.machines.get(FLAT), mesh=mesh, cam_setup=cutter)
+    job.cam_setup.set_two_sided(True)
+    assert not job.cam_setup.laser  # laser work is never two-sided
+    data = CAMSetup.from_dict({**job.cam_setup.to_dict(), "two_sided": False, "laser": True})
+    assert data.laser
+
+
+def test_a_profile_is_burnt_on_the_edge_pass_after_pass_with_power_feed_and_air(libset):
+    mesh = stepped_part()
+    job, op = laser_job(libset, mesh, geometry=[floor_ref(mesh)])
+    logs = []
+    moves, text = burnt(job, logs.append)
+    assert not any("Z" in move for move in moves)  # no Z axis: never a Z word
+    assert text.count("M8 ;air assist on") == 1 and text.count("M9 ;air assist off") == 1
+    assert "M4 S0 ;laser on, no power" in text and text.index("M8 ;air assist on") < text.index(
+        "M4 S0 ;laser on, no power"
+    )
+    assert sum(line.startswith(";Pass ") for line in text) == 2
+    cuts = [move for move in moves if move["G"] == "G1"]
+    rapids = [move for move in moves if move["G"] == "G0"]
+    assert all(move["S"] == 0 for move in rapids if "S" in move) and len(rapids) >= 4  # two rings, two passes
+    powers = {move["S"] for move in cuts if "S" in move}
+    assert powers == {800.0}  # 80 % of S1000
+    assert {move["F"] for move in cuts if "F" in move} == {1500.0}
+    # On the edges themselves (side Middle): the rings of the floor at radius 10 and 20, each closed.
+    radii = sorted({round(math.hypot(move["X"], move["Y"])) for move in cuts})
+    assert radii == [10, 20]
+    assert any("laser profile, 2 passes of 0.5 mm at 80 % and 1500 mm/min" in line for line in logs)
+    assert job.material_results == [] and job.tools[0].id == LASER_TOOL_ID
+    op.laser_air = False
+    _, text = burnt(job)
+    assert "M8 ;air assist on" not in text
+
+
+def test_without_a_z_axis_an_offset_profile_moves_out_with_the_beam_as_it_goes_deeper(libset):
+    """Outside a 40 mm disc: the beam's edge on the edge, so its middle half its width out. Without Z the beam is
+    wider at each pass's depth; with Z the head goes down instead and the path stays where it is."""
+    mesh = stepped_part(boss=False)
+    rim = Reference("stock_face", [1])
+
+    def radii(machine):
+        job, _ = laser_job(libset, mesh, machine, kind="profile", side="outside", geometry=[rim], stepdown=3.0)
+        moves, text = burnt(job)
+        passes, current = [], None
+        for line in text:
+            if line.startswith(";Pass "):
+                current = []
+                passes.append(current)
+            code = line.split(";")[0].split()
+            if current is not None and code and code[0] == "G1":
+                words = {word[0]: float(word[1:]) for word in code[1:]}
+                current.append(max(abs(words["X"]), abs(words["Y"])))
+        return [max(p) for p in passes], [m["Z"] for m in moves if "Z" in m]
+
+    flat, flat_z = radii(FLAT)
+    wide = 0.2 + 2 * 3.0 * math.tan(math.radians(5))  # at the 3 mm where the second pass starts
+    assert flat_z == [] and flat[1] - flat[0] == pytest.approx((wide - 0.2) / 2, abs=2e-3)
+    focused, z = radii(WITH_Z)
+    assert focused[1] == pytest.approx(focused[0], abs=1e-6) and z == [0.0, -3.0]  # the focus follows the depth
+
+
+@pytest.mark.parametrize("strategy, along", [("raster_x", "X"), ("raster_y", "Y")])
+def test_a_pocket_is_burnt_in_lines_a_line_distance_apart_back_and_forth(libset, strategy, along):
+    mesh = stepped_part()
+    job, _ = laser_job(
+        libset,
+        mesh,
+        kind="pocket",
+        geometry=[floor_ref(mesh)],
+        strategy=strategy,
+        laser_line_distance=1.0,
+        laser_passes=1,
+    )
+    moves, _ = burnt(job)
+    across = "Y" if along == "X" else "X"
+    lines = []
+    for a, b in zip(moves, moves[1:]):
+        if a["G"] == "G0" and b["G"] == "G1" and abs(a[across] - b[across]) < 1e-6:
+            lines.append((a[across], b[along] - a[along]))
+    places = sorted({round(place, 3) for place, _ in lines})
+    assert len(places) > 30 and np.allclose(np.diff(places), 1.0, atol=1e-3)  # a line distance apart
+    first = {}
+    for place, run in lines:
+        first.setdefault(round(place, 3), run)
+    signs = [np.sign(first[place]) for place in places]
+    assert all(a != b for a, b in zip(signs, signs[1:]))  # back and forth
+    assert all(move["S"] == 800 for move in moves if move["G"] == "G1" and "S" in move)
+
+
+def test_a_pocket_in_wall_contours_and_what_laser_work_refuses(libset):
+    mesh = stepped_part()
+    floor = [floor_ref(mesh)]
+    job, op = laser_job(libset, mesh, kind="pocket", geometry=floor, strategy="contour", laser_line_distance=0.2)
+    moves, _ = burnt(job)
+    radii = np.array([math.hypot(m["X"], m["Y"]) for m in moves if m["G"] == "G1"])
+    assert radii.min() > 10 and radii.max() < 20 and len(np.unique(np.round(radii, 1))) > 20  # rings between the walls
+    op.laser_line_distance = 1.0
+    with pytest.raises(ValueError, match="at most the beam's width apart"):
+        slice_job(job)
+    op.strategy = "adaptive"
+    with pytest.raises(ValueError, match="laser work cuts a pocket in lines along X or Y or in wall contours"):
+        slice_job(job)
+    job, _ = laser_job(libset, mesh, kind="drill", geometry=floor)
+    with pytest.raises(ValueError, match="laser work has Profile, Pocket and Contour"):
+        slice_job(job)
+    job, _ = laser_job(libset, mesh, geometry=floor, laser_power=0)
+    with pytest.raises(ValueError, match="power must be above 0"):
+        slice_job(job)
+
+
+def ramp_solid():
+    """A height map 40 x 20 mm, its top falling from Z0 at X40 to Z-4 at X0 (after Auto material: its top is
+    Z0): black on the left is 4 mm deep."""
+    mesh = height_map_mesh(np.tile(np.linspace(0.0, 1.0, 41), (21, 1)), HeightMapOptions(width=40, relief=4, base=1))
+    mesh.vertices[:, 2] -= 5.0
+    return mesh
+
+
+def contour_job(libset, **fields):
+    mesh = ramp_solid()
+    given = dict(kind="contour", strategy="raster_x", geometry=[Reference("stock_face", [1])], laser_passes=0)
+    job, op = laser_job(libset, mesh, **{**given, "laser_line_distance": 0.5, "laser_power": 100, **fields})
+    job.cam_setup.stock.margin = 0.0
+    job.cam_setup.stock.auto(mesh)
+    return job, op
+
+
+def test_a_contour_in_one_pass_burns_an_image_its_power_by_the_models_depth(libset):
+    """One depth of cut as deep as the relief (4 mm): the power under each move is the share of it the model is
+    below the top: none at X40 (the top), all of it at X0."""
+    job, _ = contour_job(libset, stepdown=4.0)
+    moves, text = burnt(job)
+    assert sum(line.startswith(";Pass ") for line in text) == 1
+    here, power, samples = None, 0.0, []
+    for move in moves:
+        if move["G"] == "G1":
+            power = move.get("S", power)
+            samples.append(((here + move["X"]) / 2, power))
+        here = move["X"]
+        if move["G"] == "G0":
+            power = 0.0
+    x, s = np.array(samples).T
+    inside = (x > 2) & (x < 38)
+    assert np.allclose(s[inside], 1000 * (1 - x[inside] / 40), atol=40)  # darker towards X0, by the depth
+    assert s.max() > 900 and len(np.unique(s)) > 20  # many shades
+    ys = sorted({round(move["Y"], 3) for move in moves})
+    assert np.allclose(np.diff(ys), 0.5, atol=1e-3)  # lines a line distance apart
+
+
+def test_a_contour_with_a_small_depth_of_cut_burns_the_relief_in_passes(libset):
+    """1 mm at a time down a 4 mm ramp: four passes. Pass k burns at full power where the model is below its
+    level (X under 40 - 10 k), not at all where the pass before already reached the model, a share between."""
+    job, _ = contour_job(libset, stepdown=1.0)
+    logs = []
+    moves, text = burnt(job, logs.append)
+    assert sum(line.startswith(";Pass ") for line in text) == 4
+    assert any("laser Contour, 4 passes of 1 mm" in line for line in logs)
+    reach = []
+    for layer in job.layers:
+        xs = np.concatenate([np.asarray(path.points)[:, 0] for path in layer.paths])
+        full = [
+            np.asarray(path.points)[1:, 0].max()
+            for path in layer.paths
+            if path.power is not None and (path.power > 0.999).any()
+        ]
+        reach.append((xs.max(), layer.laser.number, max(full) if full else None))
+    for furthest, number, _ in reach:
+        assert furthest == pytest.approx(40 - 10 * (number - 1), abs=1.0)  # only where the model is below it
+    job.cam_setup.groups[0].operations[0].laser_passes = 2  # at most two passes
+    _, text = burnt(job)
+    assert sum(line.startswith(";Pass ") for line in text) == 2
+
+
+def test_the_beam_is_off_where_the_selected_area_reaches_beyond_the_model(libset):
+    job, _ = contour_job(libset, stepdown=4.0)
+    job.cam_setup.stock.margin = 5.0
+    job.cam_setup.stock.auto(job.mesh)
+    moves, _ = burnt(job)
+    burning = [move for move in moves if move["G"] == "G1"]
+    # (To within the surface grid, two line distances: the material goes 5 mm beyond the model all round.)
+    assert min(m["X"] for m in burning) > -1.5 and max(m["X"] for m in burning) < 41.5
+    assert min(m["Y"] for m in burning) > -1.5 and max(m["Y"] for m in burning) < 21.5
+
+
+def test_a_program_beyond_the_work_area_is_warned_about_and_feed_is_limited(libset):
+    mesh = stepped_part()  # about the origin: X and Y from -20
+    job, op = laser_job(libset, mesh, geometry=[floor_ref(mesh)], laser_feed=9000)
+    logs = []
+    moves, _ = burnt(job, logs.append)
+    assert len(job.warnings) == 2 and "beyond the machine's work area (X0 to X400)" in job.warnings[0]
+    assert {move["F"] for move in moves if move["G"] == "G1" and "F" in move} == {6000.0}  # the machine's Max feed
+    assert any("limited to the machine's Max feed" in line for line in logs)
+    mesh.vertices[:, :2] += 100.0
+    job, _ = laser_job(libset, mesh, geometry=[floor_ref(mesh)])
+    burnt(job)
+    assert job.warnings == []
+
+
+def test_the_laser_machine_can_be_made_in_the_library(libset):
+    machine = Profile("machine", "My laser", {"work_z": 30}, workflow="laser")
+    assert machine.workflow == wf.LASER and machine.get("laser_on") == "M4" and machine.get("air_off") == "M9"

@@ -28,6 +28,7 @@ from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.cam.two_sided import side_label
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.rotary_material import RotaryMaterial
+from gcodeproducer.core.laser.laser_program import LaserProgram
 
 
 def mark_collisions(program, warnings):
@@ -61,6 +62,8 @@ class CAMEmit(SliceStage):
 
     def run(self, job, params, ctx):
         """Plan the motion with the CAM motion planner, then serialize it to G-code."""
+        if job.cam_setup is not None and job.cam_setup.laser:  # laser work has its own, simpler program
+            return LaserProgram(job, ctx.log).write()
 
         b = GCodeBuilder(relative_e=False)
         b.e = 0.0

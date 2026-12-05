@@ -9,11 +9,13 @@ from gcodeproducer.core.libraries.process_preset import ProcessPreset
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.libraries.tool_catalog import catalog_specs
+from gcodeproducer.core.laser.laser_constants import LASER_PROFILE_SPECS
 
 
 def builtin_profiles() -> list:
     """Fresh copies of the built-in machines, materials, nozzles and tools."""
-    return [Profile(**deepcopy(spec)) for spec in (*BUILTIN_PROFILE_SPECS, *catalog_specs())]
+    specs = (*BUILTIN_PROFILE_SPECS, *LASER_PROFILE_SPECS, *catalog_specs())
+    return [Profile(**deepcopy(spec)) for spec in specs]
 
 
 def _fdm_process(

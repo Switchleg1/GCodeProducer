@@ -38,7 +38,7 @@ def normalize(value: str) -> str:
     try:
         return _ALIASES[str(value).strip().lower()]
     except KeyError:
-        raise ValueError(f"unknown workflow '{value}' (use 'fdm' or 'cam')") from None
+        raise ValueError(f"unknown workflow '{value}' (use 'fdm', 'cam' or 'laser')") from None
 
 
 def normalize_all(values) -> tuple:

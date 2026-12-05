@@ -57,6 +57,12 @@ class Operation:
     area_order: str = "area"  # area: each area to full depth; depth: all areas at each depth
     limit_by_model: bool = False  # Pocket: stop at the model (each depth clears only what stands free of it)
     follow_surface: bool = False  # model-limited Pocket: each depth rides up the model to the depth above
+    # Laser work (core.laser): Depth of cut is ``stepdown``; these are its other settings.
+    laser_power: float = 50.0  # percent of the machine's full power
+    laser_feed: float = 1000.0  # mm/min
+    laser_passes: int = 1  # how many passes, each a depth of cut deeper (Contour: the most; 0 = as the model needs)
+    laser_line_distance: float = 0.1  # mm between neighbouring lines (Pocket, Contour)
+    laser_air: bool = True  # air assist on for this operation
     index_to_face: bool = True  # 4-axis Pocket: hold the stock turned so the picked face faces up
     index_angle: float = 0.0  # degrees: 4-axis Pocket, the angle to hold the stock at otherwise
     edges_first: bool = True  # 4-axis Contour: outer passes in lines along the axis where turning is mostly air

@@ -51,8 +51,12 @@ def build_job(
 ) -> Job:
     """A Job from its parts; raises if the machine does not belong to the workflow."""
     workflow = wf.normalize(workflow)
-    if machine.workflow != workflow:
+    laser = machine.workflow == wf.LASER and workflow == wf.CAM  # laser work is CAM work on a laser machine
+    if machine.workflow != workflow and not laser:
         raise ValueError(f"machine '{machine.name}' is a {machine.workflow} machine, not {workflow}")
+    if cam_setup is not None and bool(cam_setup.laser) != laser:
+        kind = "a laser setup needs a laser machine" if cam_setup.laser else "a laser machine needs a laser setup"
+        raise ValueError(f"machine '{machine.name}': {kind}")
     return Job(
         workflow=workflow,
         machine=machine,

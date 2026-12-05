@@ -218,6 +218,12 @@ G0 Z{safe_z} ; safe height
 T{tool} M6 ; tool change
 M3 S{spindle_rpm} ; spindle on
 """,
+    wf.LASER: """\
+; {machine}
+G21 ; millimetres
+G90 ; absolute positioning
+M5 ; laser off
+""",
 }
 
 DEFAULT_END = {
@@ -236,6 +242,11 @@ G0 Z{safe_z} ; safe height
 M5 ; spindle off
 G0 X0 Y0 ; park
 M30 ; end of program
+""",
+    wf.LASER: """\
+M5 ; laser off
+G0 X0 Y0 ; park
+M2 ; end of program
 """,
 }
 
