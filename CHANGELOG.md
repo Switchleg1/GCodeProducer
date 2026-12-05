@@ -10,6 +10,17 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.30 (2026-12-01)
+
+- **Leads have one shape in three-axis and 4-axis work** (`LeadShape`): in by
+  a straight ramp at the Lead-in angle (the 4-axis arc in is gone), out by an
+  arc off the path whose radius is the lead length (new in three-axis work,
+  where the lead-out climbed at the Lead-out angle; that angle is now used
+  where the way out is shorter than the arc). Programs with lead-outs change.
+- 4-axis rapids state their rate (F), as three-axis rapids across do: the
+  estimated time of a 4-axis program counted them at the cutting feed.
+- Machine edges first weighs the ramp in and the arc out of every line.
+
 ## 0.3.29 (2026-12-01)
 
 - **A Contour after other operations takes what they left**, a depth of cut

@@ -296,9 +296,8 @@ class CAMEditor(QWidget):
         form.addRow("Lead-in angle", self.lead_angle)
         self.lead_out_angle = self.spin(*LEAD_OUT_ANGLE_RANGE, RAMP_ANGLE, "\u00b0")
         self.lead_out_angle.setToolTip(
-            "Climb angle of the lead-out: it follows the already-cut path back while rising "
-            "at this angle, lifting the cutter off the floor and wall as it leaves. "
-            "0 keeps the lead-out level on the path."
+            "The lead-out leaves by an arc off the path (its radius the lead length). Where the way "
+            "out is shorter than that arc it climbs at this angle instead; 0 keeps it level."
         )
         self.lead_out_angle.valueChanged.connect(self._edit)
         form.addRow("Lead-out angle", self.lead_out_angle)

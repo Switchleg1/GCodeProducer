@@ -122,11 +122,13 @@ ROTARY_FOLLOW_GAP = 3
 ROTARY_SQUARE_STEP = 0.1
 # The outer passes of a 4-axis Contour spiral are cut in lines along the axis, at only the angles where they find
 # material, while that is estimated to take less than this share of the spiral's time (share; set on the Zombie
-# Hunter head in a 90 x 68 mm block, whose first passes find material only at its corners: the estimate leaves
-# out lifting and coming down between lines).
-ROTARY_LINES_GAIN = 0.7
-# 4-axis leads (RotaryLeads): an arc off rises to this share of its radius, then straight up (share).
-ROTARY_LEAD_ARC_SHARE = 0.99
+# Hunter head in a 90 x 68 mm block, whose first passes find material only at its corners: the estimate counts
+# the ramp in, the arc out and the way back of every line, not the rapids down to it).
+ROTARY_LINES_GAIN = 0.9
+# Leads out (LeadShape): an arc off the path rises to this share of its radius, then straight up (share: beyond
+# it the arc is nearly vertical); drawn with this many moves (count: within 0.004 of the radius of the arc).
+LEAD_ARC_SHARE = 0.99
+LEAD_ARC_POINTS = 12
 ROTARY_VIEW_CELLS = 250_000  # the turning stock is drawn from at most this many nodes
 # 4-axis Contour, Reach into crevices (RotaryPasses.reach_into): the least the cutter over the axis must stay off
 # the model (mm, or the ridges and tolerance of air if more) for going to the side to be tried, the steps it goes

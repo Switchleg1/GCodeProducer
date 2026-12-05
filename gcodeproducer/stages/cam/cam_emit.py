@@ -183,6 +183,8 @@ class CAMEmit(SliceStage):
                 if rapid or abs(after - before) > 1e-9:
                     words += f" {letter}{format_number(after, 3)}"
                 if s.phase == "rapid":
+                    if s.rate:  # (as a three-axis rapid across: the rate it is timed at)
+                        words += f" F{format_number(s.rate, 1)}"
                     b.set_feature("rapid", comment=False)
                     b.command(words, s.comment)
                     last_feed = None

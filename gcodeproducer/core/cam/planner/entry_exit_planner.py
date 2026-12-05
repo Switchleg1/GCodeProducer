@@ -11,6 +11,7 @@ import numpy as np
 from gcodeproducer.core.cam.leads import path_ramp, rising_exit
 from gcodeproducer.core.cam.cam_constants import RAMP_ANGLE
 from gcodeproducer.core.cam.lead_angle import lead_slope
+from gcodeproducer.core.cam.lead_shape import LeadShape
 from .planner_constants import SETTLE_PASSES
 
 
@@ -76,8 +77,10 @@ class EntryExitPlanner:
 
     def exit(self, points, closed, length):
         """Lead-out for any path: on forward from the end (around a closed path, straight on from an
-        open one), climbing at the lead-out angle and never above safe Z, or None."""
-        result = rising_exit(np.asarray(points, float), closed, length, self.lead_out_angle)
+        open one), rising by an arc of the lead's ``length`` (a ramp at the lead-out angle where the way out
+        is shorter: LeadShape) and never above safe Z, or None."""
+        shape = LeadShape(length, self.lead_angle, self.lead_out_angle)
+        result = rising_exit(np.asarray(points, float), closed, shape)
         if result is None or len(result) < 2:
             return None
         result[:, 2] = np.minimum(result[:, 2], np.maximum(self.safe_z, result[0, 2]))

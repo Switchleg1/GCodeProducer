@@ -301,43 +301,45 @@ def test_flat_and_surface_paths_share_one_lead_rule():
 
 
 @pytest.mark.parametrize("angle", [0.0, 10.0, 30.0])
-def test_lead_out_climbs_at_its_angle_along_the_cleared_path(libset, angle):
-    from gcodeproducer.core.cam.leads import exit_path
-
+def test_lead_out_rises_by_an_arc_along_the_cleared_path_or_at_its_angle_where_it_is_short(libset, angle):
+    """Out by an arc off the path, of the lead's length as its radius (LeadShape, as 4-axis leads); where the
+    way out is shorter than the arc, a ramp at the Lead-out angle (0: level)."""
     square = np.array([[0.0, 0.0, -3.0], [4.0, 0.0, -3.0], [4.0, 4.0, -3.0], [0.0, 4.0, -3.0]])
     planner = EntryExitPlanner(15.0, 0.5, 1.5, lead_out_angle=angle)
-    out = planner.exit(square, True, 3.0)
-    level = exit_path(square, True, 3.0)
-    assert np.allclose(out[:, :2], level[:, :2]) and out[0, 2] == -3.0
+    out = planner.exit(square, True, 3.0)  # 16 mm round: room for an arc of 3 mm
     run = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(out[:, :2], axis=0), axis=1))]
-    assert np.allclose(out[:, 2], -3.0 + np.tan(np.radians(angle)) * run)
+    assert out[0, 2] == -3.0 and run[-1] == pytest.approx(0.99 * 3.0) and len(out) >= 12
+    assert np.allclose(out[:, 2], -3.0 + 3.0 - np.sqrt(9.0 - run**2))
+    assert np.all(out[:, 1] == 0.0) and np.all(np.diff(out[:, 0]) > 0)  # on past the start, the way it was cutting
+    tiny = square * [0.25, 0.25, 1.0]  # 4 mm round: no room for an arc of 6 mm
+    short = planner.exit(tiny, True, 6.0)
+    run = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(short[:, :2], axis=0), axis=1))]
+    assert run[-1] == pytest.approx(4.0) and np.allclose(short[:, 2], -3.0 + np.tan(np.radians(angle)) * run)
     # On a surface path it never goes below the path, and never above safe Z.
     rising = np.array([[0.0, 0.0, -5.0], [10.0, 0.0, 0.0]])
     up = EntryExitPlanner(-1.0, 0.5, 1.5, lead_out_angle=angle).exit(rising[::-1], False, 8.0)
-    assert np.all(up[:, 2] >= np.interp(up[:, 0], rising[:, 0], rising[:, 2]) - 1e-9) or angle == 0.0
-    # In a program: every lead-out climbs (never descends) at no more than the angle.
+    assert np.all(up[:, 2] <= -1.0 + 1e-9) and np.all(np.diff(up[:, 2]) >= -1e-9)
+    # In a program: every lead-out climbs (never descends), whatever the angle.
     job, op = emitted(libset, 0, lead_out_angle=angle)
     sim = simulate(job.program)
     rows = [i for i, l in enumerate(job.program.lines) if l.cmd == "G1" and l.feature == "lead_out"]
     assert rows
     rise = sim.z[rows] - sim.pz[rows]
-    xy = np.hypot(sim.x[rows] - sim.px[rows], sim.y[rows] - sim.py[rows])
-    assert np.all(rise >= -1e-6) and np.all(rise <= np.tan(np.radians(angle)) * xy + 0.002)
-    assert (rise.sum() > 0) == (angle > 0)
+    assert np.all(rise >= -1e-6) and rise.sum() > 0
     assert job.warnings == []
 
 
 def test_lead_out_carries_on_forward_at_the_cutting_feed(libset):
+    from gcodeproducer.core.cam.lead_shape import LeadShape
     from gcodeproducer.core.cam.leads import rising_exit
 
     line = np.array([[0.0, 0.0, -2.0], [5.0, 0.0, -2.0]])
-    out = rising_exit(line, False, 3.0, 10.0)
-    assert np.allclose(out[:, :2], [[5.0, 0.0], [8.0, 0.0]]) and out[-1, 2] == pytest.approx(
-        -2.0 + 3.0 * np.tan(np.radians(10.0))
-    )
+    out = rising_exit(line, False, LeadShape(3.0, 10.0, 10.0))
+    assert np.allclose(out[[0, -1], :2], [[5.0, 0.0], [5.0 + 0.99 * 3.0, 0.0]]) and np.all(out[:, 1] == 0.0)
+    assert out[-1, 2] == pytest.approx(-2.0 + 3.0 - np.sqrt(9.0 - (0.99 * 3.0) ** 2))  # straight on, by an arc
     square = np.array([[0.0, 0.0, -3.0], [4.0, 0.0, -3.0], [4.0, 4.0, -3.0], [0.0, 4.0, -3.0]])
-    around = rising_exit(square, True, 3.0, 0.0)
-    assert np.allclose(around[:, :2], [[0.0, 0.0], [3.0, 0.0]])  # on past the start, the way it was cutting
+    around = rising_exit(square, True, LeadShape(3.0, 10.0, 0.0))
+    assert np.allclose(around[[0, -1], :2], [[0.0, 0.0], [0.99 * 3.0, 0.0]])  # on past the start, as it was cutting
     # In a program: each lead-out leaves in the direction of the last cutting move, at the cut feed (no slow-down).
     job, op = emitted(libset, 0)
     plan = job.motion_plan.segments

@@ -67,15 +67,15 @@ def exit_path(points, closed, distance):
     return walk(p, closed, min(max(0, float(distance)), available), False)
 
 
-def rising_exit(points, closed, distance, angle):
-    """Lead-out that carries on forward from the path end, climbing at ``angle`` degrees.
+def rising_exit(points, closed, shape):
+    """Lead-out that carries on forward from the path end, rising as ``shape`` (LeadShape) says: by an arc off
+    the path, or where the way out is shorter than the arc, by a ramp at the Lead-out angle.
 
     The cutter keeps its direction instead of stopping and pulling back, so
     nothing changes suddenly where it leaves the wall. A closed path carries on
     around its start (already cut); an open path carries on straight along its
-    final direction. The exit rises by tan(angle) times the XY distance walked,
-    never below a closed path it follows. 0 keeps the end height. Whether the
-    exit passes only over cleared space is checked when it is planned: if not,
+    final direction. Never below a closed path it follows. Whether the exit
+    passes only over cleared space is checked when it is planned: if not,
     there is no lead-out and the tool retracts straight up.
     """
     p = np.asarray(points, float)
@@ -84,19 +84,25 @@ def rising_exit(points, closed, distance, angle):
     if p.shape[1] < 3:
         p = np.column_stack((p, np.zeros(len(p))))
     if closed:
-        path = exit_path(p, True, distance)
+        loop = np.vstack((p, p[0]))
+        available = float(np.linalg.norm(np.diff(loop[:, :2], axis=0), axis=1).sum())
+        path = exit_path(p, True, shape.out_length(available))
         if path is None:
             return None
     else:
         end = p[-1]
         back = next((q for q in p[-2::-1] if np.linalg.norm(end[:2] - q[:2]) > 1e-9), None)
-        if back is None or distance <= 1e-9:
+        available = shape.radius  # straight on: as far as the lead is long
+        if back is None or shape.out_length(available) <= 1e-9:
             return None
         heading = (end[:2] - back[:2]) / np.linalg.norm(end[:2] - back[:2])
-        path = np.array([end, np.r_[end[:2] + heading * float(distance), end[2]]])
+        path = np.array([end, np.r_[end[:2] + heading * shape.out_length(available), end[2]]])
     run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path[:, :2], axis=0), axis=1))]
-    path = path.copy()
-    path[:, 2] = np.maximum(path[:, 2], path[0, 2] + np.tan(np.radians(min(max(float(angle), 0.0), 89.0))) * run)
+    # The path's own points, and enough between them to follow an arc.
+    at = np.unique(np.r_[run, shape.out_distances(available)])
+    at = at[at <= run[-1] + 1e-9]
+    path = np.column_stack([np.interp(at, run, path[:, k]) for k in range(3)])
+    path[:, 2] = np.maximum(path[:, 2], path[0, 2] + shape.out_rise(at, available))
     return path
 
 

@@ -179,7 +179,7 @@ def test_next_depth_stays_only_when_hybrid_stock_certifies_the_link(libset, monk
 
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset)
-    op.lead_out_angle = 0  # a level lead-out: this checks the links (a climbing exit rises by design)
+    op.lead_out = "none"  # no lead-out: this checks the links (a lead-out rises by design)
     generate(job, StageContext())
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     sim = simulate(job.program)

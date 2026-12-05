@@ -830,11 +830,11 @@ def lead_moves(path, phase):
     return np.column_stack([rows[:, 0], np.radians(rows[:, 3]), np.hypot(rows[:, 1], rows[:, 2])])
 
 
-def test_passes_lead_in_by_a_ramp_or_an_arc_along_their_path_and_lines_from_the_other_way(libset):
-    """Every pass comes down onto its path along it, not straight down: a spiral by a ramp at the Lead-in angle
-    on round the turn it starts with (an arc, tangent to the pass, where the drop fits in one of the cutter's
-    diameter), and leaves along what it cut, rising. A line along the axis (Machine edges first, on a block)
-    leads in along its own start from the other way."""
+def test_passes_lead_in_by_a_ramp_along_their_path_and_out_by_an_arc_and_lines_from_the_other_way(libset):
+    """Every pass comes down onto its path along it, not straight down: by a straight ramp at the Lead-in angle
+    (a spiral on round the turn it starts with), and leaves along what it cut by an arc off it, of the cutter's
+    diameter. A line along the axis (Machine edges first, on a block) leads in along its own start from the
+    other way. The same shapes as three-axis leads (LeadShape)."""
     job, op = turned_job(libset, shape="block", machine={"rotary_max_rate": 3600}, lead_angle=10)
     program(job)
     slope = math.tan(math.radians(10)) * 1.01
@@ -855,11 +855,11 @@ def test_passes_lead_in_by_a_ramp_or_an_arc_along_their_path_and_lines_from_the_
         lead = lead_moves(path, "lead_in")
         assert np.ptp(lead[:, 0]) < 1e-6  # on round the turn at the start
         run = np.abs(np.diff(lead[:, 1])) * (lead[1:, 2] + lead[:-1, 2]) / 2
-        drops = -np.diff(lead[:, 2])
-        if lead[0, 2] - lead[-1, 2] > 3.0 + 0.6:  # more than an arc of the 3 mm cutter's diameter: a ramp
-            assert np.all(drops <= slope * run + 1e-3)
-        else:  # an arc: it meets the pass level
-            assert drops[-1] <= 0.1 * run[-1] + 1e-3
+        assert np.all(-np.diff(lead[:, 2]) <= slope * run + 1e-3)  # a ramp, never steeper than the angle
+        out = lead_moves(path, "lead_out")
+        along = np.r_[0.0, np.cumsum(np.abs(np.diff(out[:, 1])))] * out[0, 2]  # round the turn it follows
+        arc = 3.0 - np.sqrt(np.maximum(9.0 - np.minimum(along, 3.0) ** 2, 0.0))  # of the 3 mm cutter's diameter
+        assert np.all(out[:, 2] - out[0, 2] >= arc - 0.05) and out[-1, 2] - out[0, 2] > 2.0
     for path in lines:
         lead = lead_moves(path, "lead_in")
         cut = np.asarray(path.points)

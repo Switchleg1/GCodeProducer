@@ -11,6 +11,7 @@ class RotaryRates:
 
     feed: float  # the cutting feed over the part
     plunge: float  # the plunge feed
+    lead: float  # the feed of a lead-in (the lead-in feed at the full-width factor)
     rapid: float  # the rapid feed (and moves through air)
     turn: float = 0.0  # degrees a minute the rotary may turn at (0: no limit)
     max_feed: float = 0.0  # the machine's Max feed (0: no limit)

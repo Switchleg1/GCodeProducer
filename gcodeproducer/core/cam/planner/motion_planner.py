@@ -536,6 +536,10 @@ class MotionPlanner:
                     if want and layer.z + 1e-9 < here < self.safe_z - 1e-9
                     else (None, None)
                 )
+                if down is not None and lead is not None and lead[0, 2] < here - 1e-9:
+                    # After a lead-out by an arc the cutter is well above the material: the ramp starts just
+                    # above the material (as an entry from above does), not up where the arc left the cutter.
+                    down, down_kind = lead, kind
                 target = down[0, :2] if down is not None else start
                 if here > floor + 1e-9 and self.links.stay_at_depth(live, self.position, target, floor):
                     lead, kind, stayed = down, down_kind, True

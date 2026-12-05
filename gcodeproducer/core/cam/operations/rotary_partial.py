@@ -59,12 +59,20 @@ class RotaryPartial:
         )
         highest = float(spiral.before[first : last + 1].max())
         by_spiral = self._by_spiral(level, (last - first) / spiral.per_turn + 1, len(cuts) / (last - first + 1))
-        # Each line: down onto it at the plunge feed (from clear of the lines beside it), along at the feed, then
-        # up above everything, back and down at the rapid feed.
+        # Each line: down onto it (from clear of the lines beside it: by a ramp at the lead-in feed, or straight
+        # down at the plunge feed without leads), along at the feed, then up above everything, back and down at
+        # the rapid feed.
         length = float(spiral.along[last] - spiral.along[first])
         rates = self.rates
         climb = max(highest - level, 0.0)
-        by_lines = len(wanted) * (climb / rates.plunge + length / rates.feed + (length + 2 * climb) / rates.rapid)
+        down = up = 0.0
+        if spiral.leads is not None and spiral.lead_modes[0] == "every":
+            down = spiral.leads.shape.in_length(climb) / rates.lead
+        else:
+            down = climb / rates.plunge
+        if spiral.leads is not None and spiral.lead_modes[1] == "every":
+            up = spiral.leads.shape.out_length(length) / rates.feed
+        by_lines = len(wanted) * (down + up + length / rates.feed + (length + 2 * climb) / rates.rapid)
         if by_lines >= ROTARY_LINES_GAIN * by_spiral:
             self.spiral_from = True
             return spiral.cut(level)

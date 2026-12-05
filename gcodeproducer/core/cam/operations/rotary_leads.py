@@ -1,18 +1,19 @@
 """RotaryLeads — leading a 4-axis pass in and out along its own path.
 
-**In.** The cutter comes down onto a pass along the path it is about to cut,
-not straight down: by an arc that meets the pass level (tangent to it) where
-the descent fits in the arc (no more than the arc's radius, the cutter's
-diameter), else by a ramp at the operation's Lead-in angle. A spiral pass
-starts with a full turn at one place along the axis, so its lead-in is on
-that turn, before it (the same place on the part: the turn then cuts it at
-depth). A line along the axis has nothing of the pass before it, so its
-lead-in comes along the start of the line from the other direction, and the
-line then cuts forward from its start.
+How high a lead is along its length is LeadShape's, the same as in three-axis
+work (EntryExitPlanner): in by a straight ramp at the Lead-in angle, out by an
+arc off the path where there is room, else a ramp at the Lead-out angle. Where
+the lead runs is decided here.
 
-**Out.** The cutter leaves along what it has just cut, rising by an arc (off
-tangent to the pass) where there is room, else by a ramp at the Lead-out
-angle: on round the closing turn of a spiral, back along a line.
+**In.** Along the path the pass is about to cut. A spiral pass starts with a
+full turn at one place along the axis, so its lead-in is on that turn, before
+it (the same place on the part: the turn then cuts it at depth). A line along
+the axis has nothing of the pass before it, so its lead-in comes along the
+start of the line from the other direction, and the line then cuts forward
+from its start.
+
+**Out.** Along what it has just cut: on round the closing turn of a spiral,
+back along a line.
 
 Heights never go below the pass's own (which are never below the model).
 """
@@ -23,18 +24,15 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.cam_constants import ROTARY_LEAD_ARC_SHARE
+from gcodeproducer.core.cam.lead_shape import LeadShape
 
 
 class RotaryLeads:
     """Adds leads in and out to 4-axis pass lines of (along, angle, height, side): see the module."""
 
-    def __init__(self, radius, angles, spacing):
-        lead_angle, lead_out_angle = angles  # degrees
-        self.radius = max(float(radius), 1e-6)  # the arcs' radius
+    def __init__(self, length, angles, spacing):
+        self.shape = LeadShape(length, *angles)  # ``length``: of the lead out (its arc's radius)
         self.spacing = max(float(spacing), 1e-3)  # mm between the points of a lead (the model's grid)
-        self.slope_in = math.tan(math.radians(min(max(float(lead_angle), 0.1), 89.0)))
-        self.slope_out = math.tan(math.radians(min(max(float(lead_out_angle), 0.0), 89.0)))
 
     def lead_in(self, line, entry):
         """The lead-in of ``line`` from ``entry`` (the height above the axis clear of the material): its points
@@ -43,34 +41,23 @@ class RotaryLeads:
         behind = self._behind(line)
         if drop <= 1e-6 or behind is None:
             return np.empty((0, line.shape[1]))
-        reach = self._length(behind)
-        if drop <= self.radius:
-            span = math.sqrt(self.radius**2 - (self.radius - drop) ** 2)
-            if span <= reach:
-                return self._lead(behind, span, lambda s: self._arc(s), float(line[0, 2]), True)
-        span = min(drop / self.slope_in, reach)
+        span = min(self.shape.in_length(drop), self._length(behind))
         if span <= 1e-6:
             return np.empty((0, line.shape[1]))
-        return self._lead(behind, span, lambda s: s * drop / span, float(line[0, 2]), True)
+        at = np.linspace(0.0, span, max(2, math.ceil(span / self.spacing) + 1))
+        return self._lead(behind, at, at * drop / span, float(line[0, 2]), True)
 
     def lead_out(self, line):
         """The lead-out of ``line``: its points (N, as the line's) after the line's last."""
         ahead = self._ahead(line)
         if ahead is None:
             return np.empty((0, line.shape[1]))
-        reach = self._length(ahead)
-        span = ROTARY_LEAD_ARC_SHARE * self.radius
-        if span <= reach:
-            return self._lead(ahead, span, lambda s: self._arc(s), float(line[-1, 2]), False)
-        if self.slope_out <= 0 or reach <= 1e-6:
+        available = self._length(ahead)
+        span = self.shape.out_length(available)
+        if span <= 1e-6:
             return np.empty((0, line.shape[1]))
-        return self._lead(ahead, reach, lambda s: s * self.slope_out, float(line[-1, 2]), False)
-
-    def _arc(self, s):
-        """How far an arc of the leads' radius, tangent to the pass, stands above it at ``s`` from where it
-        meets it."""
-        s = np.minimum(np.asarray(s, float), self.radius)
-        return self.radius - np.sqrt(self.radius**2 - s**2)
+        at = np.unique(np.r_[np.linspace(0.0, span, max(2, math.ceil(span / self.spacing) + 1)), span])
+        return self._lead(ahead, at, self.shape.out_rise(at, available), float(line[-1, 2]), False)
 
     @staticmethod
     def _behind(line):
@@ -118,14 +105,11 @@ class RotaryLeads:
     def _length(self, path):
         return float(self._distances(path)[-1])
 
-    def _lead(self, path, span, rise, height, coming):
-        """The points of ``path`` up to ``span`` from its start, ``spacing`` apart,
-        ``rise(s)`` above ``height`` (never below the path), in the order the cutter goes (coming in: from the
-        far end to the start)."""
+    def _lead(self, path, at, rise, height, coming):
+        """The points of ``path`` at the distances ``at`` from its start, ``rise`` above ``height`` (never below
+        the path), in the order the cutter goes (coming in: from the far end to the start)."""
         distance = self._distances(path)
-        count = max(2, math.ceil(span / self.spacing) + 1)
-        s = np.linspace(0.0, span, count)
-        points = np.column_stack([np.interp(s, distance, path[:, k]) for k in range(path.shape[1])])
-        points[:, 2] = np.maximum(points[:, 2], height + rise(s))
+        points = np.column_stack([np.interp(at, distance, path[:, k]) for k in range(path.shape[1])])
+        points[:, 2] = np.maximum(points[:, 2], height + rise)
         points = points[1:]  # (the first is the line's own end)
         return points[::-1] if coming else points

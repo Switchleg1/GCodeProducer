@@ -10,9 +10,9 @@ Worked through in this order; deleted when all are done.
 
 ## 2. Leads: 3D and 4D alike
 
-- [ ] Lead-in is a linear ramp in both (4-axis lead-in no longer an arc).
-- [ ] Lead-out may be an arc off the path in both, where there is room.
-- [ ] 4-axis uses a class (RotaryLeads): three-axis leads get one too, shared where it can be.
+- [x] Lead-in is a linear ramp in both (4-axis lead-in no longer an arc).
+- [x] Lead-out may be an arc off the path in both, where there is room.
+- [x] 4-axis uses a class (RotaryLeads): three-axis leads get one too, shared where it can be.
 
 ## 3. Images as height maps (all workflows)
 

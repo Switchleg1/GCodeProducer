@@ -129,9 +129,13 @@ from a smooth-looking or warning-free display.
 Operations expose **Lead-in** and **Lead-out** (*Every entry*, *Layer
 entry*, *None*), a lead length, the lead-in angle and the **lead-out angle**.
 The lead-out carries on **forward** from the end of the cut, at the cutting
-feed, climbing at the lead-out angle (default 10°, never above safe Z; 0
-keeps it level), so the cutter neither stops nor slows where it leaves the
-wall. A closed path carries on around past its start (already cut); an open
+feed, rising by an **arc** off the path whose radius is the lead length (the cutter's diameter unless a length is entered), to 0.99 of that radius (since 0.3.30;
+never above safe Z), so the cutter neither stops nor slows where it leaves
+the wall and lifts off tangent to its cut. Where the way out is shorter than
+the arc (a closed contour shorter than it, a section cut short by a tab) it
+climbs at the **lead-out angle** instead (default 10°; 0 keeps it level).
+Three-axis and 4-axis leads have the same shape (`lead_shape.py`): in by a
+straight ramp at the lead-in angle, out by the arc. A closed path carries on around past its start (already cut); an open
 path carries on straight along its final direction. A lead-out only ever
 passes over space already cut: if any of it would meet material — mostly a
 slot, an open path ending at a wall, a tab or uncut stock — there is no
@@ -220,8 +224,9 @@ selected path.
 
 Before a required retract at the end of a contour chain, lead-out carries on
 forward for a short distance (around a closed contour, or straight on from an
-open path where that is already clear), climbing at the lead-out angle at the
-cutting feed, then retracts. Where carrying on would cut, the tool retracts
+open path where that is already clear), rising by an arc off the path (at the
+lead-out angle where the way out is shorter than the arc) at the cutting feed,
+then retracts. Where carrying on would cut, the tool retracts
 straight up instead. On a short
 section (for example a path split by a holding tab), the exit is shortened to
 its available length rather than silently omitted. It is omitted

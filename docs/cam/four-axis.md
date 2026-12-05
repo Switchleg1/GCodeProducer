@@ -86,18 +86,18 @@ and at the end leads out and lifts to Safe Z.
 pass, the first and last of each depth, or none, which comes straight down
 at the plunge feed and goes straight up):
 
-- **In:** along the path the pass is about to cut. Where the drop from clear
-  of the material to the pass fits in an arc of the cutter's diameter, by an
-  arc that meets the pass tangent to it; else by a ramp at the **Lead-in
-  angle**. A spiral leads in on round the full turn it starts with (the same
+- **In:** along the path the pass is about to cut, by a straight ramp at the
+  **Lead-in angle** (since 0.3.30, as in three-axis work; 0.3.27 to 0.3.29
+  used an arc where the drop was small). A spiral leads in on round the full turn it starts with (the same
   place on the part, which that turn then cuts at depth). A line along the
   axis (Raster along, Machine edges first) has nothing of its pass before it:
   it leads in along its own start from the other direction, then cuts forward
   from its start.
-- **Out:** along what it has just cut, rising by an arc off it (to the arc's
-  height, then straight up): on round the closing turn of a spiral, back
-  along a line. Where there is no room for the arc, by a ramp at the
-  **Lead-out angle**.
+- **Out:** along what it has just cut, rising by an arc off it whose radius
+  is the lead length (the cutter's diameter unless one is entered), then
+  straight up: on round the closing turn of a spiral, back along a line.
+  Where there is no room for the arc, by a ramp at the **Lead-out angle**.
+  Three-axis lead-outs have the same shape.
 
 Leads never go lower than the model allows, and are fed at the lead-in feed
 (in) and the cutting feed (out). Shown as Lead-in and Lead-out in Preview.
