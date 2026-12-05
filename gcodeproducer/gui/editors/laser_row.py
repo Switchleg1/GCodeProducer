@@ -57,7 +57,7 @@ class LaserRow(QWidget):
         self.form.setRowVisible(self.distance, op.kind in ("pocket", "contour"))
         self.air.setChecked(bool(op.laser_air))
         self.model_only.setChecked(bool(op.laser_model_only))
-        self.form.setRowVisible(self.model_only, op.kind == "contour")
+        self.form.setRowVisible(self.model_only, op.kind in ("pocket", "contour"))
         self._loading = False
 
     def store(self, op):

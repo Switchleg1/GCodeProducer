@@ -45,11 +45,17 @@ The setup has one tool group: **Laser beam**. Add operations to it:
   Middle (the default here) burns on the line itself: an engraving, or a cut
   along a drawn line. Outside and Inside put the beam's edge on a closed
   outline, half the beam's width off it.
-- **Pocket**: the picked area burnt solid, in **lines along X**, **lines
-  along Y** (back and forth, then once round the area's edge) or **wall
-  contours** (rings in the shape of the area, at most the beam's width
-  apart). Overcut and Material boundary as for a CAM Pocket. Adaptive
-  clearing is not offered.
+- **Pocket**: the picked area cleared down to the model, as a CAM Pocket
+  limited by the model surface is, in **lines along X**, **lines along Y**
+  (back and forth, then once round the area's edge) or **wall contours**
+  (rings in the shape of the area, at most the beam's width apart). Every
+  move is burnt with the power the model's depth under it gives, as for a
+  Contour (below): full where the model is a whole depth of cut below the
+  pass, off where the pass above already reached the model (since 0.3.37;
+  before, a Pocket on the material's top kept out of the whole model). It
+  makes the number of passes set, leaving out a pass with nothing to burn.
+  Overcut and Material boundary as for a CAM Pocket. Adaptive clearing is not
+  offered.
 - **Contour**: a relief or an image, the power of every move from the model
   (below).
 
@@ -92,7 +98,8 @@ smaller depth of cut the relief is burnt in as many passes as it is deep.
 Where the selected area reaches beyond the model, every pass burns at full
 power there: the lines cross the whole selected area, and nothing is under
 the beam to stop at (since 0.3.36; before, the beam was off there). Check
-**Only over the model** to keep the beam off where no model is under it.
+**Only over the model** (Pocket and Contour) to keep the beam off where no
+model is under it.
 Stretches
 with the beam off at the ends of a line are left out, and one longer than
 2 mm inside a line is crossed as a rapid. Power is written in 255 steps.

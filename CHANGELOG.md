@@ -10,6 +10,14 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.37 (2026-12-01)
+
+- **A laser Pocket stops at the model**, as a CAM Pocket limited by the model
+  does: its whole selected area is crossed, and every move is burnt with the
+  power the model's depth under it gives (full where the model is a depth of
+  cut below the pass, off where the pass above reached it). A Pocket on the
+  top of the material burnt only outside the model.
+
 ## 0.3.36 (2026-12-01)
 
 - **A laser Contour covers the whole selected area.** Where no model is under

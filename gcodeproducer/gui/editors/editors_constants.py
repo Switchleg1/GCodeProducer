@@ -205,8 +205,8 @@ LASER_TIPS = {
     "distance": "Between neighbouring lines of a Pocket or a Contour. The beam's width fills a Pocket solid; "
     "wall contours can be no further apart than that.",
     "air": "Switch the machine's air assist on for this operation (if the machine has it).",
-    "model_only": "Contour: unchecked, the lines cross the whole selected area, and where no model is under the "
-    "beam every pass burns at full power. Checked, the beam is off there: only the model is burnt.",
+    "model_only": "Pocket and Contour: unchecked, the whole selected area is burnt, and where no model is under "
+    "the beam every pass burns at full power. Checked, the beam is off there: only over the model.",
 }
 
 # Tooltips of the Arc boxes beside Lead-in and Lead-out (LeadArcs), in that order.

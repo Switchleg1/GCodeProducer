@@ -151,7 +151,8 @@ def test_a_pocket_is_burnt_in_lines_a_line_distance_apart_back_and_forth(libset,
     across = "Y" if along == "X" else "X"
     lines = []
     for a, b in zip(moves, moves[1:]):
-        if a["G"] == "G0" and b["G"] == "G1" and abs(a[across] - b[across]) < 1e-6:
+        straight = abs(a[across] - b[across]) < 1e-6 and abs(b[along] - a[along]) > 3.0  # (not the rings' chords)
+        if a["G"] == "G0" and b["G"] == "G1" and straight:
             lines.append((a[across], b[along] - a[along]))
     places = sorted({round(place, 3) for place, _ in lines})
     assert len(places) > 30 and np.allclose(np.diff(places), 1.0, atol=1e-3)  # a line distance apart
@@ -432,3 +433,34 @@ def test_a_laser_machines_work_is_below_z0_like_cam_work_so_no_plate_is_drawn_ov
     assert fits(mesh, bed_rect(flat, "cam"))  # no Z axis: only X and Y are limits
     mesh.vertices[:, 0] += 400.0
     assert not fits(mesh, bed_rect(flat, "cam"))
+
+
+@pytest.mark.parametrize("strategy", ["raster_x", "contour"])
+def test_a_pocket_stops_at_the_model_its_power_from_the_depth_under_each_move(libset, strategy):
+    """A Pocket of the whole top of the material over the ramp (4 mm deep at X0, the top at X40), 1 mm a pass:
+    as a CAM Pocket limited by the model, each pass burns only where the model is below the pass above it (X
+    under 40 - 10 (k - 1)), at full power where it is below its own level, and never over the model's top."""
+    job, _ = contour_job(
+        libset, kind="pocket", strategy=strategy, stepdown=1.0, laser_passes=6, laser_line_distance=0.2
+    )
+    logs = []
+    slice_job(job, log=logs.append)
+    assert len(job.layers) == 4  # the model is 4 mm deep: the fifth and sixth pass have nothing to burn
+    for layer in job.layers:
+        number = layer.laser.number
+        points = np.vstack([np.asarray(path.points) for path in layer.paths])
+        assert points[:, 0].max() == pytest.approx(40 - 10 * (number - 1), abs=1.0)
+        full = [np.asarray(p.points)[:-1, 0][p.power > 0.999] for p in layer.paths]  # where full moves start
+        full = np.concatenate(
+            [np.minimum(f, np.asarray(p.points)[1:, 0][p.power > 0.999]) for f, p in zip(full, layer.paths)]
+        )
+        if number < 4:  # (the last pass reaches the model's lowest point only at X0)
+            assert len(full) and full.max() <= 40 - 10 * number + 1.0
+        shares = np.concatenate([path.power for path in layer.paths])
+        assert shares.min() < 0.5 and shares.max() > 0.9  # a share where the model is within the pass
+    heights = job.material_results[-1].heights
+    stock = job.cam_setup.stock
+    x = stock.x + (np.arange(heights.shape[1]) + 0.5) * stock.width / heights.shape[1]
+    middle = heights[heights.shape[0] // 2]
+    inside = (x > 3) & (x < 37)
+    assert np.allclose(middle[inside], -4.0 * (1 - x[inside] / 40), atol=0.35)  # burnt down to the model

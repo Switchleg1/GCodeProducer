@@ -8,6 +8,13 @@ by half its width. What is not CAM's: there is no material to engage, no
 entry, lead, link or holder to check; every pass is its paths burnt at the
 operation's power and feed.
 
+**A Pocket stops at the model**, as a CAM Pocket limited by the model does:
+its area is the selection (with its Overcut and Material boundary), crossed
+in lines or wall contours, and every move is burnt with the power the model's
+depth under it gives (LaserDepth): full where the model is a whole depth of
+cut below the pass, none where the pass above already reached it, the share
+between. A pass that would burn nothing is left out.
+
 **Passes.** A Profile or a Pocket is burnt ``Passes`` times, each pass a
 Depth of cut deeper. With a Z axis the head goes down to where each pass
 starts, so the beam stays focused; without one the beam is wider at each
@@ -20,6 +27,8 @@ from __future__ import annotations
 import copy
 import math
 
+import numpy as np
+
 from gcodeproducer.core.cam.cam_constants import ROTARY_STRATEGIES
 from gcodeproducer.core.cam.cutting_data import CuttingData
 from gcodeproducer.core.cam.operations.clearing_region import pocket_area
@@ -31,6 +40,7 @@ from gcodeproducer.core.cam.planner.selection import Selection
 from .laser_beam import LaserBeam
 from .laser_constants import LASER_KINDS, LASER_STRATEGIES
 from .laser_contour import LaserContour
+from .laser_depth import LaserDepth
 from .laser_pass import LaserPass
 from .laser_rotary import LaserRotary
 
@@ -85,6 +95,7 @@ class LaserPlanner:
             return self.contour(gi, oi, view, selection, (top, step, passes, feed))
         made = 0
         paths = None
+        model = self.model(view) if op.kind == "pocket" else None
         for k in range(1, passes + 1):
             depth = k * step
             tool = self.beam.tool(depth - step)  # as wide as where the pass starts
@@ -93,9 +104,16 @@ class LaserPlanner:
             if paths is None or not self.beam.has_z:
                 generator.validate(run, selection)
                 paths = self.paths(run, selection)
-            layer = run.add_layer(planning, [copy.copy(p) for p in paths], top - depth, step, 0)
+            burnt = [copy.copy(p) for p in paths]
+            if model is not None:  # a Pocket stops at the model: the power of every move from its depth there
+                burnt = [piece for p in paths for piece in model.burnt(self.line(p), top - depth + step, top - depth)]
+            if not burnt:
+                continue
+            layer = run.add_layer(planning, burnt, top - depth, step, 0)
             layer.laser = self.laser_pass(op, feed, k, depth, top - depth + step)
             made += 1
+        if not made:
+            raise ValueError(f"{op.name}: the model is nowhere below the top of the material in the selected area")
         planning.log(
             f"  {op.name}: laser {op.kind}, {made} passes of {step:g} mm at {op.laser_power:g} % and {feed:g} mm/min, "
             f"beam {self.beam.diameter(0):.3f} mm"
@@ -122,6 +140,22 @@ class LaserPlanner:
             )
         return view
 
+    def model(self, op):
+        """The model's depth under the beam over the material (LaserDepth), for a Pocket's power."""
+        if not float(op.laser_line_distance) > 0:
+            raise ValueError(f"{op.name}: the distance between lines must be above zero")
+        lo, hi = self.planning.setup.stock.bounds
+        reach = abs(float(op.material_limit)) + float(op.overcut)
+        bounds = (lo[0] - reach, lo[1] - reach, hi[0] + reach, hi[1] + reach)
+        pitch = min(float(op.laser_line_distance), self.beam.spot)
+        return LaserDepth(self.planning.job, bounds, pitch, self.beam, op.laser_model_only)
+
+    @staticmethod
+    def line(path):
+        """A path's points as a polyline (a closed one back to its start)."""
+        points = np.asarray(path.points, float)[:, :2]
+        return np.vstack([points, points[:1]]) if path.closed and len(points) > 1 else points
+
     def paths(self, run, selection):
         """The paths of one pass of a Profile or a Pocket, offset by half the beam's width in ``run``."""
         op = run.op
@@ -136,7 +170,10 @@ class LaserPlanner:
                 f"{op.name}: wall contours can be at most the beam's width apart ({run.diameter:.3f} mm); "
                 "reduce the distance between lines, or cut the Pocket in lines"
             )
-        region, _, _ = pocket_area(run, selection, self.planning, by_model=False)
+        # The selected area with its Overcut, inside the Material boundary: the model limits the depth, not it.
+        region, limit, _ = pocket_area(run, selection, self.planning, by_model=True)
+        if limit is not None:
+            region = region.intersection(limit).buffer(0)
         direction = "climb" if op.strategy == "contour" else "meander"
         return pocket_paths(lined, selection.loops, region, run.diameter, direction, self.planning.ctx.log)
 
