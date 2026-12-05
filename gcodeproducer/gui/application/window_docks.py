@@ -46,7 +46,7 @@ from gcodeproducer.gui.editors.section import Section
 from gcodeproducer.gui.messages.messages_panel import MessagesPanel
 from gcodeproducer.gui.rendering.model_viewer import ModelViewer
 from gcodeproducer.gui.editors.process_editor import ProcessEditor
-from gcodeproducer.gui.rendering.rendering_constants import CAMERA_VIEW_KEYS, CAMERA_VIEWS, COLOR_MODES
+from gcodeproducer.gui.rendering.rendering_constants import CAMERA_VIEW_KEYS, CAMERA_VIEWS, COLOR_BY, COLOR_MODES
 from gcodeproducer.gui.rendering.gcode_viewer import GCodeViewer
 from gcodeproducer.gui.inspection.gcode_text_panel import GCodeTextPanel
 from gcodeproducer.gui.editors.widgets import small_button
@@ -375,7 +375,7 @@ class WindowDocks:
         form = QFormLayout()
         self.w.color_combo = QComboBox()
         for k, lab in COLOR_MODES:
-            if k in ("feature", "type", "speed", "layer", "engagement", "power"):
+            if k in COLOR_BY:
                 self.w.color_combo.addItem(lab, k)
         self.w.color_combo.currentIndexChanged.connect(self.w.inspection._on_color_mode)
         form.addRow("Color by", self.w.color_combo)

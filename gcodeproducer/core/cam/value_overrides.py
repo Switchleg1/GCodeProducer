@@ -79,7 +79,7 @@ def operation_overrides(machine, tool, stock, op):
         messages[field] = (
             "Not used: the plunge feed is unlocked, so it is the plunge feed whatever this percentage says."
         )
-    if op.kind == "pocket" and op.strategy == "contour" and op.stepover > 50:
+    if op.kind == "pocket" and op.strategy == "wall_parallel" and op.stepover > 50:
         messages["stepover"] = (
             f"Capped: wall-parallel contours are at most 50 % of the cutter apart (so the "
             f"offset fronts still cover where they meet); {op.stepover:g} % is used as 50 %."

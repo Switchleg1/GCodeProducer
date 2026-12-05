@@ -268,7 +268,13 @@ def test_loading_a_setup_leaves_out_operations_this_version_does_not_have():
         Operation(kind="pocket3d")
     with pytest.raises(ValueError, match="Unsupported cutting strategy"):
         Operation(kind="contour", strategy="contour")
-    assert Operation(kind="contour").strategy == "wall_parallel" and Operation(kind="pocket").strategy == "contour"
+    # One name for wall contours in both kinds (a Pocket's was "contour" until 0.3.41: such a saved operation
+    # is left out and reported, not converted).
+    old_wall = {"kind": "pocket", "name": "Old wall contours", "strategy": "contour", "start": {}, "end": {}}
+    assert CAMSetup.from_dict({"groups": [{"tool_id": "tool", "operations": [old_wall]}]}).unread == (
+        "Old wall contours",
+    )
+    assert Operation(kind="contour").strategy == "wall_parallel" == Operation(kind="pocket").strategy
     assert Operation(kind="profile", strategy="contour").strategy is None  # kinds without strategies have none
     assert [Operation(kind=k).name for k in ("pocket", "profile", "drill", "contour")] == [
         "Pocket",
@@ -557,3 +563,53 @@ def test_every_number_in_the_operation_pane_shows_its_unit(app):
         box.toolTip()[:40] for box in editor.findChildren(NumberBox) if not box.unit()
     ]
     editor.close()
+
+
+def test_every_kind_of_work_lists_strategies_and_kinds_from_one_table_in_one_order():
+    """The names and the order are the same in every workflow: contours, lines X, lines Y, spiral, adaptive;
+    around, along. What a kind of work does not have it refuses, naming what it has."""
+    from gcodeproducer.core.cam import CAMSetup
+    from gcodeproducer.core.cam.cam_constants import KINDS, KINDS_OF, STRATEGIES, STRATEGIES_OF, STRATEGY_LABELS
+    from gcodeproducer.core.cam.work_offers import check_offered, strategy_choices
+
+    order = list(STRATEGY_LABELS)
+    for (work, kind), offered in STRATEGIES_OF.items():
+        assert kind in KINDS_OF[work] and list(offered) == sorted(offered, key=order.index)
+        assert set(offered) <= set(STRATEGIES[kind])  # every one can be saved
+    for kind, every in STRATEGIES.items():
+        assert set(every) == {s for (_, k), offered in STRATEGIES_OF.items() if k == kind for s in offered}
+    for kinds in KINDS_OF.values():
+        assert list(kinds) == [kind for kind in KINDS if kind in kinds]  # one order
+    assert (
+        strategy_choices("cam", "pocket")[0]
+        == strategy_choices("laser", "pocket")[0]
+        == (
+            "Wall-parallel contours",
+            "wall_parallel",
+        )
+    )
+    assert [label for label, _ in strategy_choices("laser", "contour")] == [
+        "Wall-parallel contours",
+        "Raster lines X",
+        "Raster lines Y",
+        "Spiral from the centre",
+    ]
+    assert "adaptive" not in STRATEGIES_OF[("laser", "pocket")]  # never for a laser
+    assert strategy_choices("cam4", "contour", "b") == strategy_choices("laser4", "contour", "b")
+    assert strategy_choices("laser4", "contour", "b") == [("Raster around B", "around"), ("Raster along Y", "along")]
+    assert strategy_choices("cam", "profile") == []
+    setup = CAMSetup()
+    assert setup.work == "cam"
+    setup.set_rotary("a")
+    assert setup.work == "cam4"
+    setup.set_laser(True)
+    assert setup.work == "laser4"
+    setup.set_rotary("")
+    assert setup.work == "laser"
+    setup.set_two_sided(True)
+    assert setup.work == "cam"
+    with pytest.raises(ValueError, match="Laser 3D work has Pocket, Profile, Contour; switch the Drill operation off"):
+        check_offered(Operation(kind="drill"), "laser")
+    with pytest.raises(ValueError, match="CAM 4D work cuts a Contour by one of: Raster around A, Raster along X"):
+        check_offered(Operation(kind="contour", strategy="spiral"), "cam4", "a")
+    check_offered(Operation(kind="contour", strategy="spiral"), "laser")

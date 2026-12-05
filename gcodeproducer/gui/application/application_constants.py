@@ -73,7 +73,7 @@ WORKFLOW_CHOICES = (
     ("FDM", "fdm"),
     ("CAM 3D", "cam"),
     ("CAM 3D 2Sided", TWO_SIDED_CHOICE),
-    ("CAM 4 Axis", ROTARY_CHOICE),
+    ("CAM 4D", ROTARY_CHOICE),
     ("Laser 3D", LASER_CHOICE),
     ("Laser 4D", LASER_ROTARY_CHOICE),
 )

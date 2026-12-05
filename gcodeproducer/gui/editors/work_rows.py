@@ -3,23 +3,17 @@
 Owned by the CAM editor. For 4-axis work it shows the RotaryRow of a Contour
 or a Pocket. For laser work it shows the LaserRow instead of everything that
 belongs to a cutter (depths from Start to End, spindle and feeds, cutting
-direction, leads, stepover, roughing clearance, limit by the model), offers
-only the laser's operation kinds and strategies, and keeps the one tool
-group of a laser setup: the beam.
+direction, leads, stepover, roughing clearance, limit by the model) and
+keeps the one tool group of a laser setup: the beam. It fills the list of
+operation kinds with those the setup's kind of work has (KINDS_OF).
 """
 
 from __future__ import annotations
 
-from gcodeproducer.core.cam.cam_constants import KIND_LABELS, KINDS
+from gcodeproducer.core.cam.cam_constants import KIND_LABELS, KINDS_OF
 from gcodeproducer.core.cam.tool_group import ToolGroup
-from gcodeproducer.core.laser.laser_constants import (
-    LASER_KINDS,
-    LASER_ROTARY_STRATEGIES,
-    LASER_STRATEGIES,
-    LASER_TOOL_ID,
-)
+from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
 
-from .editors_constants import ROTARY_KINDS
 from .laser_row import LaserRow
 from .rotary_row import RotaryRow
 
@@ -50,7 +44,7 @@ class WorkRows:
         laser = bool(setup.laser)
         if laser and not setup.groups:
             setup.groups.append(ToolGroup(LASER_TOOL_ID))
-        kinds = (("contour",) if setup.rotary else LASER_KINDS) if laser else KINDS
+        kinds = KINDS_OF[setup.work]
         if kinds != self._kinds:
             self._kinds = kinds
             combo = self.editor.kind
@@ -59,14 +53,10 @@ class WorkRows:
                 combo.addItem(KIND_LABELS[kind], kind)
 
     def new(self, op, setup):
-        """A new operation in a laser setup starts as laser work: a fixed depth of cut, lines along X."""
+        """A new operation in a laser setup starts as laser work: a fixed depth of cut."""
         if not setup.laser:
             return
         op.auto_stepdown, op.stepdown, op.limit_by_model = False, 0.1, False
-        if op.kind in LASER_STRATEGIES:
-            op.strategy = LASER_STRATEGIES[op.kind][0][1]
-        if op.kind == "contour" and setup.rotary:
-            op.strategy = LASER_ROTARY_STRATEGIES[setup.rotary][0][1]
         if op.kind == "contour":
             op.laser_passes = 0  # as many as the model needs
         if op.kind == "profile":
@@ -77,7 +67,8 @@ class WorkRows:
         e, form = self.editor, self.form
         setup = e.setup
         laser, rotary = bool(setup.laser), getattr(setup, "rotary", "")
-        form.setRowVisible(self.rotary_row, op is not None and op.kind in ROTARY_KINDS and bool(rotary) and not laser)
+        turning = op is not None and op.kind in KINDS_OF["cam4"] and bool(rotary) and not laser
+        form.setRowVisible(self.rotary_row, turning)
         self.rotary_row.show_for(op if not laser else None, rotary)
         form.setRowVisible(self.laser_row, laser and op is not None)
         for row in self.cutter_rows():
@@ -89,15 +80,6 @@ class WorkRows:
             return
         for row in (e.limit_by_model, e.follow_surface, e.stay_down):
             form.setRowVisible(row, False)
-        choices = LASER_STRATEGIES.get(op.kind, ())
-        if rotary:  # Laser 4D: a Contour's lines along or around the turning axis
-            choices = LASER_ROTARY_STRATEGIES[rotary] if op.kind == "contour" else ()
-        form.setRowVisible(e.strategy, bool(choices))
-        e.strategy.clear()
-        for label, value in choices:
-            e.strategy.addItem(label, value)
-        e.strategy.setCurrentIndex(max(0, e.strategy.findData(op.strategy)) if choices else -1)
-        e.strategy.setEnabled(bool(choices))
         self.laser_row.load(op)
 
     def store(self, op):
@@ -105,5 +87,3 @@ class WorkRows:
         self.rotary_row.store(op)
         if self.editor.setup.laser:
             self.laser_row.store(op)
-            if op.kind in LASER_STRATEGIES and self.editor.strategy.currentData() is not None:
-                op.strategy = self.editor.strategy.currentData()

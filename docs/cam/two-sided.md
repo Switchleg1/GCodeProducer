@@ -5,7 +5,7 @@
 Machine a part from the top, turn the stock over, and machine it from the
 other side. Choose **Workflow: CAM 3D 2Sided** in the Setup pane. (The
 Workflow box offers **FDM**, **CAM 3D**, **CAM 3D 2Sided** and
-[**CAM 4 Axis**](four-axis.md); the last three are the same CAM workflow with
+[**CAM 4D**](four-axis.md); the last three are the same CAM workflow with
 a one-sided, a two-sided or a turning setup.)
 
 This is geometry and planning only. It does not model fixtures, and it has

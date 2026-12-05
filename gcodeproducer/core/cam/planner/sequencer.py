@@ -24,6 +24,7 @@ from ..work_datum import safe_height
 from ..rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.operations.rotary_contour_generator import RotaryContourGenerator
 from .rotary_pocket import RotaryPocket
+from gcodeproducer.core.cam.work_offers import check_offered
 from gcodeproducer.core.laser.laser_planner import LaserPlanner
 
 
@@ -79,6 +80,7 @@ class Sequencer:
         for gi, group in enumerate(setup.groups):
             for oi, op in enumerate(group.operations):
                 if op.enabled:
+                    check_offered(op, setup.work, setup.rotary)
                     planner.operation(gi, oi, op)
             ctx.progress((gi + 1) / max(1, len(setup.groups)))
         if not planning.layers:
@@ -109,6 +111,7 @@ class Sequencer:
     def operation(self, job, planning, tool, gi, oi, op):
 
         setup, topo, ctx = planning.setup, planning.topo, planning.ctx
+        check_offered(op, setup.work, setup.rotary)  # the kinds and strategies this kind of work has
         if setup.rotary:
             return self.rotary_operation(job, planning, tool, gi, oi, op)
         if op.kind not in KINDS or not op.geometry:
@@ -154,10 +157,6 @@ class Sequencer:
         """One operation of 4-axis work: a Contour works the whole model about the axis (no picked geometry); a
         Pocket is three-axis work with the stock held at one angle (RotaryPocket)."""
         setup = planning.setup
-        if op.kind not in ("contour", "pocket"):
-            raise ValueError(
-                f"{op.name}: 4-axis work has Contour and Pocket so far; switch the {op.kind} operation off or delete it"
-            )
         axis = RotaryAxis.of(setup, job.machine)
         if axis is None:
             raise ValueError("4-axis work needs allocated stock: it turns about the middle of the stock")

@@ -29,7 +29,7 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.cam_constants import ROTARY_STRATEGIES
+from gcodeproducer.core.cam.work_offers import strategy_label
 from gcodeproducer.core.cam.cutting_data import CuttingData
 from gcodeproducer.core.cam.operations.clearing_region import pocket_area
 from gcodeproducer.core.cam.operations.pocket_generator import PocketGenerator, pocket_paths
@@ -38,7 +38,6 @@ from gcodeproducer.core.cam.planner.operation_run import OperationRun
 from gcodeproducer.core.cam.planner.selection import Selection
 
 from .laser_beam import LaserBeam
-from .laser_constants import LASER_KINDS, LASER_STRATEGIES, LINES
 from .laser_contour import LaserContour
 from .laser_depth import LaserDepth
 from .laser_pass import LaserPass
@@ -55,8 +54,6 @@ class LaserPlanner:
     def settings(self, op):
         """(depth of cut, passes) of ``op``, checked."""
         step, passes = float(op.stepdown), int(op.laser_passes)
-        if op.kind not in LASER_KINDS:
-            raise ValueError(f"{op.name}: laser work has Profile, Pocket and Contour; switch it off or delete it")
         if not step > 0 or not math.isfinite(step):
             raise ValueError(f"{op.name}: the depth of cut per pass must be above zero")
         if not 0 < float(op.laser_power) <= 100:
@@ -126,18 +123,6 @@ class LaserPlanner:
         view = copy.copy(op)
         view.limit_by_model = view.follow_surface = False
         view.stay_down = True
-        allowed = [value for _, value in LASER_STRATEGIES.get(op.kind, ())]
-        if self.planning.setup.rotary:
-            if op.kind != "contour":
-                raise ValueError(f"{op.name}: Laser 4D has Contour only so far; switch the {op.kind} off or delete it")
-            if op.strategy not in ROTARY_STRATEGIES:
-                raise ValueError(f"{op.name}: choose lines along or around the turning axis as its cutting strategy")
-        elif op.kind in LASER_STRATEGIES and op.strategy not in allowed:
-            raise ValueError(
-                f"{op.name}: laser work cuts a {op.kind} in lines along X or Y"
-                + (" or in wall contours" if op.kind == "pocket" else " or in a spiral from the centre")
-                + "; choose one of those as its cutting strategy"
-            )
         return view
 
     def model(self, op):
@@ -165,7 +150,7 @@ class LaserPlanner:
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
         lined = copy.copy(op)
         lined.stepover = 100.0 * float(op.laser_line_distance) / run.diameter
-        if op.strategy == "contour" and lined.stepover > 100.0 + 1e-9:
+        if op.strategy == "wall_parallel" and lined.stepover > 100.0 + 1e-9:
             raise ValueError(
                 f"{op.name}: wall contours can be at most the beam's width apart ({run.diameter:.3f} mm); "
                 "reduce the distance between lines, or cut the Pocket in lines"
@@ -174,7 +159,7 @@ class LaserPlanner:
         region, limit, _ = pocket_area(run, selection, self.planning, by_model=True)
         if limit is not None:
             region = region.intersection(limit).buffer(0)
-        direction = "climb" if op.strategy == "contour" else "meander"
+        direction = "climb" if op.strategy == "wall_parallel" else "meander"
         return pocket_paths(lined, selection.loops, region, run.diameter, direction, self.planning.ctx.log)
 
     def laser_pass(self, op, feed, number, depth, focus):
@@ -238,6 +223,6 @@ class LaserPlanner:
         planning.log(
             f"  {op.name}: laser Contour, {made} passes of {step:g} mm"
             + (f" (the model needs {needed})" if needed != count else "")
-            + f", {LINES[op.strategy]} {contour.pitch:g} mm apart, power up to "
+            + f", {strategy_label(op.strategy)}, {contour.pitch:g} mm apart, power up to "
             f"{op.laser_power:g} % by the model's depth, {feed:g} mm/min"
         )

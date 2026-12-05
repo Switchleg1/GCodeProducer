@@ -1736,19 +1736,21 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     win.picking._auto_stock()
     ed = win.cam_editor
     assert ed.setup.laser and [g.tool_id for g in ed.setup.groups] == ["laser"]
-    assert [ed.kind.itemData(i) for i in range(ed.kind.count())] == ["profile", "pocket", "contour"]
+    assert [ed.kind.itemData(i) for i in range(ed.kind.count())] == ["pocket", "profile", "contour"]
     ed.rebuild((0, None))
     ed.kind.setCurrentIndex(ed.kind.findData("pocket"))
     ed.add_operation()
     op, form, row = ed.operation(), ed.operation_form, ed.work.laser_row
-    assert op.kind == "pocket" and op.strategy == "raster_x" and not op.limit_by_model and not op.auto_stepdown
+    assert op.kind == "pocket" and op.strategy == "wall_parallel" and not op.limit_by_model and not op.auto_stepdown
     assert form.isRowVisible(row) and not form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.lead_arcs.rows[0])
     assert not form.isRowVisible(ed.doc_override) and not form.isRowVisible(ed.limit_by_model)
     assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == [
-        "Lines along X",
-        "Lines along Y",
-        "Wall contours",
+        "Wall-parallel contours",
+        "Raster lines X",
+        "Raster lines Y",
     ]
+    ed.strategy.setCurrentIndex(ed.strategy.findData("raster_x"))  # lines: they may be further apart than the beam
+    assert op.strategy == "raster_x"
     row.power.setValue(60)
     row.feed.setValue(2000)
     row.passes.setValue(2)
@@ -1783,8 +1785,8 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     assert [ed.kind.itemData(i) for i in range(ed.kind.count())] == ["contour"]
     ed.rebuild((0, None))
     ed.add_operation()
-    assert ed.operation().kind == "contour" and ed.operation().strategy == "along" and ed.operation().laser_passes == 0
-    assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == ["Lines along X", "Lines around A"]
+    assert ed.operation().kind == "contour" and ed.operation().strategy == "around" and ed.operation().laser_passes == 0
+    assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == ["Raster around A", "Raster along X"]
     assert form.isRowVisible(ed.work.laser_row) and not form.isRowVisible(ed.work.rotary_row)
     # Back to cutter work: the cutter's rows and machines again.
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))

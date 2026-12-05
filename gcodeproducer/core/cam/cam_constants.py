@@ -14,6 +14,7 @@ KIND_LABELS = {"pocket": "Pocket", "profile": "Profile", "drill": "Drill", "cont
 # Profile: which side of the selected edge the cutter runs on. Middle follows the edge itself (a slot
 # along it, or an engraving) and is the only side an open edge allows.
 PROFILE_SIDES = ("outside", "inside", "middle")
+PROFILE_SIDE_LABELS = (("Outside", "outside"), ("Inside", "inside"), ("Middle", "middle"))  # (label, key)
 
 # Registration pins: the corners of the box centred on the stock, in the order the four circles are kept.
 PIN_CORNERS = ((-1, -1), (1, -1), (1, 1), (-1, 1))
@@ -24,14 +25,44 @@ FLIP_AXES = ("x", "y")  # the stock is turned over about its X or its Y axis for
 # starts at the material surface. Contour is always limited by the model surface (3-axis, no
 # undercuts); Pocket is when its "Limit by the model surface" is on (Operation.limit_by_model).
 AREA_KINDS = ("pocket", "contour")
-# Cutting strategies by kind, the first being the one a new operation gets. Other kinds have none.
+# The kinds of work a setup can be (CAMSetup.work) and what each is called. "cam" is three-axis work, one side
+# or two; in "cam4" and "laser4" the stock turns.
+WORK_LABELS = {"cam": "CAM 3D", "cam4": "CAM 4D", "laser": "Laser 3D", "laser4": "Laser 4D"}
+# The operation kinds each kind of work has, in the order of KINDS (the order they are listed in).
+KINDS_OF = {
+    "cam": ("pocket", "profile", "drill", "contour"),
+    "cam4": ("pocket", "contour"),
+    "laser": ("pocket", "profile", "contour"),
+    "laser4": ("contour",),
+}
+# Cutting strategies: what each is called ({axis}: the turning axis's letter, {along}: the axis it lies along).
+STRATEGY_LABELS = {
+    "wall_parallel": "Wall-parallel contours",
+    "raster_x": "Raster lines X",
+    "raster_y": "Raster lines Y",
+    "spiral": "Spiral from the centre",
+    "adaptive": "Adaptive clearing",
+    "around": "Raster around {axis}",
+    "along": "Raster along {along}",
+}
+# The strategies each kind of work cuts each operation kind with, in the order they are listed: the first is the
+# one a new operation gets. One order everywhere: contours, lines X, lines Y, spiral, adaptive; around, along.
+# A kind not named has no strategies. (A 4-axis Pocket holds the stock still: it is cut as a three-axis one.)
+STRATEGIES_OF = {
+    ("cam", "pocket"): ("wall_parallel", "raster_x", "raster_y", "adaptive"),
+    ("cam", "contour"): ("wall_parallel", "raster_x", "raster_y", "spiral"),
+    ("cam4", "pocket"): ("wall_parallel", "raster_x", "raster_y", "adaptive"),
+    ("cam4", "contour"): ("around", "along"),
+    ("laser", "pocket"): ("wall_parallel", "raster_x", "raster_y"),
+    ("laser", "contour"): ("wall_parallel", "raster_x", "raster_y", "spiral"),
+    ("laser4", "contour"): ("around", "along"),
+}
+# Every strategy an operation kind can have in any kind of work (what a saved operation may hold), the first
+# being the one an operation made without one gets. Other kinds have none.
 STRATEGIES = {
-    "pocket": ("contour", "raster_x", "raster_y", "adaptive"),
+    "pocket": ("wall_parallel", "raster_x", "raster_y", "adaptive"),
     "contour": ("wall_parallel", "raster_x", "raster_y", "spiral", "around", "along"),
 }
-# Contour in 4-axis work: round the turning axis (a spiral) or in lines along it. The three-axis strategies are
-# not offered there, and a Contour that has one is cut round the axis; these two are refused in three-axis work.
-ROTARY_STRATEGIES = ("around", "along")
 
 SURFACE_TOLERANCE = 1e-3  # mm: model material this far above a level blocks the cutter at that level
 SHADOW_SEAL = 1e-5  # mm: closes hairline gaps between projected triangles
@@ -208,8 +239,8 @@ SURFACE_DIP_DEPTH = 0.05  # mm
 SURFACE_FOLLOW_SPREAD = 4.0
 # Lead-in / lead-out: on every entry or exit, only the first entry / last exit of each
 # layer (depth), or never.
-LEAD_MODES = (("every", "Every entry"), ("layer", "Layer entry"), ("none", "None"))
-LEAD_MODE_KEYS = frozenset(key for key, _ in LEAD_MODES)
+LEAD_MODES = (("Every entry", "every"), ("Layer entry", "layer"), ("None", "none"))  # (label, key), as every list
+LEAD_MODE_KEYS = frozenset(key for _, key in LEAD_MODES)
 PLANAR_SWEEP_CHUNK = 200  # points per stretch when a path's swept area is built from buffers
 
 # Material at the playback position (LiveMaterial) and the tool drawn there (preview_tool).

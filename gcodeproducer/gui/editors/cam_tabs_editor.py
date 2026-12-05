@@ -74,8 +74,8 @@ class CAMTabsEditor(Section):
         self.form.setRowVisible(self.height, not axis)
         self.form.labelForField(self.width).setText("Diameter" if axis else "Width")
         self.form.labelForField(self.direction).setText("Run to" if axis else "Extend to material edge")
-        for i, (label, key) in enumerate(TAB_DIRECTIONS):
-            self.direction.setItemText(i, ROTARY_TAB_DIRECTIONS[key] if axis else label)
+        for i, (label, _) in enumerate(ROTARY_TAB_DIRECTIONS if axis else TAB_DIRECTIONS):
+            self.direction.setItemText(i, label)
         self.status.setText(ROTARY_TAB_STATUS if axis else TAB_STATUS)
         self.rebuild(self.list.currentRow())
 

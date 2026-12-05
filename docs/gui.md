@@ -44,7 +44,7 @@ default operation settings and which message pop-ups appear.
 
 Choose the workflow before configuring a machine: **FDM**, **CAM 3D**, **CAM 3D
 2Sided** (CAM with a setup for both sides of the stock; see
-[two-sided machining](cam/two-sided.md)) or **CAM 4 Axis** (CAM with the stock
+[two-sided machining](cam/two-sided.md)) or **CAM 4D** (CAM with the stock
 turning in a rotary axis; see [4-axis machining](cam/four-axis.md)), **Laser 3D**
 or **Laser 4D** (a CAM setup burnt by a laser machine's beam; see
 [laser work](cam/laser.md)). FDM offers allowed material

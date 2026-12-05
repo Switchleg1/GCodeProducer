@@ -21,7 +21,7 @@ def pocket_paths(op, loops, region, diameter, direction, log=None, **adaptive_op
 
     strategy = op.strategy
     paths = []
-    if strategy == "contour":
+    if strategy == "wall_parallel":
         order = []  # which contours must be cut before which
         contours = contour_pocket(
             loops, diameter / 2, op.stock, op.stepover, direction, log, region=region, after=order

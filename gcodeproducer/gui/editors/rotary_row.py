@@ -6,9 +6,10 @@ from __future__ import annotations
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QVBoxLayout, QWidget
 
+from gcodeproducer.core.cam.cam_constants import KINDS_OF
 from gcodeproducer.gui.controls import NumberBox, labelled
 
-from .editors_constants import EDGES_FIRST_TIP, INDEX_TIP, REACH_TIP, ROTARY_KINDS
+from .editors_constants import EDGES_FIRST_TIP, INDEX_TIP, REACH_TIP
 
 
 class RotaryRow(QWidget):
@@ -54,7 +55,7 @@ class RotaryRow(QWidget):
     def show_for(self, op, rotary):
         """Shown for a Contour or a Pocket of 4-axis work, named after the axes."""
         kind = op.kind if op is not None else ""
-        self.setVisible(kind in ROTARY_KINDS and bool(rotary))
+        self.setVisible(kind in KINDS_OF["cam4"] and bool(rotary))
         self.edges.setVisible(kind == "contour")
         self.reach_row.setVisible(kind == "contour")
         self.index_row.setVisible(kind == "pocket")

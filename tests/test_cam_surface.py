@@ -658,7 +658,7 @@ def test_3d_pocket_contours_that_follow_the_surface_keep_the_requested_hand(libs
     import re
 
     for direction, wanted, other in (("climb", "climb", "conventional"), ("conventional", "conventional", "climb")):
-        job, op = surface_job(libset, strategy="contour", follow_surface=True, cut_direction=direction)
+        job, op = surface_job(libset, strategy="wall_parallel", follow_surface=True, cut_direction=direction)
         generate(job, StageContext())
         assert any(np.asarray(p.points).shape[1] == 3 for layer in job.layers for p in layer.paths)
         CAMEmit().run(job, CAMEmit.defaults(), StageContext())
@@ -682,7 +682,9 @@ def test_a_full_width_first_cut_goes_the_way_the_following_passes_do(libset):
     lo, hi = job.cam_setup.stock.bounds
     blank = box(lo[0], lo[1], hi[0], hi[1])
     for direction, clockwise in (("climb", True), ("conventional", False)):
-        op = Operation(kind="pocket", limit_by_model=True, strategy="contour", cut_direction=direction, stepover=40)
+        op = Operation(
+            kind="pocket", limit_by_model=True, strategy="wall_parallel", cut_direction=direction, stepover=40
+        )
         paths = pocket_paths(op, [], blank, 3.0, direction)
         plan_engagement(paths, job, op, job.tools[0], None, blank)
         rings = [p for p in paths if p.closed and len(p.points) > 2]
@@ -748,10 +750,11 @@ def test_3d_contour_wall_parallel_generates_depth_limited_passes_clear_of_the_mo
 
 
 def test_3d_contour_offers_wall_parallel_contours_first_and_keeps_saved_strategies():
-    from gcodeproducer.gui.editors.editors_constants import CUTTING_STRATEGIES
+    from gcodeproducer.core.cam.work_offers import strategy_choices
 
-    assert CUTTING_STRATEGIES["contour"][0] == ("Wall-parallel contours", "wall_parallel")
-    assert [value for _, value in CUTTING_STRATEGIES["contour"]] == ["wall_parallel", "raster_x", "raster_y", "spiral"]
+    choices = strategy_choices("cam", "contour")
+    assert choices[0] == ("Wall-parallel contours", "wall_parallel")
+    assert [value for _, value in choices] == ["wall_parallel", "raster_x", "raster_y", "spiral"]
     assert Operation(kind="contour", strategy="wall_parallel").strategy == "wall_parallel"
 
 

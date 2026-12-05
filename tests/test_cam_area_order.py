@@ -26,7 +26,7 @@ def two_pockets(libset):
     return job_for(mesh, [a, b], libset)
 
 
-@pytest.mark.parametrize("strategy", ["contour", "raster_y"])
+@pytest.mark.parametrize("strategy", ["wall_parallel", "raster_y"])
 @pytest.mark.parametrize("order", ["area", "depth"])
 def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
     job, op = two_pockets(libset)

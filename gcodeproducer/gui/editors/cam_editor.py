@@ -8,9 +8,6 @@ from .lead_arcs import LeadArcs
 from .editors_constants import (
     PICK_MODES,
     DEPTH_ROWS,
-    OPERATION_SIDES,
-    CUTTING_STRATEGIES,
-    ROTARY_CUTTING_STRATEGIES,
     CUT_DIRECTIONS,
     DIRECTED_KINDS,
     ENGAGEMENT_CONTROLS,
@@ -38,11 +35,13 @@ from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
+from gcodeproducer.core.cam.work_offers import strategies, strategy_choices
 from gcodeproducer.core.cam.cam_constants import (
     KINDS,
     KIND_LABELS,
     LEAD_ANGLE_RANGE,
     LEAD_MODES,
+    PROFILE_SIDE_LABELS,
     LEAD_OUT_ANGLE_RANGE,
     RAMP_ANGLE,
     AREA_KINDS,
@@ -268,7 +267,7 @@ class CAMEditor(QWidget):
         self.lead_in = QComboBox()
         self.lead_out = QComboBox()
         for box in (self.lead_in, self.lead_out):
-            for key, label in LEAD_MODES:
+            for label, key in LEAD_MODES:
                 box.addItem(label, key)
             box.currentIndexChanged.connect(self._edit)
         self.lead_in.setToolTip(
@@ -327,8 +326,8 @@ class CAMEditor(QWidget):
             "Every side takes the tool's Profile depth per pass: for Middle, where the cutter's whole "
             "width is in the material, check it or unlock the depth of cut."
         )
-        for k in OPERATION_SIDES:
-            self.side.addItem(k.title(), k)
+        for label, k in PROFILE_SIDE_LABELS:
+            self.side.addItem(label, k)
         self.stock = self.spin(0, 100, 0, "mm")
         self.stock.setToolTip(
             "Pocket/Profile: radial material left on walls/islands. Contour: axial stock above the surface."
@@ -543,8 +542,7 @@ class CAMEditor(QWidget):
         if kind in AREA_KINDS:
             op.start = Depth("selection", extreme="max")
             op.end = Depth("selection", extreme="min")
-        if kind == "contour" and self.setup.rotary:
-            op.strategy = ROTARY_CUTTING_STRATEGIES[self.setup.rotary][0][1]
+        op.strategy = next(iter(strategies(self.setup.work, kind)), None)  # the first this kind of work offers
         self.work.new(op, self.setup)
         self.setup.groups[gi].operations.append(op)
         self.rebuild((gi, len(self.setup.groups[gi].operations) - 1))
@@ -580,10 +578,9 @@ class CAMEditor(QWidget):
         self.last_pick = None
         self._refresh_selections()
         self.details.setEnabled(op is not None)
-        choices = CUTTING_STRATEGIES.get(op.kind, ()) if op else ()
-        rotary = getattr(self.setup, "rotary", "")
-        if op is not None and op.kind == "contour" and rotary:
-            choices = ROTARY_CUTTING_STRATEGIES[rotary]
+        choices = strategy_choices(self.setup.work, op.kind, self.setup.rotary) if op else ()
+        if choices and op.strategy not in [value for _, value in choices]:
+            op.strategy = choices[0][1]  # shown in another kind of work than it was made in: that work's first
         self.operation_form.setRowVisible(self.strategy, bool(choices))
         # Area order is decided by the operation (a model-limited Pocket works each depth across all areas).
         self.operation_form.setRowVisible(self.area_order, False)
@@ -655,7 +652,7 @@ class CAMEditor(QWidget):
 
     def _update_stay_down(self, op):
         self.stay_down.setEnabled(
-            (op.kind == "pocket" and op.strategy in ("contour", "adaptive")) or op.kind == "contour"
+            (op.kind == "pocket" and op.strategy in ("wall_parallel", "adaptive")) or op.kind == "contour"
         )
 
     def _limit_toggled(self, checked):
@@ -694,7 +691,7 @@ class CAMEditor(QWidget):
         op.stock = self.stock.value()
         op.overcut = self.overcut.value()
         op.material_limit = self.material_limit.value()
-        if op.kind in CUTTING_STRATEGIES and self.strategy.currentData() is not None:
+        if self.strategy.count() and self.strategy.currentData() is not None:
             op.strategy = self.strategy.currentData()
         if self.direction_override.isChecked() and self.direction.currentIndex() < 0:
             self.direction.blockSignals(True)

@@ -119,17 +119,6 @@ LASER_PROFILE_SPECS = (
     },
 )
 
-# Operation kinds a laser setup has, and the strategies of each (never adaptive clearing).
-LASER_KINDS = ("profile", "pocket", "contour")
-LASER_STRATEGIES = {
-    "pocket": (("Lines along X", "raster_x"), ("Lines along Y", "raster_y"), ("Wall contours", "contour")),
-    "contour": (("Lines along X", "raster_x"), ("Lines along Y", "raster_y"), ("Spiral from the centre", "spiral")),
-}
-LASER_ROTARY_STRATEGIES = {
-    "a": (("Lines along X", "along"), ("Lines around A", "around")),
-    "b": (("Lines along Y", "along"), ("Lines around B", "around")),
-}
-
 LASER_POWER_STEPS = 255  # a Contour's power is written in this many steps of the power asked for (as an image has)
 LASER_SKIP = 2.0  # mm: a stretch of a Contour line with no power longer than this is crossed as a rapid
 LASER_LEAST_POWER = 0.004  # share of the power asked for below which a Contour move counts as off (1 of 255)
@@ -144,5 +133,6 @@ LASER_SPIRAL_STEP = 0.5
 LASER_SHOWN_CELLS = 0.75
 LASER_MATERIAL_MOVES = 600_000
 
-# How a laser Contour's strategy is put in the log.
-LINES = {"raster_x": "lines along X", "raster_y": "lines along Y", "spiral": "a spiral from the centre, its turns"}
+# The CAM Contour patterns a laser Contour lays out flat: strategy -> the function of core.cam.surface_paths that
+# makes it (lines along X or Y are the laser Contour's own).
+LASER_PATTERNS = {"spiral": "surface_spiral", "wall_parallel": "surface_contours"}

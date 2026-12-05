@@ -10,6 +10,29 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.41 (2026-12-01)
+
+Step 1 of the [code quality plan](docs/code-quality-plan.md): one table of
+what each kind of work offers.
+
+- **Cutting strategies have one name and one order in every workflow**:
+  Wall-parallel contours, Raster lines X, Raster lines Y, Spiral from the
+  centre, Adaptive clearing; Raster around A, Raster along X. Laser work
+  used "Lines along X", "Wall contours" and its own order.
+- **Workflow "CAM 4 Axis" is now "CAM 4D".**
+- **A laser Contour can be burnt in Wall-parallel contours.**
+- Operation kinds are listed in one order (Pocket, Profile, Drill, Contour).
+- A Pocket's wall contours are saved as `wall_parallel`, as a Contour's are
+  (they were `contour`). **A setup saved before this with a wall-contour
+  Pocket loses that operation**: it is reported as left out when the setup
+  is read, not converted. Make it again.
+- A strategy a kind of work does not have is refused with one sentence
+  naming those it has. A 4-axis Contour holding a three-axis strategy was
+  cut round the axis without saying so; it now takes the work's first
+  strategy when it is selected in the Operation pane, and is refused if
+  sliced unseen.
+- A new 4-axis laser Contour starts with Raster around A (it was along).
+
 ## 0.3.40 (2026-12-01)
 
 - **Fixed: a laser Contour's spiral failed with "too many surface samples"**

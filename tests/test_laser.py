@@ -167,7 +167,7 @@ def test_a_pocket_is_burnt_in_lines_a_line_distance_apart_back_and_forth(libset,
 def test_a_pocket_in_wall_contours_and_what_laser_work_refuses(libset):
     mesh = stepped_part()
     floor = [floor_ref(mesh)]
-    job, op = laser_job(libset, mesh, kind="pocket", geometry=floor, strategy="contour", laser_line_distance=0.2)
+    job, op = laser_job(libset, mesh, kind="pocket", geometry=floor, strategy="wall_parallel", laser_line_distance=0.2)
     moves, _ = burnt(job)
     radii = np.array([math.hypot(m["X"], m["Y"]) for m in moves if m["G"] == "G1"])
     assert radii.min() > 10 and radii.max() < 20 and len(np.unique(np.round(radii, 1))) > 20  # rings between the walls
@@ -179,10 +179,13 @@ def test_a_pocket_in_wall_contours_and_what_laser_work_refuses(libset):
     with pytest.raises(ValueError, match="at most the beam's width apart"):
         slice_job(job)
     op.strategy = "adaptive"
-    with pytest.raises(ValueError, match="laser work cuts a pocket in lines along X or Y or in wall contours"):
+    with pytest.raises(
+        ValueError,
+        match="Laser 3D work cuts a Pocket by one of: Wall-parallel contours, Raster lines X, Raster lines Y; choose",
+    ):
         slice_job(job)
     job, _ = laser_job(libset, mesh, kind="drill", geometry=floor)
-    with pytest.raises(ValueError, match="laser work has Profile, Pocket and Contour"):
+    with pytest.raises(ValueError, match="Laser 3D work has Pocket, Profile, Contour; switch the Drill operation off"):
         slice_job(job)
     job, _ = laser_job(libset, mesh, geometry=floor, laser_power=0)
     with pytest.raises(ValueError, match="power must be above 0"):
@@ -354,10 +357,10 @@ def test_laser_4d_without_a_z_axis_writes_no_z_and_refuses_what_it_does_not_have
     slice_job(job)
     assert not any(" Z" in line for line in job.program.iter_text() if line.startswith(("G0", "G1")))
     op.strategy = "raster_x"
-    with pytest.raises(ValueError, match="lines along or around the turning axis"):
+    with pytest.raises(ValueError, match="Laser 4D work cuts a Contour by one of: Raster around A, Raster along X"):
         slice_job(job)
     job, _ = turning_job(libset, kind="pocket", strategy="raster_x", laser_passes=1)
-    with pytest.raises(ValueError, match="Laser 4D has Contour only so far"):
+    with pytest.raises(ValueError, match="Laser 4D work has Contour; switch the Pocket operation off"):
         slice_job(job)
 
 
@@ -439,7 +442,7 @@ def test_a_laser_machines_work_is_below_z0_like_cam_work_so_no_plate_is_drawn_ov
     assert not fits(mesh, bed_rect(flat, "cam"))
 
 
-@pytest.mark.parametrize("strategy", ["raster_x", "contour"])
+@pytest.mark.parametrize("strategy", ["raster_x", "wall_parallel"])
 def test_a_pocket_stops_at_the_model_its_power_from_the_depth_under_each_move(libset, strategy):
     """A Pocket of the whole top of the material over the ramp (4 mm deep at X0, the top at X40), 1 mm a pass:
     as a CAM Pocket limited by the model, each pass burns only where the model is below the pass above it (X
@@ -491,7 +494,7 @@ def test_a_contour_can_be_burnt_in_a_spiral_from_the_centre(libset):
     job, _ = contour_job(libset, strategy="spiral", stepdown=4.0, laser_line_distance=1.0)
     logs = []
     slice_job(job, log=logs.append)
-    assert any("a spiral from the centre, its turns 1 mm apart" in line for line in logs)
+    assert any("Spiral from the centre, 1 mm apart" in line for line in logs)
     (layer,) = job.layers
     first = np.asarray(layer.paths[0].points)
     centre = np.array([20.0, 10.0])

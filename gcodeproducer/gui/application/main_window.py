@@ -53,6 +53,7 @@ from PyQt6.QtWidgets import (
 from gcodeproducer import __version__
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import Placement, bed_rect, fits
+from gcodeproducer.gui.rendering.rendering_constants import COLOR_MODE_WORK
 from gcodeproducer.core.laser.laser_beam import LaserBeam
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.libraries.library_set import LibrarySet
@@ -412,14 +413,12 @@ class MainWindow(QMainWindow):
         self.cam_scroll.setVisible(self.workflow == wf.CAM)
         self.show_material_cb.setEnabled(self.workflow == wf.CAM)
         # Color by: Tool engagement belongs to cutter work, Laser power to laser work (chosen when it starts).
-        cutter = self.workflow == wf.CAM and not self.laser
-        for mode, on in (("engagement", cutter), ("power", self.laser)):
-            self.color_combo.model().item(self.color_combo.findData(mode)).setEnabled(on)
+        work = "laser" if self.laser else ("cutter" if self.workflow == wf.CAM else "")
+        for mode, only in COLOR_MODE_WORK.items():
+            self.color_combo.model().item(self.color_combo.findData(mode)).setEnabled(only == work)
         if self.laser:
             self.color_combo.setCurrentIndex(self.color_combo.findData("power"))
-        elif self.color_combo.currentData() == "power" or (
-            not cutter and self.color_combo.currentData() == "engagement"
-        ):
+        elif COLOR_MODE_WORK.get(self.color_combo.currentData(), work) != work:
             self.color_combo.setCurrentIndex(0)
         self.picking._cam_pick_mode("")
         self.process_menu.setEnabled(self.workflow == wf.FDM)

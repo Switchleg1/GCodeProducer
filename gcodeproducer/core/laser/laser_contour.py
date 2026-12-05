@@ -21,10 +21,11 @@ import numpy as np
 from shapely.geometry import LineString
 
 from gcodeproducer.core.cam.surface_band import SurfaceBand
-from gcodeproducer.core.cam.surface_paths import selection_region, surface_spiral
+from gcodeproducer.core.cam import surface_paths
+from gcodeproducer.core.cam.surface_paths import selection_region
 
 from .flat_surface import FlatSurface
-from .laser_constants import LASER_MAX_MOVES, LASER_SPIRAL_STEP
+from .laser_constants import LASER_MAX_MOVES, LASER_PATTERNS, LASER_SPIRAL_STEP
 from .laser_depth import LaserDepth
 
 
@@ -38,8 +39,9 @@ class LaserContour:
         if not self.pitch > 0 or not math.isfinite(self.pitch):
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
         self.model = LaserDepth(planning.job, self.region.bounds, self.pitch, beam, op.laser_model_only)
-        spiral = op.strategy == "spiral"
-        self.lines = self._spiral(beam, planning) if spiral else self._rows()
+        # A CAM Contour's pattern laid out flat (LASER_PATTERNS names its function), or lines of its own.
+        pattern = getattr(surface_paths, LASER_PATTERNS[op.strategy]) if op.strategy in LASER_PATTERNS else None
+        self.lines = self._pattern(pattern, beam, planning) if pattern else self._rows()
 
     def _rows(self):
         """The lines across the area, in order, back along every other one: each the two ends of its part
@@ -64,12 +66,13 @@ class LaserContour:
                     rows.append(np.array([b, a] if i % 2 else [a, b]))
         return rows
 
-    def _spiral(self, beam, planning):
-        """The spiral from the centre of the area outwards and the pass round its edge, as polylines in order."""
+    def _pattern(self, pattern, beam, planning):
+        """A CAM Contour strategy's pattern over the area laid out flat, as polylines in order: the spiral from
+        its centre outwards with the pass round its edge, or contours in the shape of its walls."""
         band = SurfaceBand(
             self.region,
-            # (The spiral's own points: further apart than its turns where those are fine. Its power is worked
-            # out every line distance along it all the same: LaserDepth.)
+            # (The pattern's own points: further apart than its lines where those are fine. Its power is
+            # worked out every line distance along it all the same: LaserDepth.)
             FlatSurface(max(self.pitch, LASER_SPIRAL_STEP)),
             beam.spot / 2,
             self.pitch,
@@ -79,7 +82,7 @@ class LaserContour:
             # edge of the area, as a cutter staying down is, the beam would burn that edge again at every turn.)
             stay_down=False,
         )
-        return [np.asarray(path, float)[:, :2] for path in surface_spiral(band)]
+        return [np.asarray(path, float)[:, :2] for path in pattern(band)]
 
     def depth(self, top):
         """How far below ``top`` the model goes under the lines (0 where it is nowhere below it)."""

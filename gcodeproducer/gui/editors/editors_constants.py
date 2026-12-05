@@ -68,30 +68,6 @@ PICK_MODES = (("Navigate / place model", ""), ("Select faces", "face"), ("Select
 
 DEPTH_ROWS = (("start", "Start Z"), ("end", "End Z"))
 
-OPERATION_SIDES = ("outside", "inside", "middle")
-
-CLEARING_STRATEGIES = (
-    ("Wall-parallel contours", "contour"),
-    ("Raster lines X", "raster_x"),
-    ("Raster lines Y", "raster_y"),
-    ("Adaptive clearing", "adaptive"),
-)
-CUTTING_STRATEGIES = {
-    "pocket": CLEARING_STRATEGIES,
-    "contour": (
-        ("Wall-parallel contours", "wall_parallel"),
-        ("Raster lines X", "raster_x"),
-        ("Raster lines Y", "raster_y"),
-        ("Spiral from the centre", "spiral"),
-    ),
-}
-
-# Contour in 4-axis work, by turning axis: (label, value) of its two strategies.
-ROTARY_CUTTING_STRATEGIES = {
-    "a": (("Raster around A (a spiral)", "around"), ("Raster along X", "along")),
-    "b": (("Raster around B (a spiral)", "around"), ("Raster along Y", "along")),
-}
-
 CUT_DIRECTIONS = (("Climb", "climb"), ("Conventional", "conventional"), ("Meander", "meander"))
 # Operations whose cutting direction can be unlocked. For raster lines Meander cuts them both ways,
 # joined without lifting; Climb and Conventional cut every line one way.
@@ -117,13 +93,13 @@ TAB_DIRECTIONS = (
 )
 
 # 4-axis work: the same choices, for a rod on the turning axis running to an end of the stock.
-ROTARY_TAB_DIRECTIONS = {
-    "auto": "Towards the nearer end",
-    "+x": "To the +X end",
-    "-x": "To the -X end",
-    "+y": "To the +Y end",
-    "-y": "To the -Y end",
-}
+ROTARY_TAB_DIRECTIONS = (  # the same directions, as a rod on the turning axis runs
+    ("Towards the nearer end", "auto"),
+    ("To the +X end", "+x"),
+    ("To the -X end", "-x"),
+    ("To the +Y end", "+y"),
+    ("To the -Y end", "-y"),
+)
 TAB_STATUS = (
     "Click a side wall to place a rail to an X/Y material edge. "
     "Width/height/direction also set the next tab. Esc leaves placement."
@@ -182,8 +158,6 @@ INDEX_TIP = (
     "the picked face faces straight up. Unchecked: held at the angle entered."
 )
 
-# The operation kinds of 4-axis work that have 4-axis choices (RotaryRow).
-ROTARY_KINDS = ("contour", "pocket")
 
 REACH_TIP = (
     "4-axis Contour: where the cutter over the turning axis cannot get down to the model (beside a steep face, in "

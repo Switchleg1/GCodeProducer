@@ -1,9 +1,9 @@
 [Documentation](../README.md) / [CAM](README.md)
 
-# 4-axis machining (CAM 4 Axis)
+# 4-axis machining (CAM 4D)
 
 The stock is held in a rotary axis and turned under the cutter. Choose
-**Workflow: CAM 4 Axis** in the Setup pane. This is the first step of 4-axis
+**Workflow: CAM 4D** in the Setup pane. This is the first step of 4-axis
 work: **Contour**, which follows the model's surface while the stock turns,
 and **Pocket**, which turns the stock to one angle and holds it there while
 X, Y and Z cut (3+1).
@@ -15,7 +15,7 @@ is on your table are yours to check, in air, before cutting.
 
 ## The turning axis
 
-**Turning axis** (Setup pane, shown for CAM 4 Axis) says which axis the stock
+**Turning axis** (Setup pane, shown for CAM 4D) says which axis the stock
 turns about and what the program calls it:
 
 | Choice | The stock lies along | Word in the program |
@@ -36,7 +36,7 @@ your rotary turns the other way, reverse its direction in the controller.
 
 ## Stock
 
-**Material / stock → Shape** (shown for CAM 4 Axis):
+**Material / stock → Shape** (shown for CAM 4D):
 
 - **Block**: the rectangular stock, turning about the middle of its
   cross-section. Its corners swing furthest: Safe Z is measured from them.
@@ -63,11 +63,14 @@ holding is not cut).
 **Cutting strategy** (in 4-axis work the list has two entries, named after
 the turning axis):
 
-- **Raster around A** (or B): a spiral round the axis, described next. Also
-  what a Contour with a three-axis strategy is cut with in a 4-axis setup.
+- **Raster around A** (or B): a spiral round the axis, described next.
 - **Raster along X** (or Y): lines along the axis, further down.
 
-The 4-axis entries are refused in three-axis work.
+Each kind of work has its own strategies, in one table
+(`STRATEGIES_OF`, since 0.3.41): these two are refused in three-axis work,
+and a three-axis strategy is refused here. An operation made in one kind of
+work and shown in another takes that work's first strategy when it is
+selected in the Operation pane.
 
 A spiral pass is a single unbroken line:
 

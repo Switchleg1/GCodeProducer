@@ -294,7 +294,7 @@ and after.
 
 | Step | What | Changes what the user sees |
 |---|---|---|
-| 1 | A1, A2, A3: the tables of strategies, kinds and other lists, in core; one wording and order | Yes: names and order of list entries (your decisions above) |
+| 1 (done, 0.3.41) | A1, A2, A3: the tables of strategies, kinds and other lists, in core; one wording and order | Yes: names and order of list entries |
 | 2 | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
 | 3 | B1: `WorkMode`; the flags' tests replaced | No |
 | 4 | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
@@ -312,10 +312,33 @@ costly to add. Step 6 is the large one and is safer after 3 to 5.
 2. One identifier for wall contours. No migration: a saved operation with
    the old identifier is reported as left out (`CAMSetup.left_out`).
 3. "CAM 4D" and "Laser 4D".
-4. Whether the saved form of an operation may change (B3): open.
+4. The saved form of an operation may change (B3): each kind of work's
+   settings grouped in the file, no migration. Operations saved before
+   that step will be reported as left out and made again.
 5. A laser Contour offers wall contours too. No adaptive clearing for laser
    work. Each kind's list is then CAM's, less adaptive: Pocket wall, X, Y;
    Contour wall, X, Y, spiral.
+
+## Done
+
+**Step 1 (0.3.41).** `cam_constants.py` holds `WORK_LABELS`, `KINDS_OF`,
+`STRATEGY_LABELS` and `STRATEGIES_OF`; `CAMSetup.work` says which kind of
+work a setup is; `core/cam/work_offers.py` gives the lists
+(`strategy_choices`) and the one refusal (`check_offered`), called once per
+operation by the sequencer. Gone: `CUTTING_STRATEGIES`,
+`ROTARY_CUTTING_STRATEGIES`, `CLEARING_STRATEGIES`, `OPERATION_SIDES`,
+`ROTARY_KINDS` (GUI), `LASER_KINDS`, `LASER_STRATEGIES`,
+`LASER_ROTARY_STRATEGIES`, `LINES` (laser), `ROTARY_STRATEGIES`, and five
+refusals written out where they happened. One identifier for wall contours
+(`wall_parallel`). Lead modes, profile sides and both tab-direction lists
+are `(label, key)`. Color by: `COLOR_BY` and `COLOR_MODE_WORK` replace an
+inline tuple and three comparisons. The strategy list of the Operation pane
+is filled in one place (`CAMEditor._selected`) for every kind of work;
+`WorkRows` no longer fills it for laser work.
+
+Left for later steps: the workflow choices' four membership tuples (step 3,
+with `WorkMode`); the machine settings shared by CAM and laser machines
+(step 8, when `libraries_constants.py` is split: it is at 900 lines).
 
 ## What this review did not do
 

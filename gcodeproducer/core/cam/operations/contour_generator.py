@@ -11,7 +11,7 @@ from gcodeproducer.core.cam.surface_simplifier import SurfaceSimplifier
 from gcodeproducer.core.settings.preferences import pref
 from .surface_common import drop_surface, prepare_surface
 from gcodeproducer.core.cam.surface_band import SurfaceBand
-from gcodeproducer.core.cam.cam_constants import FOLLOW_GAP_DIAMETERS, FOLLOW_PASSES, ROTARY_STRATEGIES
+from gcodeproducer.core.cam.cam_constants import FOLLOW_GAP_DIAMETERS, FOLLOW_PASSES
 from gcodeproducer.core.cam.follow_pieces import cutting_pieces
 import numpy as np
 
@@ -85,12 +85,6 @@ class ContourGenerator(OperationGenerator):
         return centre
 
     def generate(self, run, selection, planning):
-        if run.op.strategy in ROTARY_STRATEGIES:
-            raise ValueError(
-                f"{run.op.name}: its cutting strategy is for 4-axis work; choose a three-axis one, or the CAM 4 Axis "
-                "workflow"
-            )
-
         op, ctx, job = run.op, planning.ctx, planning.job
         region, surface_top = prepare_surface(run, selection, planning)
         region = self.centre_region(run, region, planning)

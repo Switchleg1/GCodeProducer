@@ -121,7 +121,7 @@ def test_machine_default_and_operation_override_persist():
     assert direction_for(job, op) == "meander"
     setup = CAMSetup([ToolGroup("tool", [op])])
     restored = CAMSetup.from_dict(setup.to_dict()).groups[0].operations[0]
-    assert restored.cut_direction == "meander" and restored.strategy == "contour"
+    assert restored.cut_direction == "meander" and restored.strategy == "wall_parallel"
     assert Profile.from_dict(machine.to_dict()).get("cut_direction") == "conventional"
 
 

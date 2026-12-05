@@ -46,9 +46,11 @@ The setup has one tool group: **Laser beam**. Add operations to it:
   along a drawn line. Outside and Inside put the beam's edge on a closed
   outline, half the beam's width off it.
 - **Pocket**: the picked area cleared down to the model, as a CAM Pocket
-  limited by the model surface is, in **lines along X**, **lines along Y**
-  (back and forth, then once round the area's edge) or **wall contours**
-  (rings in the shape of the area, at most the beam's width apart). Every
+  limited by the model surface is, in **Wall-parallel contours** (rings in
+  the shape of the area, at most the beam's width apart), **Raster lines
+  X** or **Raster lines Y** (back and forth, then once round the area's
+  edge): CAM's strategies under CAM's names (since 0.3.41), less adaptive
+  clearing. Every
   move is burnt with the power the model's depth under it gives, as for a
   Contour (below): full where the model is a whole depth of cut below the
   pass, off where the pass above already reached the model (since 0.3.37;
@@ -79,10 +81,12 @@ beam has at the depth where that pass starts.
 
 ## Contour: a relief, or an image, by intensity
 
-The selected area is crossed in **lines along X** or **Y**, a line distance
-apart, back and forth, or in a **spiral from the centre** outwards whose
-turns are a line distance apart, ending with a pass round the edge of the
-area (since 0.3.39; the CAM Contour's spiral). Where a turn runs out of the
+The selected area is crossed, as a CAM Contour's is, in **Wall-parallel
+contours** (rings in the shape of the area, from its centre outwards, a line
+distance apart; since 0.3.41), **Raster lines X** or **Y** (a line distance
+apart, back and forth), or a **Spiral from the centre** outwards whose turns
+are a line distance apart, ending with a pass round the edge of the area
+(since 0.3.39). Where a turn runs out of the
 area the beam is switched off and crosses to where the spiral comes back in. Each pass takes a depth of cut: from the level the pass
 before left down to its own. Under each move the model says how much of
 that is to go, as a cutter going down a Contour's depth bands would find:
@@ -116,11 +120,11 @@ needs no picked geometry and burns the whole model round the axis, its power
 from how far the model is below the stock's surface, a depth of cut at a
 time:
 
-- **Lines along X** (Y for B): back and forth along the axis, the material
+- **Raster around A** (B): full turns a line distance apart along the axis,
+  always turning the same way.
+- **Raster along X** (Y for B): back and forth along the axis, the material
   turned by a line distance (measured round the outside of the stock)
   between lines.
-- **Lines around A** (B): full turns a line distance apart along the axis,
-  always turning the same way.
 
 The feed is the beam's speed over the surface, within the rotary's top
 speed. With a Z axis the head follows the stock's surface (a block's corners
@@ -198,7 +202,8 @@ and Auto material or its top at Z0), or give it more passes.
   burning the same place twice, or through the material.
 - Laser 4D has Contour only; Profile and Pocket on turning material are
   refused.
-- Wall contours cannot be further apart than the beam's width.
+- A Pocket's wall-parallel contours cannot be further apart than the beam's
+  width.
 - The command line has no laser options; a saved work session carries the
   setup.
 - Kerf is taken as the beam's width; what a given power and feed really

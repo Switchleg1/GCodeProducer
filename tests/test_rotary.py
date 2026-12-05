@@ -33,7 +33,8 @@ def turned_job(libset, axis="a", shape="cylinder", machine=(), **fields):
     """A 60 mm wavy part along the turning axis in Auto stock, with one 4-axis Contour by the 3 mm end mill."""
     mesh = revolved([(x, float(wavy(x))) for x in np.linspace(0, 60, 121)], along=0 if axis == "a" else 1)
     tool = libset["tool"].get("3-mm-flat-endmill")
-    op = Operation(**{"kind": "contour", "stepdown": 2, "stepover": 40, "cut_direction": "climb", **fields})
+    given = {"kind": "contour", "strategy": "around", "stepdown": 2, "stepover": 40, "cut_direction": "climb"}
+    op = Operation(**{**given, **fields})
     setup = CAMSetup([ToolGroup(tool.id, [op])])
     setup.set_rotary(axis)
     setup.stock.shape = shape
@@ -278,9 +279,10 @@ def test_the_cutting_direction_decides_which_way_the_stock_turns(libset):
 
 def test_contour_and_pocket_are_planned_for_turning_stock_and_need_stock(libset):
     job, op = turned_job(libset, kind="profile")
-    with pytest.raises(ValueError, match="4-axis work has Contour and Pocket so far"):
+    with pytest.raises(ValueError, match="CAM 4D work has Pocket, Contour; switch the Profile operation off"):
         generate(job, StageContext())
-    job, op = turned_job(libset, kind="pocket")  # (a Pocket needs a face to turn up, or an angle)
+    # (A Pocket is cut with a three-axis strategy, and needs a face to turn up, or an angle.)
+    job, op = turned_job(libset, kind="pocket", strategy="raster_x")
     with pytest.raises(ValueError, match="pick a face of the model to turn up"):
         generate(job, StageContext())
     job, op = turned_job(libset)
@@ -587,7 +589,9 @@ def test_raster_along_the_axis_cuts_lines_and_turns_between_them(libset, directi
 def test_four_axis_strategies_are_refused_in_three_axis_work(libset):
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset, kind="contour", strategy="along")
-    with pytest.raises(ValueError, match="for 4-axis work"):
+    with pytest.raises(
+        ValueError, match="CAM 3D work cuts a Contour by one of: Wall-parallel contours, Raster lines X"
+    ):
         generate(job, StageContext())
 
 
@@ -754,7 +758,9 @@ def test_after_a_tool_change_the_first_rapid_states_every_axis(libset):
     job, _ = turned_job(libset, stock=1.0)
     second = libset["tool"].get("6-mm-flat-endmill")
     job.tools.append(second)
-    job.cam_setup.groups.append(ToolGroup(second.id, [Operation(kind="contour", stepdown=1, stepover=40)]))
+    job.cam_setup.groups.append(
+        ToolGroup(second.id, [Operation(kind="contour", strategy="around", stepdown=1, stepover=40)])
+    )
     text = program(job)
     change = max(i for i, line in enumerate(text) if " M6" in line)
     first = next(line for line in text[change:] if line.startswith("G0 X"))
@@ -773,7 +779,9 @@ def test_finishing_only_where_a_larger_cutter_left_more_never_cuts_into_the_part
     job.tools.insert(0, big)
     job.cam_setup.groups[0].tool_id = big.id
     small = libset["tool"].get("3-mm-flat-endmill")
-    finish = Operation(kind="contour", stepdown=0.5, stepover=40, cut_direction="climb", name="Finish")
+    finish = Operation(
+        kind="contour", strategy="around", stepdown=0.5, stepover=40, cut_direction="climb", name="Finish"
+    )
     job.cam_setup.groups.append(ToolGroup(small.id, [finish]))
     program(job)
     finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
@@ -875,7 +883,7 @@ def notched_job(libset, contour=False, shape="block", **fields):
     mesh, floor = notched_bar()
     tool = libset["tool"].get("3-mm-flat-endmill")
     pocket = dict(kind="pocket", geometry=[floor], start=Depth("stock_top"), end=Depth("selection", extreme="min"))
-    ops = [Operation(kind="contour", stepdown=2, stepover=40, stock=0.5)] if contour else []
+    ops = [Operation(kind="contour", strategy="around", stepdown=2, stepover=40, stock=0.5)] if contour else []
     ops.append(Operation(**{**pocket, "stepdown": 1, "name": "Notch", **fields}))
     setup = CAMSetup([ToolGroup(tool.id, ops)])
     setup.set_rotary("a")

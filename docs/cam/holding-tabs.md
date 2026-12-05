@@ -54,7 +54,7 @@ calculated material result also retains them; the boxes are just overlays.
 
 ## 4-axis work
 
-With the **CAM 4 Axis** workflow a tab is a round rod on the turning axis,
+With the **CAM 4D** workflow a tab is a round rod on the turning axis,
 from the clicked point to an end of the stock, rather than a rail to an X/Y
 edge: see [holding tabs in 4-axis work](four-axis.md#holding-tabs-rods-on-the-axis).
 

@@ -136,7 +136,7 @@ def test_cam_overrides_lists_and_operation_deletion(win):
     assert len(ed.setup.groups[0].operations) == 0
 
 
-@pytest.mark.parametrize("kind,default", [("pocket", "contour"), ("contour", "wall_parallel")])
+@pytest.mark.parametrize("kind,default", [("pocket", "wall_parallel"), ("contour", "wall_parallel")])
 def test_cutting_strategy_changes_undo_redo_across_rebuilt_forms(win, kind, default):
     ed = cam(win)
     if kind != "pocket":
@@ -646,7 +646,7 @@ def test_two_sided_workflow_shows_each_sides_operations_on_the_model_as_it_lies(
     import numpy as np
 
     names = [win.cb_workflow.itemText(i) for i in range(win.cb_workflow.count())]
-    assert names == ["FDM", "CAM 3D", "CAM 3D 2Sided", "CAM 4 Axis", "Laser 3D", "Laser 4D"]
+    assert names == ["FDM", "CAM 3D", "CAM 3D 2Sided", "CAM 4D", "Laser 3D", "Laser 4D"]
     ed = cam(win)  # CAM 3D with one operation
     form = win.setup_form
     assert not form.isRowVisible(win.cb_side) and not form.isRowVisible(win.cb_flip)
@@ -708,7 +708,7 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     flush(win)
     assert ed.operation().kind == "contour" and ed.operation().strategy == "around"
     texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
-    assert texts == ["Raster around A (a spiral)", "Raster along X"]
+    assert texts == ["Raster around A", "Raster along X"]
     assert form_visible(ed, ed.work.rotary_row) and ed.work.rotary_row.reach.text() == "Reach into crevices with Y"
     arc_in, arc_out = ed.lead_arcs.boxes  # an Arc box beside Lead-in (off) and Lead-out (on)
     assert not arc_in.isChecked() and arc_out.isChecked() and arc_in.parentWidget() is ed.lead_in.parentWidget()

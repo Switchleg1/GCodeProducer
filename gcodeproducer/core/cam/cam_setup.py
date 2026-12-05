@@ -40,6 +40,12 @@ class CAMSetup:
     # The schema number of the setup this was read from, when that is newer than this version's.
     newer = None
 
+    @property
+    def work(self):
+        """The kind of work this setup is, a key of cam_constants.WORK_LABELS: "cam" (three axes, one side or
+        two), "cam4" (the stock turns), "laser" or "laser4"."""
+        return ("laser" if self.laser else "cam") + ("4" if self.rotary else "")
+
     def left_out(self):
         """What reading the saved setup dropped, as sentences for the user; empty when it was read in full."""
         notes = []

@@ -92,7 +92,7 @@ def test_height_only_stock_boundary_does_not_change_generated_pocket(libset):
             assert np.array_equal(p.points, q.points)
 
 
-@pytest.mark.parametrize("strategy", ["contour", "raster_y"])
+@pytest.mark.parametrize("strategy", ["wall_parallel", "raster_y"])
 @pytest.mark.parametrize("selection", ["face", "edges", "face_only"])
 def test_material_pocket_protects_part_and_accepts_stock_rim(libset, strategy, selection):
     mesh = stepped_part()
@@ -183,7 +183,7 @@ def test_facing_stock_above_the_part_has_no_spurious_part_island(libset):
     assert min(np.linalg.norm(p.points, axis=1).min() for p in job.layers[0].paths) < 3
 
 
-@pytest.mark.parametrize("strategy", ["contour", "raster_y"])
+@pytest.mark.parametrize("strategy", ["wall_parallel", "raster_y"])
 def test_single_material_edge_and_part_rim_clear_only_between_selected_bounds(libset, strategy):
     mesh = stepped_part()
     # The selected part edge is the flange rim (radius 20, Z-4), not the boss

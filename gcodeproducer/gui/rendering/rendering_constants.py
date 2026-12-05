@@ -91,6 +91,10 @@ COLOR_MODES = [
     ("engagement", "Tool engagement (CAM)"),
     ("power", "Laser power"),
 ]
+# The modes offered in the View pane's Color by list, in order.
+COLOR_BY = ("feature", "type", "speed", "layer", "engagement", "power")
+# The modes that belong to one kind of work only ("cutter": CAM with a cutter; "laser"); the rest are for all.
+COLOR_MODE_WORK = {"engagement": "cutter", "power": "laser"}
 
 KIND_COLORS = {EXTRUDE: (1.0, 0.55, 0.15), TRAVEL: (0.35, 0.65, 1.0), CUT: (1.0, 0.75, 0.2), RAPID: (1.0, 0.25, 0.25)}
 
