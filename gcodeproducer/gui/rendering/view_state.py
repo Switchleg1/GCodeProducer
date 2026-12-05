@@ -110,7 +110,7 @@ class ViewState(QObject):
             names = tp.op_names or [""]
             pal = np.array([op_color(nm) for nm in names], np.float32)
             col[:, :3] = pal[tp.op] if tp.op is not None and len(tp.op) else (0.6, 0.6, 0.6)
-        elif mode == "engagement":
+        elif mode in ("engagement", "power"):  # (a laser move carries its share of the power as its engagement)
             e = tp.engagement if tp.engagement is not None else np.full(n, np.nan, np.float32)
             col[:, :3] = ramp(e)
             col[np.isnan(e), :3] = (0.35, 0.35, 0.38)

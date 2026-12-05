@@ -20,13 +20,18 @@ class EntryExitPlanner:
     paths alike.
     """
 
-    def __init__(self, safe_z, lead_clearance, radius, lead_angle=RAMP_ANGLE, lead_out_angle=0.0):
+    def __init__(self, safe_z, lead_clearance, radius, lead_angle=RAMP_ANGLE, lead_out_angle=0.0, arcs=(False, True)):
+        self.arcs = arcs  # (lead-in by an arc, lead-out by an arc): see LeadShape
         self.lead_angle = lead_angle
         self.lead_out_angle = max(0.0, float(lead_out_angle or 0))
         self.ramp_slope = lead_slope(lead_angle)
         self.safe_z = float(safe_z)
         self.lead_clearance = float(lead_clearance)
         self.radius = float(radius)
+
+    def shape(self, length):
+        """The shape of leads of ``length`` (LeadShape): arcs or ramps as the operation asks."""
+        return LeadShape(length, self.lead_angle, self.lead_out_angle, self.arcs)
 
     def enters_material(self, state, xy, z, top=None):
         """Would a vertical descent at ``xy`` from ``top`` (safe Z) to ``z`` meet current material?
@@ -58,13 +63,13 @@ class EntryExitPlanner:
         if len(p) < 2:
             return None, "degenerate"
         if top is not None:
-            lead, kind = path_ramp(p, closed, float(top), length, self.lead_angle)
+            lead, kind = path_ramp(p, closed, float(top), length, self.lead_angle, self.shape(length))
             return lead, kind or "degenerate"
         surface = state.height_at(start[:2], self.radius)
         lead = kind = None
         for _ in range(SETTLE_PASSES):
             entry_z = min(self.safe_z, max(surface, start[2]) + self.lead_clearance)
-            lead, kind = path_ramp(p, closed, entry_z, length, self.lead_angle)
+            lead, kind = path_ramp(p, closed, entry_z, length, self.lead_angle, self.shape(length))
             if lead is None:
                 return None, "degenerate"
             above = state.height_at(lead[0, :2], self.radius)
@@ -79,8 +84,7 @@ class EntryExitPlanner:
         """Lead-out for any path: on forward from the end (around a closed path, straight on from an
         open one), rising by an arc of the lead's ``length`` (a ramp at the lead-out angle where the way out
         is shorter: LeadShape) and never above safe Z, or None."""
-        shape = LeadShape(length, self.lead_angle, self.lead_out_angle)
-        result = rising_exit(np.asarray(points, float), closed, shape)
+        result = rising_exit(np.asarray(points, float), closed, self.shape(length))
         if result is None or len(result) < 2:
             return None
         result[:, 2] = np.minimum(result[:, 2], np.maximum(self.safe_z, result[0, 2]))

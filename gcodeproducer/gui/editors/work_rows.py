@@ -42,7 +42,7 @@ class WorkRows:
         rows = [source.parentWidget() for source, _, _ in e.depth_controls.values()]
         rows += [e.depth_summary, e.b_selection_depths, e.cutting_summary, e.doc_override, e.direction_override]
         rows += [unlock for unlock, _ in e.rate_controls.values()]
-        rows += [e.lead_in, e.lead_out, e.lead_length, e.lead_angle, e.lead_out_angle, e.stepover, e.stock]
+        rows += [*e.lead_arcs.rows, e.lead_length, e.lead_angle, e.lead_out_angle, e.stepover, e.stock]
         return [*rows, e.feeds_section]
 
     def prepare(self, setup):

@@ -99,6 +99,10 @@ at the plunge feed and goes straight up):
   Where there is no room for the arc, by a ramp at the **Lead-out angle**.
   Three-axis lead-outs have the same shape.
 
+The **Arc** boxes beside Lead-in and Lead-out choose an arc or a ramp for
+each, as in three-axis work (lead-in: a ramp unless checked; lead-out: an arc
+unless unchecked).
+
 Leads never go lower than the model allows, and are fed at the lead-in feed
 (in) and the cutting feed (out). Shown as Lead-in and Lead-out in Preview.
 

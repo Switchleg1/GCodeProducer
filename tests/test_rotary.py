@@ -920,3 +920,19 @@ def test_a_four_axis_pocket_holds_the_angle_entered_when_not_turned_to_the_face(
     program(job)
     pocket = [layer for layer in job.layers if layer.cam_operation == "Notch"]
     assert pocket and pocket[0].cam_index.degrees == pytest.approx(270.0)
+
+
+def test_four_axis_leads_take_the_arc_boxes_too():
+    """A line along the axis, 1 mm to come down: by a ramp at 10 degrees (5.7 mm long) unless Arc is asked for
+    the lead-in, then by an arc of the lead's length (3 mm) tangent to the line; out by a ramp when Arc is off."""
+    from gcodeproducer.core.cam.operations.rotary_leads import RotaryLeads
+
+    line = np.column_stack([np.linspace(0, 40, 81), np.zeros(81), np.full(81, 10.0), np.zeros(81)])
+    ramp = RotaryLeads(3.0, (10, 10), 0.1).lead_in(line, 11.0)
+    assert ramp[0, 0] == pytest.approx(1.0 / math.tan(math.radians(10)), abs=0.01)
+    assert np.allclose(ramp[:, 2], 10.0 + ramp[:, 0] * math.tan(math.radians(10)), atol=1e-6)
+    arc = RotaryLeads(3.0, (10, 10), 0.1, (True, True)).lead_in(line, 11.0)
+    assert arc[0, 0] == pytest.approx(math.sqrt(9 - 4), abs=1e-6)
+    assert np.allclose(arc[:, 2], 10.0 + 3.0 - np.sqrt(9.0 - arc[:, 0] ** 2), atol=1e-6)
+    out = RotaryLeads(3.0, (10, 20), 0.1, (False, False)).lead_out(line)
+    assert np.allclose(out[:, 2], 10.0 + (40.0 - out[:, 0]) * math.tan(math.radians(20)), atol=1e-6)

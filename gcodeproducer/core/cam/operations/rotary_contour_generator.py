@@ -91,7 +91,12 @@ class RotaryContourGenerator:
             passes = RotaryPasses(model, stock, (low, high), cutter, pitch, sense, tolerance)
         if left is not None:  # after an earlier operation: take a depth of cut off what it left, all over
             passes.follow = run.step
-        leads = RotaryLeads(op.lead_length or run.diameter, (op.lead_angle, op.lead_out_angle), model.step)
+        leads = RotaryLeads(
+            op.lead_length or run.diameter,
+            (op.lead_angle, op.lead_out_angle),
+            model.step,
+            (op.lead_in_arc, op.lead_out_arc),
+        )
         passes.leads, passes.lead_modes = leads, (op.lead_in, op.lead_out)
         if low < model_low - 1e-9:  # the passes go on past the model's ends to the rods: turn beside its faces
             passes.turn_beside(model_low, -1)

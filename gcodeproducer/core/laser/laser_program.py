@@ -9,6 +9,13 @@ height before the pass; without one no Z word is ever written.
 
 Nothing is checked against the material or the machine's head: a beam cannot
 collide. Only the work area is: a move beyond it is a warning.
+
+**For Preview** every burning move carries the share of the operation's power
+it burns with (``line.engagement``, shown by Color by: Laser power) and the
+height it is drawn at (``program.display_z``): the bottom of what it burns,
+which is the pass's depth at full power and the model's surface where the
+model is above it. That is so on a machine without a Z axis too, whose
+program has no Z at all.
 """
 
 from __future__ import annotations
@@ -41,6 +48,7 @@ class LaserProgram:
         self.at = None  # where the head is (XY), once it has been anywhere
         self.axis = RotaryAxis.of(job.cam_setup, job.machine)  # Laser 4D: the turning axis, else None
         self.turned = 0.0  # degrees the material is turned to
+        self.shown = {}  # line index: the height its move is drawn at in Preview
 
     def write(self):
         """Write the program (``job.program``) and the work-area warnings (``job.warnings``): the summary line."""
@@ -77,9 +85,9 @@ class LaserProgram:
                 b.command(f"G0 Z{format_number(laser.focus, 3)}", "focus")
             for path in layer.paths:
                 if self.axis is not None:
-                    self.turning_path(path, laser)
+                    self.turning_path(path, laser, float(layer.height))
                 else:
-                    self.path(path, laser)
+                    self.path(path, laser, (float(layer.z), float(layer.height)))
         self.end_operation(key)
         b.set_feature("retract", comment=False)
         b.raw(render_box(job, "end_gcode", log=self.log).rstrip("\n"))
@@ -88,6 +96,9 @@ class LaserProgram:
         program.machine = "cam"
         program.layer_z = [layer.z for layer in job.layers]
         program.rotary = self.axis
+        program.display_z = np.full(len(program.lines), np.nan)
+        for index, z in self.shown.items():
+            program.display_z[index] = z
         job.program = program
         job.motion_plan = None
         job.material_results = []
@@ -119,8 +130,16 @@ class LaserProgram:
             b.command(beam.air_off, "air assist off")
             self.state["air"] = False
 
-    def path(self, path, laser):
-        """One path: a rapid to its start with the beam off, then its moves at their power."""
+    def burn(self, words, share, shown):
+        """Write one burning move: its share of the operation's power and the height it is drawn at go with
+        the line, for Preview."""
+        line = self.b.command(words)
+        line.engagement = float(share)
+        self.shown[len(self.b.lines) - 1] = float(shown)
+
+    def path(self, path, laser, level):
+        """One path: a rapid to its start with the beam off, then its moves at their power. ``level``: (the Z
+        the pass goes down to, its depth of cut)."""
         b = self.b
         points = np.asarray(path.points, float)[:, :2]
         if path.closed and len(points) > 1:
@@ -143,7 +162,7 @@ class LaserProgram:
                 words += f" F{format_number(laser.feed, 1)}"
                 self.state["F"] = laser.feed
             b.set_feature("cut" if power > 0 else "air", comment=True)
-            b.command(words)
+            self.burn(words, share, level[0] + (1.0 - float(share)) * level[1])
             length = float(np.linalg.norm(point - self.at))
             if power > 0:
                 self.burnt += length
@@ -151,7 +170,7 @@ class LaserProgram:
                 self.travelled += length
             self.reach(point)
 
-    def turning_path(self, path, laser):
+    def turning_path(self, path, laser, step):
         """Laser 4D: one path of (X, Y, Z, degrees) points. A rapid with every axis and the beam off to its
         start (Z only with a Z axis), then its moves: only the axes that move, the feed worked out so that the
         beam goes at the operation's feed over the surface, within the rotary's top speed."""
@@ -193,7 +212,7 @@ class LaserProgram:
                 words += f" F{format_number(feed, 1)}"
                 self.state["F"] = feed
             b.set_feature("cut" if power > 0 else "air", comment=True)
-            b.command(words)
+            self.burn(words, share, q[2] - float(share) * step)
             if power > 0:
                 self.burnt += over
             else:

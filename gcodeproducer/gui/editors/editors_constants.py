@@ -206,3 +206,12 @@ LASER_TIPS = {
     "wall contours can be no further apart than that.",
     "air": "Switch the machine's air assist on for this operation (if the machine has it).",
 }
+
+# Tooltips of the Arc boxes beside Lead-in and Lead-out (LeadArcs), in that order.
+LEAD_ARC_TIPS = (
+    "Lead in by an arc that meets the path tangent to it, with the lead length (the cutter's diameter unless "
+    "one is entered) as its radius, where the drop onto the path fits in that arc. Unchecked, or where it does "
+    "not fit: a straight ramp at the Lead-in angle.",
+    "Lead out by an arc off the path, with the lead length as its radius, where the way out is at least that "
+    "long. Unchecked, or where it is shorter: a straight ramp at the Lead-out angle.",
+)

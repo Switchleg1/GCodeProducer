@@ -215,6 +215,11 @@ class PreviewInspection:
                 self.w.legend.setText(f"Speed: blue = {lo / 60:.0f} \u2026 red = {hi / 60:.0f} mm/s")
         elif mode == "engagement" and self.w.workflow == wf.CAM:
             self.w.legend.setText("Estimated radial engagement: blue = 0%, red = 100%. Full slots are hand-neutral.")
+        elif mode == "power":
+            self.w.legend.setText(
+                "Laser power: blue = off \u2026 red = the operation's Max power. Moves are drawn at the bottom of "
+                "what they burn: the pass's depth, or the model where it is above that."
+            )
         elif mode == "layer":
             self.w.legend.setText("Layer: blue = first \u2026 red = last")
         else:

@@ -411,9 +411,15 @@ class MainWindow(QMainWindow):
         self.cam_editor.setVisible(self.workflow == wf.CAM)
         self.cam_scroll.setVisible(self.workflow == wf.CAM)
         self.show_material_cb.setEnabled(self.workflow == wf.CAM)
-        ei = self.color_combo.findData("engagement")
-        self.color_combo.model().item(ei).setEnabled(self.workflow == wf.CAM)
-        if self.workflow != wf.CAM and self.color_combo.currentData() == "engagement":
+        # Color by: Tool engagement belongs to cutter work, Laser power to laser work (chosen when it starts).
+        cutter = self.workflow == wf.CAM and not self.laser
+        for mode, on in (("engagement", cutter), ("power", self.laser)):
+            self.color_combo.model().item(self.color_combo.findData(mode)).setEnabled(on)
+        if self.laser:
+            self.color_combo.setCurrentIndex(self.color_combo.findData("power"))
+        elif self.color_combo.currentData() == "power" or (
+            not cutter and self.color_combo.currentData() == "engagement"
+        ):
             self.color_combo.setCurrentIndex(0)
         self.picking._cam_pick_mode("")
         self.process_menu.setEnabled(self.workflow == wf.FDM)

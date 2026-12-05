@@ -30,8 +30,8 @@ from gcodeproducer.core.cam.lead_shape import LeadShape
 class RotaryLeads:
     """Adds leads in and out to 4-axis pass lines of (along, angle, height, side): see the module."""
 
-    def __init__(self, length, angles, spacing):
-        self.shape = LeadShape(length, *angles)  # ``length``: of the lead out (its arc's radius)
+    def __init__(self, length, angles, spacing, arcs=(False, True)):
+        self.shape = LeadShape(length, *angles, arcs)  # ``length``: the radius of its arcs
         self.spacing = max(float(spacing), 1e-3)  # mm between the points of a lead (the model's grid)
 
     def lead_in(self, line, entry):
@@ -41,11 +41,21 @@ class RotaryLeads:
         behind = self._behind(line)
         if drop <= 1e-6 or behind is None:
             return np.empty((0, line.shape[1]))
-        span = min(self.shape.in_length(drop), self._length(behind))
+        reach = self._length(behind)
+        span = self.shape.in_length(drop)
+        if span > reach:  # no room for it (an arc, or the whole ramp): a ramp over what there is
+            return self._ramp_in(behind, min(drop / self.shape.slope_in, reach), drop, float(line[0, 2]))
         if span <= 1e-6:
             return np.empty((0, line.shape[1]))
         at = np.linspace(0.0, span, max(2, math.ceil(span / self.spacing) + 1))
-        return self._lead(behind, at, at * drop / span, float(line[0, 2]), True)
+        return self._lead(behind, at, self.shape.in_rise(at, drop, span), float(line[0, 2]), True)
+
+    def _ramp_in(self, behind, span, drop, height):
+        """A straight ramp in over ``span`` of the path behind the line's start."""
+        if span <= 1e-6:
+            return np.empty((0, behind.shape[1]))
+        at = np.linspace(0.0, span, max(2, math.ceil(span / self.spacing) + 1))
+        return self._lead(behind, at, at * drop / span, height, True)
 
     def lead_out(self, line):
         """The lead-out of ``line``: its points (N, as the line's) after the line's last."""

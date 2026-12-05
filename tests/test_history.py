@@ -710,6 +710,11 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     texts = [ed.strategy.itemText(i) for i in range(ed.strategy.count())]
     assert texts == ["Raster around A (a spiral)", "Raster along X"]
     assert form_visible(ed, ed.work.rotary_row) and ed.work.rotary_row.reach.text() == "Reach into crevices with Y"
+    arc_in, arc_out = ed.lead_arcs.boxes  # an Arc box beside Lead-in (off) and Lead-out (on)
+    assert not arc_in.isChecked() and arc_out.isChecked() and arc_in.parentWidget() is ed.lead_in.parentWidget()
+    arc_in.setChecked(True)
+    arc_out.setChecked(False)
+    assert ed.operation().lead_in_arc and not ed.operation().lead_out_arc
     assert ed.work.rotary_row.edges.isChecked() and ed.operation().edges_first  # on by default
     ed.work.rotary_row.edges.setChecked(False)
     assert not ed.operation().edges_first

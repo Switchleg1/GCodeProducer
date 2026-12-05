@@ -338,3 +338,36 @@ def test_laser_4d_without_a_z_axis_writes_no_z_and_refuses_what_it_does_not_have
     job, _ = turning_job(libset, kind="pocket", strategy="raster_x", laser_passes=1)
     with pytest.raises(ValueError, match="Laser 4D has Contour only so far"):
         slice_job(job)
+
+
+def test_preview_draws_each_move_at_the_bottom_of_what_it_burns_coloured_by_its_power(libset):
+    """On a machine without Z the program has no Z, yet Preview shows the passes at their depths: a move at full
+    power at the pass's depth, a weaker one on the model where that is above it (half a depth of cut up: 50 %),
+    and each carries its share of the power for Color by: Laser power."""
+    from gcodeproducer.core.gcode.toolpath import build_toolpath
+
+    job, _ = contour_job(libset, stepdown=1.0, laser_passes=2)
+    slice_job(job)
+    program = job.program
+    assert not any(" Z" in line for line in program.iter_text() if line.startswith(("G0", "G1")))
+    tp = build_toolpath(program)
+    burning = np.flatnonzero(np.isfinite(tp.engagement))
+    share, z, x = tp.engagement[burning], tp.p1[burning, 2], (tp.p0[burning, 0] + tp.p1[burning, 0]) / 2
+    layer = tp.layer[burning]
+    assert set(np.unique(layer)) == {0, 1} and 0.0 <= share.min() < 0.1 and share.max() == pytest.approx(1.0)
+    for number in (0, 1):
+        level = -(number + 1) * 1.0
+        mine = layer == number
+        full = mine & (share > 0.999)
+        assert full.any() and np.allclose(z[full], level, atol=1e-6)  # at the depth of the pass
+        part = mine & (share > 0.05) & (share < 0.95) & (x > 2) & (x < 38)
+        assert part.any()
+        model = -4.0 * (1 - x[part] / 40)  # the ramp: 4 mm deep at X0, the top at X40
+        assert np.allclose(z[part], model, atol=0.15)  # on the model where it is above the pass
+        assert np.allclose(share[part], (level + 1.0 - z[part]) / 1.0, atol=1e-6)  # 0.5 mm of a 1 mm pass: 50 %
+    assert np.allclose(tp.p0[burning, 2], z)  # each move level, at its own height
+    job, _ = laser_job(libset, stepped_part(), kind="pocket", geometry=[floor_ref(stepped_part())], strategy="raster_x")
+    slice_job(job)
+    tp = build_toolpath(job.program)
+    burning = np.isfinite(tp.engagement)
+    assert set(np.round(tp.p1[burning, 2], 3)) == {-0.5, -1.0} and np.all(tp.engagement[burning] == 1.0)

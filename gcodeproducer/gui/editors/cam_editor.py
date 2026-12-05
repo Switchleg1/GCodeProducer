@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .section import Section
 from .work_rows import WorkRows
+from .lead_arcs import LeadArcs
 from .editors_constants import (
     PICK_MODES,
     DEPTH_ROWS,
@@ -283,6 +284,7 @@ class CAMEditor(QWidget):
         )
         form.addRow("Lead-in", self.lead_in)
         form.addRow("Lead-out", self.lead_out)
+        self.lead_arcs = LeadArcs(self, form)  # an Arc box beside each
         self.lead_length = self.spin(0, 1000, 0, "mm")
         self.lead_length.setSpecialValueText("Auto length")
         self.lead_length.valueChanged.connect(self._edit)
@@ -619,6 +621,7 @@ class CAMEditor(QWidget):
                 value.setEnabled(unlock.isChecked())
             self.lead_in.setCurrentIndex(self.lead_in.findData(Operation.lead_mode(op.lead_in)))
             self.lead_out.setCurrentIndex(self.lead_out.findData(Operation.lead_mode(op.lead_out)))
+            self.lead_arcs.load(op)
             self.lead_length.setValue(op.lead_length)
             self.lead_angle.setValue(op.lead_angle)
             self.lead_out_angle.setValue(op.lead_out_angle)
@@ -682,6 +685,7 @@ class CAMEditor(QWidget):
             setattr(op, key, value.value())
             value.setEnabled(unlock.isChecked())
         op.lead_in, op.lead_out = self.lead_in.currentData() or "every", self.lead_out.currentData() or "every"
+        self.lead_arcs.store(op)
         op.lead_length = self.lead_length.value()
         op.lead_angle = self.lead_angle.value()
         op.lead_out_angle = self.lead_out_angle.value()

@@ -23,6 +23,8 @@ class GCodeProgram:
         self.parts: list = []  # (first line, label) per separate output file; [] = one file
         self.motion: dict = {}  # FDM firmware motion settings for the time estimate
         self.rotary = None  # 4-axis CAM: the turning axis (core.cam.rotary_axis.RotaryAxis), else None
+        # Laser work: the Z each line's move is drawn at in Preview (nan: where the program puts it), else None.
+        self.display_z = None
 
     # ------------------------------------------------------------ creation
     @classmethod
@@ -54,6 +56,7 @@ class GCodeProgram:
         p.parts = list(self.parts)
         p.motion = dict(getattr(self, "motion", {}) or {})
         p.rotary = getattr(self, "rotary", None)
+        p.display_z = getattr(self, "display_z", None)
         return p
 
     # -------------------------------------------------------------- output

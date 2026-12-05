@@ -658,6 +658,7 @@ class MotionPlanner:
                 self.radius,
                 getattr(config, "lead_angle", RAMP_ANGLE),
                 getattr(config, "lead_out_angle", 0.0),
+                (getattr(config, "lead_in_arc", False), getattr(config, "lead_out_arc", True)),
             )
             self.links = LinkPlanner(
                 self.safe_z, self.travel_clearance, self.lead_clearance, self.short_retracts, self.radius

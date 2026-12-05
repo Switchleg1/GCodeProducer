@@ -1742,7 +1742,7 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     ed.add_operation()
     op, form, row = ed.operation(), ed.operation_form, ed.work.laser_row
     assert op.kind == "pocket" and op.strategy == "raster_x" and not op.limit_by_model and not op.auto_stepdown
-    assert form.isRowVisible(row) and not form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.lead_in)
+    assert form.isRowVisible(row) and not form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.lead_arcs.rows[0])
     assert not form.isRowVisible(ed.doc_override) and not form.isRowVisible(ed.limit_by_model)
     assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == [
         "Lines along X",
@@ -1770,6 +1770,13 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     assert not any(" Z" in line for line in text if line.startswith(("G0", "G1")))  # this machine has no Z axis
     assert "M4 S0 ;laser on, no power" in text and not any(line.startswith("M8") for line in text)
     assert win.tp is not None and win.tp.stats["est_time_s"] > 0
+    # Color by: Laser power is chosen for laser work (Tool engagement is a cutter's), and the passes are drawn
+    # at their depths though the program has no Z.
+    combo = win.color_combo
+    assert combo.currentData() == "power" and "Laser power" in win.legend.text()
+    assert not combo.model().item(combo.findData("engagement")).isEnabled()
+    burning = np.isfinite(win.tp.engagement)
+    assert set(np.round(win.tp.p1[burning, 2], 3)) == {-0.25, -0.5}
     # Laser 4D: the turning axis, Contour only, its lines along or around the axis.
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("laser4"))
     assert win.laser and ed.setup.laser and ed.setup.rotary == "a" and win.setup_form.isRowVisible(win.cb_rotary)
@@ -1785,3 +1792,4 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     assert [win.cb_machine.itemText(i) for i in range(win.cb_machine.count())] == cam_machines
     assert form.isRowVisible(ed.stepover) and not form.isRowVisible(ed.work.laser_row)
     assert ed.kind.count() == 4 and not win.setup_form.isRowVisible(win.cb_rotary)
+    assert combo.currentData() != "power" and not combo.model().item(combo.findData("power")).isEnabled()

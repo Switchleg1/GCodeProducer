@@ -10,6 +10,18 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.33 (2026-12-01)
+
+- **Arc boxes beside Lead-in and Lead-out.** Each lead is an arc (tangent to
+  the path, the lead length as its radius, where it fits) or a straight ramp
+  at its angle. Lead-in: a ramp unless checked. Lead-out: an arc unless
+  unchecked. Three-axis and 4-axis work alike.
+- **Color by: Laser power** in Preview for laser work, chosen when laser work
+  starts: every burning move by its share of the operation's Max power.
+- **Laser passes are drawn at their depths**, also for a machine without a Z
+  axis: a move at the bottom of what it burns, which is the pass's depth at
+  full power and the model's surface where the model is above it.
+
 ## 0.3.32 (2026-12-01)
 
 - **Laser work: workflows Laser 3D and Laser 4D.** CAM's setup (material,

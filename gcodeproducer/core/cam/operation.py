@@ -72,6 +72,8 @@ class Operation:
 
     lead_angle: float = RAMP_ANGLE  # maximum lead-in descent, in degrees
     lead_out_angle: float = RAMP_ANGLE  # lead-out climb along the cleared path, in degrees (0 = level)
+    lead_in_arc: bool = False  # lead in by an arc tangent to the path where the drop fits one (else a ramp)
+    lead_out_arc: bool = True  # lead out by an arc off the path where there is room (else a ramp)
 
     @staticmethod
     def lead_mode(value):

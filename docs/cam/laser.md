@@ -131,8 +131,33 @@ G0 X-8.396 Y-18 S0 F6000
 
 Every path is reached by a rapid with S0, so the beam is off on the way on
 any controller, then burnt by G1 moves that state S and F when they change.
-Preview shows burning moves as Cut and moves with the beam off as rapids or
-Air; the estimated time counts no acceleration.
+The estimated time counts no acceleration.
+
+## Preview
+
+**Color by: Laser power** (chosen when laser work starts; since 0.3.33)
+colours every burning move by its share of the operation's Max power, blue
+for off to red for all of it. Tool engagement, a cutter's, is not offered.
+
+Every burning move is drawn **at the bottom of what it burns**, also on a
+machine without a Z axis, whose program has no Z word at all:
+
+- a Profile or Pocket pass at the depth it ends at (two passes of 1 mm: at
+  Z-1 and Z-2);
+- a Contour move at full power at its pass's depth, a weaker one on the
+  model's surface where that is above the pass's depth. A move over a place
+  where the model is 0.5 mm below the level a 1 mm pass starts from is drawn
+  there, at 50 %.
+
+Rapids are drawn where the program puts them (at the top without a Z axis).
+Use the layer slider to look at one pass at a time.
+
+**A Contour that shows one solid colour** is at full power everywhere: the
+model is at least a depth of cut below every pass. That is so when the
+model's top is below the top of the material (a model placed with its top at
+Z-5 in material whose top is Z0 is 5 mm down everywhere: every pass of 1 mm
+burns all of it). Put the model's top at the top of the material (Top to Z0,
+and Auto material or its top at Z0), or give it more passes.
 
 ## What is not done
 

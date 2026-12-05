@@ -134,8 +134,15 @@ never above safe Z), so the cutter neither stops nor slows where it leaves
 the wall and lifts off tangent to its cut. Where the way out is shorter than
 the arc (a closed contour shorter than it, a section cut short by a tab) it
 climbs at the **lead-out angle** instead (default 10°; 0 keeps it level).
-Three-axis and 4-axis leads have the same shape (`lead_shape.py`): in by a
-straight ramp at the lead-in angle, out by the arc. A closed path carries on around past its start (already cut); an open
+Three-axis and 4-axis leads have the same shape (`lead_shape.py`).
+
+**Arc** (a box beside Lead-in and beside Lead-out, since 0.3.33) chooses the
+shape of each lead:
+
+| | Arc unchecked | Arc checked |
+|---|---|---|
+| Lead-in (default: unchecked) | A straight ramp at the lead-in angle. | An arc that meets the path tangent to it at its start, its radius the lead length, where the drop onto the path fits in that arc (up to 0.86 of the radius); else the ramp. |
+| Lead-out (default: checked) | A straight ramp at the lead-out angle (0: level). | The arc off the path described above, where the way out is at least as long; else the ramp. | A closed path carries on around past its start (already cut); an open
 path carries on straight along its final direction. A lead-out only ever
 passes over space already cut: if any of it would meet material — mostly a
 slot, an open path ending at a wall, a tab or uncut stock — there is no

@@ -372,3 +372,33 @@ def test_lead_out_is_skipped_and_the_tool_retracts_straight_up_when_carrying_on_
             assert np.allclose(b.end[:2], b.start[:2]) and b.end[2] > b.start[2]  # straight up
             ends += 1
     assert ends
+
+
+def test_the_arc_boxes_choose_an_arc_or_a_ramp_for_each_lead(libset):
+    """Lead-in: a ramp unless Arc is checked, then an arc tangent to the path where the drop fits one of the
+    lead's length. Lead-out: an arc unless Arc is unchecked, then a ramp at the Lead-out angle."""
+    from gcodeproducer.core.cam.leads import path_ramp
+    from gcodeproducer.core.cam.lead_shape import LeadShape
+
+    assert (Operation().lead_in_arc, Operation().lead_out_arc) == (False, True)
+    line = np.array([[0.0, 0.0, -2.0], [30.0, 0.0, -2.0]])
+    ramp, _ = path_ramp(line, False, -1.0, 3.0, 10.0, LeadShape(3.0, 10.0, 10.0, (False, True)))
+    assert len(ramp) == 2 and ramp[0, 0] == pytest.approx(1.0 / np.tan(np.radians(10.0)))  # straight, at the angle
+    arc, kind = path_ramp(line, False, -1.0, 3.0, 10.0, LeadShape(3.0, 10.0, 10.0, (True, True)))
+    span = np.sqrt(9.0 - 4.0)  # an arc of radius 3 coming down 1
+    assert kind == "linear" and arc[0, 0] == pytest.approx(span) and arc[0, 2] == pytest.approx(-1.0)
+    assert np.allclose(arc[:, 2], -2.0 + 3.0 - np.sqrt(9.0 - arc[:, 0] ** 2)) and len(arc) >= 12
+    assert np.allclose(arc[-1], line[0]) and np.all(np.diff(arc[:, 2]) <= 1e-12)  # down onto the start, tangent
+    deep, _ = path_ramp(line, False, 3.0, 3.0, 10.0, LeadShape(3.0, 10.0, 10.0, (True, True)))
+    assert len(deep) == 2  # 5 mm does not fit in an arc of 3: the ramp
+    square = np.array([[0.0, 0.0, -3.0], [4.0, 0.0, -3.0], [4.0, 4.0, -3.0], [0.0, 4.0, -3.0]])
+    out = EntryExitPlanner(15.0, 0.5, 1.5, lead_out_angle=20.0, arcs=(False, False)).exit(square, True, 3.0)
+    run = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(out[:, :2], axis=0), axis=1))]
+    assert np.allclose(out[:, 2], -3.0 + np.tan(np.radians(20.0)) * run)  # a ramp at the Lead-out angle
+    # In a program: with Arc off for the lead-out its moves climb at no more than the angle.
+    job, op = emitted(libset, 0, lead_out_arc=False, lead_out_angle=10.0)
+    sim = simulate(job.program)
+    rows = [i for i, l in enumerate(job.program.lines) if l.cmd == "G1" and l.feature == "lead_out"]
+    rise = sim.z[rows] - sim.pz[rows]
+    xy = np.hypot(sim.x[rows] - sim.px[rows], sim.y[rows] - sim.py[rows])
+    assert rows and np.all(rise <= np.tan(np.radians(10.0)) * xy + 0.002)

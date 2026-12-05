@@ -12,7 +12,7 @@ paths: points may carry Z, distances are measured in XY, and a ramp is never
 below the path it follows (:func:`path_ramp`).
 """
 
-from gcodeproducer.core.cam.cam_constants import MAX_POINTS, RAMP_ANGLE
+from gcodeproducer.core.cam.cam_constants import LEAD_ARC_POINTS, MAX_POINTS, RAMP_ANGLE
 from gcodeproducer.core.cam.lead_angle import lead_slope
 import numpy as np
 
@@ -172,7 +172,7 @@ def ramp_entry(points, closed, depth, entry_z, length, angle=RAMP_ANGLE):
     return path_ramp(np.column_stack((p, np.full(len(p), float(depth)))), closed, entry_z, length, angle)
 
 
-def path_ramp(points, closed, entry_z, length, angle=RAMP_ANGLE):
+def path_ramp(points, closed, entry_z, length, angle=RAMP_ANGLE, shape=None):
     """The one lead-in rule: ramp from ``entry_z`` down to the start of an XYZ path, along the path.
 
     Walks back along the path for the ramp length the drop needs at ``angle``
@@ -182,16 +182,27 @@ def path_ramp(points, closed, entry_z, length, angle=RAMP_ANGLE):
     than the ramp (a surface path rising away from its start) the lead follows
     the path, which the feed rule then treats by its own descent angle.
     Returns ((N,3), kind) or (None, None) for a path with no XY length.
+
+    With ``shape`` (LeadShape) asking for an arc in, and the drop fitting in
+    one, the lead comes down by an arc that meets the path tangent to it at
+    its start, over the arc's span instead of the ramp's length.
     """
     p = np.asarray(points, float)
     drop = max(0.0, float(entry_z) - float(p[0, 2]))
-    needed = max(float(length), drop / lead_slope(angle), 0.01)
+    arc = shape is not None and shape.arcs_in(drop)
+    needed = shape.in_length(drop) if arc else max(float(length), drop / lead_slope(angle), 0.01)
     walked, kind = entry_path(p, closed, needed)
     if walked is None:
         return None, None
     distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(walked[:, :2], axis=0), axis=1))]
     total = max(distance[-1], 1e-12)
-    z = np.maximum(float(entry_z) - drop * distance / total, walked[:, 2])
+    if arc:  # enough points to follow it, and the path's own
+        at = np.unique(np.r_[distance, np.linspace(0.0, total, LEAD_ARC_POINTS + 1)])
+        walked = np.column_stack([np.interp(at, distance, walked[:, k]) for k in range(3)])
+        distance = at
+        z = np.maximum(float(p[0, 2]) + shape.in_rise(total - distance, drop, total), walked[:, 2])
+    else:
+        z = np.maximum(float(entry_z) - drop * distance / total, walked[:, 2])
     lead = np.column_stack((walked[:, :2], z))
     lead[-1] = p[0]
     return lead, kind

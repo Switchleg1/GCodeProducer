@@ -375,7 +375,7 @@ class WindowDocks:
         form = QFormLayout()
         self.w.color_combo = QComboBox()
         for k, lab in COLOR_MODES:
-            if k in ("feature", "type", "speed", "layer", "engagement"):
+            if k in ("feature", "type", "speed", "layer", "engagement", "power"):
                 self.w.color_combo.addItem(lab, k)
         self.w.color_combo.currentIndexChanged.connect(self.w.inspection._on_color_mode)
         form.addRow("Color by", self.w.color_combo)

@@ -89,6 +89,7 @@ COLOR_MODES = [
     ("changes", "Changes"),
     ("operation", "Operation (CAM)"),
     ("engagement", "Tool engagement (CAM)"),
+    ("power", "Laser power"),
 ]
 
 KIND_COLORS = {EXTRUDE: (1.0, 0.55, 0.15), TRAVEL: (0.35, 0.65, 1.0), CUT: (1.0, 0.75, 0.2), RAPID: (1.0, 0.25, 0.25)}
