@@ -35,7 +35,7 @@ from .planner_constants import INWARD_ROUTE_SAMPLE_PATHS, INWARD_ROUTE_SAMPLES
 from gcodeproducer.core.cam.cutting import resolve_cutting
 from .engagement_model import EngagementModel
 from .move_estimate import estimate_cut_segments
-from .rotary_motion import RotaryMotion
+from gcodeproducer.core.cam.four_axis.motion import RotaryMotion
 
 
 def _same_band(a, b):

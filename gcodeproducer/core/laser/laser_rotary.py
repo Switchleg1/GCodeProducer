@@ -24,8 +24,8 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.rotary_axis import RotaryAxis
-from gcodeproducer.core.cam.rotary_surface import RotarySurface
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.surface import RotarySurface
 from gcodeproducer.core.settings.preferences import pref
 
 from gcodeproducer.core.cam.cam_constants import MAX_MOVES

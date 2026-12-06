@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import replace
 import math
 import numpy as np
-from .rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 
 
 def bed_offset(machine, stock):

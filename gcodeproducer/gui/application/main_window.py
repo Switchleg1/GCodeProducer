@@ -19,7 +19,7 @@ from .application_constants import (
 )
 from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY
 from gcodeproducer.gui.application.application_constants import WORK_SESSION_FILTER, WORK_SESSION_KEY
-from gcodeproducer.core.cam.rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 from gcodeproducer.core.cam.cam_constants import ROTARY_AXES
 import copy
 import dataclasses

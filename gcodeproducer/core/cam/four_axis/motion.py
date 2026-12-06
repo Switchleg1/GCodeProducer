@@ -22,7 +22,7 @@ import numpy as np
 
 from gcodeproducer.core.gcode.number_text import format_number
 
-from .material_model import MaterialModel
+from gcodeproducer.core.cam.planner.material_model import MaterialModel
 
 
 class RotaryMotion:

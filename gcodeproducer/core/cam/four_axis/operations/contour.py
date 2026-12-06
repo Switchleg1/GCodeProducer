@@ -17,34 +17,29 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.cam_constants import (
-    ROTARY_PASSES,
-    ROTARY_REST_LEAST,
-    ROTARY_THROUGH,
-    MAX_MOVES,
-)
+from gcodeproducer.core.cam.cam_constants import MAX_MOVES
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_PASSES, ROTARY_REST_LEAST, ROTARY_THROUGH
 from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
-from gcodeproducer.core.cam.rotary_drop import RotaryDrop
-from gcodeproducer.core.cam.rotary_surface import RotarySurface
+from gcodeproducer.core.cam.four_axis.drop import RotaryDrop
+from gcodeproducer.core.cam.four_axis.surface import RotarySurface
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.settings.preferences import pref
 
-from .operations_constants import (
+from gcodeproducer.core.cam.operations.operations_constants import SURFACE_CELLS_PER_DIAMETER, SURFACE_MIN_RESOLUTION
+from gcodeproducer.core.cam.four_axis.four_axis_constants import (
     ROTARY_AIR,
     ROTARY_CUT,
     ROTARY_FULL_WIDTH,
-    SURFACE_CELLS_PER_DIAMETER,
-    SURFACE_MIN_RESOLUTION,
     ROTARY_LEAD_IN,
     ROTARY_LEAD_OUT,
     ROTARY_PHASES,
 )
-from .rotary_leads import RotaryLeads
-from .rotary_lines import RotaryLines
-from .rotary_partial import RotaryPartial
-from .rotary_passes import RotaryPasses
-from .rotary_rates import RotaryRates
+from gcodeproducer.core.cam.four_axis.operations.leads import RotaryLeads
+from gcodeproducer.core.cam.four_axis.operations.lines import RotaryLines
+from gcodeproducer.core.cam.four_axis.operations.partial import RotaryPartial
+from gcodeproducer.core.cam.four_axis.operations.passes import RotaryPasses
+from gcodeproducer.core.cam.four_axis.operations.rates import RotaryRates
 
 
 class RotaryContourGenerator:

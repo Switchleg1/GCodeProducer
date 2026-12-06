@@ -18,7 +18,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .cam_constants import ROTARY_AXES, ROTARY_MARK, ROTARY_MARK_LEAST, ROTARY_WIRE_SIDES
+from gcodeproducer.core.cam.cam_constants import ROTARY_AXES
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_MARK, ROTARY_MARK_LEAST, ROTARY_WIRE_SIDES
 
 
 @dataclass(frozen=True)

@@ -21,11 +21,16 @@ import numpy as np
 
 from gcodeproducer.core.settings.preferences import pref
 
-from .cam_constants import HOLDER_TOLERANCE, ROTARY_CHECK_DEGREES, ROTARY_CHECK_SAMPLES, ROTARY_STOCK_CELLS
-from .cam_constants import ROTARY_CHECK_NARROWER, ROTARY_VIEW_CELLS
-from .material_output import MaterialOutput
-from .rotary_stock import RotaryStock
-from .tool_reach import holder_parts, holder_warnings
+from gcodeproducer.core.cam.cam_constants import HOLDER_TOLERANCE
+from gcodeproducer.core.cam.four_axis.four_axis_constants import (
+    ROTARY_CHECK_DEGREES,
+    ROTARY_CHECK_SAMPLES,
+    ROTARY_STOCK_CELLS,
+)
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_CHECK_NARROWER, ROTARY_VIEW_CELLS
+from gcodeproducer.core.cam.material_output import MaterialOutput
+from gcodeproducer.core.cam.four_axis.stock import RotaryStock
+from gcodeproducer.core.cam.tool_reach import holder_parts, holder_warnings
 
 
 class RotaryMaterial:

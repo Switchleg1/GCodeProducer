@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from gcodeproducer.core.cam.rotary_index import RotaryIndex
+from gcodeproducer.core.cam.four_axis.index import RotaryIndex
 from gcodeproducer.core.cam.topology import cached_topology
 
-from .material_model import MaterialModel
-from .planning_context import PlanningContext
+from gcodeproducer.core.cam.planner.material_model import MaterialModel
+from gcodeproducer.core.cam.planner.planning_context import PlanningContext
 
 
 class RotaryPocket:

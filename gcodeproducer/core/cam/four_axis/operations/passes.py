@@ -19,11 +19,10 @@ import math
 import numpy as np
 
 from gcodeproducer.core.cam.pass_rules import cutting, stretches
-from gcodeproducer.core.cam.cam_constants import (
+from gcodeproducer.core.cam.cam_constants import ROTARY_CUT_LEAST, ROTARY_FOLLOW_GAP
+from gcodeproducer.core.cam.four_axis.four_axis_constants import (
     ROTARY_AIR_MARGIN,
     ROTARY_CHECK_NARROWER,
-    ROTARY_CUT_LEAST,
-    ROTARY_FOLLOW_GAP,
     ROTARY_REACH_ACROSS,
     ROTARY_REACH_EASE,
     ROTARY_REACH_STEP,
@@ -31,7 +30,13 @@ from gcodeproducer.core.cam.cam_constants import (
 )
 from gcodeproducer.core.cam.surface_simplifier import simplify3d
 
-from .operations_constants import ROTARY_AIR, ROTARY_CUT, ROTARY_FULL_WIDTH, ROTARY_LEAD_IN, ROTARY_LEAD_OUT
+from gcodeproducer.core.cam.four_axis.four_axis_constants import (
+    ROTARY_AIR,
+    ROTARY_CUT,
+    ROTARY_FULL_WIDTH,
+    ROTARY_LEAD_IN,
+    ROTARY_LEAD_OUT,
+)
 
 
 def _round(turned):

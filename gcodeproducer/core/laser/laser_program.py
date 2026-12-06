@@ -24,7 +24,7 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 
 from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.core.gcode.number_text import format_number

@@ -19,7 +19,7 @@ import math
 
 import numpy as np
 
-from .cam_constants import (
+from gcodeproducer.core.cam.four_axis.four_axis_constants import (
     ROTARY_BATCH_SAMPLES,
     ROTARY_DROP_BATCH,
     ROTARY_DROP_BLOCK,

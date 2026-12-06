@@ -29,7 +29,12 @@ import math
 
 import numpy as np
 
-from .cam_constants import ROTARY_EXACT_ALONG, ROTARY_EXACT_BATCH, ROTARY_EXACT_BINS, ROTARY_EXACT_MARGIN
+from gcodeproducer.core.cam.four_axis.four_axis_constants import (
+    ROTARY_EXACT_ALONG,
+    ROTARY_EXACT_BATCH,
+    ROTARY_EXACT_BINS,
+    ROTARY_EXACT_MARGIN,
+)
 
 
 class RotaryDrop:

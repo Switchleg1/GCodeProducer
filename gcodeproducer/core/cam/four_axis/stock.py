@@ -26,8 +26,8 @@ import math
 
 import numpy as np
 
-from .cam_constants import ROTARY_OFFSET_STEP, ROTARY_REFRESH_CUTS
-from .rotary_surface import RotarySurface
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_OFFSET_STEP, ROTARY_REFRESH_CUTS
+from gcodeproducer.core.cam.four_axis.surface import RotarySurface
 
 
 class RotaryStock:

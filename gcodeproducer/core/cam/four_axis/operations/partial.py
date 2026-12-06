@@ -18,7 +18,7 @@ import math
 
 import numpy as np
 
-from gcodeproducer.core.cam.cam_constants import ROTARY_LINES_GAIN
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_LINES_GAIN
 
 
 class RotaryPartial:

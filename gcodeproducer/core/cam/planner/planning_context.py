@@ -5,9 +5,9 @@ tabs, stock limits, warnings and logging instead of reaching into the job.
 """
 
 from __future__ import annotations
-from gcodeproducer.core.cam.cam_constants import ROTARY_STOCK_CELLS
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_STOCK_CELLS
 from gcodeproducer.core.cam.left_material import LeftMaterial
-from gcodeproducer.core.cam.rotary_stock import RotaryStock
+from gcodeproducer.core.cam.four_axis.stock import RotaryStock
 from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.cam.model_shadow import ModelShadow
 

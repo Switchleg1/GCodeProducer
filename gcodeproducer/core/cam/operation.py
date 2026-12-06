@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.depth import Depth
-from gcodeproducer.core.cam.four_axis_settings import FourAxisSettings
+from gcodeproducer.core.cam.four_axis.settings import FourAxisSettings
 from gcodeproducer.core.cam.laser_settings import LaserSettings
 from gcodeproducer.core.cam.cam_constants import (
     KIND_LABELS,

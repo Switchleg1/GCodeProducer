@@ -17,7 +17,7 @@ from shapely.ops import unary_union
 from gcodeproducer.core.geometry.kernel import signed_volume
 from gcodeproducer.core.geometry.kernel import ray_triangles
 from gcodeproducer.core.jobs.path_moves import PathMoves
-from .rotary_axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 
 
 def tab_bounds(mesh, stock, tab, outward_sign=None):

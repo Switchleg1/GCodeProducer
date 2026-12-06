@@ -14,6 +14,7 @@ from gcodeproducer.stages.cam.cam_constants import CAMEMIT_PARAMS, _LINE
 import numpy as np
 from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.core.gcode.number_text import format_number
+from gcodeproducer.core.cam.four_axis.program import turning_rate, turning_words
 from gcodeproducer.core.workflows.workflows_constants import CAM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 from gcodeproducer.core.cam.cutting import resolve_cutting
@@ -26,8 +27,8 @@ from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.core.cam.stock import check_stock
 from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.cam.two_sided import side_label
-from gcodeproducer.core.cam.rotary_axis import RotaryAxis
-from gcodeproducer.core.cam.rotary_material import RotaryMaterial
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.material import RotaryMaterial
 from gcodeproducer.core.laser.laser_program import LaserProgram
 
 
@@ -176,19 +177,8 @@ class CAMEmit(SliceStage):
             start, end = s.start, s.end
             xy = float(np.linalg.norm(end[:2] - start[:2])) > 1e-9
             if s.turn is not None:  # 4-axis: only the axes that move are written, the turning axis among them
-                letter, before, after = s.turn
-                rapid = s.phase == "rapid"
-                words = "G0" if rapid else "G1"
-                # A rapid states every axis, as a 3-axis rapid states X and Y: after a tool change (or at the
-                # start of the file for the next tool) the machine may not be where the last move left it.
-                for k, name in enumerate("XYZ"):
-                    if rapid or abs(end[k] - start[k]) > 1e-9:
-                        words += f" {name}{format_number(end[k], 3)}"
-                if rapid or abs(after - before) > 1e-9:
-                    words += f" {letter}{format_number(after, 3)}"
+                words = turning_words(s)
                 if s.phase == "rapid":
-                    if s.rate:  # (as a three-axis rapid across: the rate it is timed at)
-                        words += f" F{format_number(s.rate, 1)}"
                     b.set_feature("rapid", comment=False)
                     b.command(words, s.comment)
                     last_feed = None
@@ -223,8 +213,7 @@ class CAMEmit(SliceStage):
             text = s.comment if s.comment is not None else (note if key is not None and key != last_key else None)
             b.set_feature(s.feature)
             stated = s.force_feed or s.rate != last_feed
-            # (A turning move's F is not a speed along XYZ and may be a small number: three places.)
-            rate = feed_text(s.rate) if s.turn is None else format_number(s.rate, 4 if s.rate < 1 else 3)
+            rate = feed_text(s.rate) if s.turn is None else turning_rate(s.rate)
             line = b.command(words + (f" F{rate}" if stated else ""), text)
             if c is not None:
                 line.engagement, line.note = c.engagement, note

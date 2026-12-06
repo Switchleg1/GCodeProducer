@@ -18,10 +18,11 @@ import math
 import numpy as np
 
 from gcodeproducer.core.cam.pass_rules import cutting
-from gcodeproducer.core.cam.cam_constants import ROTARY_AIR_MARGIN, ROTARY_CUT_LEAST
+from gcodeproducer.core.cam.cam_constants import ROTARY_CUT_LEAST
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_AIR_MARGIN
 
-from .operations_constants import ROTARY_CUT, ROTARY_FULL_WIDTH
-from .rotary_passes import RotaryPasses
+from gcodeproducer.core.cam.four_axis.four_axis_constants import ROTARY_CUT, ROTARY_FULL_WIDTH
+from gcodeproducer.core.cam.four_axis.operations.passes import RotaryPasses
 
 
 class RotaryLines(RotaryPasses):

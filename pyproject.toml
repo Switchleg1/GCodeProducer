@@ -73,4 +73,4 @@ ignore = [
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
-files = ["gcodeproducer/core/cam/wavefront", "gcodeproducer/core/cam/operations", "gcodeproducer/core/settings"]
+files = ["gcodeproducer/core/cam/wavefront", "gcodeproducer/core/cam/operations", "gcodeproducer/core/cam/four_axis/operations", "gcodeproducer/core/settings"]

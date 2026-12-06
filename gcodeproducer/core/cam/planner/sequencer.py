@@ -21,9 +21,9 @@ from gcodeproducer.core.cam.operations import generator_for
 from .operation_run import OperationRun
 from .selection import Selection
 from ..work_datum import safe_height
-from ..rotary_axis import RotaryAxis
-from gcodeproducer.core.cam.operations.rotary_contour_generator import RotaryContourGenerator
-from .rotary_pocket import RotaryPocket
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.operations.contour import RotaryContourGenerator
+from gcodeproducer.core.cam.four_axis.operations.pocket import RotaryPocket
 from gcodeproducer.core.cam.work_offers import check_offered
 from gcodeproducer.core.laser.laser_planner import LaserPlanner
 

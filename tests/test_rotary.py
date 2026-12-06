@@ -8,11 +8,11 @@ import pytest
 from gcodeproducer.core.cam import CAMSetup, Depth, HoldingTab, Operation, Stock, ToolGroup
 from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.cam.planning import generate
-from gcodeproducer.core.cam.rotary_axis import RotaryAxis
-from gcodeproducer.core.cam.rotary_drop import RotaryDrop
-from gcodeproducer.core.cam.rotary_surface import RotarySurface
-from gcodeproducer.core.cam.rotary_material import RotaryMaterial
-from gcodeproducer.core.cam.rotary_stock import RotaryStock
+from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
+from gcodeproducer.core.cam.four_axis.drop import RotaryDrop
+from gcodeproducer.core.cam.four_axis.surface import RotarySurface
+from gcodeproducer.core.cam.four_axis.material import RotaryMaterial
+from gcodeproducer.core.cam.four_axis.stock import RotaryStock
 from gcodeproducer.core.cam.work_datum import safe_height
 from gcodeproducer.core.gcode.gcode_constants import RAPID
 from gcodeproducer.core.gcode.simulation import simulate
@@ -935,7 +935,7 @@ def test_a_four_axis_pocket_holds_the_angle_entered_when_not_turned_to_the_face(
 def test_four_axis_leads_take_the_arc_boxes_too():
     """A line along the axis, 1 mm to come down: by a ramp at 10 degrees (5.7 mm long) unless Arc is asked for
     the lead-in, then by an arc of the lead's length (3 mm) tangent to the line; out by a ramp when Arc is off."""
-    from gcodeproducer.core.cam.operations.rotary_leads import RotaryLeads
+    from gcodeproducer.core.cam.four_axis.operations.leads import RotaryLeads
 
     line = np.column_stack([np.linspace(0, 40, 81), np.zeros(81), np.full(81, 10.0), np.zeros(81)])
     ramp = RotaryLeads(3.0, (10, 10), 0.1).lead_in(line, 11.0)
