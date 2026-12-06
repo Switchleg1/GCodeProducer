@@ -59,7 +59,7 @@ def over_limit(paths, limit):
         points = np.asarray(path.points, float)[:, :2]
         if path.closed:
             points = np.vstack((points, points[:1]))
-        for condition, length in zip(path.cut_conditions, np.linalg.norm(np.diff(points, axis=0), axis=1)):
+        for condition, length in zip(path.moves.conditions, np.linalg.norm(np.diff(points, axis=0), axis=1)):
             widest = max(widest, condition.engagement)
             cutting += float(length) if condition.engagement > 1e-6 else 0.0
             over += float(length) if condition.engagement > limit + 1e-9 else 0.0
@@ -208,13 +208,13 @@ def plan_engagement(paths, job, operation, tool, log=None, initial_material=None
                 flipped += 1
             handed += 1
         slots += int(neutral)
-        path.cut_conditions = model.classify(*measured[:3], neutral=neutral)
-        totals.update(c.regime for c in path.cut_conditions)
+        path.moves.conditions = model.classify(*measured[:3], neutral=neutral)
+        totals.update(c.regime for c in path.moves.conditions)
         if desired in ("climb", "conventional") and not neutral:
-            checked = [(c, d) for c, d in zip(path.cut_conditions, measured[3]) if c.hand not in ("neutral", "air")]
+            checked = [(c, d) for c, d in zip(path.moves.conditions, measured[3]) if c.hand not in ("neutral", "air")]
             wrong = sum(d for c, d in checked if c.hand != desired)
             if wrong > 0.02 * max(sum(d for _, d in checked), 1e-12):
-                path.cut_conditions = [
+                path.moves.conditions = [
                     CutCondition(
                         c.engagement,
                         c.regime,
@@ -222,9 +222,9 @@ def plan_engagement(paths, job, operation, tool, log=None, initial_material=None
                         c.feed_factor,
                         conflict=c.hand not in ("neutral", "air", desired),
                     )
-                    for c in path.cut_conditions
+                    for c in path.moves.conditions
                 ]
-                conflicts += sum(c.conflict for c in path.cut_conditions)
+                conflicts += sum(c.conflict for c in path.moves.conditions)
                 message = (
                     f"{operation.name}: local material switches sides along a path; "
                     f"not every non-slot segment can remain {desired}. "

@@ -37,10 +37,10 @@ class LaserContour:
     def __init__(self, op, selection, planning, beam):
         self.op = op
         self.region = selection_region(selection.loops, planning.ctx.log, op.name)
-        self.pitch = float(op.laser_line_distance)
+        self.pitch = float(op.laser.line_distance)
         if not self.pitch > 0 or not math.isfinite(self.pitch):
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
-        self.model = LaserDepth(planning.job, self.region.bounds, self.pitch, beam, op.laser_model_only)
+        self.model = LaserDepth(planning.job, self.region.bounds, self.pitch, beam, op.laser.model_only)
         # A CAM Contour's pattern laid out flat (LASER_PATTERNS names its function), or lines of its own.
         pattern = getattr(surface_paths, LASER_PATTERNS[op.strategy]) if op.strategy in LASER_PATTERNS else None
         self.lines = self._pattern(pattern, beam, planning) if pattern else self._rows()

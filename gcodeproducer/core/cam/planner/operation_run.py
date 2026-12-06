@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from dataclasses import dataclass
+from gcodeproducer.core.cam.layer_plan import LayerPlan
 from gcodeproducer.core.jobs.layer import Layer
 
 
@@ -35,12 +36,6 @@ class OperationRun:
         """Append one depth/area pass of this operation to the job's layers."""
 
         layer = Layer(len(planning.layers), z, height, paths=planned)
-        layer.cam_tool_id = self.tool.id
-        layer.cam_group = self.group
-        layer.cam_operation = self.op.name
-        layer.cam_operation_key = (self.group, self.index)
-        layer.cam_area = area
-        layer.cam_operation_config = self.op
-        layer.cam_cutting = self.cutting
+        layer.plan = LayerPlan(self.tool.id, self.group, (self.group, self.index), self.op, self.cutting, area)
         planning.layers.append(layer)
         return layer

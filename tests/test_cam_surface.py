@@ -416,7 +416,7 @@ def test_second_tool_skips_3d_moves_through_material_already_removed(libset):
         logs = []
         generate(job, StageContext())
         CAMEmit().run(job, CAMEmit.defaults(), StageContext(logs.append))
-        second = {l.index for l in job.layers if l.cam_operation == "Finish"}
+        second = {l.index for l in job.layers if l.plan.name == "Finish"}
         feeds = [i for i, l in enumerate(job.program.lines) if l.cmd == "G1" and l.layer in second]
         return job, feeds, logs
 
@@ -525,7 +525,7 @@ def test_rough_then_finish_sequence_shares_one_setup(libset):
             )
         )
     generate(job, StageContext())
-    assert len({layer.cam_operation_key for layer in job.layers}) == 2
+    assert len({layer.plan.key for layer in job.layers}) == 2
     assert_clear_of_model(job)
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert job.program is not None
@@ -568,7 +568,7 @@ def test_model_pocket_removes_air_already_cleared_by_an_earlier_operation(libset
     job.cam_setup.groups[0].operations.append(duplicate)
     ctx = StageContext()
     generate(job, ctx)
-    assert {layer.cam_operation_key for layer in job.layers} == {(0, 0)}
+    assert {layer.plan.key for layer in job.layers} == {(0, 0)}
     assert any("already cleared by earlier operations" in message for message in ctx.messages)
 
 
@@ -688,7 +688,7 @@ def test_a_full_width_first_cut_goes_the_way_the_following_passes_do(libset):
         paths = pocket_paths(op, [], blank, 3.0, direction)
         plan_engagement(paths, job, op, job.tools[0], None, blank)
         rings = [p for p in paths if p.closed and len(p.points) > 2]
-        assert len(rings) > 3 and all(c.hand == "neutral" for c in rings[0].cut_conditions)  # the first is a slot
+        assert len(rings) > 3 and all(c.hand == "neutral" for c in rings[0].moves.conditions)  # the first is a slot
         assert all(LinearRing(np.asarray(p.points)).is_ccw != clockwise for p in rings)  # all the same way
     square = np.array([[0.0, 0.0], [10, 0], [10, 10], [0, 10]])
     assert (
@@ -901,7 +901,7 @@ def test_a_contour_after_roughing_takes_what_was_left_not_every_depth_again(libs
     job.cam_setup.groups[0].operations.append(finish)
     logs = []
     generate(job, StageContext(logs.append))
-    finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
+    finishing = [layer for layer in job.layers if layer.plan.name == "Finish"]
     assert 2 <= len(finishing) <= 10
 
     def length(layer):

@@ -64,19 +64,19 @@ class RotaryRow(QWidget):
 
     def load(self, op):
         self._loading = True
-        self.edges.setChecked(bool(op.edges_first))
-        self.reach.setChecked(bool(op.reach_sides))
-        self.most.setValue(float(op.reach_max))
-        self.most.setEnabled(bool(op.reach_sides))
-        self.to_face.setChecked(bool(op.index_to_face))
-        self.angle.setValue(float(op.index_angle))
-        self.angle.setEnabled(not op.index_to_face)
+        self.edges.setChecked(bool(op.four_axis.edges_first))
+        self.reach.setChecked(bool(op.four_axis.reach_sides))
+        self.most.setValue(float(op.four_axis.reach_max))
+        self.most.setEnabled(bool(op.four_axis.reach_sides))
+        self.to_face.setChecked(bool(op.four_axis.index_to_face))
+        self.angle.setValue(float(op.four_axis.index_angle))
+        self.angle.setEnabled(not op.four_axis.index_to_face)
         self._loading = False
 
     def store(self, op):
-        op.edges_first = self.edges.isChecked()
-        op.reach_sides, op.reach_max = self.reach.isChecked(), self.most.value()
-        op.index_to_face, op.index_angle = self.to_face.isChecked(), self.angle.value()
+        op.four_axis.edges_first = self.edges.isChecked()
+        op.four_axis.reach_sides, op.four_axis.reach_max = self.reach.isChecked(), self.most.value()
+        op.four_axis.index_to_face, op.four_axis.index_angle = self.to_face.isChecked(), self.angle.value()
 
     def _toggled(self, *_):
         self.most.setEnabled(self.reach.isChecked())

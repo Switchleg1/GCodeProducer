@@ -39,7 +39,7 @@ class RotaryMaterial:
         self.stock = RotaryStock(axis, float(pref(job, "stock_resolution")), cells)
         by_id = {t.id: t.resolved() for t in job.tools}
         self.tools = {int(tool.get("tool_number", 1)): tool for tool in by_id.values()}
-        self.layer_tools = {layer.index: by_id.get(getattr(layer, "cam_tool_id", None)) for layer in job.layers}
+        self.layer_tools = {layer.index: by_id.get(layer.plan.tool_id if layer.plan else None) for layer in job.layers}
         self.fallback = next(iter(by_id.values()), None)
         self.turned = axis.turns(program, sim)
         # The stock is cut at the middle of each cell and read from its near side: a cutter just touching a wall

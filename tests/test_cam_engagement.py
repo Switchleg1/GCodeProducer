@@ -7,11 +7,13 @@ from shapely.geometry import box
 from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
 from gcodeproducer.core.cam.cut_contact import path_contact
 from gcodeproducer.core.cam import CAMSetup, ToolGroup, Operation
+from gcodeproducer.core.cam.layer_plan import LayerPlan
 from gcodeproducer.core.cam.planning import generate
 from gcodeproducer.core.geometry import area
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.layer import Layer
 from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.jobs.path_moves import PathMoves
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.stages.base import StageContext
@@ -26,11 +28,11 @@ def test_first_slot_is_neutral_subsequent_passes_follow_uncut_side(libset, direc
     op.cut_direction = direction
     generate(job, StageContext())
     paths = job.layers[0].paths
-    assert all(c.hand == "neutral" and c.regime == "slot" for c in paths[0].cut_conditions)
+    assert all(c.hand == "neutral" and c.regime == "slot" for c in paths[0].moves.conditions)
     assert len(paths) > 2
     for path in paths[1:]:
         assert area(path.points) * sign > 0
-        assert all(c.hand in (direction, "neutral", "air") for c in path.cut_conditions)
+        assert all(c.hand in (direction, "neutral", "air") for c in path.moves.conditions)
     assert job.warnings == []
 
 
@@ -40,10 +42,10 @@ def test_meander_counts_one_sided_passes_not_neutral_slot(libset):
     op.cut_direction = "meander"
     generate(job, StageContext())
     paths = job.layers[0].paths
-    assert all(c.hand == "neutral" for c in paths[0].cut_conditions)
+    assert all(c.hand == "neutral" for c in paths[0].moves.conditions)
     hands = []
     for path in paths[1:]:
-        labels = [c.hand for c in path.cut_conditions if c.hand in ("climb", "conventional")]
+        labels = [c.hand for c in path.moves.conditions if c.hand in ("climb", "conventional")]
         if labels:
             hands.append(max(set(labels), key=labels.count))
     assert hands[:4] == ["climb", "conventional", "climb", "conventional"]
@@ -93,14 +95,16 @@ def test_emitted_slot_high_standard_feeds_and_machine_cap():
     path = Path(
         "cut",
         np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]]),
-        cut_conditions=[
-            CutCondition(1, "slot", "neutral", 0.5),
-            CutCondition(0.8, "high", "climb", 0.75),
-            CutCondition(0.6, "cut", "climb", 1.5),
-        ],
+        moves=PathMoves(
+            [
+                CutCondition(1, "slot", "neutral", 0.5),
+                CutCondition(0.8, "high", "climb", 0.75),
+                CutCondition(0.6, "cut", "climb", 1.5),
+            ]
+        ),
     )
     layer = Layer(0, -1, 1, paths=[path])
-    layer.cam_operation = "test"
+    layer.plan = LayerPlan(tool.id, 0, (0, 0), Operation(name="test"))
     job = Job("cam", machine, tools=[tool], layers=[layer])
     job.preferences = {"cam_feed_smoothing": 0}  # each band's own feed (smoothing may only lower them)
     context = StageContext()
@@ -128,7 +132,7 @@ def test_mixed_hand_warning_survives_emission_and_stock_checks():
     op = Operation(kind="profile", name="mixed")
     path = Path("cut", circle(5), closed=True, width=2)
     layer = Layer(0, -1, 1, paths=[path])
-    layer.cam_operation = op.name
+    layer.plan = LayerPlan(tool.id, 0, (0, 0), op)
     setup = CAMSetup(stock=Stock(x=-10, y=-0.2, width=20, depth=0.4, height=2))
     job = Job("cam", machine, tools=[tool], cam_setup=setup, layers=[layer])
     job.warnings = plan_engagement([path], job, op, tool)
@@ -140,7 +144,7 @@ def test_mixed_hand_warning_survives_emission_and_stock_checks():
 
 def test_small_positive_effective_feed_is_not_rounded_to_zero():
     tool = Profile("tool", "slow", values={"feed": 1})
-    path = Path("cut", np.array([[0.0, 0.0], [1.0, 0.0]]), cut_conditions=[CutCondition(0.1, "hsm", "climb", 0.01)])
+    path = Path("cut", np.array([[0.0, 0.0], [1.0, 0.0]]), moves=PathMoves([CutCondition(0.1, "hsm", "climb", 0.01)]))
     job = Job("cam", Profile("machine", "mill", workflow="cam"), tools=[tool], layers=[Layer(0, -1, 1, paths=[path])])
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     line = next(ln for ln in job.program.lines if ln.cmd == "G1" and "X" in ln.params)
@@ -186,7 +190,7 @@ def test_a_ring_beside_one_that_rode_a_film_above_the_floor_is_not_a_slot():
         """Bands and widest engagement of a flat ring that follows two rings whose first side rode ``lift`` up."""
         rings = [square(2.0), square(3.6, lift), square(5.2, lift), square(6.8)]
         plan_engagement(rings, job, op, tool, None, box(0, 0, 60, 60), floor=-2.0, skin=skin)
-        conditions = rings[3].cut_conditions
+        conditions = rings[3].moves.conditions
         return {c.regime for c in conditions}, max(c.engagement for c in conditions)
 
     assert last_ring(0.0, 0.0) == ({"cut"}, pytest.approx(0.4, abs=0.01))  # the rings before ran on the floor

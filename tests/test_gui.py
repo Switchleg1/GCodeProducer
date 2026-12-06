@@ -1449,6 +1449,7 @@ def test_a_session_not_read_in_full_is_kept_until_something_changes(win, cube_st
     """Operations this version cannot read are reported, and closing does not make their loss final."""
     from PyQt6.QtCore import QSettings
 
+    from gcodeproducer.core.cam.cam_constants import SETUP_SCHEMA
     from gcodeproducer.gui.application.application_constants import WORK_SESSION_KEY
     from gcodeproducer.gui.application.main_window import MainWindow
 
@@ -1486,7 +1487,7 @@ def test_a_session_not_read_in_full_is_kept_until_something_changes(win, cube_st
     settings.sync()
     after = json.loads(settings.value(WORK_SESSION_KEY))
     assert after["models"][0]["placement"]["z"] == -2.0
-    assert after["cam"]["setup"]["schema"] == 1 and after["cam"]["setup"]["groups"][0]["operations"] == []
+    assert after["cam"]["setup"]["schema"] == SETUP_SCHEMA and after["cam"]["setup"]["groups"][0]["operations"] == []
 
 
 def test_a_saved_cam_setup_states_its_format_and_reports_a_newer_one():
@@ -1761,8 +1762,8 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     row.depth.setValue(0.25)
     row.distance.setValue(1.0)
     row.air.setChecked(False)
-    assert (op.laser_power, op.laser_feed, op.laser_passes, op.stepdown) == (60, 2000, 2, 0.25)
-    assert op.laser_line_distance == 1.0 and not op.laser_air
+    assert (op.laser.power, op.laser.feed, op.laser.passes, op.stepdown) == (60, 2000, 2, 0.25)
+    assert op.laser.line_distance == 1.0 and not op.laser.air
     op.geometry = [Reference("stock_face", [1])]  # the top of the material
     win.slicing.run_slice()
     deadline = time.monotonic() + 60
@@ -1789,7 +1790,7 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
     assert [ed.kind.itemData(i) for i in range(ed.kind.count())] == ["contour"]
     ed.rebuild((0, None))
     ed.add_operation()
-    assert ed.operation().kind == "contour" and ed.operation().strategy == "around" and ed.operation().laser_passes == 0
+    assert ed.operation().kind == "contour" and ed.operation().strategy == "around" and ed.operation().laser.passes == 0
     assert [ed.strategy.itemText(i) for i in range(ed.strategy.count())] == ["Raster around A", "Raster along X"]
     assert form.isRowVisible(ed.work.laser_row) and not form.isRowVisible(ed.work.rotary_row)
     # Back to cutter work: the cutter's rows and machines again.

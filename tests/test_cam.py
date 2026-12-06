@@ -101,7 +101,7 @@ def test_operation_generation(libset, mesh, kind, side):
     job = job_for(libset, mesh, [op])
     generate(job, StageContext())
     assert [l.z for l in job.layers] == [19.25, 18.5, 18]
-    assert all(l.cam_tool_id == job.tools[0].id for l in job.layers)
+    assert all(l.plan.tool_id == job.tools[0].id for l in job.layers)
     assert all(l.paths for l in job.layers)
     if kind == "pocket":
         for path in job.layers[0].paths:
@@ -259,3 +259,24 @@ def test_vertical_face_rejected(libset, mesh):
     op = Operation(geometry=[Reference("face", [int(ti)])])
     with pytest.raises(ValueError, match="horizontal face"):
         generate(job_for(libset, mesh, [op]), StageContext())
+
+
+def test_an_operation_saves_each_kind_of_works_settings_in_a_group_and_the_flat_form_is_left_out():
+    """Schema 2: laser and 4-axis settings are saved as groups of their own; an operation saved in the flat form
+    before them is left out and reported (not converted), the rest of the setup is read."""
+    from gcodeproducer.core.cam.cam_constants import SETUP_SCHEMA
+    from gcodeproducer.core.cam.four_axis_settings import FourAxisSettings
+    from gcodeproducer.core.cam.laser_settings import LaserSettings
+
+    op = Operation(kind="contour", laser=LaserSettings(power=70, passes=0), four_axis=FourAxisSettings(reach_max=4))
+    saved = CAMSetup([ToolGroup("tool", [op])]).to_dict()
+    item = saved["groups"][0]["operations"][0]
+    assert saved["schema"] == SETUP_SCHEMA == 2
+    assert item["laser"]["power"] == 70 and item["four_axis"]["reach_max"] == 4
+    assert not any(key.startswith("laser_") or key in ("index_angle", "reach_max") for key in item)
+    restored = CAMSetup.from_dict(saved)
+    assert restored.groups[0].operations[0] == op and restored.left_out() == []
+    flat = {**{k: v for k, v in item.items() if k not in ("laser", "four_axis")}, "name": "Old", "laser_power": 70}
+    old = CAMSetup.from_dict({**saved, "schema": 1, "groups": [{"tool_id": "tool", "operations": [flat, item]}]})
+    assert [o.name for o in old.groups[0].operations] == ["Contour"]
+    assert old.earlier == ("Old",) and "before 0.3.43" in old.left_out()[0] and "Old" in old.left_out()[0]

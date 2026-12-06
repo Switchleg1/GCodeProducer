@@ -100,9 +100,11 @@ class RotaryContourGenerator:
             passes.turn_beside(model_low, -1)
         if high > model_high + 1e-9:
             passes.turn_beside(model_high, 1)
-        if op.reach_sides:
+        if op.four_axis.reach_sides:
             self.reach_into(run, axis, passes, planning, (model_low, model_high))
-        if op.edges_first and op.strategy != "along" and left is None:  # outer passes in lines, not turns in air
+        if (
+            op.four_axis.edges_first and op.strategy != "along" and left is None
+        ):  # outer passes in lines, not turns in air
 
             def lines():
                 made = RotaryLines(model, stock, (low, high), cutter, pitch, sense, tolerance, False, lazy=True)
@@ -181,8 +183,8 @@ class RotaryContourGenerator:
                     np.column_stack([axis.tip(line[:, 0], line[:, 2], line[:, 3]), np.degrees(line[:, 1])]),
                     width=run.diameter,
                 )
-                path.cut_conditions = [conditions[k] for k in kinds]
-                path.phases = ["plunge"] + [ROTARY_PHASES.get(int(k), "cut") for k in kinds[1:]]
+                path.moves.conditions = [conditions[k] for k in kinds]
+                path.moves.phases = ["plunge"] + [ROTARY_PHASES.get(int(k), "cut") for k in kinds[1:]]
                 paths.append(path)
                 lowest = min(lowest, float(line[1:, 2].min()))
                 # Over the part: along the axis, round it (at the height of the cutter) and in height.
@@ -192,9 +194,9 @@ class RotaryContourGenerator:
                 air += float(moved[kinds[1:] == ROTARY_AIR].sum())
                 length += float(moved.sum())
             layer = run.add_layer(planning, paths, axis.centre[1] + lowest, run.step, 0)
-            layer.cam_rotary = axis
+            layer.plan.rotary = axis
             # Cut one way, the lines of a pass are joined above all its material rather than at Safe Z.
-            layer.cam_rotary_lift = None if lift is None else axis.centre[1] + lift + clearance
+            layer.plan.rotary_lift = None if lift is None else axis.centre[1] + lift + clearance
             layers.append(layer)
             made += 1
         return made, air, length, layers
@@ -227,7 +229,7 @@ class RotaryContourGenerator:
         if op.strategy == "along":
             planning.log(f"  {op.name}: Reach into crevices is made by Raster around only; not used for lines")
             return
-        limit = min(float(op.reach_max), axis.half[0])  # never further to the side than the stock reaches
+        limit = min(float(op.four_axis.reach_max), axis.half[0])  # never further to the side than the stock reaches
         least = max(ROTARY_REST_LEAST, passes.air)
         moved = passes.reach_into(limit, least, span)
         share = moved / max(1, len(passes.along))

@@ -91,9 +91,9 @@ def preview_tools(job):
     width = float(machine.get("chuck_diameter", 0) or 0)
     return {
         "layers": {
-            layer.index: by_id.get(getattr(layer, "cam_tool_id", None))
+            layer.index: by_id.get(layer.plan.tool_id)
             for layer in job.layers
-            if getattr(layer, "cam_tool_id", None) in by_id
+            if layer.plan is not None and layer.plan.tool_id in by_id
         },
         "numbers": {int(values.get("tool_number", 1) or 1): values for values in by_id.values()},
         "fallback": by_id[tools[0].id],

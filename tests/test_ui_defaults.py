@@ -652,6 +652,8 @@ def test_the_operation_pane_shows_the_rows_its_tables_name_for_each_kind_of_work
     from gcodeproducer.core.cam.cam_constants import KINDS_OF
     from gcodeproducer.core.libraries.profile import Profile
     from gcodeproducer.gui.editors.cam_editor import CAMEditor
+    from operator import attrgetter
+
     from gcodeproducer.gui.editors.editors_constants import NEW_OPERATIONS, OPERATION_ENABLED, OPERATION_ROWS
 
     editor = CAMEditor()
@@ -671,7 +673,7 @@ def test_the_operation_pane_shows_the_rows_its_tables_name_for_each_kind_of_work
         assert op.kind == kind
         for works, kinds, values in NEW_OPERATIONS:
             if work in works and kinds in (None, kind):
-                assert all(getattr(op, name) == value for name, value in values.items())
+                assert all(attrgetter(name)(op) == value for name, value in values.items())
         for name, (works, kinds, flag) in OPERATION_ROWS.items():
             shown = work in works and (kinds is None or kind in kinds) and (flag is None or getattr(op, flag))
             assert all(form.isRowVisible(widget) == shown for widget in rows[name]), (work, kind, name)

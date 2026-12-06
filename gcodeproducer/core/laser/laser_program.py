@@ -70,17 +70,18 @@ class LaserProgram:
         b.raw(render_box(job, "start_gcode", log=self.log).rstrip("\n"))
         key = None
         for index, layer in enumerate(job.layers):
-            laser = getattr(layer, "laser", None)
+            plan = layer.plan
+            laser = plan.laser if plan else None
             if laser is None:
                 continue
             b.layer = index
-            name = getattr(layer, "cam_operation", None)
-            b.op = f"{layer.cam_operation_key[0] + 1}.{layer.cam_operation_key[1] + 1} {name}"
+            name = plan.name
+            b.op = f"{plan.key[0] + 1}.{plan.key[1] + 1} {name}"
             b.set_feature("rapid", comment=False)
             b.comment(f"LAYER:{index}")
-            if layer.cam_operation_key != key:
+            if plan.key != key:
                 self.end_operation(key, index - 1)
-                key = layer.cam_operation_key
+                key = plan.key
                 b.comment(f"Operation: {name}")
                 self.start_operation(laser)
             b.comment(f"Pass {laser.number}: {laser.depth:g} mm deep, {laser.power:g} % power, F{laser.feed:g}")
@@ -159,7 +160,7 @@ class LaserProgram:
         b.command(f"G0 {self.xy(points[0])} S0 F{format_number(self.rapid, 1)}")
         self.state["S"], self.state["F"] = 0, None
         self.reach(points[0])
-        shares = path.power if path.power is not None else np.ones(len(points) - 1)
+        shares = path.moves.power if path.moves.power is not None else np.ones(len(points) - 1)
         for point, share in zip(points[1:], shares):
             power = self.beam.power(laser.power, share)
             words = f"G1 {self.xy(point)}"
@@ -200,7 +201,7 @@ class LaserProgram:
         b.command(f"{words} {axis.letter}{format_number(start[3], 3)} S0 F{format_number(self.rapid, 1)}")
         self.state["S"], self.state["F"] = 0, None
         self.reach(start[:2])
-        shares = path.power if path.power is not None else np.ones(len(points) - 1)
+        shares = path.moves.power if path.moves.power is not None else np.ones(len(points) - 1)
         for a, q, share in zip(points, points[1:], shares):
             power = self.beam.power(laser.power, share)
             words = "G1"

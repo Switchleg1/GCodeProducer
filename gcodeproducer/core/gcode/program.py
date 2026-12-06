@@ -54,9 +54,9 @@ class GCodeProgram:
         p.slicer = dict(self.slicer)
         p.layer_z = list(self.layer_z)
         p.parts = list(self.parts)
-        p.motion = dict(getattr(self, "motion", {}) or {})
-        p.rotary = getattr(self, "rotary", None)
-        p.display_z = getattr(self, "display_z", None)
+        p.motion = dict(self.motion)
+        p.rotary = self.rotary  # (the axis is not changed by anyone: shared)
+        p.display_z = None if self.display_z is None else self.display_z.copy()
         return p
 
     # -------------------------------------------------------------- output

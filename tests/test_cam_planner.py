@@ -173,10 +173,11 @@ def test_move_estimate_counts_xyz_subdivision_and_closed_planar_edges():
     from gcodeproducer.core.jobs.path import Path
 
     layer = SimpleNamespace(
+        plan=None,
         paths=[
             Path("cut", np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 0.0, -1.0]])),
             Path("cut", np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]), closed=True),
-        ]
+        ],
     )
     assert estimate_cut_segments([layer], {}, {"diameter": 3.0}, SimpleNamespace(resolution=0.05)) == 8
 
@@ -232,7 +233,7 @@ def test_planar_reentry_into_cleared_material_skips_the_ramp(libset):
     job.preferences["skip_air_cuts"] = False
     generate(job, StageContext())
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
-    second_layers = {l.index for l in job.layers if l.cam_operation == "Repeat"}
+    second_layers = {l.index for l in job.layers if l.plan.name == "Repeat"}
     lines = job.program.lines
     assert not any(l.cmd == "G1" and l.feature in ("lead_in", "plunge") and l.layer in second_layers for l in lines)
     assert any(l.cmd == "G1" and l.feature == "air" and l.layer in second_layers for l in lines)
@@ -350,7 +351,7 @@ def test_lead_out_carries_on_forward_at_the_cutting_feed(libset):
             out = s.end[:2] - s.start[:2]
             if np.linalg.norm(cut) > 1e-6 and np.linalg.norm(out) > 1e-6:
                 assert np.dot(cut, out) / np.linalg.norm(cut) / np.linalg.norm(out) > 0.99
-                data = job.layers[s.layer].cam_cutting
+                data = job.layers[s.layer].plan.cutting
                 assert s.rate > data.lead_feed and s.rate >= min(plan[i - 1].rate, data.feed) - 1e-6
                 checked += 1
     assert checked

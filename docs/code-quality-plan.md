@@ -298,7 +298,7 @@ and after.
 | 2 (done) | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
 | 3 (done) | B1: `WorkMode`; the flags' tests replaced | No |
 | 4 (done) | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
-| 5 | B3: `LayerPlan`, per-move record, typed views of `Operation` | No |
+| 5 (done, 0.3.43) | B3: `LayerPlan`, per-move record, typed views of `Operation` | Yes: operations saved before are left out |
 | 6 | B2: the same four parts per kind of work, in three sub-steps | No |
 | 7 | D1: the `if / elif` chains as tables | No |
 | 8 | E: long functions, constants files split, tests and guides | No |
@@ -405,6 +405,21 @@ cut below what is left" and lines across an area (`surface_raster` rows for
 the laser Contour) change how passes are built and are not one-for-one
 replacements, so they wait for a request that may change output;
 `simplify3d` joins by a tolerance, not by equal values, and stays apart.
+
+**Step 5 (0.3.43).** `LayerPlan` is a declared field of `Layer`
+(`Layer.plan`): tool, group, operation and its key, cutting data, area,
+and one part per kind of work (`rotary` and `rotary_lift`, `held`,
+`laser`). Gone: eleven attributes added to layers by hand and read back
+with `getattr(layer, "...", None)`, and `laser_axis` (never read). A
+toolpath's per-move data is `Path.moves` (`PathMoves`: `conditions`,
+`phases`, `power`), columns rather than a record per move because a laser
+pass may have millions of moves. `GCodeProgram.clone` copies `rotary` and
+`display_z` without `getattr` (both were already declared). The laser's and
+4-axis work's settings of an operation are `Operation.laser`
+(`LaserSettings`) and `Operation.four_axis` (`FourAxisSettings`), saved as
+groups (`SETUP_SCHEMA` 2). An operation saved in the flat form is left out
+and named (`CAMSetup.earlier`), as decided. The cutter's settings stay at
+the top level of `Operation`: all kinds of work but the laser read them.
 
 ## What this review did not do
 

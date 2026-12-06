@@ -156,12 +156,12 @@ def test_later_operation_uses_prior_removal_in_engagement(libset):
     job.cam_setup.groups[0].operations.append(second)
     ctx = StageContext()
     generate(job, ctx)  # default: remove air cutting -> fully cleared operation is skipped
-    assert not [l for l in job.layers if l.cam_operation == second.name]
+    assert not [l for l in job.layers if l.plan.name == second.name]
     job.preferences = {"skip_air_cuts": False}
     generate(job, StageContext())
-    later = [l for l in job.layers if l.cam_operation == second.name]
+    later = [l for l in job.layers if l.plan.name == second.name]
     assert later
-    conditions = [c for p in later[0].paths for c in p.cut_conditions]
+    conditions = [c for p in later[0].paths for c in p.moves.conditions]
     assert all(c.regime not in ("slot", "high") for c in conditions)
     assert np.mean([c.engagement for c in conditions]) < 0.1
 

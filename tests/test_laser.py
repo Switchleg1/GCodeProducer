@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 
 import gcodeproducer.core.workflows as wf
-from gcodeproducer.core.cam import CAMSetup, Operation, Reference, ToolGroup
+from gcodeproducer.core.cam import CAMSetup, Reference, ToolGroup
 from gcodeproducer.core.geometry.height_map import height_map_mesh
 from gcodeproducer.core.geometry.height_map_options import HeightMapOptions
 from gcodeproducer.core.jobs.session import build_job, slice_job
 from gcodeproducer.core.laser.laser_beam import LaserBeam
 from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
 from gcodeproducer.core.libraries.profile import Profile
-from tests.helpers import floor_ref, revolved, stepped_part
+from tests.helpers import floor_ref, operation, revolved, stepped_part
 
 FLAT = "generic-400-laser"  # no Z axis
 WITH_Z = "generic-400-laser-with-z-and-rotary"
@@ -23,7 +23,7 @@ def laser_job(libset, mesh, machine=FLAT, values=(), **fields):
     """(job, operation): one laser operation on ``mesh`` in Auto material, on a built-in laser machine (with
     ``values`` changed)."""
     given = dict(kind="profile", side="middle", stepdown=0.5, laser_power=80, laser_feed=1500, laser_passes=2)
-    op = Operation(**{**given, **fields})
+    op = operation(**{**given, **fields})
     setup = CAMSetup([ToolGroup(LASER_TOOL_ID, [op])])
     setup.set_mode("laser")
     setup.stock.auto(mesh)
@@ -103,7 +103,7 @@ def test_a_profile_is_burnt_on_the_edge_pass_after_pass_with_power_feed_and_air(
     assert radii == [10, 20]
     assert any("laser profile, 2 passes of 0.5 mm at 80 % and 1500 mm/min" in line for line in logs)
     assert job.tools[0].id == LASER_TOOL_ID
-    op.laser_air = False
+    op.laser.air = False
     _, text = burnt(job)
     assert "M8 ;air assist on" not in text
 
@@ -175,7 +175,7 @@ def test_a_pocket_in_wall_contours_and_what_laser_work_refuses(libset):
     points = [np.asarray(path.points) for layer in job.layers for path in layer.paths]
     steps = np.concatenate([np.linalg.norm(np.diff(p, axis=0), axis=1) for p in points])
     assert steps.max() < 3.0 and sum(len(p) for p in points) > 2000
-    op.laser_line_distance = 1.0
+    op.laser.line_distance = 1.0
     with pytest.raises(ValueError, match="at most the beam's width apart"):
         slice_job(job)
     op.strategy = "adaptive"
@@ -245,12 +245,12 @@ def test_a_contour_with_a_small_depth_of_cut_burns_the_relief_in_passes(libset):
         full = [
             np.asarray(path.points)[1:, 0].max()
             for path in layer.paths
-            if path.power is not None and (path.power > 0.999).any()
+            if path.moves.power is not None and (path.moves.power > 0.999).any()
         ]
-        reach.append((xs.max(), layer.laser.number, max(full) if full else None))
+        reach.append((xs.max(), layer.plan.laser.number, max(full) if full else None))
     for furthest, number, _ in reach:
         assert furthest == pytest.approx(40 - 10 * (number - 1), abs=1.0)  # only where the model is below it
-    job.cam_setup.groups[0].operations[0].laser_passes = 2  # at most two passes
+    job.cam_setup.groups[0].operations[0].laser.passes = 2  # at most two passes
     _, text = burnt(job)
     assert sum(line.startswith(";Pass ") for line in text) == 2
 
@@ -261,7 +261,7 @@ def test_a_contour_covers_the_selected_area_or_only_the_model_when_asked(libset)
     job, op = contour_job(libset, stepdown=4.0)
     job.cam_setup.stock.margin = 5.0
     job.cam_setup.stock.auto(job.mesh)
-    assert not op.laser_model_only
+    assert not op.laser.model_only
     moves, _ = burnt(job)
     burning = [move for move in moves if move["G"] == "G1"]
     assert min(m["X"] for m in burning) < -4.5 and max(m["X"] for m in burning) > 44.5
@@ -274,7 +274,7 @@ def test_a_contour_covers_the_selected_area_or_only_the_model_when_asked(libset)
                 beyond.append(power)
         here = move["X"]
     assert beyond and set(beyond) == {1000.0}
-    op.laser_model_only = True
+    op.laser.model_only = True
     moves, _ = burnt(job)
     burning = [move for move in moves if move["G"] == "G1"]
     # (To within the surface grid, two line distances: the material goes 5 mm beyond the model all round.)
@@ -307,7 +307,7 @@ def turning_job(libset, strategy="along", machine=WITH_Z, **fields):
     mesh = revolved([(0, 10.0), (15, 10.0), (15.01, 8.0), (25, 8.0), (25.01, 10.0), (40, 10.0)], sides=90)
     mesh.vertices[:, 2] -= 10.0  # its top at Z0, where placing a model for CAM puts it
     given = dict(kind="contour", strategy=strategy, stepdown=1.0, laser_passes=0, laser_line_distance=1.0)
-    op = Operation(**{**given, "laser_power": 100, "laser_feed": 1200, **fields})
+    op = operation(**{**given, "laser_power": 100, "laser_feed": 1200, **fields})
     setup = CAMSetup([ToolGroup(LASER_TOOL_ID, [op])])
     setup.set_mode("laser4", "a")
     setup.stock.shape = "cylinder"
@@ -453,16 +453,16 @@ def test_a_pocket_stops_at_the_model_its_power_from_the_depth_under_each_move(li
     slice_job(job, log=logs.append)
     assert len(job.layers) == 4  # the model is 4 mm deep: the fifth and sixth pass have nothing to burn
     for layer in job.layers:
-        number = layer.laser.number
+        number = layer.plan.laser.number
         points = np.vstack([np.asarray(path.points) for path in layer.paths])
         assert points[:, 0].max() == pytest.approx(40 - 10 * (number - 1), abs=1.0)
-        full = [np.asarray(p.points)[:-1, 0][p.power > 0.999] for p in layer.paths]  # where full moves start
+        full = [np.asarray(p.points)[:-1, 0][p.moves.power > 0.999] for p in layer.paths]  # where full moves start
         full = np.concatenate(
-            [np.minimum(f, np.asarray(p.points)[1:, 0][p.power > 0.999]) for f, p in zip(full, layer.paths)]
+            [np.minimum(f, np.asarray(p.points)[1:, 0][p.moves.power > 0.999]) for f, p in zip(full, layer.paths)]
         )
         if number < 4:  # (the last pass reaches the model's lowest point only at X0)
             assert len(full) and full.max() <= 40 - 10 * number + 1.0
-        shares = np.concatenate([path.power for path in layer.paths])
+        shares = np.concatenate([path.moves.power for path in layer.paths])
         assert shares.min() < 0.5 and shares.max() > 0.9  # a share where the model is within the pass
     # No move leaves the path it was planned on: wall contours turn corners, which stay corners (moves of the
     # same power were once made one across them: a chord through the finished work).
@@ -476,7 +476,7 @@ def test_a_pocket_stops_at_the_model_its_power_from_the_depth_under_each_move(li
         for path in layer.paths:
             points = np.asarray(path.points)
             middle = (points[1:] + points[:-1]) / 2
-            bottom = layer.z + (1 - path.power) * layer.height
+            bottom = layer.z + (1 - path.moves.power) * layer.height
             model = -4.0 * (1 - np.clip(middle[:, 0], 0, 40) / 40)
             assert np.all(bottom >= model - 0.3)  # never below the model under it
     heights = job.material_results[-1].heights
@@ -508,7 +508,7 @@ def test_a_contour_can_be_burnt_in_a_spiral_from_the_centre(libset):
         middle = (points[1:] + points[:-1]) / 2
         on_model = (middle[:, 0] > 1) & (middle[:, 0] < 39) & (middle[:, 1] > 1) & (middle[:, 1] < 19)
         wanted = 1 - middle[on_model, 0] / 40  # the share of the 4 mm the model is down
-        assert np.allclose(path.power[on_model], wanted, atol=0.1)  # (to the 1 mm surface grid on the slope)
+        assert np.allclose(path.moves.power[on_model], wanted, atol=0.1)  # (to the 1 mm surface grid on the slope)
 
 
 def test_a_fine_spiral_is_laid_out_in_coarser_steps_and_not_joined_along_the_edge(libset):

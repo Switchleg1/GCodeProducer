@@ -551,7 +551,7 @@ class MotionPlanner:
                 self.ramp_in(live, lead)
         first_cut = not linked  # an entry always restates the cutting feed
         for i, q in enumerate(loop[1:]):
-            condition = path.cut_conditions[i] if i < len(path.cut_conditions) else None
+            condition = path.moves.conditions[i] if i < len(path.moves.conditions) else None
             self.feed_move(np.r_[q, self.position[2]], "cut", live, condition, measured=False, force_feed=first_cut)
             first_cut = False
         next_path = layer.paths[path_index + 1] if path_index + 1 < len(layer.paths) else None
@@ -562,8 +562,8 @@ class MotionPlanner:
             and (
                 live is None
                 or self._path_cut_material
-                or not path.cut_conditions
-                or any(c.engagement > 1e-6 for c in path.cut_conditions)
+                or not path.moves.conditions
+                or any(c.engagement > 1e-6 for c in path.moves.conditions)
             )
             and not (next_path and self.cleared_planar_route(live, layer, path_index + 1, floor) is not None)
         ):
@@ -604,7 +604,7 @@ class MotionPlanner:
         rpm = self.rpm
         data = first_data
         rate_key = None
-        previous_group = getattr(job.layers[0], "cam_group", None) if job.layers else None
+        previous_group = job.layers[0].plan.group if job.layers and job.layers[0].plan else None
 
         estimated = estimate_cut_segments(job.layers, tool_map, first_tool, self.material.height, self.sample_spacing)
         ctx.log(
@@ -613,18 +613,18 @@ class MotionPlanner:
         )
         n = max(1, len(job.layers))
         for li, layer in enumerate(job.layers):
-            key = getattr(layer, "cam_operation_key", None)
-            name = getattr(layer, "cam_operation", None)
+            plan = layer.plan
+            key, name = (plan.key, plan.name) if plan else (None, None)
             self.layer, self.name = li, name
             self.op = f"{key[0] + 1}.{key[1] + 1} {name}" if key is not None else name
-            group = getattr(layer, "cam_group", None)
+            group = plan.group if plan else None
             starts_file = group != previous_group and not self.auto_tool_change
             if not starts_file:
                 self.comment(f"LAYER:{li}")
-            next_tool = tool_map.get(getattr(layer, "cam_tool_id", None), tool)
-            config = self.config = getattr(layer, "cam_operation_config", None)
+            next_tool = tool_map.get(plan.tool_id if plan else None, tool)
+            config = self.config = plan.operation if plan else None
             previous_data = data
-            data = getattr(layer, "cam_cutting", None) or (
+            data = (plan.cutting if plan else None) or (
                 resolve_cutting(job.machine, next_tool, self.stock, config) if next_tool else None
             )
             if group != previous_group:
@@ -671,16 +671,16 @@ class MotionPlanner:
                     f"cut base {feed:g} • lead base {lead:g} • plunge {plunge:g} mm/min"
                 )
                 rate_key = current
-            if hasattr(layer, "cam_operation"):
-                self.comment(f"Operation: {layer.cam_operation}")
+            if plan:
+                self.comment(f"Operation: {name}")
             previous_end = None  # never carry stay-down permission across depth/operation/tool boundaries
             self._layer_entered = False  # lead-in "Layer entry": only the first entry of each layer ramps
-            index = getattr(layer, "cam_index", None)
+            index = plan.held if plan else None
             if index is not None:  # 4-axis work held at one angle: three-axis moves on the part as it then lies
                 self.rotary.hold(index)
-            axis = getattr(layer, "cam_rotary", None)
+            axis = plan.rotary if plan else None
             if axis is not None:  # 4-axis work: the stock turns under the cutter
-                self.rotary.layer(axis, layer.paths, getattr(layer, "cam_rotary_lift", None))
+                self.rotary.layer(axis, layer.paths, plan.rotary_lift)
                 ctx.progress((li + 1) / n)
                 continue
             surface = [np.asarray(p.points, float) for p in layer.paths]

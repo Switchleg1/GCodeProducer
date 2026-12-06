@@ -26,6 +26,7 @@ import numpy as np
 
 from gcodeproducer.core.cam.drop_surface import DropSurface
 from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.jobs.path_moves import PathMoves
 from gcodeproducer.core.settings.preferences import pref
 
 from gcodeproducer.core.cam.cam_constants import LASER_SKIP
@@ -74,7 +75,7 @@ class LaserDepth:
         for first, last in stretches(share >= LASER_LEAST_POWER, along[:-1], along[1:], LASER_SKIP):
             starts = joined(way, share, first, last)
             kept = np.vstack([points[starts], points[last + 1 : last + 2]])
-            paths.append(Path("cut", kept, power=share[starts].astype(float)))
+            paths.append(Path("cut", kept, moves=PathMoves(power=share[starts].astype(float))))
         return paths
 
     def burnt(self, points, before, level):

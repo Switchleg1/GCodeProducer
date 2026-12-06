@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class LaserPass:
-    """The settings of one pass of a laser operation (carried by its layer as ``layer.laser``)."""
+    """The settings of one pass of a laser operation (carried by its layer as ``layer.plan.laser``)."""
 
     power: float  # percent of the machine's full power
     feed: float  # mm/min

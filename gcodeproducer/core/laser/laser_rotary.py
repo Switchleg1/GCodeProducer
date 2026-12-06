@@ -43,7 +43,7 @@ class LaserRotary:
         self.axis = axis = RotaryAxis.of(planning.setup, job.machine)
         if axis is None:
             raise ValueError("Laser 4D needs allocated material: it turns about the middle of the stock")
-        self.pitch = float(op.laser_line_distance)
+        self.pitch = float(op.laser.line_distance)
         if not self.pitch > 0 or not math.isfinite(self.pitch):
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
         along, _, _ = axis.polar(job.mesh.vertices)

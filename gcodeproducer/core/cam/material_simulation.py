@@ -39,10 +39,9 @@ class MaterialSimulation:
         self.stock = job.cam_setup.stock
         by_id = {t.id: t.resolved() for t in job.tools}
         self.tools = {int(by_id[t.id].get("tool_number", 1)): by_id[t.id] for t in job.tools}
-        self.layer_tools = {layer.index: by_id.get(getattr(layer, "cam_tool_id", None)) for layer in job.layers}
+        self.layer_tools = {layer.index: by_id.get(layer.plan.tool_id if layer.plan else None) for layer in job.layers}
         self.angles = {
-            layer.index: getattr(getattr(layer, "cam_operation_config", None), "lead_angle", RAMP_ANGLE)
-            for layer in job.layers
+            layer.index: layer.plan.operation.lead_angle if layer.plan else RAMP_ANGLE for layer in job.layers
         }
         self.fallback = by_id[job.tools[0].id] if job.tools else None
         self.outputs = [MaterialOutput("Initial material", -1, state.surface(), state.resolution, state.heights.copy())]

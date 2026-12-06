@@ -68,14 +68,15 @@ class CAMEmit(SliceStage):
         b = GCodeBuilder(relative_e=False)
         b.e = 0.0
         tool_map = {t.id: t for t in job.tools}
-        first_id = getattr(job.layers[0], "cam_tool_id", None) if job.layers else None
+        first = job.layers[0].plan if job.layers else None
+        first_id = first.tool_id if first else None
         tool = tool_map.get(first_id) or (job.tools[0] if job.tools else None)
         stock = getattr(job.cam_setup, "stock", None)
         if stock is None and job.settings.get("machining_material"):
             stock = Stock(category=job.settings["machining_material"])
         if stock is None and any(t.get("auto_cutting_data", False) for t in job.tools):
             raise ValueError("Automatic CAM tools need a machining material category (CLI: --cam-material)")
-        first_op = getattr(job.layers[0], "cam_operation_config", None) if job.layers else None
+        first_op = first.operation if first else None
         first_data = resolve_cutting(job.machine, tool, stock, first_op) if tool else None
 
         safe_z = safe_height(job)

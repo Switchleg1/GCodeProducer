@@ -224,7 +224,7 @@ OPERATION_ENABLED = {
 NEW_OPERATIONS = (
     (CUTTER_WORK, "pocket", {"limit_by_model": True}),
     (LASER_WORK, None, {"auto_stepdown": False, "stepdown": 0.1, "limit_by_model": False}),
-    (LASER_WORK, "contour", {"laser_passes": 0}),  # as many passes as the model needs
+    (LASER_WORK, "contour", {"laser.passes": 0}),  # as many passes as the model needs
     (LASER_WORK, "profile", {"side": "middle"}),  # on the line: an engraving
 )
 

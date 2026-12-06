@@ -16,6 +16,7 @@ from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.job import Job
 from gcodeproducer.core.jobs.layer import Layer
 from gcodeproducer.core.jobs.path import Path
+from gcodeproducer.core.jobs.path_moves import PathMoves
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.stages.base import StageContext
@@ -86,12 +87,12 @@ def test_second_operation_starts_below_cleared_material(libset):
     job.cam_setup.groups[0].operations.append(second)
     ctx, log = ctx_with_log()
     generate(job, ctx)
-    later = [l for l in job.layers if l.cam_operation == "deeper"]
+    later = [l for l in job.layers if l.plan.name == "deeper"]
     assert later and max(l.z for l in later) <= -3 + 1e-9  # no passes in the already-cleared Z0..-2
     assert any("start lowered" in line for line in log.lines)
     job.preferences = {"skip_air_cuts": False}
     generate(job, StageContext())
-    later = [l for l in job.layers if l.cam_operation == "deeper"]
+    later = [l for l in job.layers if l.plan.name == "deeper"]
     assert max(l.z for l in later) > -2  # user explicitly keeps air passes
 
 
@@ -170,7 +171,7 @@ def test_conflict_segments_become_conflict_feature():
     path = Path(
         "cut",
         np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]),
-        cut_conditions=[CutCondition(0.5, "cut", "climb"), CutCondition(0.5, "cut", "conventional", conflict=True)],
+        moves=PathMoves([CutCondition(0.5, "cut", "climb"), CutCondition(0.5, "cut", "conventional", conflict=True)]),
     )
     job = Job("cam", Profile("machine", "m", workflow="cam"), tools=[tool], layers=[Layer(0, -1, 1, paths=[path])])
     job.preferences = {"cam_feed_smoothing": 0}  # keep one line per segment

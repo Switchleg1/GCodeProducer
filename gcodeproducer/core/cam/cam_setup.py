@@ -9,7 +9,9 @@ from gcodeproducer.core.cam.depth import Depth
 from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
 from .reference_shape import ReferenceShape
-from .cam_constants import SIDES, SETUP_SCHEMA
+from .cam_constants import FLAT_OPERATION_KEYS, SIDES, SETUP_SCHEMA
+from .four_axis_settings import FourAxisSettings
+from .laser_settings import LaserSettings
 from .cam_constants import FLIP_AXES, ROTARY_AXES, WORK_MODES
 from .work_offers import mode_of
 
@@ -38,6 +40,8 @@ class CAMSetup:
     laser: bool = False
     # Names of saved operations from_dict could not read and left out (not a field: never saved).
     unread = ()
+    # Names of saved operations left out because they were saved in the form before groups (not a field either).
+    earlier = ()
     # The schema number of the setup this was read from, when that is newer than this version's.
     newer = None
 
@@ -75,6 +79,11 @@ class CAMSetup:
             notes.append(
                 "Operations this version does not have were left out of the saved CAM setup: " + ", ".join(self.unread)
             )
+        if self.earlier:
+            notes.append(
+                "Operations saved by a version before 0.3.43 keep their laser and 4-axis settings in a form this "
+                "version no longer reads; they were left out and need to be made again: " + ", ".join(self.earlier)
+            )
         return notes
 
     def to_dict(self):
@@ -97,8 +106,13 @@ class CAMSetup:
 
     @classmethod
     def from_dict(cls, data):
-        unread = []
+        unread, earlier = [], []
         known = {f.name for f in fields(Operation)}
+
+        def settings(kind, d):
+            """A group of settings, without those this version does not have."""
+            names = {f.name for f in fields(kind)}
+            return kind(**{key: value for key, value in dict(d or {}).items() if key in names})
 
         def depth(d):
             d = dict(d)
@@ -112,8 +126,13 @@ class CAMSetup:
         def group(g):
             ops = []
             for item in g.get("operations", []):
+                if any(key in item for key in FLAT_OPERATION_KEYS):
+                    earlier.append(str(item.get("name") or item.get("kind") or "operation"))
+                    continue
                 # Settings this version does not have are not read.
                 d = {key: value for key, value in item.items() if key in known}
+                d["laser"] = settings(LaserSettings, d.get("laser"))
+                d["four_axis"] = settings(FourAxisSettings, d.get("four_axis"))
                 d["geometry"] = [Reference(**r) for r in d.get("geometry", [])]
                 d["height_references"] = [Reference(**r) for r in d.get("height_references", [])]
                 d["start"], d["end"] = depth(d["start"]), depth(d["end"])
@@ -145,7 +164,7 @@ class CAMSetup:
             axis,
             tool_groups(data.get("other_groups", [])),
         )
-        setup.unread = tuple(unread)
+        setup.unread, setup.earlier = tuple(unread), tuple(earlier)
         rotary = str(data.get("rotary", "") or "")
         if rotary and rotary not in ROTARY_AXES:
             raise ValueError("Unknown turning axis in the CAM setup")

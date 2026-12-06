@@ -20,7 +20,7 @@ from gcodeproducer.core.gcode.toolpath import build_toolpath
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
-from tests.helpers import box_tris, floor_ref, job_for, notched_bar, revolved, stepped_part
+from tests.helpers import box_tris, floor_ref, job_for, notched_bar, operation, revolved, stepped_part
 from gcodeproducer.core.geometry import Mesh
 
 
@@ -34,7 +34,7 @@ def turned_job(libset, axis="a", shape="cylinder", machine=(), **fields):
     mesh = revolved([(x, float(wavy(x))) for x in np.linspace(0, 60, 121)], along=0 if axis == "a" else 1)
     tool = libset["tool"].get("3-mm-flat-endmill")
     given = {"kind": "contour", "strategy": "around", "stepdown": 2, "stepover": 40, "cut_direction": "climb"}
-    op = Operation(**{**given, **fields})
+    op = operation(**{**given, **fields})
     setup = CAMSetup([ToolGroup(tool.id, [op])])
     setup.set_mode("cam4", axis)
     setup.stock.shape = shape
@@ -248,17 +248,17 @@ def test_passes_step_down_from_the_stock_and_each_covers_only_where_it_still_cut
     job, op = turned_job(libset, lead_in="none", lead_out="none")  # (straight down and up: the leads below)
     program(job)
     axis = RotaryAxis.of(job.cam_setup, job.machine)
-    step = job.layers[0].cam_cutting.stepdown
+    step = job.layers[0].plan.cutting.stepdown
     lows = [layer.z - axis.centre[1] for layer in job.layers]
     assert lows[0] == pytest.approx(axis.swing - step, abs=1e-3)  # the first a depth of cut into the bar
     assert all(a - b == pytest.approx(step, abs=1e-3) for a, b in zip(lows, lows[1:-1]))
     assert lows[-1] == pytest.approx(6.15, abs=0.05)  # the trough, as far as a flat 3 mm cutter gets into it
     spans = [np.ptp(np.asarray(layer.paths[0].points)[:, 0]) for layer in job.layers]
     assert spans[0] == pytest.approx(60) and spans[-1] < 10  # the last only works the trough
-    assert all(layer.cam_rotary == axis for layer in job.layers)
+    assert all(layer.plan.rotary == axis for layer in job.layers)
     # One unbroken line a pass: down onto the surface, a full-width turn, then a stepover a turn.
     path = job.layers[0].paths[0]
-    regimes = [c.regime for c in path.cut_conditions]
+    regimes = [c.regime for c in path.moves.conditions]
     assert len(regimes) == len(path.points) - 1 and regimes[0] == "slot" and regimes[-1] == "cut"
     turns = np.ptp(np.asarray(path.points)[:, 3]) / 360
     assert turns == pytest.approx(60 / (3 * 0.4) + 2, abs=0.01)  # 1.2 mm a turn, and a full turn at each end
@@ -309,11 +309,11 @@ def test_the_feed_written_gives_the_feed_asked_for_over_the_part(libset, mode):
     )
     text = program(job)
     first = next(words(line) for line in text if line.startswith("G1") and "A" in line)
-    slot = job.layers[0].cam_cutting.feed * 0.5
+    slot = job.layers[0].plan.cutting.feed * 0.5
     assert first == {"A": -360.0, "F": pytest.approx(360 / (2 * math.pi * 15 / slot), rel=1e-3)}
     # The spiral: 60 mm along X in 50 turns at 15 mm radius, at the cutting feed.
     spiral = next(words(line) for line in text if line.startswith("G1") and "X" in line and "A" in line)
-    feed = job.layers[0].cam_cutting.feed
+    feed = job.layers[0].plan.cutting.feed
     minutes = math.hypot(60, 50 * 2 * math.pi * 15) / feed
     wanted = math.hypot(60, 50 * 360) / minutes if mode == "combined" else 60 / minutes
     assert spiral["F"] == pytest.approx(wanted, rel=2e-3)
@@ -416,7 +416,7 @@ def test_rapid_moves_into_the_stock_and_a_shank_in_it_are_reported(libset):
     job, _ = turned_job(libset)
     job.tools[0].values["length"] = 0.5
     program(job)
-    assert job.layers[0].cam_cutting.stepdown == 1.0
+    assert job.layers[0].plan.cutting.stepdown == 1.0
     found = [w for w in job.warnings if "the shank above the flutes" in w]
     assert len(found) == 1 and "These moves are shown as Collision" in found[0]
     assert len(job.holder_lines) > 20
@@ -441,7 +441,7 @@ def test_the_corners_of_a_block_are_turned_through_at_the_rapid_feed(libset):
     tp = build_toolpath(job.program)
     speed = {i: s for i, s in zip(tp.line, tp.feed)}
     assert np.median([speed[i] for i in air if i in speed]) == pytest.approx(job.m("rapid_xy"), rel=0.01)
-    assert max(speed[i] for i in cut if i in speed) <= job.layers[0].cam_cutting.feed * 1.001
+    assert max(speed[i] for i in cut if i in speed) <= job.layers[0].plan.cutting.feed * 1.001
     # The stock is cut round all the same: the corners are gone after the passes.
     points = job.material_results[-1].positions
     reach = np.hypot(points[:, 1], points[:, 2])[(points[:, 0] > 1) & (points[:, 0] < 59)]  # (not past the model)
@@ -733,8 +733,8 @@ def test_a_contour_after_another_takes_what_that_one_left_not_the_stock_again(li
     job.cam_setup.groups[0].operations.append(finish)
     program(job)
     axis = RotaryAxis.of(job.cam_setup, job.machine)
-    finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
-    roughing = [layer for layer in job.layers if layer.cam_operation != "Finish"]
+    finishing = [layer for layer in job.layers if layer.plan.name == "Finish"]
+    roughing = [layer for layer in job.layers if layer.plan.name != "Finish"]
     # From the top of the stock it would take (16 - 6.15) / 0.5 = 20 passes; 1 mm left (and a little more
     # between the roughing passes) takes a few.
     assert 2 <= len(finishing) <= 6, len(finishing)
@@ -784,7 +784,7 @@ def test_finishing_only_where_a_larger_cutter_left_more_never_cuts_into_the_part
     )
     job.cam_setup.groups.append(ToolGroup(small.id, [finish]))
     program(job)
-    finishing = [layer for layer in job.layers if layer.cam_operation == "Finish"]
+    finishing = [layer for layer in job.layers if layer.plan.name == "Finish"]
     # The deeper passes only beside the faces, where the larger cutter could not get as close.
     assert any(len(layer.paths) == 2 for layer in finishing)
     # Moving along the axis it turns as the spiral does, 360 degrees a stepover (1.2 mm), never faster: a
@@ -821,7 +821,9 @@ def test_outer_passes_on_a_block_are_lines_at_its_corners_not_turns_through_air(
             assert axis.stock_radius(near).max() > level
     assert not [w for w in job.warnings if w.startswith("Line")]
     lines = build_toolpath(job.program).stats["est_time_s"]
-    job.cam_setup.groups[0].operations[0].edges_first = False  # Machine edges first off: every pass the spiral
+    job.cam_setup.groups[0].operations[
+        0
+    ].four_axis.edges_first = False  # Machine edges first off: every pass the spiral
     program(job)
     assert all(len(layer.paths) == 1 for layer in job.layers)
     assert lines < build_toolpath(job.program).stats["est_time_s"]
@@ -831,7 +833,7 @@ def lead_moves(path, phase):
     """The points of a pass's moves of ``phase`` (with the point each starts from), as (along, angle in
     radians, height above the axis) of the program's (X, Y, Z, degrees) about the A axis at Y0 Z0."""
     points = np.asarray(path.points)
-    moves = [i for i, p in enumerate(path.phases) if p == phase]
+    moves = [i for i, p in enumerate(path.moves.phases) if p == phase]
     if not moves:
         return np.empty((0, 3))
     rows = points[moves[0] : moves[-1] + 2]
@@ -849,11 +851,11 @@ def test_passes_lead_in_by_a_ramp_along_their_path_and_out_by_an_arc_and_lines_f
     spirals = [path for layer in job.layers if len(layer.paths) == 1 for path in layer.paths]
     lines = [path for layer in job.layers if len(layer.paths) > 1 for path in layer.paths]
     # (A pass that starts above the material needs no lead-in: a line beside a corner, in air.)
-    spirals = [path for path in spirals if "lead_in" in path.phases]
-    lines = [path for path in lines if "lead_in" in path.phases]
+    spirals = [path for path in spirals if "lead_in" in path.moves.phases]
+    lines = [path for path in lines if "lead_in" in path.moves.phases]
     assert len(spirals) > 3 and len(lines) > 10
     for path in spirals + lines:
-        assert path.phases[0] == "plunge" and "lead_out" in path.phases
+        assert path.moves.phases[0] == "plunge" and "lead_out" in path.moves.phases
         lead = lead_moves(path, "lead_in")
         assert np.all(np.diff(lead[:, 2]) <= 1e-6)  # only ever down
         assert lead[0, 2] > lead[-1, 2]
@@ -871,7 +873,7 @@ def test_passes_lead_in_by_a_ramp_along_their_path_and_out_by_an_arc_and_lines_f
     for path in lines:
         lead = lead_moves(path, "lead_in")
         cut = np.asarray(path.points)
-        start = max(i for i, p in enumerate(path.phases) if p == "lead_in") + 1  # the line's own first point
+        start = max(i for i, p in enumerate(path.moves.phases) if p == "lead_in") + 1  # the line's own first point
         assert np.ptp(lead[:, 1]) < 1e-9  # along the line, at its angle
         heading = np.sign(cut[start + 1, 0] - cut[start, 0])
         assert np.all(np.sign(np.diff(lead[:, 0])) == -heading)  # coming the other way
@@ -884,7 +886,7 @@ def notched_job(libset, contour=False, shape="block", **fields):
     tool = libset["tool"].get("3-mm-flat-endmill")
     pocket = dict(kind="pocket", geometry=[floor], start=Depth("stock_top"), end=Depth("selection", extreme="min"))
     ops = [Operation(kind="contour", strategy="around", stepdown=2, stepover=40, stock=0.5)] if contour else []
-    ops.append(Operation(**{**pocket, "stepdown": 1, "name": "Notch", **fields}))
+    ops.append(operation(**{**pocket, "stepdown": 1, "name": "Notch", **fields}))
     setup = CAMSetup([ToolGroup(tool.id, ops)])
     setup.set_mode("cam4", "a")
     setup.stock.shape = shape
@@ -900,8 +902,8 @@ def test_a_four_axis_pocket_holds_the_stock_with_the_picked_face_up(libset, cont
     Contour, the bar's side and the 0.5 mm it left); the turning stock is then cut down to the floor."""
     job = notched_job(libset, contour)
     text = program(job)
-    pocket = [layer for layer in job.layers if layer.cam_operation == "Notch"]
-    assert pocket and all(layer.cam_index.degrees == pytest.approx(270.0) for layer in pocket)
+    pocket = [layer for layer in job.layers if layer.plan.name == "Notch"]
+    assert pocket and all(layer.plan.held.degrees == pytest.approx(270.0) for layer in pocket)
     assert pocket[-1].z == pytest.approx(6.0, abs=1e-6)
     assert pocket[0].z < (10.5 + 1.0 if contour else 16.2)  # never a pass above what is there
     start = next(i for i, line in enumerate(text) if "Operation: Notch" in line)
@@ -926,8 +928,8 @@ def test_a_four_axis_pocket_holds_the_stock_with_the_picked_face_up(libset, cont
 def test_a_four_axis_pocket_holds_the_angle_entered_when_not_turned_to_the_face(libset):
     job = notched_job(libset, index_to_face=False, index_angle=270.0, end=Depth("absolute", 7.0))
     program(job)
-    pocket = [layer for layer in job.layers if layer.cam_operation == "Notch"]
-    assert pocket and pocket[0].cam_index.degrees == pytest.approx(270.0)
+    pocket = [layer for layer in job.layers if layer.plan.name == "Notch"]
+    assert pocket and pocket[0].plan.held.degrees == pytest.approx(270.0)
 
 
 def test_four_axis_leads_take_the_arc_boxes_too():

@@ -11,7 +11,7 @@ def estimate_cut_segments(layers, tool_map, first_tool, height, spacing=0.0):
     tool = first_tool
     radius = 0.0
     for layer in layers:
-        next_tool = tool_map.get(getattr(layer, "cam_tool_id", None), tool)
+        next_tool = tool_map.get(layer.plan.tool_id if layer.plan else None, tool)
         if next_tool is not tool or not radius:
             tool = next_tool
             radius = float(tool.get("diameter", 0)) / 2 if tool else 0.0

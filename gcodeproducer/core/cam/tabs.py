@@ -16,6 +16,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 from gcodeproducer.core.geometry.kernel import signed_volume
 from gcodeproducer.core.geometry.kernel import ray_triangles
+from gcodeproducer.core.jobs.path_moves import PathMoves
 from .rotary_axis import RotaryAxis
 
 
@@ -173,7 +174,7 @@ def clip_paths(paths, mask):
         if len(p) == 1:
             if not mask.covers(Point(p[0])):
                 result.append(
-                    replace(path, stay_down=False, stay_down_from=None, cut_conditions=[], link_condition=None)
+                    replace(path, stay_down=False, stay_down_from=None, moves=PathMoves(), link_condition=None)
                 )
             continue
         line = LineString(np.vstack((p, p[0])) if path.closed else p)
@@ -187,7 +188,7 @@ def clip_paths(paths, mask):
                     path,
                     stay_down=bool(linked),
                     stay_down_from=path.stay_down_from if linked else None,
-                    cut_conditions=[],
+                    moves=PathMoves(),
                     link_condition=None,
                 )
             )
@@ -207,7 +208,7 @@ def clip_paths(paths, mask):
                     closed=closed,
                     stay_down=False,
                     stay_down_from=None,
-                    cut_conditions=[],
+                    moves=PathMoves(),
                     link_condition=None,
                 )
             )

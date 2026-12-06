@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
@@ -17,3 +18,4 @@ class Layer:
     solid_mask: object = None  # geometry.RegionMask: cells filled solid (top/bottom)
     bridge_region: object = None  # FDM: area occupied by bridge beads
     support_region: object = None  # FDM: footprint of generated support on this layer
+    plan: Any = None  # CAM: what the layer is a pass of (core.cam.layer_plan.LayerPlan)

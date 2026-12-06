@@ -46,7 +46,7 @@ class RotaryMotion:
             points = np.asarray(path.points, float)
             if len(points) >= 2 and points.shape[1] == 4:
                 last = n == len(paths) - 1
-                self.path(axis, points, (path.cut_conditions, path.phases), None if last else lift)
+                self.path(axis, points, (path.moves.conditions, path.moves.phases), None if last else lift)
 
     def hold(self, index):
         """Before a layer of three-axis work at a held angle (RotaryIndex): at Safe Z, turn the stock to it (the

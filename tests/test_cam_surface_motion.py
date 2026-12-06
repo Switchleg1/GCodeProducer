@@ -9,6 +9,7 @@ from gcodeproducer.core.cam.surface_engagement import condition
 from gcodeproducer.core.cam.cam_constants import RAMP_TAN
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.jobs.layer import Layer
+from gcodeproducer.core.cam.layer_plan import LayerPlan
 from gcodeproducer.core.gcode.simulation import simulate
 from gcodeproducer.stages.base import StageContext
 from gcodeproducer.stages.cam.cam_emit import CAMEmit
@@ -78,11 +79,7 @@ def motion_job(libset, lead_in=True, lead_out=True, repeat=False, parallel=False
     paths = [Path("cut", np.array([[13, y, -1], [27, y, -1.0]]), width=3) for y in ys]
     for i in range(2 if repeat else 1):
         layer = Layer(i, -1, 1, paths=paths)
-        layer.cam_tool_id = job.tools[0].id
-        layer.cam_group = 0
-        layer.cam_operation = op.name
-        layer.cam_operation_key = (0, 0)
-        layer.cam_operation_config = op
+        layer.plan = LayerPlan(job.tools[0].id, 0, (0, 0), op)
         job.layers.append(layer)
     return job, op
 
@@ -173,10 +170,7 @@ def test_xyz_cleared_entry_is_remembered_across_operations_and_tool_changes(libs
     other = copy.deepcopy(op)
     other.name = "After tool change"
     job.cam_setup.groups.append(ToolGroup(job.tools[0].id, [other]))
-    job.layers[1].cam_group = 1
-    job.layers[1].cam_operation_key = (1, 0)
-    job.layers[1].cam_operation = other.name
-    job.layers[1].cam_operation_config = other
+    job.layers[1].plan = LayerPlan(job.tools[0].id, 1, (1, 0), other)
     CAMEmit().run(job, CAMEmit.defaults(), StageContext())
     assert sum(l.cmd == "T2" or "M6" in l.raw for l in job.program.lines) >= 2
     assert not any(l.cmd == "G1" and l.feature in ("lead_in", "plunge") and l.layer == 1 for l in job.program.lines)

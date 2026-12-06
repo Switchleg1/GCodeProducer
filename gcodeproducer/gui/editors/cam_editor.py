@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from operator import attrgetter
+
 from .section import Section
 from .work_rows import WorkRows
 from .cutter_rows import CutterRows
@@ -407,8 +409,9 @@ class CAMEditor(QWidget):
         op.strategy = next(iter(strategies(self.setup.work, kind)), None)  # the first this kind of work offers
         for works, kinds, values in NEW_OPERATIONS:
             if self.setup.work in works and kinds in (None, kind):
-                for name, value in values.items():
-                    setattr(op, name, value)
+                for name, value in values.items():  # ("laser.passes": a setting of the operation's laser group)
+                    *group, field = name.split(".")
+                    setattr(attrgetter(".".join(group))(op) if group else op, field, value)
         self.setup.groups[gi].operations.append(op)
         self.rebuild((gi, len(self.setup.groups[gi].operations) - 1))
         self.changed.emit()

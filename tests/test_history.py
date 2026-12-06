@@ -715,12 +715,12 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     arc_in.setChecked(True)
     arc_out.setChecked(False)
     assert ed.operation().lead_in_arc and not ed.operation().lead_out_arc
-    assert ed.work.rotary_row.edges.isChecked() and ed.operation().edges_first  # on by default
+    assert ed.work.rotary_row.edges.isChecked() and ed.operation().four_axis.edges_first  # on by default
     ed.work.rotary_row.edges.setChecked(False)
-    assert not ed.operation().edges_first
+    assert not ed.operation().four_axis.edges_first
     ed.work.rotary_row.reach.setChecked(True)
     ed.work.rotary_row.most.setValue(6)
-    assert ed.operation().reach_sides and ed.operation().reach_max == 6
+    assert ed.operation().four_axis.reach_sides and ed.operation().four_axis.reach_max == 6
     ed.strategy.setCurrentIndex(1)
     assert ed.operation().strategy == "along"
     # A Pocket holds the stock at one angle: the picked face's, or one entered.
@@ -733,7 +733,11 @@ def test_four_axis_workflow_chooses_the_turning_axis_and_shows_it_on_the_stock(w
     assert row.to_face.isChecked() and not row.angle.isEnabled() and row.angle.label.text() == "Hold A at"
     row.to_face.setChecked(False)
     row.angle.setValue(90)
-    assert not ed.operation().index_to_face and ed.operation().index_angle == 90 and row.angle.isEnabled()
+    assert (
+        not ed.operation().four_axis.index_to_face
+        and ed.operation().four_axis.index_angle == 90
+        and row.angle.isEnabled()
+    )
     ed.rebuild(next((0, k) for k, op in enumerate(ed.setup.groups[0].operations) if op.kind == "contour"))
     flush(win)
     assert ed.operation().kind == "contour" and row.edges.isVisibleTo(row) and not row.index_row.isVisibleTo(row)

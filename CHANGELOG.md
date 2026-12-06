@@ -10,6 +10,19 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.43 (2026-12-01)
+
+Step 5 of the [code quality plan](docs/code-quality-plan.md).
+
+- **The saved form of an operation changed**: laser and 4-axis settings are
+  kept in groups of their own. **Operations saved by earlier versions are
+  left out** when a setup is opened, named in a warning, and need to be made
+  again; the rest of the setup is read (as decided for this step: no
+  migration).
+- No other change to what the program does: a CAM layer says what it is a
+  pass of in one declared record, and a toolpath's per-move data (cutting
+  conditions, 4-axis phases, laser power) is one declared record.
+
 ## 0.3.42 (2026-12-01)
 
 - **An operation may plan up to 8 million points or moves** (was 2 million

@@ -25,6 +25,14 @@ supports print: line width, density, XY separation, gaps and interfaces.
 CAM setup is not an FDM-style pipeline preset and its UI does not use those
 Save/Revert controls.
 
+An operation keeps the settings that belong to one kind of work in a group of
+their own: the laser's (power, feed, passes, line distance, air assist, only
+over the model) and 4-axis work's (held angle or picked face, machine edges
+first, reach into crevices). Operations saved by a version before 0.3.43 kept
+them among the others; such an operation is left out when the setup is opened
+and named in a warning, and needs to be made again (the stock, tabs,
+reference geometry and the other operations are read).
+
 ## Data locations
 
 Default reusable library root: `~/.gcodeproducer/` (on Windows, normally under

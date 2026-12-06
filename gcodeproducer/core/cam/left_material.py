@@ -53,7 +53,7 @@ class LeftMaterial:
         tools = {tool.id: tool for tool in self.job.tools}
         narrower = LEFT_NARROWER * self.field.resolution
         for layer in layers[self.done :]:
-            tool = tools.get(getattr(layer, "cam_tool_id", None))
+            tool = tools.get(layer.plan.tool_id if layer.plan else None)
             if tool is None:
                 continue
             kind = tool.get("type", "endmill")

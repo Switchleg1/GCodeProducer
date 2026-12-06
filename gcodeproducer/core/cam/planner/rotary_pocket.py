@@ -29,8 +29,8 @@ class RotaryPocket:
     def angle(self, op):
         """Degrees to hold the stock at: turned so the picked faces face up, or as entered."""
         planning = self.planning
-        if not op.index_to_face:
-            return float(op.index_angle) % 360.0
+        if not op.four_axis.index_to_face:
+            return float(op.four_axis.index_angle) % 360.0
         faces = [ref for ref in op.geometry if ref.kind == "face"]
         if not faces:
             raise ValueError(f"{op.name}: pick a face of the model to turn up, or enter the angle to hold")
@@ -55,13 +55,13 @@ class RotaryPocket:
         held = PlanningContext(view, planning.ctx, cached_topology(view.mesh, []), material, [], planning.skip_air)
         planning.log(
             f"  {op.name}: 4-axis Pocket with {axis.letter} held at {degrees:.3f} degrees"
-            + (" (the picked face up)" if op.index_to_face else "")
+            + (" (the picked face up)" if op.four_axis.index_to_face else "")
             + f"; the material there tops out at Z{index.stock.top:.3f}"
         )
         run_operation(view, held, tool, place[0], place[1], op)
         for layer in held.layers:
             layer.index = len(planning.layers)
-            layer.cam_index = index
+            layer.plan.held = index
             planning.layers.append(layer)
         planning.debug_partial = planning.debug_partial or held.debug_partial
         if held.layers and planning.more_after(place):

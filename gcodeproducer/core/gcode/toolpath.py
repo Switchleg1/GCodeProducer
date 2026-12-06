@@ -132,12 +132,12 @@ def build_toolpath(program: GCodeProgram, sim: SimResult | None = None) -> Toolp
     X, Y, Z = sim.x, sim.y, sim.z
     PX, PY, PZ = sim.px, sim.py, sim.pz
     DE, F, MOVED, MOT = sim.de, sim.feed, sim.moved, sim.motion
-    shown = getattr(program, "display_z", None)
+    shown = program.display_z
     if shown is not None and len(shown) == len(lines):
         # Laser work: a burning move is drawn at the bottom of what it burns (the program may have no Z at all).
         given = np.isfinite(shown)
         Z, PZ = np.where(given, shown, Z), np.where(given, shown, PZ)
-    rotary = getattr(program, "rotary", None)
+    rotary = program.rotary
     turned = rotary.turns(program, sim) if rotary is not None else None
 
     for i, ln in enumerate(lines):

@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from gcodeproducer.core.cam.reference import Reference
 from gcodeproducer.core.cam.depth import Depth
+from gcodeproducer.core.cam.four_axis_settings import FourAxisSettings
+from gcodeproducer.core.cam.laser_settings import LaserSettings
 from gcodeproducer.core.cam.cam_constants import (
     KIND_LABELS,
     KINDS,
@@ -57,18 +59,9 @@ class Operation:
     area_order: str = "area"  # area: each area to full depth; depth: all areas at each depth
     limit_by_model: bool = False  # Pocket: stop at the model (each depth clears only what stands free of it)
     follow_surface: bool = False  # model-limited Pocket: each depth rides up the model to the depth above
-    # Laser work (core.laser): Depth of cut is ``stepdown``; these are its other settings.
-    laser_power: float = 50.0  # percent of the machine's full power
-    laser_feed: float = 1000.0  # mm/min
-    laser_passes: int = 1  # how many passes, each a depth of cut deeper (Contour: the most; 0 = as the model needs)
-    laser_line_distance: float = 0.1  # mm between neighbouring lines (Pocket, Contour)
-    laser_air: bool = True  # air assist on for this operation
-    laser_model_only: bool = False  # the beam is off where no model is under it (else: full power there)
-    index_to_face: bool = True  # 4-axis Pocket: hold the stock turned so the picked face faces up
-    index_angle: float = 0.0  # degrees: 4-axis Pocket, the angle to hold the stock at otherwise
-    edges_first: bool = True  # 4-axis Contour: outer passes in lines along the axis where turning is mostly air
-    reach_sides: bool = False  # 4-axis Contour: passes with the cutter to the side where those square on left stock
-    reach_max: float = 10.0  # mm: how far to the side of the turning axis they may go
+    # Each kind of work's own settings, kept (and saved) in a group of their own.
+    laser: LaserSettings = field(default_factory=LaserSettings)  # laser work
+    four_axis: FourAxisSettings = field(default_factory=FourAxisSettings)  # 4-axis work
     height_references: list[Reference] = field(default_factory=list)  # picked but excluded from machining
 
     lead_angle: float = RAMP_ANGLE  # maximum lead-in descent, in degrees

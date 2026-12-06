@@ -6,6 +6,8 @@ from gcodeproducer.core.cam import Operation
 from gcodeproducer.core.cam import Reference
 from gcodeproducer.core.cam import ToolGroup
 from gcodeproducer.core.cam.topology import Topology
+from gcodeproducer.core.cam.four_axis_settings import FourAxisSettings
+from gcodeproducer.core.cam.laser_settings import LaserSettings
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.core.jobs.session import build_job
 import numpy as np
@@ -361,3 +363,11 @@ def notched_bar():
         i for i, t in enumerate(mesh.vertices[mesh.triangles]) if np.allclose(t[:, 1], 6) and t[:, 0].min() >= 20
     )
     return mesh, Reference("face", [int(floor)])
+
+
+def operation(**fields):
+    """An Operation from flat keyword fields: ``laser_<name>`` go to its LaserSettings, the 4-axis names
+    (index_to_face, index_angle, edges_first, reach_sides, reach_max) to its FourAxisSettings."""
+    laser = {key[6:]: fields.pop(key) for key in list(fields) if key.startswith("laser_")}
+    four = {key: fields.pop(key) for key in list(fields) if key in FourAxisSettings.__dataclass_fields__}
+    return Operation(**fields, laser=LaserSettings(**laser), four_axis=FourAxisSettings(**four))

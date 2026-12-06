@@ -53,12 +53,12 @@ class LaserPlanner:
 
     def settings(self, op):
         """(depth of cut, passes) of ``op``, checked."""
-        step, passes = float(op.stepdown), int(op.laser_passes)
+        step, passes = float(op.stepdown), int(op.laser.passes)
         if not step > 0 or not math.isfinite(step):
             raise ValueError(f"{op.name}: the depth of cut per pass must be above zero")
-        if not 0 < float(op.laser_power) <= 100:
+        if not 0 < float(op.laser.power) <= 100:
             raise ValueError(f"{op.name}: the power must be above 0 and at most 100 %")
-        if not float(op.laser_feed) > 0:
+        if not float(op.laser.feed) > 0:
             raise ValueError(f"{op.name}: the feed rate must be above zero")
         if passes < (0 if op.kind == "contour" else 1):
             raise ValueError(f"{op.name}: the number of passes must be at least 1")
@@ -66,7 +66,7 @@ class LaserPlanner:
 
     def feed(self, op):
         """The operation's feed, no faster than the machine's Max feed (said once in the log)."""
-        feed, most = float(op.laser_feed), float(self.planning.job.m("max_feed", 0) or 0)
+        feed, most = float(op.laser.feed), float(self.planning.job.m("max_feed", 0) or 0)
         if most > 0 and feed > most:
             self.planning.log(f"  {op.name}: feed {feed:g} limited to the machine's Max feed {most:g} mm/min")
             return most
@@ -107,12 +107,12 @@ class LaserPlanner:
             if not burnt:
                 continue
             layer = run.add_layer(planning, burnt, top - depth, step, 0)
-            layer.laser = self.laser_pass(op, feed, k, depth, top - depth + step)
+            layer.plan.laser = self.laser_pass(op, feed, k, depth, top - depth + step)
             made += 1
         if not made:
             raise ValueError(f"{op.name}: the model is nowhere below the top of the material in the selected area")
         planning.log(
-            f"  {op.name}: laser {op.kind}, {made} passes of {step:g} mm at {op.laser_power:g} % and {feed:g} mm/min, "
+            f"  {op.name}: laser {op.kind}, {made} passes of {step:g} mm at {op.laser.power:g} % and {feed:g} mm/min, "
             f"beam {self.beam.diameter(0):.3f} mm"
             + ("" if self.beam.has_z else f" (to {self.beam.diameter(made * step - step):.3f} mm at the last pass)")
         )
@@ -127,13 +127,13 @@ class LaserPlanner:
 
     def model(self, op):
         """The model's depth under the beam over the material (LaserDepth), for a Pocket's power."""
-        if not float(op.laser_line_distance) > 0:
+        if not float(op.laser.line_distance) > 0:
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
         lo, hi = self.planning.setup.stock.bounds
         reach = abs(float(op.material_limit)) + float(op.overcut)
         bounds = (lo[0] - reach, lo[1] - reach, hi[0] + reach, hi[1] + reach)
-        pitch = min(float(op.laser_line_distance), self.beam.spot)
-        return LaserDepth(self.planning.job, bounds, pitch, self.beam, op.laser_model_only)
+        pitch = min(float(op.laser.line_distance), self.beam.spot)
+        return LaserDepth(self.planning.job, bounds, pitch, self.beam, op.laser.model_only)
 
     @staticmethod
     def line(path):
@@ -146,10 +146,10 @@ class LaserPlanner:
         op = run.op
         if op.kind == "profile":
             return ProfileGenerator().paths(run, selection, self.planning)[0]
-        if not float(op.laser_line_distance) > 0:
+        if not float(op.laser.line_distance) > 0:
             raise ValueError(f"{op.name}: the distance between lines must be above zero")
         lined = copy.copy(op)
-        lined.stepover = 100.0 * float(op.laser_line_distance) / run.diameter
+        lined.stepover = 100.0 * float(op.laser.line_distance) / run.diameter
         if op.strategy == "wall_parallel" and lined.stepover > 100.0 + 1e-9:
             raise ValueError(
                 f"{op.name}: wall contours can be at most the beam's width apart ({run.diameter:.3f} mm); "
@@ -164,8 +164,8 @@ class LaserPlanner:
 
     def laser_pass(self, op, feed, number, depth, focus):
         """The LaserPass of pass ``number`` ending ``depth`` below the top: the head at ``focus`` with a Z axis."""
-        air = bool(op.laser_air) and self.beam.air
-        return LaserPass(float(op.laser_power), feed, air, focus if self.beam.has_z else None, number, depth)
+        air = bool(op.laser.air) and self.beam.air
+        return LaserPass(float(op.laser.power), feed, air, focus if self.beam.has_z else None, number, depth)
 
     def turning(self, gi, oi, op, settings):
         """Laser 4D: a Contour round the turning material (LaserRotary), down to the model's depth below the
@@ -185,8 +185,7 @@ class LaserPlanner:
             top = axis.top - (k - 1) * step
             run = OperationRun(op, self.beam.tool(0.0), gi, oi, cutting, top, top - step, step, 1, "meander")
             layer = run.add_layer(planning, paths, top - step, step, 0)
-            layer.laser = self.laser_pass(op, feed, k, k * step, top)
-            layer.laser_axis = axis
+            layer.plan.laser = self.laser_pass(op, feed, k, k * step, top)
             made += 1
         if not made:
             raise ValueError(f"{op.name}: the model is nowhere below the surface of the material")
@@ -194,7 +193,7 @@ class LaserPlanner:
             f"  {op.name}: laser Contour about {axis.letter}, {made} passes of {step:g} mm"
             + (f" (the model needs {needed})" if needed != count else "")
             + f", lines {rotary.pitch:g} mm apart {'around' if rotary.around else 'along'} the axis, power up to "
-            f"{op.laser_power:g} % by the model's depth, {feed:g} mm/min over the surface"
+            f"{op.laser.power:g} % by the model's depth, {feed:g} mm/min over the surface"
         )
 
     def contour(self, gi, oi, op, selection, settings):
@@ -216,7 +215,7 @@ class LaserPlanner:
                 continue
             run = OperationRun(op, tool, gi, oi, cutting, before, level, step, 1, "meander")
             layer = run.add_layer(planning, paths, level, step, 0)
-            layer.laser = self.laser_pass(op, feed, k, k * step, before)
+            layer.plan.laser = self.laser_pass(op, feed, k, k * step, before)
             made += 1
         if not made:
             raise ValueError(f"{op.name}: the model is nowhere below the top of the material in the selected area")
@@ -224,5 +223,5 @@ class LaserPlanner:
             f"  {op.name}: laser Contour, {made} passes of {step:g} mm"
             + (f" (the model needs {needed})" if needed != count else "")
             + f", {strategy_label(op.strategy)}, {contour.pitch:g} mm apart, power up to "
-            f"{op.laser_power:g} % by the model's depth, {feed:g} mm/min"
+            f"{op.laser.power:g} % by the model's depth, {feed:g} mm/min"
         )

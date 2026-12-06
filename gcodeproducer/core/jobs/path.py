@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import numpy as np
 from gcodeproducer.core.jobs.cut_condition import CutCondition
+from gcodeproducer.core.jobs.path_moves import PathMoves
 
 
 @dataclass
@@ -17,8 +18,6 @@ class Path:
     speed: float | None = None  # mm/s (FDM) or mm/min (CAM); None = stage default
     stay_down: bool = False  # CAM: validated cutting-depth link from preceding path in same pass
     stay_down_from: tuple | None = None  # expected preceding XY endpoint; stale metadata forces retract
-    cut_conditions: list = field(default_factory=list)  # one per emitted XY segment
+    moves: PathMoves = field(default_factory=PathMoves)  # what is known of each move (conditions, phases, power)
     link_condition: CutCondition | None = None
-    power: np.ndarray | None = None  # laser: the share (0 to 1) of the power asked for on each move; None: all
-    phases: list | None = None  # 4-axis: the planner's phase of each move (lead_in, cut, ...); None: worked out
     widths: np.ndarray | None = None  # FDM: per-vertex bead widths (variable-width walls / gap fill)

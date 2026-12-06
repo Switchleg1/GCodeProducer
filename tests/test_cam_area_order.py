@@ -35,14 +35,14 @@ def test_two_pockets_schedule_and_stock_checks(libset, strategy, order):
     expected = [(a, z) for a in (0, 1) for z in (-1.0, -2.0, -3.0, -4.0)]
     if order == "depth":
         expected.sort(key=lambda p: (-p[1], p[0]))
-    assert [(l.cam_area, l.z) for l in job.layers] == expected
+    assert [(l.plan.area, l.z) for l in job.layers] == expected
     # Annular pocket + its island and all offset fronts stay together, not one area per loop.
     for layer in job.layers:
         assert len(layer.paths) > 1
         x = np.concatenate([p.points[:, 0] for p in layer.paths])
-        assert x.max() < 30 if layer.cam_area == 0 else x.min() > 30
+        assert x.max() < 30 if layer.plan.area == 0 else x.min() > 30
         assert not layer.paths[0].stay_down
-        assert layer.cam_operation_key == (0, 0)
+        assert layer.plan.key == (0, 0)
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     assert not [w for w in job.warnings if "rapid motion" in w or "spindle stopped" in w]
     assert len(job.material_results) == 2  # still one operation, not a snapshot per area
@@ -64,7 +64,7 @@ def test_non_pocket_area_scheduling(libset, kind, side, order):
     expected = [(0, -1), (0, -2), (1, -1), (1, -2)]
     if order == "depth":
         expected.sort(key=lambda p: (-p[1], p[0]))
-    assert [(l.cam_area, l.z) for l in job.layers] == expected
+    assert [(l.plan.area, l.z) for l in job.layers] == expected
 
 
 def test_area_order_serialization_and_validation(libset, tmp_path):
@@ -100,5 +100,5 @@ def test_area_order_respects_air_removal_from_prior_operation(libset):
     second.name, second.end = "finish both", Depth("absolute", -4)
     job.cam_setup.groups[0].operations.append(second)
     generate(job, StageContext())
-    later = [l for l in job.layers if l.cam_operation == second.name]
-    assert [(l.cam_area, l.z) for l in later] == [(0, -3), (0, -4), (1, -1), (1, -2), (1, -3), (1, -4)]
+    later = [l for l in job.layers if l.plan.name == second.name]
+    assert [(l.plan.area, l.z) for l in later] == [(0, -3), (0, -4), (1, -1), (1, -2), (1, -3), (1, -4)]

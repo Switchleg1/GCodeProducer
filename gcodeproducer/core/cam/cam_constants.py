@@ -190,8 +190,23 @@ ROTARY_PASSES = 2000  # most depth passes of one 4-axis operation
 ROTARY_THROUGH = 0.5  # mm from the axis: a pass this near it has cut the stock (all but) through, and says so
 
 # Version of the saved CAM setup. Raised when a later version saves something this one cannot read:
-# a setup with a higher number is loaded as far as it is understood, and the user is told.
-SETUP_SCHEMA = 1
+# a setup with a higher number is loaded as far as it is understood, and the user is told. 2 (0.3.43): an
+# operation keeps each kind of work's settings in a group of its own ("laser", "four_axis").
+SETUP_SCHEMA = 2
+# An operation saved with any of these (the flat form before schema 2) is left out and reported, not converted.
+FLAT_OPERATION_KEYS = (
+    "laser_power",
+    "laser_feed",
+    "laser_passes",
+    "laser_line_distance",
+    "laser_air",
+    "laser_model_only",
+    "index_to_face",
+    "index_angle",
+    "edges_first",
+    "reach_sides",
+    "reach_max",
+)
 
 REFERENCE_KINDS = ("circle", "rectangle", "line")  # a line is open: picked as an edge, followed by Profile Middle
 REFERENCE_CHORD_ERROR = 0.01  # mm; circles are polygonal, not fitted G2/G3 arcs

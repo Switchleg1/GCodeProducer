@@ -48,24 +48,24 @@ class LaserRow(QWidget):
         """Show ``op``'s laser settings; the line distance only where it has lines (Pocket, Contour)."""
         self._loading = True
         self.depth.setValue(float(op.stepdown))
-        self.passes.setValue(int(op.laser_passes))
+        self.passes.setValue(int(op.laser.passes))
         self.passes.setMinimum(0 if op.kind == "contour" else 1)
         self.passes.setSpecialValueText("As the model needs" if op.kind == "contour" else "")
-        self.power.setValue(float(op.laser_power))
-        self.feed.setValue(float(op.laser_feed))
-        self.distance.setValue(float(op.laser_line_distance))
+        self.power.setValue(float(op.laser.power))
+        self.feed.setValue(float(op.laser.feed))
+        self.distance.setValue(float(op.laser.line_distance))
         self.form.setRowVisible(self.distance, op.kind in ("pocket", "contour"))
-        self.air.setChecked(bool(op.laser_air))
-        self.model_only.setChecked(bool(op.laser_model_only))
+        self.air.setChecked(bool(op.laser.air))
+        self.model_only.setChecked(bool(op.laser.model_only))
         self.form.setRowVisible(self.model_only, op.kind in ("pocket", "contour"))
         self._loading = False
 
     def store(self, op):
         op.stepdown, op.auto_stepdown = self.depth.value(), False
-        op.laser_passes = int(self.passes.value())
-        op.laser_power, op.laser_feed = self.power.value(), self.feed.value()
-        op.laser_line_distance, op.laser_air = self.distance.value(), self.air.isChecked()
-        op.laser_model_only = self.model_only.isChecked()
+        op.laser.passes = int(self.passes.value())
+        op.laser.power, op.laser.feed = self.power.value(), self.feed.value()
+        op.laser.line_distance, op.laser.air = self.distance.value(), self.air.isChecked()
+        op.laser.model_only = self.model_only.isChecked()
 
     def _edited(self, *_):
         if not self._loading:
