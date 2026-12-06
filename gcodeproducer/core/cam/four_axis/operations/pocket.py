@@ -5,8 +5,9 @@ The angle is the picked face's (turned to face straight up) or the one entered.
 The Pocket is planned exactly as a three-axis Pocket on a block whose top is
 the highest material left there, with its height field the turning stock as
 the operations before it left it, seen from above. Its passes are cut into the
-turning stock for the operations after it. Holding tabs (rods on the axis) and
-reference shapes are not used by it.
+turning stock for the operations after it. Holding tabs' rods on the axis are
+kept as a three-axis Pocket keeps a tab (RotaryIndex.rods): no cut into the box
+round a rod below its top. Reference shapes are not used by it.
 """
 
 from __future__ import annotations
@@ -52,7 +53,9 @@ class RotaryPocket:
         view = index.view
         material = MaterialModel(view, index.stock)
         index.fill(material.height)
-        held = PlanningContext(view, planning.ctx, cached_topology(view.mesh, []), material, [], planning.skip_air)
+        held = PlanningContext(
+            view, planning.ctx, cached_topology(view.mesh, []), material, index.rods, planning.skip_air
+        )
         planning.log(
             f"  {op.name}: 4-axis Pocket with {axis.letter} held at {degrees:.3f} degrees"
             + (" (the picked face up)" if op.four_axis.index_to_face else "")

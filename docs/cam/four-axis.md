@@ -267,9 +267,12 @@ it (a Contour after it takes a depth of cut off what is left). Before it the
 cutter goes to Safe Z and the stock turns the nearest way round to the angle;
 the program writes the angle once.
 
-Not yet: holding tabs (the rods on the axis) are not kept by a Pocket (keep
-its floor away from the axis), reference geometry is not used, and A does not
-move during a Pocket.
+**Holding tabs** (the rods on the axis) are kept as a three-axis Pocket keeps
+a tab (since 0.3.46): the cutter does not come into the box round a rod below
+the rod's top, and links go over it. The box is square round the round rod,
+so a Pocket next to a rod leaves a little more than the rod there.
+
+Not yet: reference geometry is not used, and A does not move during a Pocket.
 
 ## Holding tabs: rods on the axis
 
@@ -416,6 +419,13 @@ are passed over when they cannot lift the cutter.
   the stock as placed and after each operation.
 - The check takes no account of the rotary chuck or tailstock, nor of the
   stock beyond them.
+- **Grooves under material** (stored for later): the model of the turning
+  stock holds one reach from the axis per direction, so a groove with
+  material beyond it on the same line out from the axis (between fins, under
+  an ear's rim) counts as full. The checks may report stock there that is not
+  there, Preview shows the groove filled, and an operation after it may cut
+  it again in air; it never misses material. A model holding several layers
+  of material per direction would fix it.
 - Profile and Drill are refused in a 4-axis setup. Reference geometry is
   ignored. A Pocket holds one angle all through.
 - Two-sided work and 4-axis work exclude each other.

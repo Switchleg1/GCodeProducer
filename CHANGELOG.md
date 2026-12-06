@@ -10,6 +10,14 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.46 (2026-12-01)
+
+- **Fixed: a 4-axis Pocket cut through the holding tabs' rods.** Planned at
+  its held angle as three-axis work, it was given no tabs, so a Pocket
+  reaching the axis could cut a rod through and free the part. It now keeps
+  out of the box round each rod below the rod's top, as a three-axis Pocket
+  keeps a tab, and its links go over them.
+
 ## 0.3.45 (2026-12-01)
 
 - **Laser 4D shows the turning material burnt away** in Preview, as CAM 4D

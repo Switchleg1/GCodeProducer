@@ -24,6 +24,7 @@ import math
 
 import numpy as np
 
+from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.geometry.mesh import Mesh
 
 
@@ -33,6 +34,9 @@ class RotaryIndex:
     def __init__(self, job, axis, degrees, turning):
         """``turning``: the turning stock as the operations so far left it (RotaryStock)."""
         self.job, self.axis, self.degrees, self.turning = job, axis, float(degrees), turning
+        # The holding tabs' rods: round on the axis, so their boxes are the same at every angle. The Pocket keeps
+        # out of them below their tops as a three-axis Pocket keeps out of a tab.
+        self.rods = resolve_tabs(job.mesh, job.cam_setup)
         mesh = job.mesh
         self.mesh = Mesh(axis.on_part(np.asarray(mesh.vertices, float), -self.degrees), mesh.triangles)
         self.top_view = self._top_view()
@@ -106,6 +110,7 @@ class RotaryIndex:
         """Set a height field (HeightStock, in this frame) to the material seen from above."""
         if height is None:
             return
+        height.tabs = list(self.rods)  # (links and entries go over them)
         axis = self.axis
         along, places, heights = self.top_view
         x = np.asarray(height.x, float)

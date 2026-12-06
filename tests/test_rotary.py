@@ -946,3 +946,34 @@ def test_four_axis_leads_take_the_arc_boxes_too():
     assert np.allclose(arc[:, 2], 10.0 + 3.0 - np.sqrt(9.0 - arc[:, 0] ** 2), atol=1e-6)
     out = RotaryLeads(3.0, (10, 20), 0.1, (False, False)).lead_out(line)
     assert np.allclose(out[:, 2], 10.0 + (40.0 - out[:, 0]) * math.tan(math.radians(20)), atol=1e-6)
+
+
+def test_a_four_axis_pocket_keeps_the_rods_on_the_axis(libset):
+    """A Pocket held at one angle and asked to go down past the axis keeps a holding tab's rod as a three-axis
+    Pocket keeps a tab: no move of its cutter comes into the box round the rod below the rod's top."""
+    from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
+    from gcodeproducer.core.cam.tabs import contact, resolve_tabs
+    from gcodeproducer.core.gcode.simulation import simulate
+
+    job = notched_job(libset)
+    setup = job.cam_setup
+    axis = RotaryAxis.of(setup, job.machine)
+    floor = setup.groups[0].operations[0].geometry[0].indices[0]
+    setup.tabs = [HoldingTab(floor, [1 / 3, 1 / 3, 1 / 3], width=6.0, direction="+x")]
+    setup.groups[0].operations[0].end = Depth("absolute", axis.centre[1] - 4.0)  # below the axis
+    rods = resolve_tabs(job.mesh, setup)
+    ((lo, hi),) = rods
+    assert 20 < lo[0] < 40 and hi[2] == pytest.approx(axis.centre[1] + 3.0)  # (the rod reaches into the notch)
+    program(job)
+    sim, lines = simulate(job.program), job.program.lines
+    cutting = [
+        i for i, line in enumerate(lines) if sim.motion_cmd[i] == "G1" and "Notch" in (line.op or "") and sim.moved[i]
+    ]
+    assert cutting and min(sim.z[i] for i in cutting) < hi[2] - 1.0  # it does go below the rod's top beside it
+    radius = 1.5 - 0.01  # (the 3 mm cutter, less G-code rounding)
+    into = [
+        i
+        for i in cutting
+        if contact(rods, np.array([sim.px[i], sim.py[i], sim.pz[i]]), np.array([sim.x[i], sim.y[i], sim.z[i]]), radius)
+    ]
+    assert not into, [lines[i].text for i in into[:5]]
