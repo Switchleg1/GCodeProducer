@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.50 (2026-12-01)
+
+- **Fixed: the README collage and the new guide pictures were missing**:
+  `.gitignore` left out every `.jpg` under `docs/pictures` (its exception
+  named `docs/` only), so 0.3.49's pictures were never committed. They are
+  now, and a docs test fails if a picture there is ignored.
+
 ## 0.3.49 (2026-12-01)
 
 - **Dropping a work session (`.gcpsession`) on the window opens it**, as

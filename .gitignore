@@ -14,7 +14,7 @@ venv/
 .hole.py
 .chk.py
 *.jpg
-!docs/*.jpg
+!docs/pictures/*.jpg
 .coverage
 coverage.xml
 .ruff_cache/

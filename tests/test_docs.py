@@ -5,6 +5,9 @@ import importlib
 import inspect
 import pkgutil
 import re
+import subprocess
+
+import pytest
 from urllib.parse import unquote, urlsplit
 
 from gcodeproducer.core.cam import KINDS
@@ -83,6 +86,19 @@ def test_documentation_images_are_centralized_and_indexed():
         if path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"):
             assert path.is_relative_to(pictures), f"Move {path} into docs/pictures"
             assert f"]({path.name})" in inventory, f"Index {path.name} in pictures/README.md"
+    # The pictures are committed: none may be left out by .gitignore (*.jpg is ignored outside docs/pictures).
+    names = [str(path.relative_to(ROOT)) for path in pictures.iterdir() if path.name != "README.md"]
+    try:
+        result = subprocess.run(
+            ["git", "check-ignore", "--no-index", *names],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,  # (pytest's captured stdin is no handle on Windows)
+        )
+    except FileNotFoundError:
+        pytest.skip("git is not installed")
+    assert result.stdout.strip() == "", f"Ignored by .gitignore: {result.stdout.split()}"
 
 
 def test_feature_reference_coverage_and_lightweight_readme():
