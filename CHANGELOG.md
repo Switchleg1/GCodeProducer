@@ -10,6 +10,17 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.48 (2026-12-01)
+
+- **Travels no longer go to Safe Z where a little higher is enough.** A short
+  retract the recorded cutter sweeps could not show clear (a skin thinner
+  than the height grid's cells may stand along a wall) went all the way to
+  Safe Z. It now goes 0.5, 1, 2 or 4 mm higher, the first the sweeps show
+  clear, else 1 mm (the retract clearance) above the stock's top. On the
+  cat's paw relief (1/8 in Pocket, 2 mm ball Contour) 919 of 2,198 travels
+  went to Z8: rapid Z travel 52.3 m to 13.9 m, estimated time 9 h 08 min to
+  8 h 43 min, the same warnings. The relief example: 13 s shorter.
+
 ## 0.3.47 (2026-12-01)
 
 - **Messages ends every slice with an Info line**: how long it took, how

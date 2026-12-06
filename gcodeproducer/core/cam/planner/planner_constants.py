@@ -42,4 +42,8 @@ MOTION_CHUNK_SIZE = 4096  # flush serialized motion without keeping the full pla
 ENGAGED = 1e-6  # engagement above this counts as material contact
 SETTLE_PASSES = 8  # lead start-height settling iterations (flat and surface paths)
 SWEEP_GRAZE = 0.01  # mm; the recorded-sweep clearance check tests a cutter this much smaller in radius
+# A short retract the recorded sweeps cannot show clear is tried this much higher, in turn (mm), before going to
+# the stock's top plus the clearance (never above Safe Z). Set on the cat's paw relief finished with a 2 mm ball
+# after a 1/8 in Pocket: of 919 travels sent to Safe Z, 687 were clear 0.5 mm higher, 85 at 1, 41 at 2, 41 at 4.
+RETRACT_STEPS_UP = (0.5, 1.0, 2.0, 4.0)
 DESCENT_SIDE_CLEAR = 0.02  # mm beside the cutter that a rapid descent keeps clear of standing stock

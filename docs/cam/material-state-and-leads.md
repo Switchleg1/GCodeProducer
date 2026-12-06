@@ -185,7 +185,13 @@ For each entry (start of a pass, or a path that cannot stay down), the emitter:
    straight line and carry the comment `stay at depth: cleared by the previous pass`.
 2. Otherwise it retracts only as far as needed: to **Short retract clearance**
    (default 1 mm) above the highest current material under the cutter along
-   the XY travel, never above safe Z; rapids across; then **rapids down** to
+   the XY travel, never above safe Z. The height grid cannot see a skin of
+   stock thinner than one of its cells (along a wall the previous tool left),
+   so below the stock's top the recorded cutter sweeps must show the whole
+   cutter clear along the way at that height; where they do not, it goes
+   0.5, 1, 2 or 4 mm higher, the first they show clear, else to the clearance
+   above the stock's top (since 0.3.48: before, straight to safe Z). It
+   rapids across; then **rapids down** to
    the ramp start, **Lead-in start above material** (default 0.5 mm) above the
    local material. The first entry after start-up or a tool change comes from
    safe Z.

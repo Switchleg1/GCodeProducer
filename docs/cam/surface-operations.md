@@ -138,8 +138,9 @@ On the Mini Yoda the deepest stock cut at every level now equals its step
 
 A rapid descent now stops clear of the highest stock the recorded cutter
 sweeps still show under the cutter (the height grid cannot see a skin
-thinner than one of its cells), and a short retract becomes a full one
-where those sweeps do not show the way clear.
+thinner than one of its cells), and a short retract goes higher where those
+sweeps do not show the way clear: as little as they allow, at most to the
+clearance above the stock's top (since 0.3.48; it went to safe Z before).
 
 Mini Yoda (4 mm cutter, 10 % width, depths Z-2, Z-4, Z-5): 9 step-up levels,
 110-320 mm of cutting each, 5-9 entries each; about 250 mm³ of stair removed

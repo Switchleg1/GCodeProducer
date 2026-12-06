@@ -10,6 +10,7 @@ import numpy as np
 from .planner_constants import (
     CLEARANCE_MARGIN,
     SWEEP_GRAZE,
+    RETRACT_STEPS_UP,
     DESCENT_SIDE_CLEAR,
     INWARD_ROUTE_CANDIDATES,
     INWARD_ROUTE_DETOUR_DIAMETERS,
@@ -83,23 +84,36 @@ class LinkPlanner:
         return None
 
     def travel_height(self, state, position, target_xy, entry_z):
-        """Retract height for the XY travel: clearance above current material, never above safe Z."""
+        """Retract height for the XY travel: clearance above current material, never above safe Z.
+
+        Where the recorded sweeps cannot show the whole cutter clear at that height (a skin thinner than a grid
+        cell may stand along a wall), it is tried RETRACT_STEPS_UP higher in turn, then the clearance above the
+        stock's top (above all stock there is), before Safe Z."""
         if state is None or not self.short_retracts:
             return self.safe_z
         target_xy = np.asarray(target_xy, float)[:2]
         top = max(state.max_height_along(position[:2], target_xy, self.reach), state.height_at(target_xy, self.reach))
         height = max(min(self.safe_z, top + self.travel_clearance), float(entry_z))
-        # The height grid cannot see a skin thinner than a cell along a wall. If the recorded sweeps
-        # do not show the whole cutter clear along the way at that height, retract fully.
+        # The height grid cannot see a skin thinner than a cell along a wall: the recorded sweeps must show the
+        # whole cutter clear along the way at the height, else a higher one is tried.
         detail = getattr(state, "hybrid", None)
-        if (
-            detail is not None
-            and detail.bottom <= height < detail.top
-            and height < self.safe_z
-            and not detail.clear_at_depth(np.asarray(position, float)[:2], target_xy, self.probe, height)
-        ):
-            return max(self.safe_z, float(entry_z))
-        return height
+        start = np.asarray(position, float)[:2]
+
+        def clear(z):
+            return (
+                z >= self.safe_z
+                or not detail.bottom <= z < detail.top
+                or detail.clear_at_depth(start, target_xy, self.probe, z)
+            )
+
+        if detail is None or clear(height):
+            return height
+        for rise in RETRACT_STEPS_UP:
+            if height + rise >= min(detail.top, self.safe_z):
+                break
+            if clear(height + rise):
+                return height + rise
+        return max(min(self.safe_z, detail.top + self.travel_clearance), float(entry_z))
 
     def descent_height(self, state, current_z, target_xy, entry_z, lead):
         """Rapid-descent target above the entry: lead clearance over a ramp start, travel clearance otherwise."""
