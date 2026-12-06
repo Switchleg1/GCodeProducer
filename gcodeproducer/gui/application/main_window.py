@@ -45,7 +45,7 @@ from gcodeproducer import __version__
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import Placement, bed_rect, fits
 from gcodeproducer.gui.rendering.rendering_constants import COLOR_MODE_WORK
-from gcodeproducer.core.laser.laser_beam import LaserBeam
+from gcodeproducer.core.laser.beam import LaserBeam
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.gui.rendering.camera import Camera

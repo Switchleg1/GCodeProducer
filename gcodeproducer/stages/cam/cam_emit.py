@@ -29,7 +29,7 @@ from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.cam.two_sided import side_label
 from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 from gcodeproducer.core.cam.four_axis.material import RotaryMaterial
-from gcodeproducer.core.laser.laser_program import LaserProgram
+from gcodeproducer.core.laser.program import LaserProgram
 
 
 def mark_collisions(program, warnings):

@@ -266,7 +266,7 @@ def test_an_operation_saves_each_kind_of_works_settings_in_a_group_and_the_flat_
     before them is left out and reported (not converted), the rest of the setup is read."""
     from gcodeproducer.core.cam.cam_constants import SETUP_SCHEMA
     from gcodeproducer.core.cam.four_axis.settings import FourAxisSettings
-    from gcodeproducer.core.cam.laser_settings import LaserSettings
+    from gcodeproducer.core.laser.settings import LaserSettings
 
     op = Operation(kind="contour", laser=LaserSettings(power=70, passes=0), four_axis=FourAxisSettings(reach_max=4))
     saved = CAMSetup([ToolGroup("tool", [op])]).to_dict()

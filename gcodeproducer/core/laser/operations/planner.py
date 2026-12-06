@@ -37,11 +37,11 @@ from gcodeproducer.core.cam.operations.profile_generator import ProfileGenerator
 from gcodeproducer.core.cam.planner.operation_run import OperationRun
 from gcodeproducer.core.cam.planner.selection import Selection
 
-from .laser_beam import LaserBeam
-from .laser_contour import LaserContour
-from .laser_depth import LaserDepth
-from .laser_pass import LaserPass
-from .laser_rotary import LaserRotary
+from gcodeproducer.core.laser.beam import LaserBeam
+from gcodeproducer.core.laser.operations.contour import LaserContour
+from gcodeproducer.core.laser.operations.depth import LaserDepth
+from gcodeproducer.core.laser.laser_pass import LaserPass
+from gcodeproducer.core.laser.operations.turning import LaserRotary
 
 
 class LaserPlanner:

@@ -32,7 +32,7 @@ from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.cam.cam_constants import LASER_SKIP
 from gcodeproducer.core.cam.pass_rules import joined, stretches
 
-from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS
+from gcodeproducer.core.laser.laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS
 
 
 class LaserDepth:

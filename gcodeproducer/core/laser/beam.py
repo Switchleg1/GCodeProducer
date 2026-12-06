@@ -6,7 +6,7 @@ import math
 
 from gcodeproducer.core.libraries.profile import Profile
 
-from .laser_constants import LASER_TOOL_ID
+from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
 
 
 class LaserBeam:

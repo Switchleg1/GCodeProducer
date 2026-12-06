@@ -24,11 +24,11 @@ from gcodeproducer.core.cam.surface_band import SurfaceBand
 from gcodeproducer.core.cam import surface_paths
 from gcodeproducer.core.cam.surface_paths import selection_region
 
-from .flat_surface import FlatSurface
+from gcodeproducer.core.laser.operations.flat_surface import FlatSurface
 from gcodeproducer.core.cam.cam_constants import MAX_MOVES
 
-from .laser_constants import LASER_PATTERNS, LASER_SPIRAL_STEP
-from .laser_depth import LaserDepth
+from gcodeproducer.core.laser.laser_constants import LASER_PATTERNS, LASER_SPIRAL_STEP
+from gcodeproducer.core.laser.operations.depth import LaserDepth
 
 
 class LaserContour:

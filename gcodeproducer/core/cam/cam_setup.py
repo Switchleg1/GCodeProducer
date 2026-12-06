@@ -11,7 +11,7 @@ from gcodeproducer.core.cam.tool_group import ToolGroup
 from .reference_shape import ReferenceShape
 from .cam_constants import FLAT_OPERATION_KEYS, SIDES, SETUP_SCHEMA
 from gcodeproducer.core.cam.four_axis.settings import FourAxisSettings
-from .laser_settings import LaserSettings
+from gcodeproducer.core.laser.settings import LaserSettings
 from .cam_constants import FLIP_AXES, ROTARY_AXES, WORK_MODES
 from .work_offers import mode_of
 

@@ -30,8 +30,8 @@ from gcodeproducer.core.settings.preferences import pref
 
 from gcodeproducer.core.cam.cam_constants import MAX_MOVES
 
-from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS
-from .laser_depth import LaserDepth
+from gcodeproducer.core.laser.laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS
+from gcodeproducer.core.laser.operations.depth import LaserDepth
 
 
 class LaserRotary:

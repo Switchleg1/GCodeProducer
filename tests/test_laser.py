@@ -10,7 +10,7 @@ from gcodeproducer.core.cam import CAMSetup, Reference, ToolGroup
 from gcodeproducer.core.geometry.height_map import height_map_mesh
 from gcodeproducer.core.geometry.height_map_options import HeightMapOptions
 from gcodeproducer.core.jobs.session import build_job, slice_job
-from gcodeproducer.core.laser.laser_beam import LaserBeam
+from gcodeproducer.core.laser.beam import LaserBeam
 from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
 from gcodeproducer.core.libraries.profile import Profile
 from tests.helpers import floor_ref, operation, revolved, stepped_part
@@ -518,7 +518,7 @@ def test_a_fine_spiral_is_laid_out_in_coarser_steps_and_not_joined_along_the_edg
     from gcodeproducer.core.cam.planner.planning_context import PlanningContext
     from gcodeproducer.core.cam.planner.selection import Selection
     from gcodeproducer.core.cam.topology import cached_topology
-    from gcodeproducer.core.laser.laser_contour import LaserContour
+    from gcodeproducer.core.laser.operations.contour import LaserContour
     from gcodeproducer.stages.base import StageContext
 
     job, op = contour_job(libset, strategy="spiral", stepdown=4.0, laser_line_distance=0.1)

@@ -27,7 +27,7 @@ from gcodeproducer.core.cam.live_material import LiveMaterial
 from gcodeproducer.core.cam.material_output import MaterialOutput
 from gcodeproducer.core.settings.preferences import pref
 
-from .laser_constants import LASER_MATERIAL_MOVES, LASER_SHOWN_CELLS
+from gcodeproducer.core.laser.laser_constants import LASER_MATERIAL_MOVES, LASER_SHOWN_CELLS
 
 
 class LaserMaterial:

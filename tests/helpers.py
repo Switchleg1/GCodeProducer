@@ -7,7 +7,7 @@ from gcodeproducer.core.cam import Reference
 from gcodeproducer.core.cam import ToolGroup
 from gcodeproducer.core.cam.topology import Topology
 from gcodeproducer.core.cam.four_axis.settings import FourAxisSettings
-from gcodeproducer.core.cam.laser_settings import LaserSettings
+from gcodeproducer.core.laser.settings import LaserSettings
 from gcodeproducer.core.geometry import Mesh
 from gcodeproducer.core.jobs.session import build_job
 import numpy as np

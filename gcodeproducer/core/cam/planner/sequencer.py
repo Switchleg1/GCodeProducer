@@ -25,7 +25,7 @@ from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 from gcodeproducer.core.cam.four_axis.operations.contour import RotaryContourGenerator
 from gcodeproducer.core.cam.four_axis.operations.pocket import RotaryPocket
 from gcodeproducer.core.cam.work_offers import check_offered
-from gcodeproducer.core.laser.laser_planner import LaserPlanner
+from gcodeproducer.core.laser.operations.planner import LaserPlanner
 
 
 class Sequencer:

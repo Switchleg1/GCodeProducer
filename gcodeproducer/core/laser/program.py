@@ -20,7 +20,6 @@ program has no Z at all.
 
 from __future__ import annotations
 
-import math
 
 import numpy as np
 
@@ -30,8 +29,9 @@ from gcodeproducer.core.gcode.builder import GCodeBuilder
 from gcodeproducer.core.gcode.number_text import format_number
 from gcodeproducer.core.gcode.variables import render_box
 
-from .laser_beam import LaserBeam
-from .laser_material import LaserMaterial
+from gcodeproducer.core.laser.beam import LaserBeam
+from gcodeproducer.core.laser.material import LaserMaterial
+from gcodeproducer.core.laser.motion import LaserMotion
 
 
 class LaserProgram:
@@ -42,13 +42,9 @@ class LaserProgram:
         self.beam = LaserBeam(job.machine)
         self.b = GCodeBuilder(relative_e=False)
         self.rapid = float(job.m("rapid_xy", 6000))
-        self.low = np.full(2, np.inf)
-        self.high = np.full(2, -np.inf)
         self.state = {"S": None, "F": None, "air": None}
-        self.burnt = self.travelled = 0.0
-        self.at = None  # where the head is (XY), once it has been anywhere
         self.axis = RotaryAxis.of(job.cam_setup, job.machine)  # Laser 4D: the turning axis, else None
-        self.turned = 0.0  # degrees the material is turned to
+        self.motion = LaserMotion(job, self.axis)  # where the head goes
         self.shown = {}  # line index: the height its move is drawn at in Preview
         # The material Preview shows, burnt away (three-axis laser work only: turning material is not shown).
         self.material = LaserMaterial(job) if self.axis is None else None
@@ -108,9 +104,10 @@ class LaserProgram:
         job.material_results, job.material_live = [], None
         if self.material is not None:
             self.material.results(self.log)
-        self.check_area()
+        self.motion.check_area(self.log)
+        motion = self.motion
         return (
-            f"{len(program.lines)} lines, {self.burnt / 1000:.2f} m burnt, {self.travelled / 1000:.2f} m with the "
+            f"{len(program.lines)} lines, {motion.burnt / 1000:.2f} m burnt, {motion.travelled / 1000:.2f} m with the "
             f"beam off, {len(job.layers)} passes"
         )
 
@@ -155,11 +152,11 @@ class LaserProgram:
             points = np.vstack([points, points[:1]])
         if len(points) < 2:
             return
-        self.travelled += float(np.linalg.norm(points[0] - self.at)) if self.at is not None else 0.0
+        motion = self.motion
         b.set_feature("rapid", comment=False)
         b.command(f"G0 {self.xy(points[0])} S0 F{format_number(self.rapid, 1)}")
         self.state["S"], self.state["F"] = 0, None
-        self.reach(points[0])
+        motion.reach(points[0], motion.towards(points[0]))
         shares = path.moves.power if path.moves.power is not None else np.ones(len(points) - 1)
         for point, share in zip(points[1:], shares):
             power = self.beam.power(laser.power, share)
@@ -175,32 +172,25 @@ class LaserProgram:
             self.burn(words, share, bottom)
             if power > 0 and self.material is not None:
                 width = self.beam.diameter(laser.depth - level[1])
-                self.material.burn(len(b.lines) - 1, self.at, point, bottom, width)
-            length = float(np.linalg.norm(point - self.at))
-            if power > 0:
-                self.burnt += length
-            else:
-                self.travelled += length
-            self.reach(point)
+                self.material.burn(len(b.lines) - 1, motion.at, point, bottom, width)
+            motion.reach(point, motion.towards(point), power > 0)
 
     def turning_path(self, path, laser, step):
         """Laser 4D: one path of (X, Y, Z, degrees) points. A rapid with every axis and the beam off to its
         start (Z only with a Z axis), then its moves: only the axes that move, the feed worked out so that the
         beam goes at the operation's feed over the surface, within the rotary's top speed."""
-        b, axis = self.b, self.axis
+        b, axis, motion = self.b, self.axis, self.motion
         points = np.asarray(path.points, float)
         if len(points) < 2:
             return
         z = self.beam.has_z
-        # The same place on the part is every 360 degrees: start at the turn nearest to where the material is.
-        points = points + [0.0, 0.0, 0.0, 360.0 * round((self.turned - points[0, 3]) / 360.0)]
-        self.turned = float(points[-1, 3])
+        points = motion.unwound(points)
         start = points[0]
         b.set_feature("rapid", comment=False)
         words = f"G0 {self.xy(start)}" + (f" Z{format_number(start[2], 3)}" if z else "")
         b.command(f"{words} {axis.letter}{format_number(start[3], 3)} S0 F{format_number(self.rapid, 1)}")
         self.state["S"], self.state["F"] = 0, None
-        self.reach(start[:2])
+        motion.reach(start[:2])
         shares = path.moves.power if path.moves.power is not None else np.ones(len(points) - 1)
         for a, q, share in zip(points, points[1:], shares):
             power = self.beam.power(laser.power, share)
@@ -213,11 +203,7 @@ class LaserProgram:
                 words += f" {axis.letter}{format_number(q[3], 3)}"
             if words == "G1":
                 continue
-            linear = float(np.linalg.norm(q[: 3 if z else 2] - a[: 3 if z else 2]))
-            above = max(0.0, (a[2] + q[2]) / 2 - axis.centre[1])
-            over = math.hypot(float(abs(q[axis.along] - a[axis.along])), math.radians(abs(turn)) * above)
-            minutes = max(over / laser.feed, abs(turn) / axis.most if axis.most > 0 else 0.0)
-            feed = round(axis.programmed(linear, abs(turn), minutes), 1) if minutes > 0 else laser.feed
+            over, feed = motion.turning_move(a, q, laser.feed, z)
             if power != self.state["S"]:
                 words += f" S{power}"
                 self.state["S"] = power
@@ -226,35 +212,8 @@ class LaserProgram:
                 self.state["F"] = feed
             b.set_feature("cut" if power > 0 else "air", comment=True)
             self.burn(words, share, q[2] - float(share) * step)
-            if power > 0:
-                self.burnt += over
-            else:
-                self.travelled += over
-            self.reach(q[:2])
-
-    def reach(self, point):
-        """Note that the head is at ``point`` (for the lengths and the work-area check)."""
-        self.at = np.asarray(point, float)
-        self.low, self.high = np.minimum(self.low, self.at), np.maximum(self.high, self.at)
+            motion.reach(q[:2], over, power > 0)
 
     @staticmethod
     def xy(point):
         return f"X{format_number(point[0], 3)} Y{format_number(point[1], 3)}"
-
-    def check_area(self):
-        """Warn where the program goes beyond the machine's work area (X and Y from 0)."""
-        job = self.job
-        if not np.all(np.isfinite(self.low)):
-            return
-        size = np.array([float(job.m("work_x", 0) or 0), float(job.m("work_y", 0) or 0)])
-        for k, axis in enumerate("XY"):
-            if size[k] <= 0:
-                continue
-            if self.low[k] < -1e-6 or self.high[k] > size[k] + 1e-6:
-                warning = (
-                    f"The program goes from {axis}{self.low[k]:.3f} to {axis}{self.high[k]:.3f}, beyond the "
-                    f"machine's work area ({axis}0 to {axis}{size[k]:g}). Move the material or the model."
-                )
-                job.warnings.append(warning)
-                if self.log:
-                    self.log("WORK AREA WARNING: " + warning)
