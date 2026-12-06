@@ -192,7 +192,15 @@ before any pass, and after each operation.
 - Above 600,000 burning moves the material after each operation is not
   worked out (it would take too long); the material at the playback position
   still is.
-- Laser 4D: turning material is not shown.
+- **Laser 4D** shows the turning material as CAM 4D does
+  ([the turning stock](four-axis.md#the-turning-stock-checks-and-the-material-shown)):
+  the material as placed and after each operation, drawn round the axis,
+  each burning move taking it down to the bottom of what it burns. It is
+  drawn from at most 250,000 points, each the furthest the material reaches
+  over the cells it stands for, so lines further apart than those cells
+  (a line distance of 1 mm on a 40 mm bar, say) do not show; a floor of
+  lines closer than that does. As for CAM 4D, the material at the playback
+  position is not shown.
 
 **A Contour that shows one solid colour** is at full power everywhere: the
 model is at least a depth of cut below every pass. That is so when the

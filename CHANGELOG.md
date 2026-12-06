@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.45 (2026-12-01)
+
+- **Laser 4D shows the turning material burnt away** in Preview, as CAM 4D
+  does: *Calculated operation output* has the material as placed and after
+  each operation, drawn round the axis. The material at the playback
+  position is not shown (nor is it for CAM 4D).
+
 ## 0.3.44 (2026-12-01)
 
 Steps 6 to 8 of the [code quality plan](docs/code-quality-plan.md): each

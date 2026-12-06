@@ -32,6 +32,7 @@ from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.laser.beam import LaserBeam
 from gcodeproducer.core.laser.material import LaserMaterial
 from gcodeproducer.core.laser.motion import LaserMotion
+from gcodeproducer.core.laser.turning_material import LaserTurningMaterial
 
 
 class LaserProgram:
@@ -46,8 +47,8 @@ class LaserProgram:
         self.axis = RotaryAxis.of(job.cam_setup, job.machine)  # Laser 4D: the turning axis, else None
         self.motion = LaserMotion(job, self.axis)  # where the head goes
         self.shown = {}  # line index: the height its move is drawn at in Preview
-        # The material Preview shows, burnt away (three-axis laser work only: turning material is not shown).
-        self.material = LaserMaterial(job) if self.axis is None else None
+        # The material Preview shows, burnt away: flat, or the turning stock of Laser 4D.
+        self.material = LaserMaterial(job) if self.axis is None else LaserTurningMaterial(job, self.axis)
 
     def write(self):
         """Write the program (``job.program``) and the work-area warnings (``job.warnings``): the summary line."""
@@ -192,7 +193,8 @@ class LaserProgram:
         self.state["S"], self.state["F"] = 0, None
         motion.reach(start[:2])
         shares = path.moves.power if path.moves.power is not None else np.ones(len(points) - 1)
-        for a, q, share in zip(points, points[1:], shares):
+        width = self.beam.diameter(laser.depth - step)  # (as wide as where the pass starts)
+        for move, (a, q, share) in enumerate(zip(points, points[1:], shares)):
             power = self.beam.power(laser.power, share)
             words = "G1"
             for k, name in enumerate("XYZ" if z else "XY"):
@@ -212,6 +214,10 @@ class LaserProgram:
                 self.state["F"] = feed
             b.set_feature("cut" if power > 0 else "air", comment=True)
             self.burn(words, share, q[2] - float(share) * step)
+            if power > 0:
+                # (The beam stops at the end of the path, or before a move that burns less deep.)
+                whole = move == len(shares) - 1 or shares[move + 1] < share
+                self.material.burn(a, q, float(share) * step, width, whole)
             motion.reach(q[:2], over, power > 0)
 
     @staticmethod

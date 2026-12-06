@@ -412,9 +412,9 @@ def test_the_material_is_shown_burnt_away_pass_by_pass(libset):
     first_pass = max(i for i, line in enumerate(job.program.lines) if line.layer == 0)
     live.seek(first_pass, None, None)
     assert live.surface() is not None and live._state.heights.min() == pytest.approx(-0.5)
-    job, _ = turning_job(libset)  # turning material is not shown
+    job, _ = turning_job(libset)  # turning material: as placed and after each operation, not at the playback
     slice_job(job)
-    assert job.material_results == [] and job.material_live is None
+    assert [o.label for o in job.material_results][0] == "Initial material" and job.material_live is None
 
 
 def test_a_laser_machines_work_is_below_z0_like_cam_work_so_no_plate_is_drawn_over_it(libset):
@@ -524,3 +524,26 @@ def test_a_fine_spiral_is_laid_out_in_coarser_steps_and_not_joined_along_the_edg
     assert np.median(moves) < 0.2  # the power is worked out every line distance along it
     edge = [p for p in paths[:-1] if np.all(np.abs(np.asarray(p.points)[:, 1] - 20.0) < 0.05) and len(p.points) > 30]
     assert not edge  # no stretch runs along the far edge of the area (only the last pass round it does)
+
+
+def test_laser_4d_shows_the_turning_stock_burnt_away_after_each_operation(libset):
+    """As CAM 4D: Preview's operation output is the turning stock as placed and after the Contour, the groove
+    burnt down into it (lines 0.25 mm apart: a floor) and the ends of the bar left round; no playback material."""
+    job, _ = turning_job(libset, strategy="around", laser_line_distance=0.25)
+    slice_job(job)
+    outputs = job.material_results
+    assert [o.label for o in outputs][0] == "Initial material" and len(outputs) == 2 and job.material_live is None
+    axis = job.program.rotary
+
+    def reach(positions, low, high):
+        """How far the stock reaches from the axis between ``low`` and ``high`` along it (the median point)."""
+        points = np.asarray(positions)
+        along = points[:, axis.along]
+        keep = (along > low) & (along < high)
+        side = np.hypot(points[keep, axis.side] - axis.centre[0], points[keep, 2] - axis.centre[1])
+        return float(np.median(side))
+
+    placed, burnt_away = outputs[0].positions, outputs[1].positions
+    assert reach(placed, 17, 23) == pytest.approx(10.0, abs=0.3)
+    assert reach(burnt_away, 17, 23) < 8.6  # the groove: down to the model at radius 8
+    assert reach(burnt_away, 3, 12) > 9.5  # the bar beside it, where the model is at the surface
