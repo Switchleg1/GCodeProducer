@@ -6,6 +6,14 @@ from gcodeproducer.core.cam.cam_constants import MATERIAL_MAX_CELLS
 from gcodeproducer.core.parameters.param import Param
 
 COLOR_PATTERN = re.compile(r"#[0-9a-f]{6}")
+# How a stored preference of each type is made valid (PreferenceChecks method); other types are kept as stored.
+PREFERENCE_CHECKS = {
+    "bool": "as_bool",
+    "float": "as_number",
+    "int": "as_number",
+    "choice": "as_choice",
+    "color": "as_color",
+}
 
 SCHEMA = [
     Param(

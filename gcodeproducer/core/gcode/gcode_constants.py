@@ -1,12 +1,14 @@
 """Shared gcode constants and declarative tables."""
 
 from __future__ import annotations
-import re
+
 import ast
 import operator
+import re
+
 import gcodeproducer.core.workflows as wf
-from gcodeproducer.core.gcode.template_variable import Var
 from gcodeproducer import __version__
+from gcodeproducer.core.gcode.template_variable import Var
 
 FEATURE_TABLE = [
     ("outer_perimeter", "Outer perimeter", (1.00, 0.50, 0.10)),
@@ -84,6 +86,20 @@ _PAREN_RE = re.compile(r"\(([^)]*)\)")
 TEXT_COMMANDS = {"M117", "M118", "M23", "M28", "M29", "M30", "M32", "M928", "M587", "M588", "M550", "M551", "M552"}
 
 MOTION_COMMANDS = {"G0", "G1", "G2", "G3"}
+# The other commands that change the machine's state while a program is walked: the MachineState method of each
+# (a T<n> line selects tool n as well).
+STATE_COMMANDS = {
+    "G92": "set_position",
+    "G90": "absolute",
+    "G91": "relative",
+    "M82": "extruder_absolute",
+    "M83": "extruder_relative",
+    "G20": "inches",
+    "G21": "millimetres",
+    "G28": "home",
+    "M6": "change_tool",
+    "M06": "change_tool",
+}
 
 DECIMALS = {"X": 3, "Y": 3, "Z": 3, "E": 5, "F": 1, "I": 4, "J": 4, "K": 4, "R": 4, "S": 2, "P": 2}
 

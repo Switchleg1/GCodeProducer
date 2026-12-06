@@ -7,21 +7,19 @@ readers, modules and the tool-path builder all share.
 
 from __future__ import annotations
 
-from gcodeproducer.core.gcode.sim_result import SimResult
-from gcodeproducer.core.gcode.gcode_constants import EPS_XYZ, MOTION_COMMANDS
-import math
 import numpy as np
+
+from gcodeproducer.core.gcode.gcode_constants import EPS_XYZ, MOTION_COMMANDS, STATE_COMMANDS
+from gcodeproducer.core.gcode.machine_state import MachineState
 from gcodeproducer.core.gcode.program import GCodeProgram
+from gcodeproducer.core.gcode.sim_result import SimResult
 
 
 def simulate(program: GCodeProgram) -> SimResult:
     """Walk a program keeping the machine's modal state; per-line arrays of position, feed, extrusion and tool."""
     lines = program.lines
     n = len(lines)
-    X = np.empty(n)
-    Y = np.empty(n)
-    Z = np.empty(n)
-    E = np.empty(n)
+    X, Y, Z, E = np.empty(n), np.empty(n), np.empty(n), np.empty(n)
     F = np.full(n, np.nan)
     DE = np.zeros(n)
     MOT = np.zeros(n, dtype=bool)
@@ -29,111 +27,27 @@ def simulate(program: GCodeProgram) -> SimResult:
     XRel = np.zeros(n, dtype=bool)
     SC = np.ones(n)
     TL = np.full(n, -1, dtype=np.int64)
-    tool = -1
     mcmd: list[str | None] = [None] * n
-
-    x = y = z = e = 0.0
-    feed = math.nan
-    xyz_rel = False
-    e_rel = False
-    e_rel_explicit = None
-    scale = 1.0
-    modal = None
-
+    state = MachineState()
     for i, ln in enumerate(lines):
         cmd = ln.cmd
         p = ln.params
-        if cmd is None and p and modal is not None and ("X" in p or "Y" in p or "Z" in p):
-            cmd = modal  # modal motion (common in CNC posts)
+        if cmd is None and p and state.modal is not None and ("X" in p or "Y" in p or "Z" in p):
+            cmd = state.modal  # modal motion (common in CNC posts)
         if cmd in MOTION_COMMANDS:
-            modal = cmd
-            mcmd[i] = cmd
+            state.modal = mcmd[i] = cmd
             MOT[i] = True
-            if "F" in p:
-                feed = p["F"] * scale
-            if xyz_rel:
-                if "X" in p:
-                    x += p["X"] * scale
-                if "Y" in p:
-                    y += p["Y"] * scale
-                if "Z" in p:
-                    z += p["Z"] * scale
-            else:
-                if "X" in p:
-                    x = p["X"] * scale
-                if "Y" in p:
-                    y = p["Y"] * scale
-                if "Z" in p:
-                    z = p["Z"] * scale
-            if "E" in p:
-                if e_rel:
-                    DE[i] = p["E"] * scale
-                    e += DE[i]
-                else:
-                    ne = p["E"] * scale
-                    DE[i] = ne - e
-                    e = ne
+            DE[i] = state.move(p)
         elif cmd is not None:
             if cmd[0] == "T" and cmd[1:].isdigit():
-                tool = int(cmd[1:])
-            elif cmd in ("M6", "M06") and "T" in p:
-                tool = int(p["T"])
-            if cmd == "G92":
-                if not p:
-                    x = y = z = e = 0.0
-                else:
-                    if "X" in p:
-                        x = p["X"] * scale
-                    if "Y" in p:
-                        y = p["Y"] * scale
-                    if "Z" in p:
-                        z = p["Z"] * scale
-                    if "E" in p:
-                        e = p["E"] * scale
-            elif cmd == "G90":
-                xyz_rel = False
-                e_rel = bool(e_rel_explicit) if e_rel_explicit is not None else False
-            elif cmd == "G91":
-                xyz_rel = True
-                e_rel = True
-            elif cmd == "M82":
-                e_rel = False
-                e_rel_explicit = False
-            elif cmd == "M83":
-                e_rel = True
-                e_rel_explicit = True
-            elif cmd == "G20":
-                scale = 25.4
-            elif cmd == "G21":
-                scale = 1.0
-            elif cmd == "G28":
-                if not any(k in p for k in "XYZ"):
-                    x = y = z = 0.0
-                else:
-                    if "X" in p:
-                        x = 0.0
-                    if "Y" in p:
-                        y = 0.0
-                    if "Z" in p:
-                        z = 0.0
-        X[i] = x
-        Y[i] = y
-        Z[i] = z
-        E[i] = e
-        F[i] = feed
-        ERel[i] = e_rel
-        XRel[i] = xyz_rel
-        SC[i] = scale
-        TL[i] = tool
-
-    def prev(a, init=0.0):
-        r = np.empty_like(a)
-        if n:
-            r[0] = init
-            r[1:] = a[:-1]
-        return r
-
-    PX, PY, PZ, PE = prev(X), prev(Y), prev(Z), prev(E)
+                state.tool = int(cmd[1:])
+            else:
+                change = STATE_COMMANDS.get(cmd)
+                if change is not None:
+                    getattr(state, change)(p)
+        X[i], Y[i], Z[i], E[i], F[i] = state.x, state.y, state.z, state.e, state.feed
+        ERel[i], XRel[i], SC[i], TL[i] = state.e_rel, state.xyz_rel, state.scale, state.tool
+    PX, PY, PZ, PE = _before(X), _before(Y), _before(Z), _before(E)
     dx = X - PX
     dy = Y - PY
     dz = Z - PZ
@@ -147,3 +61,12 @@ def simulate(program: GCodeProgram) -> SimResult:
             if "I" in p or "J" in p or "R" in p:
                 moved[i] = True
     return SimResult(X, Y, Z, E, PX, PY, PZ, PE, F, DE, MOT, moved, dist, dxy, ERel, XRel, mcmd, SC, TL)
+
+
+def _before(values, first=0.0):
+    """Each line's value of the line before (``first`` for the first)."""
+    out = np.empty_like(values)
+    if len(values):
+        out[0] = first
+        out[1:] = values[:-1]
+    return out

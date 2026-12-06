@@ -300,7 +300,7 @@ and after.
 | 4 (done) | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
 | 5 (done, 0.3.43) | B3: `LayerPlan`, per-move record, typed views of `Operation` | Yes: operations saved before are left out |
 | 6 (done) | B2: the same four parts per kind of work, in three sub-steps | No |
-| 7 | D1: the `if / elif` chains as tables | No |
+| 7 (done) | D1: the `if / elif` chains as tables | No |
 | 8 | E: long functions, constants files split, tests and guides | No |
 
 Steps 1 to 3 are small and remove most of what makes a new kind of work
@@ -447,6 +447,28 @@ work at a held angle), and naming them three-axis would mislabel shared
 code. Evidence: the suite, the relief example, the Yoda check, and the
 programs of the Zombie head (4-axis, 1,695,907 lines) and the cat's paw laser
 Contour (1,183,885 lines), identical before and after.
+
+**Step 7 (no change to what the program does).** The chains are tables
+of method names, each method saying what it does:
+
+- `simulate`: the commands that change the machine's state are
+  `STATE_COMMANDS` (`gcode_constants`) naming `MachineState` methods
+  (`core/gcode/machine_state.py`); 133 lines became 50. Same arrays on a
+  600,000-line test program, 7 % slower (0.32 s to 0.34 s).
+- Color by: `COLORINGS` names a `ViewState.by_<mode>` method for each mode,
+  `COLOR_LEGENDS` the legend of each (Speed's is worked out),
+  `OWN_TRAVEL_COLORS` the modes that colour travel themselves.
+- Undo: `WIDGET_KINDS` (`history_constants`) names the kind of each widget
+  class, read and put back by `WidgetKinds.capture_<kind>` /
+  `restore_<kind>` (`gui/history/widget_kinds.py`).
+- Preferences: `PREFERENCE_CHECKS` names a `PreferenceChecks` method per
+  type.
+- `CAMEmit`: each kind of work's program part (step 6c).
+
+Not done: `ModelViewer.keyPressEvent` and `_update_info`. Their arms each
+do something different (a signal, a mode change, a method), their order
+matters, and `ModelViewer` is at the 40-method limit: a table would need a
+method per arm, so it waits for that class to be split (step 8).
 
 ## What this review did not do
 

@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import numpy as np
-import gcodeproducer.core.workflows as wf
 from PyQt6.QtCore import QSignalBlocker, Qt
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QListWidgetItem,
     QTableWidgetItem,
 )
-from gcodeproducer.core.gcode.gcode_constants import FEATURE_TOOLTIPS, SOLID_KINDS
-from gcodeproducer.core.gcode.features import feature_color, feature_label
-from gcodeproducer.core.gcode.toolpath import format_duration
+
+import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.cam.preview_tool import tool_solids
+from gcodeproducer.core.gcode.features import feature_color, feature_label
+from gcodeproducer.core.gcode.gcode_constants import FEATURE_TOOLTIPS, SOLID_KINDS
+from gcodeproducer.core.gcode.toolpath import format_duration
 from gcodeproducer.gui.application.application_constants import LIVE_MATERIAL_BUDGET_S
+from gcodeproducer.gui.rendering.rendering_constants import COLOR_LEGENDS, COLOR_MODE_WORK
 
 
 class PreviewInspection:
@@ -213,17 +215,10 @@ class PreviewInspection:
                 self.w.legend.setText(f"Feed: blue = {lo:.0f} \u2026 red = {hi:.0f} mm/min")
             else:
                 self.w.legend.setText(f"Speed: blue = {lo / 60:.0f} \u2026 red = {hi / 60:.0f} mm/s")
-        elif mode == "engagement" and self.w.workflow == wf.CAM:
-            self.w.legend.setText("Estimated radial engagement: blue = 0%, red = 100%. Full slots are hand-neutral.")
-        elif mode == "power":
-            self.w.legend.setText(
-                "Laser power: blue = off \u2026 red = the operation's Max power. Moves are drawn at the bottom of "
-                "what they burn: the pass's depth, or the model where it is above that."
-            )
-        elif mode == "layer":
-            self.w.legend.setText("Layer: blue = first \u2026 red = last")
+        elif COLOR_MODE_WORK.get(mode) == "cutter" and self.w.workflow != wf.CAM:
+            self.w.legend.setText("")  # (a cutter's mode shows nothing outside CAM work)
         else:
-            self.w.legend.setText("")
+            self.w.legend.setText(COLOR_LEGENDS.get(mode, ""))
 
     def _refresh_feature_list(self):
         tp = self.w.tp

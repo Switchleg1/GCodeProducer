@@ -1,7 +1,20 @@
 """Bounds and input events for editor history."""
 
 from PyQt6.QtCore import QEvent
-from PyQt6.QtWidgets import QComboBox, QDoubleSpinBox, QSlider, QSpinBox, QTabBar
+from PyQt6.QtWidgets import (
+    QAbstractButton,
+    QAbstractItemView,
+    QComboBox,
+    QDoubleSpinBox,
+    QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
+    QSlider,
+    QSpinBox,
+    QTabBar,
+    QTextEdit,
+    QTreeWidget,
+)
 
 HISTORY_LIMIT = 100
 SIMPLE_WIDGET_STATES = (
@@ -10,6 +23,16 @@ SIMPLE_WIDGET_STATES = (
     (QTabBar, "tab", "currentIndex"),
 )
 DIRECT_RESTORE_SETTERS = {"value": "setValue", "combo": "setCurrentIndex", "tab": "setCurrentIndex"}
+# The other kinds of widget state (WidgetKinds.capture_<kind>, restore_<kind>), by widget class: the first
+# that matches decides (lists and trees are item views too).
+WIDGET_KINDS = (
+    (QAbstractButton, "check"),
+    (QLineEdit, "text"),
+    ((QPlainTextEdit, QTextEdit), "plain"),
+    (QListWidget, "list"),
+    (QTreeWidget, "tree"),
+    (QAbstractItemView, "view"),
+)
 SELECTION_STATES = frozenset(("list", "tree", "tab", "view"))
 INPUT_EVENTS = frozenset(
     (

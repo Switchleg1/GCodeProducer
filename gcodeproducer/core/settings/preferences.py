@@ -7,7 +7,8 @@ output, so they travel inside ``Job.preferences``.
 
 from __future__ import annotations
 
-from gcodeproducer.core.settings.settings_constants import SCHEMA, MESSAGES, DEFAULTS, COLOR_PATTERN
+from gcodeproducer.core.settings.settings_constants import SCHEMA, MESSAGES, DEFAULTS, PREFERENCE_CHECKS
+from gcodeproducer.core.settings.preference_checks import PreferenceChecks
 import json
 from pathlib import Path
 from gcodeproducer.core.libraries.schemas import default_root
@@ -60,30 +61,8 @@ def validated(data: dict) -> dict:
     }
     for p in SCHEMA:
         v = data.get(p.name, p.default)
-        if p.type == "bool":
-            out[p.name] = p.coerce(v)
-        elif p.type in ("float", "int"):
-            try:
-                v = float(v)
-            except (TypeError, ValueError):
-                v = p.default
-            if v != v:  # NaN
-                v = p.default
-            if p.min is not None:
-                v = max(p.min, v)
-            if p.max is not None:
-                v = min(p.max, v)
-            out[p.name] = int(v) if p.type == "int" else v
-        elif p.type == "choice":
-            try:
-                out[p.name] = p.coerce(v)
-            except (TypeError, ValueError):
-                out[p.name] = p.default
-        elif p.type == "color":
-            text = str(v).strip().lower()
-            out[p.name] = text if COLOR_PATTERN.fullmatch(text) else p.default
-        else:
-            out[p.name] = v
+        check = PREFERENCE_CHECKS.get(p.type)
+        out[p.name] = getattr(PreferenceChecks, check)(p, v) if check else v
     return out
 
 

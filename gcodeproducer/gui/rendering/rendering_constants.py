@@ -1,8 +1,10 @@
 """Shared rendering constants and declarative tables."""
 
 from __future__ import annotations
+
 import numpy as np
 from PyQt6.QtCore import Qt
+
 from gcodeproducer.core.gcode.toolpath import CUT, EXTRUDE, RAPID, TRAVEL
 
 CAMERA_VIEW_KEYS = ("iso", "top", "front", "right")
@@ -95,6 +97,25 @@ COLOR_MODES = [
 COLOR_BY = ("feature", "type", "speed", "layer", "engagement", "power")
 # The modes that belong to one kind of work only ("cutter": CAM with a cutter; "laser"); the rest are for all.
 COLOR_MODE_WORK = {"engagement": "cutter", "power": "laser"}
+# How each mode colours a move: the ViewState method; the legend shown with it (Speed's is worked out from the
+# feeds); and the modes whose travel and rapids keep their own colours instead of the travel and rapid colours.
+COLORINGS = {
+    "feature": "by_feature",
+    "type": "by_type",
+    "speed": "by_speed",
+    "layer": "by_layer",
+    "operation": "by_operation",
+    "engagement": "by_share",
+    "power": "by_share",
+    "changes": "by_change",
+}
+COLOR_LEGENDS = {
+    "engagement": "Estimated radial engagement: blue = 0%, red = 100%. Full slots are hand-neutral.",
+    "power": "Laser power: blue = off \u2026 red = the operation's Max power. Moves are drawn at the bottom of what "
+    "they burn: the pass's depth, or the model where it is above that.",
+    "layer": "Layer: blue = first \u2026 red = last",
+}
+OWN_TRAVEL_COLORS = ("type", "changes")
 
 KIND_COLORS = {EXTRUDE: (1.0, 0.55, 0.15), TRAVEL: (0.35, 0.65, 1.0), CUT: (1.0, 0.75, 0.2), RAPID: (1.0, 0.25, 0.25)}
 

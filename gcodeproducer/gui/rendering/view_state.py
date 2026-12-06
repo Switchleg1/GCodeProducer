@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
-from gcodeproducer.gui.rendering.rendering_constants import (
-    KIND_COLORS,
-    TRAVEL_COLOR,
-    RAPID_COLOR,
-    CHANGED_COLOR,
-    UNCHANGED_COLOR,
-    _RAMP,
-)
 import math
+
 import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal
+
 from gcodeproducer.core.gcode.features import feature_color
-from gcodeproducer.core.gcode.toolpath import RAPID, TRAVEL, Toolpath
 from gcodeproducer.core.gcode.gcode_constants import SOLID_KINDS
+from gcodeproducer.core.gcode.toolpath import RAPID, TRAVEL, Toolpath
+from gcodeproducer.gui.rendering.rendering_constants import (
+    _RAMP,
+    CHANGED_COLOR,
+    COLORINGS,
+    KIND_COLORS,
+    OWN_TRAVEL_COLORS,
+    RAPID_COLOR,
+    TRAVEL_COLOR,
+    UNCHANGED_COLOR,
+)
 
 
 def op_color(name: str) -> tuple:
@@ -95,30 +99,10 @@ class ViewState(QObject):
         col[:, 3] = 1.0
         solid = np.isin(tp.kind, SOLID_KINDS)
         mode = self.color_mode
-        if mode == "feature":
-            pal = np.array([feature_color(f) for f in tp.feature_names] or [(1, 1, 1)], np.float32)
-            col[:, :3] = pal[tp.feature]
-        elif mode == "type":
-            for k, c in KIND_COLORS.items():
-                col[tp.kind == k, :3] = c
-        elif mode == "speed":
-            lo, hi = self.speed_range or self.feed_range(tp)
-            col[:, :3] = ramp((tp.feed - lo) / max(hi - lo, 1e-6))
-        elif mode == "layer":
-            col[:, :3] = ramp(tp.layer / max(1, tp.num_layers - 1))
-        elif mode == "operation":
-            names = tp.op_names or [""]
-            pal = np.array([op_color(nm) for nm in names], np.float32)
-            col[:, :3] = pal[tp.op] if tp.op is not None and len(tp.op) else (0.6, 0.6, 0.6)
-        elif mode in ("engagement", "power"):  # (a laser move carries its share of the power as its engagement)
-            e = tp.engagement if tp.engagement is not None else np.full(n, np.nan, np.float32)
-            col[:, :3] = ramp(e)
-            col[np.isnan(e), :3] = (0.35, 0.35, 0.38)
-        elif mode == "changes":
-            ch = tp.line_changed[tp.line] if len(tp.line_changed) else np.zeros(n, bool)
-            col[:, :3] = UNCHANGED_COLOR
-            col[ch, :3] = CHANGED_COLOR
-        if mode not in ("type", "changes"):
+        colouring = COLORINGS.get(mode)
+        if colouring is not None:
+            getattr(self, colouring)(tp, col)
+        if mode not in OWN_TRAVEL_COLORS:
             col[tp.kind == TRAVEL, :3] = TRAVEL_COLOR
             col[tp.kind == RAPID, :3] = RAPID_COLOR
         # visibility in alpha
@@ -133,6 +117,50 @@ class ViewState(QObject):
                 vis &= ~np.isin(tp.op, hidden_ids)
         col[:, 3] = vis.astype(np.float32)
         return col
+
+    # ------------------------------------------------- the Color by modes (COLORINGS)
+    @staticmethod
+    def by_feature(tp, col):
+        """Each feature its own colour."""
+        pal = np.array([feature_color(f) for f in tp.feature_names] or [(1, 1, 1)], np.float32)
+        col[:, :3] = pal[tp.feature]
+
+    @staticmethod
+    def by_type(tp, col):
+        """Extrusion, cut, travel and rapid each a colour."""
+        for k, c in KIND_COLORS.items():
+            col[tp.kind == k, :3] = c
+
+    def by_speed(self, tp, col):
+        """The feed along the ramp, from the slowest to the fastest (or the range asked for)."""
+        lo, hi = self.speed_range or self.feed_range(tp)
+        col[:, :3] = ramp((tp.feed - lo) / max(hi - lo, 1e-6))
+
+    @staticmethod
+    def by_layer(tp, col):
+        """The layer along the ramp."""
+        col[:, :3] = ramp(tp.layer / max(1, tp.num_layers - 1))
+
+    @staticmethod
+    def by_operation(tp, col):
+        """Each CAM operation its own colour."""
+        pal = np.array([op_color(nm) for nm in tp.op_names or [""]], np.float32)
+        col[:, :3] = pal[tp.op] if tp.op is not None and len(tp.op) else (0.6, 0.6, 0.6)
+
+    @staticmethod
+    def by_share(tp, col):
+        """The engagement along the ramp (a laser move carries its share of the power as its engagement); grey
+        where there is none."""
+        e = tp.engagement if tp.engagement is not None else np.full(len(tp.kind), np.nan, np.float32)
+        col[:, :3] = ramp(e)
+        col[np.isnan(e), :3] = (0.35, 0.35, 0.38)
+
+    @staticmethod
+    def by_change(tp, col):
+        """The lines a module changed in one colour, the rest in another."""
+        ch = tp.line_changed[tp.line] if len(tp.line_changed) else np.zeros(len(tp.kind), bool)
+        col[:, :3] = UNCHANGED_COLOR
+        col[ch, :3] = CHANGED_COLOR
 
     @staticmethod
     def feed_range(tp: Toolpath):
