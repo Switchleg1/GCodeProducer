@@ -153,6 +153,11 @@ def test_slice_in_gui(win, app):
         time.sleep(0.02)
     assert win.program is not None and win.program.num_layers > 10
     assert win.layer_slider.maximum() == win.program.num_layers - 1
+    # Messages ends a slice with an Info line: its time, what it made, its lines and the machine time.
+    tree = win.messages.tree
+    last = tree.topLevelItem(tree.topLevelItemCount() - 1)
+    assert last.text(1) == "Info" and last.text(2).startswith("Slice: Sliced in ")
+    assert f"{win.program.num_layers} layers, {len(win.program.lines):,} lines, machine time " in last.text(2)
     assert win.feature_list.count() >= 4
     win.inspection.step_layer(-5)
     assert win.state.layer_max == win.program.num_layers - 6

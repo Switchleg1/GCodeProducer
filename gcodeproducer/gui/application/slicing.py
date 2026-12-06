@@ -15,6 +15,7 @@ from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.jobs.placement import bed_rect, fits
 from gcodeproducer.core.jobs.session import build_job
 from gcodeproducer.core.gcode.toolpath import format_duration
+from gcodeproducer.core.gcode.slice_summary import slice_summary
 from gcodeproducer.core.fdm.plate_model import PlateModel
 from gcodeproducer.core.fdm.plate import overlapping_bounds
 import gc
@@ -327,6 +328,9 @@ class Slicing:
             f"est. {format_duration(tp.stats.get('est_time_s', 0))}",
             8000,
         )
+        summary = slice_summary(self.w.program, tp, dt)
+        self.w.messages.add("info", summary, "Slice")
+        self.w.log_view.appendPlainText(f"[{time.strftime('%H:%M:%S')}] INFO: Slice: {summary}")
 
         for warning in self.w.cam_warnings:
             self.w.messages.add("warning", warning, "CAM")

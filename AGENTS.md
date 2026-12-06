@@ -26,8 +26,32 @@ explicitly requests it. Regenerate documentation with
 - Update relevant offline guides for user-visible changes. Before finishing run
   `python -m ruff check gcodeproducer tests tools`, `python -m ruff format --check
   gcodeproducer tests tools`, `python -m mypy`, the generated-reference check, the
-  relevant pytest tests and `git diff --check`. Reserve the full suite for broad
-  changes, release checks, or explicit requests.
+  relevant pytest tests (below) and `git diff --check`.
+
+## Testing each change
+
+The full suite takes about 20 minutes. **Do not run it for an ordinary
+change**: run the tests of the area touched, plus `tests/test_structure.py`
+(seconds) whenever a module, class or constant was added or moved. Run the
+full suite only when the operator asks, for a release, or for a change that
+touches several areas at once (a rename across the package, a shared base
+class); say in the reply which tests were run and which were not.
+
+| Area changed | Run |
+|---|---|
+| FDM slicing and stages | `test_fdm_*.py`, `test_walls.py`, `test_support.py`, `test_adhesion.py`, `test_pipeline.py` |
+| CAM operations and planner | `test_cam*.py` of that operation, `test_cutting_strategy.py`, `test_hsm_*.py`, `test_wavefront_entry.py`; then `python tools/check_example_part.py --check` |
+| Material, stock, tabs | `test_cam_material.py`, `test_live_material.py`, `test_hybrid_stock.py`, `test_sweep_stock.py`, `test_cam_tabs.py`, `test_stock.py` |
+| 4-axis | the tests in `test_rotary.py` named for it (`-k`): the whole file takes about 11 minutes |
+| Laser | `test_laser.py`, `test_gui_laser.py` |
+| G-code writing, simulation, Preview | `test_playback.py`, `test_preview_sweeps.py`, `test_gcode_template.py`, `test_limits.py` |
+| GUI | the `test_gui_*.py` of the workflow, `test_gui.py` for the window in general, `test_history.py`, `test_ui_defaults.py` |
+| Libraries, settings | `test_profiles.py`, `test_library_exchange.py`, `test_process.py`, `test_docs.py` |
+| Documentation only | `python tools/generate_reference.py --check`, `test_docs.py` |
+
+A refactoring that must not change output is shown not to by comparing the
+whole program before and after (a hash of `program.to_text()` on a job the
+change reaches), not by the suite alone.
 
 ## Adding code
 
@@ -84,6 +108,37 @@ commit and raises it in that test, on its own line.
 - Every public class and module-level function has a docstring saying what
   it gives or does, in the user's terms where there are any **(test)**.
 
+**One way to do each thing** (from the code quality plan, `docs/code-quality-plan.md`)
+
+- A kind of work (CAM 3D, 2Sided, 4D, Laser 3D, 4D) is asked of its
+  `WorkMode` (`setup.mode`, `window.work_mode`, `cam_constants.WORK_MODES`),
+  never by testing `laser`, `rotary` and `two_sided` together. A new kind of
+  work is an entry there and the same four parts as the others
+  (`operations/`, `motion`, `material`, `program`).
+- A list the user sees (kinds, strategies, sides, lead modes, Color by) is
+  one table in core, `(label, key)`, read by the GUI and checked by the
+  planner (`work_offers`). The GUI keeps no copy of its own.
+- Which rows of a pane show, are enabled, and what a new item starts with are
+  tables (`OPERATION_ROWS`, `OPERATION_ENABLED`, `NEW_OPERATIONS`), not
+  `setVisible` calls per kind.
+- A chain of five or more `if/elif` arms on names is a table in the
+  constants file naming methods (`STATE_COMMANDS`, `COLORINGS`,
+  `WIDGET_KINDS`).
+- Nothing is attached to an object by hand: what a layer is a pass of is
+  `Layer.plan` (`LayerPlan`), what is known of each move is `Path.moves`
+  (`PathMoves`). A field that always exists is read directly, never with
+  `getattr(obj, "name", default)`.
+- Settings that belong to one kind of work go in its group of an operation
+  (`Operation.laser`, `Operation.four_axis`). Changing what is saved raises
+  `SETUP_SCHEMA`; what an older form cannot give is reported
+  (`CAMSetup.left_out`), not converted.
+- A rule several kinds of work share is written once (`pass_rules`: does a
+  move cut, where a pass lifts, which moves are joined; `MAX_MOVES`), each
+  kind giving its own figures in one block of constants that says why they
+  differ.
+- Before adding a class, a parameter or a branch for one kind of work, look
+  for the place the others do the same thing and extend that.
+
 **Constants**
 
 - A new constant states its unit and what it was set on (the shape or part,
@@ -94,9 +149,10 @@ commit and raises it in that test, on its own line.
 **Evidence**
 
 - A change in behaviour comes with a test that fails without it. A
-  refactoring comes with evidence that output did not change: the suite,
-  `python tools/check_example_part.py --check`, and for the planner the
-  benchmark table.
+  refactoring comes with evidence that output did not change: the tests of
+  the area, the whole program compared before and after (see *Testing each
+  change*), `python tools/check_example_part.py --check`, and for the
+  planner the benchmark table.
 - Shared test builders live in `tests/helpers.py`; a test module does not
   import from another **(test)**. A test that means to show a dialog
   replaces it with `monkeypatch`; any other dialog fails the test.

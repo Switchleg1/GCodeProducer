@@ -1,39 +1,55 @@
 # GCodeProducer
 
-Python/PyQt6 application that produces **FDM and 2.5D / basic 3-axis CAM G-code from STL models**,
-with a desktop interface and command-line tools.
+Python/PyQt6 application that produces G-code from STL models (and images, as
+height maps) for **3D printers, CNC routers and mills (3-axis, two-sided and
+4-axis) and lasers (flat and rotary)**, with a desktop interface and
+command-line tools.
 
 ![GCodeProducer FDM Preview at layer 237 of 356, showing the pen holder's walls and internal infill](docs/pictures/ui-fdm-pen-holder-cutaway.png)
 
+## Workflows
+
+Choose one in the **Workflow** box; each offers the machines of its kind.
+
+| Workflow | What it makes | Guide |
+|---|---|---|
+| **FDM** | Prints: walls, shells, infill, supports, skirt/brim | [FDM guide](docs/fdm/README.md) |
+| **CAM 3D** | Three-axis machining: Pocket, Profile, Drill, Contour | [CAM guide](docs/cam/README.md) |
+| **CAM 3D 2Sided** | The same, from the top and then with the stock turned over | [Two-sided machining](docs/cam/two-sided.md) |
+| **CAM 4D** | The stock turns about A or B: Contour round the part, Pocket held at an angle, rods on the axis as holding tabs | [4-axis machining](docs/cam/four-axis.md) |
+| **Laser 3D** | Engraving and cutting with a beam: Profile, Pocket, Contour (a relief or an image burnt by intensity) | [Laser work](docs/cam/laser.md) |
+| **Laser 4D** | A Contour burnt round turning material | [Laser work](docs/cam/laser.md#laser-4d) |
+
 ## Features
 
-- **Prepare and Preview:** shared camera and machine dimensions, model placement,
-  rotation/scaling, layer inspection, feature colours, linked G-code selection,
-  and a playback bar (play/pause, step by move or layer, speed) shared by FDM and CAM.
-- **Consistent panels:** every dock is built from the same collapsible panes,
-  which remember whether they are open; a compact Messages dock records all warnings.
-- **Editing:** shared FDM/CAM undo/redo, including control values and selections;
-  Ctrl+L aligns a chosen face to the bed or CAM cutting surface.
-- **FDM:** walls, top/bottom shells, sparse infill, skirt/brim, automatic support,
-  editable support blocks, and reusable process presets.
-- **CAM:** ordered tool-change trees with Pocket, Profile (outside, inside or along the edge),
-  Drill and Contour operations: Pocket either cuts the selection straight down or, with
-  *Limit by the model surface*, clears the full reachable area depth by depth; Contour makes
-  depth-limited surface-following passes; part/material picking, drawn reference circles/rectangles/lines,
-  geometry-linked depths and wall-parallel, raster, or adaptive clearing,
-  machine-default climb/conventional/meander direction, and Slot/High/Cut/HSM feeds.
-- **CAM stock:** editable material/blank properties, margin-based Auto allocation,
-  top-at-Z0 placement, current-material checks, leads, per-operation material outputs,
-  and side-placed holding tabs that retain rails to the material's XY edges.
-- **CAM cutting data:** six machining materials, per-tool SFM/chip load and axial
-  defaults, constrained RPM calculation, and independent manual feed unlocks.
-- **Libraries:** separate machines, FDM materials/nozzles, and CAM tools.
-- **Custom G-code:** multi-line start/end templates, reset, variable insertion,
-  expressions, conditionals, validation, and example preview.
-- **Background computation:** slicing, CAM selection/path generation, and support
-  auto-generation run outside the UI process.
-- **Extensible:** declarative settings, workflow-specific stages, importer plugins,
-  and a CLI.
+- **Prepare and Preview:** several models on the plate, placement, rotation and
+  scaling, layer inspection, Color by (feature, speed, layer, operation, tool
+  engagement, laser power), linked G-code selection and a playback bar.
+- **Images as height maps:** a PNG, JPEG, BMP or GIF becomes a relief to
+  machine or burn.
+- **FDM:** walls, shells, infill, skirt/brim, automatic and editable supports,
+  retraction, reusable process presets.
+- **CAM:** tool-change trees of Pocket, Profile, Drill and Contour; Pocket
+  straight down or limited by the model; Contour following the surface, and
+  after other operations taking a depth of cut off what they left;
+  wall-parallel, raster, spiral or adaptive clearing; picked or drawn
+  geometry, linked depths, leads, cutting direction and engagement feeds.
+- **CAM 4D:** a Contour spiralling round the part, Pocket held at an angle,
+  holding tabs as rods on the axis, the turning stock checked and shown.
+- **Laser:** the beam as the tool, power by the depth of the model under it,
+  air assist, and the material shown burnt away (flat or turning).
+- **Stock, safety and cutting data:** Auto stock, material checks, tool
+  shank/holder/spindle reach, holding tabs; six machining materials, RPM and
+  feed coupled by chip load, manual unlocks.
+- **Libraries:** machines (FDM, CAM, laser), materials, nozzles, tools and a
+  tool catalogue, with export and import.
+- **Also:** shared undo/redo, a Messages dock (each slice ends with its time,
+  operations, lines and machine time), G-code templates, background
+  computation, plugins and a CLI.
+
+Nothing it writes is qualified on a machine: times are estimates and the
+material shown is a replay of the program. Check a program on your machine (or
+a simulator of your own) before cutting.
 
 ## Run
 
@@ -61,6 +77,7 @@ build or network connection is required to read the local files.
 | Libraries, settings ownership, saved state | [Profiles and persistence](docs/profiles-and-state.md) |
 | FDM processes and settings | [FDM guide](docs/fdm/README.md) |
 | CAM tools, operations, selections, depths | [CAM guide](docs/cam/README.md) |
+| Two-sided, 4-axis and laser work | [Two-sided](docs/cam/two-sided.md), [4-axis](docs/cam/four-axis.md), [Laser](docs/cam/laser.md) |
 | Stock allocation and collision-check limits | [Stock and safety](docs/cam/stock-and-safety.md) |
 | Start/end G-code and variables | [Templates](docs/gcode-templates.md) |
 | Commands and examples | [CLI](docs/cli.md) |

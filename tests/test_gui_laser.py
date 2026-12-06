@@ -66,6 +66,11 @@ def test_laser_work_from_the_window_offers_laser_machines_and_burns_a_program(wi
         app.processEvents()
         time.sleep(0.01)
     assert win._worker is None and win.program is not None
+    tree = win.messages.tree  # (the slice's Info line counts its operations)
+    assert any(
+        "Slice: Sliced in " in tree.topLevelItem(i).text(2) and ": 1 operation, " in tree.topLevelItem(i).text(2)
+        for i in range(tree.topLevelItemCount())
+    )
     text = list(win.program.iter_text())
     burning = [line for line in text if line.startswith("G1")]
     assert len(burning) > 10 and any(" S600" in line for line in burning) and any(" F2000" in line for line in burning)

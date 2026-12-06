@@ -33,7 +33,9 @@ the current controls.
 ## Setup and import
 
 The **Messages** dock along the bottom lists every warning and error with
-time and level; hide it from the **View** menu. Pop-ups offer *Don't show
+time and level; hide it from the **View** menu. Each slice ends there with an
+**Info** line: how long it took, how many operations it made (layers, for a
+print), its lines and the machine time. Pop-ups offer *Don't show
 this again*, switchable back in Settings → Messages; see
 [messages](settings.md#messages-and-the-messages-panel).
 

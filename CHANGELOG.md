@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.47 (2026-12-01)
+
+- **Messages ends every slice with an Info line**: how long it took, how
+  many operations it made (layers, for a print), its lines and the machine
+  time, e.g. "Slice: Sliced in 3.2 s: 4 operations, 12,345 lines, machine
+  time 1h 02m 03s".
+- The README describes the workflows (FDM, CAM 3D, CAM 3D 2Sided, CAM 4D,
+  Laser 3D, Laser 4D) and what each makes.
+
 ## 0.3.46 (2026-12-01)
 
 - **Fixed: a 4-axis Pocket cut through the holding tabs' rods.** Planned at

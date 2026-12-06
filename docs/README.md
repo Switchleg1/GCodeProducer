@@ -66,7 +66,7 @@ for a particular printer, material, cutter, or machine.
 - [Development and extensions](development.md): subsystem directories, one-class
   modules, local configuration tables, stages/importers and compute tasks.
 - [Code quality assessment](code-quality-assessment.md): what a review at 0.2.96 found, by priority, and what 0.2.97 did about each finding.
-- [Code quality plan](code-quality-plan.md): a review at 0.3.40 (after 4-axis and laser work) and the plan of what to correct, refactor and consolidate; not yet done.
+- [Code quality plan](code-quality-plan.md): a review at 0.3.40 (after 4-axis and laser work), the plan of what to correct, refactor and consolidate, and what steps 1 to 8 (0.3.41 to 0.3.44) did.
 - [Cleanup and UI audit](cleanup-and-ui-audit.md): shared default loading,
   removed unused code and retained inactive/overlapping controls.
 
