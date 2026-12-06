@@ -10,6 +10,18 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.44 (2026-12-01)
+
+Steps 6 to 8 of the [code quality plan](docs/code-quality-plan.md): each
+kind of work's parts under the same names, chains of conditions as tables,
+long functions split, constants files split. One visible change:
+
+- **A laser machine's Rotary axis settings read as a CAM machine's**:
+  "Rotary top speed" (was "Rotary max rate"), and the Feed on turning moves
+  choices name the controllers that read F each way. The laser's work
+  area, rapids, Max feed and rotary settings are now the CAM machine's,
+  with the laser's own defaults.
+
 ## 0.3.43 (2026-12-01)
 
 Step 5 of the [code quality plan](docs/code-quality-plan.md).

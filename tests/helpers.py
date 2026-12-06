@@ -371,3 +371,11 @@ def operation(**fields):
     laser = {key[6:]: fields.pop(key) for key in list(fields) if key.startswith("laser_")}
     four = {key: fields.pop(key) for key in list(fields) if key in FourAxisSettings.__dataclass_fields__}
     return Operation(**fields, laser=LaserSettings(**laser), four_axis=FourAxisSettings(**four))
+
+
+def motion_words(line):
+    """A G-code text line's move: (G0 or G1, {letter: value} of its words); None for any other line."""
+    code = line.split(";")[0].split()
+    if not code or code[0] not in ("G0", "G1"):
+        return None
+    return code[0], {word[0]: float(word[1:]) for word in code[1:]}

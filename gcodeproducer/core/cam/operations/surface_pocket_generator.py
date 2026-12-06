@@ -262,7 +262,7 @@ class SurfacePocketGenerator(OperationGenerator):
         kept = []
         for path in paths or []:
             points = np.asarray(path.points, float)[:, :2]
-            if getattr(path, "closed", False):
+            if path.closed:
                 points = np.vstack((points, points[:1]))
             if len(points) < 2:
                 continue
@@ -461,44 +461,13 @@ class SurfacePocketGenerator(OperationGenerator):
         op, ctx, material = run.op, planning.ctx, planning.material
         region, surface_top = prepare_surface(run, selection, planning)
         region, limit, blank = pocket_area(run, selection, planning, by_model=True, region=region)
-        edge = None
-        grow = op.material_limit + op.stock
-        if blank is not None and grow > 1e-12 and op.strategy != "adaptive":
-            # Clearing paths are offset by radius + stock to leave from every boundary. Stock
-            # to leave protects the part, not the blank: where the region reaches the blank
-            # edge, extend it by the same amount so the cutter edge still meets that edge
-            # (plus the material boundary limit) instead of leaving a wall of raw stock.
-            edge = limit.difference(blank).intersection(region.buffer(grow + 1e-6, join_style=BufferJoinStyle.mitre))
-            edge = None if edge.is_empty else edge
+        edge = self.blank_edge(op, region, limit, blank)
         if op.area_order == "area":
             ctx.log(f"  {op.name}: the reachable area changes with depth; machining each depth across all areas")
         produced = reachable = lifted = 0
-        follow = None
-        step_ups = 0
-        if op.follow_surface:
-            if op.strategy == "adaptive":
-                # Adaptive's engagement is planned in a plane. So the slope between two depths is taken
-                # by step-up levels: after each depth, planar adaptive passes at heights between it and
-                # the depth above, each against the material left there (a band beside the model).
-
-                if run.direction == "conventional":
-                    ctx.log(f"  {op.name}: step-up levels on slopes are cut climb only; none added.")
-                else:
-                    step_ups = ADAPTIVE_STEP_UPS
-            else:
-                follow = self.follow_setup(run, region, planning)
+        follow, step_ups = self.slopes(run, region, planning)
         ahead = self.plan_ahead(run, region, limit, surface_top, planning, edge, follow)
-        levels, above = [], run.start
-        for i in range(run.count):
-            z = run.depth(i)
-            if z >= surface_top - 1e-6:
-                continue
-            levels.append((z, above, None))
-            rise = (above - z) / (step_ups + 1)
-            if step_ups and rise >= SLOPE_STEP_MIN:
-                heights = [z] + [round(z + k * rise, 3) for k in range(1, step_ups + 1)]
-                levels.extend((u, above, (lower, above)) for lower, u in zip(heights, heights[1:]))
-            above = z
+        levels = self.levels(run, surface_top, step_ups)
         raised = 0
         measured = {}  # Adaptive: what the fronts, and the passes along the walls, came to on the shared measure
         for z, above, step_up in levels:
@@ -593,6 +562,55 @@ class SurfacePocketGenerator(OperationGenerator):
             + (f"; {lifted} paths follow the surface up to the depth above" if follow else "")
             + (f"; {raised} adaptive step-up levels on the slopes" if raised else "")
         )
+        self.report_widths(op, measured, ctx)
+
+    @staticmethod
+    def blank_edge(op, region, limit, blank):
+        """Where the area reaches the blank's edge, the band to extend it by (None where nothing is)."""
+        grow = op.material_limit + op.stock
+        if blank is None or grow <= 1e-12 or op.strategy == "adaptive":
+            return None
+        # Clearing paths are offset by radius + stock to leave from every boundary. Stock to leave protects the
+        # part, not the blank: where the region reaches the blank edge, extend it by the same amount so the cutter
+        # edge still meets that edge (plus the material boundary limit) instead of leaving a wall of raw stock.
+        edge = limit.difference(blank).intersection(region.buffer(grow + 1e-6, join_style=BufferJoinStyle.mitre))
+        return None if edge.is_empty else edge
+
+    def slopes(self, run, region, planning):
+        """How Follow the surface takes the slope between two depths: (the surface to ride up, or None; how many
+        step-up levels Adaptive adds between depths)."""
+        op = run.op
+        if not op.follow_surface:
+            return None, 0
+        if op.strategy != "adaptive":
+            return self.follow_setup(run, region, planning), 0
+        # Adaptive's engagement is planned in a plane. So the slope between two depths is taken by step-up levels:
+        # after each depth, planar adaptive passes at heights between it and the depth above, each against the
+        # material left there (a band beside the model).
+        if run.direction == "conventional":
+            planning.ctx.log(f"  {op.name}: step-up levels on slopes are cut climb only; none added.")
+            return None, 0
+        return None, ADAPTIVE_STEP_UPS
+
+    @staticmethod
+    def levels(run, surface_top, step_ups):
+        """The levels the Pocket is cut at, (Z, the depth above, None or the (lower, upper) of a step-up level)."""
+        levels, above = [], run.start
+        for i in range(run.count):
+            z = run.depth(i)
+            if z >= surface_top - 1e-6:
+                continue
+            levels.append((z, above, None))
+            rise = (above - z) / (step_ups + 1)
+            if step_ups and rise >= SLOPE_STEP_MIN:
+                heights = [z] + [round(z + k * rise, 3) for k in range(1, step_ups + 1)]
+                levels.extend((u, above, (lower, above)) for lower, u in zip(heights, heights[1:]))
+            above = z
+        return levels
+
+    @staticmethod
+    def report_widths(op, measured, ctx):
+        """Adaptive: how wide its fronts and its passes along the walls cut, against the limit."""
         for name, text in (("fronts", "fronts and links"), ("walls", "passes along the walls (not held to the limit)")):
             if name in measured:
                 widest, over, cutting = measured[name]

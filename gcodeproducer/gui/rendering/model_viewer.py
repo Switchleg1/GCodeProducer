@@ -28,6 +28,7 @@ from .rendering_constants import (
     REFERENCE_FOCUS_FILL,
 )
 from gcodeproducer.gui.rendering.model_mesh import _TriMesh
+from gcodeproducer.gui.rendering.viewer_modes import ViewerModes
 from gcodeproducer.gui.rendering.rendering_constants import (
     MODEL_COLOR,
     OVERHANG_COLOR,
@@ -111,6 +112,7 @@ class ModelViewer(QOpenGLWidget):
         super().__init__(parent)
         self.setFormat(default_surface_format())
         self.camera = camera
+        self.modes = ViewerModes(self)  # what it says and what Esc does in each mode
         self.vertices = None  # placed mesh
         self.triangles = None
         self.tris = None  # (m,3,3) for picking
@@ -332,28 +334,7 @@ class ModelViewer(QOpenGLWidget):
         return f"CAM: select {mode}s • Shift-drag to pan, drag to orbit • Esc = navigate"
 
     def _update_info(self):
-        if self.pick_seam:
-            txt = "Click the bed to set the perimeter seam target • Esc cancels"
-        elif self.vertices is None:
-            txt = "Import a model (Ctrl+O) or drop an STL here"
-        elif self.cam_pick_mode:
-            txt = self._cam_pick_hint(self.cam_pick_mode)
-            if self.tool_readout:
-                txt = self.tool_readout + "\n" + txt
-        elif self.place_on_face:
-            txt = "Click a face of the model to place it on the bed  (Esc = cancel)"
-        elif self.place_block:
-            txt = "Click the bed or the model to place a support block  •  Esc = done"
-        elif self.remove_block:
-            txt = "Click a support block to remove it  •  Esc = done"
-        else:
-            txt = "Ctrl+drag the model to move it  \u2022  drag to orbit, right-drag to pan"
-            if self.stock is not None and self.stock.allocated:
-                txt = (
-                    "Ctrl+drag moves the model, Alt+drag the material, Ctrl+Alt+drag both  \u2022  "
-                    "drag to orbit, right-drag to pan"
-                )
-        self.info.setText(txt)
+        self.info.setText(self.modes.hint())
         self.info.adjustSize()
         out = self.vertices is not None and not self.inside
         self.warn.setText("Model is outside the build volume")
@@ -813,15 +794,8 @@ class ModelViewer(QOpenGLWidget):
             self.fit()
         elif k in CAMERA_SHORTCUTS:
             self.camera.set_view(CAMERA_SHORTCUTS[k])
-        elif k == Qt.Key.Key_Escape and self.pick_seam:
-            self.set_seam_pick(False)
-        elif k == Qt.Key.Key_Escape and self.cam_pick_mode:
-            self.set_cam_mode("")
-            self.camSelectionExited.emit()
-        elif k == Qt.Key.Key_Escape and self.place_on_face:
-            self.faceClicked.emit(None)
-        elif k == Qt.Key.Key_Escape and (self.place_block or self.remove_block):
-            self.placeModeExited.emit()
+        elif k == Qt.Key.Key_Escape and self.modes.escape():
+            pass  # (left the mode it was in)
         elif k in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.show_blocks and self.sel_block >= 0:
             self.blockDeleteRequested.emit(self.sel_block)
         else:

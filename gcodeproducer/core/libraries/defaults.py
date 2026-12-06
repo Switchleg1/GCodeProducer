@@ -8,7 +8,7 @@ from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.libraries.profile import Profile
-from gcodeproducer.core.libraries.tool_catalog import catalog_specs
+from gcodeproducer.core.libraries.catalog.tool_catalog import catalog_specs
 from gcodeproducer.core.laser.laser_constants import LASER_PROFILE_SPECS
 
 

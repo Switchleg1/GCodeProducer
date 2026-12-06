@@ -142,3 +142,20 @@ CAMERA_ANGLES = {
 }
 
 ROTARY_MARK_COLOUR = (0.2, 0.9, 1.0, 1.0)  # the turning axis of 4-axis work, marked on the stock
+
+# The Prepare viewer's modes, first first: what it says in each (cam_pick_mode: worked out from what is picked),
+# and what Esc does in each (ViewerModes): ("call", method, arguments) or ("emit", signal, arguments) steps.
+VIEWER_HINTS = (
+    ("pick_seam", "Click the bed to set the perimeter seam target \u2022 Esc cancels"),
+    ("empty", "Import a model (Ctrl+O) or drop an STL here"),
+    ("cam_pick_mode", ""),
+    ("place_on_face", "Click a face of the model to place it on the bed  (Esc = cancel)"),
+    ("place_block", "Click the bed or the model to place a support block  \u2022  Esc = done"),
+    ("remove_block", "Click a support block to remove it  \u2022  Esc = done"),
+)
+VIEWER_ESCAPES = (
+    (("pick_seam",), (("call", "set_seam_pick", (False,)),)),
+    (("cam_pick_mode",), (("call", "set_cam_mode", ("",)), ("emit", "camSelectionExited", ()))),
+    (("place_on_face",), (("emit", "faceClicked", (None,)),)),
+    (("place_block", "remove_block"), (("emit", "placeModeExited", ()),)),
+)

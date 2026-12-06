@@ -674,7 +674,8 @@ def test_a_full_width_first_cut_goes_the_way_the_following_passes_do(libset):
     inside, and so is every following ring: all are cut the same way round.
     """
     from shapely.geometry import LinearRing
-    from gcodeproducer.core.cam.engagement import plan_engagement, _side_of
+    from gcodeproducer.core.cam.engagement import plan_engagement
+    from gcodeproducer.core.cam.engagement_pass import side_of as _side_of
     from gcodeproducer.core.cam.operations.pocket_generator import pocket_paths
     from gcodeproducer.core.cam import Operation
 

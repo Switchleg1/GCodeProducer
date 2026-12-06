@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from .libraries_constants import (
+from gcodeproducer.core.libraries.catalog.catalog_constants import (
     CATALOG_CHIP_SIZES,
     CATALOG_O_FLUTES,
     CATALOG_SHANK,

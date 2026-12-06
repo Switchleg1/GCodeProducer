@@ -301,7 +301,7 @@ and after.
 | 5 (done, 0.3.43) | B3: `LayerPlan`, per-move record, typed views of `Operation` | Yes: operations saved before are left out |
 | 6 (done) | B2: the same four parts per kind of work, in three sub-steps | No |
 | 7 (done) | D1: the `if / elif` chains as tables | No |
-| 8 | E: long functions, constants files split, tests and guides | No |
+| 8 (done, 0.3.44) | E: long functions, constants files split, tests and guides | Laser machine form: one wording with CAM's |
 
 Steps 1 to 3 are small and remove most of what makes a new kind of work
 costly to add. Step 6 is the large one and is safer after 3 to 5.
@@ -469,6 +469,48 @@ Not done: `ModelViewer.keyPressEvent` and `_update_info`. Their arms each
 do something different (a signal, a mode change, a method), their order
 matters, and `ModelViewer` is at the 40-method limit: a table would need a
 method per arm, so it waits for that class to be split (step 8).
+
+**Step 8 (0.3.44).**
+
+- **Constants split.** `libraries_constants.py` went from 900 to 447 lines.
+  The machine forms of all three kinds of machine stand side by side in
+  `core/libraries/machines/machines_constants.py` (`MACHINE_FDM`,
+  `MACHINE_CAM`, `MACHINE_LASER`; the laser's was in `laser_constants.py`).
+  The laser's Work area, rapids, Max feed and Rotary axis settings are the
+  CAM machine's with its own defaults (`replace`), so the two now read
+  alike: "Rotary top speed" (was "Rotary max rate" on a laser), and the
+  Feed on turning moves choices name their controllers. The tool catalogue
+  is `core/libraries/catalog/` (`tool_catalog.py`, `catalog_constants.py`).
+- **Long functions.** `plan_engagement` (189 lines) is `EngagementPass`
+  (`core/cam/engagement_pass.py`), a method per step: link, measure,
+  orient, the side a slot advances into, conflicts, clear, report;
+  `_conditions` (a compatibility wrapper nobody called) is gone.
+  `FDMEmit.run` (168) is `PrintLimits` (speed and flow caps),
+  `LayerWriting` (what each layer is written with), `_bridge`,
+  `_plan_config` and `_write_layer`. `SurfacePocketGenerator.generate`
+  (144 to 107) gave up `blank_edge`, `slopes`, `levels` and
+  `report_widths`. Evidence: the suite, the relief example, the Yoda check,
+  and two FDM prints byte for byte the same.
+- **`getattr` on things that always exist:** the operation of a layer
+  (`MotionPlanner`) and `Path.closed`.
+- **Tests:** `test_gui.py` (1,802 lines) is four files by workflow:
+  `test_gui.py` (the window in general), `test_gui_fdm.py`,
+  `test_gui_cam.py`, `test_gui_laser.py`; the laser tests read moves with
+  one helper, `tests/helpers.motion_words`.
+- **`ModelViewer`**: what it says and what Esc does in each mode are two
+  tables (`VIEWER_HINTS`, `VIEWER_ESCAPES`) read by `ViewerModes`; the
+  step 7 leftover.
+- **Guides:** the laser guide links to the 4-axis one for the feed of a
+  turning move instead of describing it again.
+
+Still over 100 lines (the 200-line limit holds): `surface_raster` 123,
+`ParamEditor._make` 122, `MotionPlanner.feed_move` 122 and `run` 115,
+`smooth_link` 118, `build_parser` 116, `job_variables` 113,
+`FDMSupport.run` 112, `resolve_cutting` 112, `generate` 107,
+`window_state.restore` 106, `_drop_batch` 105, `cut_pieces` 104,
+`chain_band` 101. The motion planner's two carry state from layer to layer
+in locals and want a class of their own for it; each is a step of its own,
+judged on the Yoda check and the benchmark table.
 
 ## What this review did not do
 

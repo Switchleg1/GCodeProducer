@@ -29,7 +29,7 @@ the built-ins to an existing library with **Add missing built-ins**.
 | Work area | Work X, Y | The program is checked against X0 to X and Y0 to Y: a move beyond is a warning. Nothing else is checked: a beam cannot collide. |
 | Work area | Work Z | Travel of the Z axis. **0 = no Z axis**: Z is never written. |
 | Speeds & feeds | Rapid XY, Rapid Z, Max feed | Rapids between paths; no operation is fed faster than Max feed. |
-| Rotary axis | Rotary max rate, Feed on turning moves | Laser 4D, as for [CAM 4-axis](four-axis.md#feeds-on-turning-moves). |
+| Rotary axis | Rotary top speed, Feed on turning moves | Laser 4D, as for [CAM 4-axis](four-axis.md#feeds-on-turning-moves). |
 | Air assist | Fitted, Air on, Air off | Whether an operation can switch air on, and what is written (M8, M9). |
 | Laser | Beam diameter at focus | The width of the line the beam burns where it is focused. Paths are offset by half of it. |
 | Laser | Focal angle | The full angle of the beam's cone. Without a Z axis the beam is taken to be wider at the depth of each pass by 2 x depth x tan(angle / 2). |
@@ -127,8 +127,13 @@ time:
   between lines.
 
 The feed is the beam's speed over the surface, within the rotary's top
-speed. With a Z axis the head follows the stock's surface (a block's corners
-pass higher than its flats) down by the depth of each pass.
+speed; the F written for a move that turns, the machine's **Feed on turning
+moves** and **Rotary top speed**, and the angle never wound back are as for
+cutting: see [Feeds on turning moves](four-axis.md#feeds-on-turning-moves).
+A laser machine has the same Work area, rapids, Max feed and Rotary axis
+settings as a CAM machine (its own defaults). With a Z axis the head follows
+the stock's surface (a block's corners pass higher than its flats) down by
+the depth of each pass.
 
 ## The program
 

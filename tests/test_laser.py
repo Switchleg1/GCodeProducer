@@ -13,7 +13,7 @@ from gcodeproducer.core.jobs.session import build_job, slice_job
 from gcodeproducer.core.laser.beam import LaserBeam
 from gcodeproducer.core.laser.laser_constants import LASER_TOOL_ID
 from gcodeproducer.core.libraries.profile import Profile
-from tests.helpers import floor_ref, operation, revolved, stepped_part
+from tests.helpers import floor_ref, motion_words, operation, revolved, stepped_part
 
 FLAT = "generic-400-laser"  # no Z axis
 WITH_Z = "generic-400-laser-with-z-and-rotary"
@@ -36,11 +36,7 @@ def burnt(job, log=None):
     """Slice the job: its program as (word dicts of the motion lines, text lines)."""
     slice_job(job, log=log)
     text = list(job.program.iter_text())
-    moves = []
-    for line in text:
-        code = line.split(";")[0].split()
-        if code and code[0] in ("G0", "G1"):
-            moves.append({"G": code[0], **{word[0]: float(word[1:]) for word in code[1:]}})
+    moves = [{"G": move[0], **move[1]} for move in map(motion_words, text) if move is not None]
     return moves, text
 
 
@@ -122,10 +118,9 @@ def test_without_a_z_axis_an_offset_profile_moves_out_with_the_beam_as_it_goes_d
             if line.startswith(";Pass "):
                 current = []
                 passes.append(current)
-            code = line.split(";")[0].split()
-            if current is not None and code and code[0] == "G1":
-                words = {word[0]: float(word[1:]) for word in code[1:]}
-                current.append(max(abs(words["X"]), abs(words["Y"])))
+            move = motion_words(line)
+            if current is not None and move is not None and move[0] == "G1":
+                current.append(max(abs(move[1]["X"]), abs(move[1]["Y"])))
         return [max(p) for p in passes], [m["Z"] for m in moves if "Z" in m]
 
     flat, flat_z = radii(FLAT)
@@ -328,15 +323,11 @@ def test_laser_4d_burns_round_turning_material_where_the_model_is_below_its_surf
     assert sum(line.startswith(";Pass ") for line in text) == 2 and job.program.rotary.letter == "A"
     x = a = power = 0.0
     burning, turned = [], []
-    for line in text:
-        code = line.split(";")[0].split()
-        if not code or code[0] not in ("G0", "G1"):
-            continue
-        words = {word[0]: float(word[1:]) for word in code[1:]}
+    for command, words in filter(None, map(motion_words, text)):
         before = x
         x, a = words.get("X", x), words.get("A", a)
-        power = words.get("S", power) if code[0] == "G1" else 0.0
-        if code[0] == "G1" and power > 0:
+        power = words.get("S", power) if command == "G1" else 0.0
+        if command == "G1" and power > 0:
             burning.append(((before + x) / 2, power))
             turned.append(a)
     places = np.array([place for place, _ in burning])

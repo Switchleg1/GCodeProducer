@@ -230,7 +230,7 @@ class MotionPlanner:
         track = state is not None and not state.tabs and endmill
         if track and not hasattr(state, "hybrid"):
             state.hybrid = HybridStock.for_height_state(state)
-        adaptive = getattr(self.config, "strategy", None) == "adaptive"
+        adaptive = self.config is not None and self.config.strategy == "adaptive"
         split = split and state is not None
         steps = (
             split_move(self.position, target, self.radius, state.resolution, self.sample_spacing)
@@ -378,7 +378,7 @@ class MotionPlanner:
         new place: Contour lines are followed from end to end, in order (it
         may lift at the end of a line to go back to the start of the next).
         """
-        return self.skip_air and state is not None and getattr(self.config, "kind", None) != "contour"
+        return self.skip_air and state is not None and (self.config is None or self.config.kind != "contour")
 
     def surface_layer(self, paths):
         """One XYZ depth band: drop air, then visit the remaining pieces nearest-first.
@@ -650,9 +650,9 @@ class MotionPlanner:
                 self.safe_z,
                 self.lead_clearance,
                 self.radius,
-                getattr(config, "lead_angle", RAMP_ANGLE),
-                getattr(config, "lead_out_angle", 0.0),
-                (getattr(config, "lead_in_arc", False), getattr(config, "lead_out_arc", True)),
+                config.lead_angle if config else RAMP_ANGLE,
+                config.lead_out_angle if config else 0.0,
+                (config.lead_in_arc, config.lead_out_arc) if config else (False, True),
             )
             self.links = LinkPlanner(
                 self.safe_z, self.travel_clearance, self.lead_clearance, self.short_retracts, self.radius

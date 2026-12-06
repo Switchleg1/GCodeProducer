@@ -10,7 +10,7 @@ from gcodeproducer.core.cam.cutting import resolve_cutting
 from gcodeproducer.core.cam.stock import Stock
 from gcodeproducer.core.libraries import defaults
 from gcodeproducer.core.libraries.exchange import export_profiles, merge, read_profiles
-from gcodeproducer.core.libraries.libraries_constants import CATALOG_CUT_DATA
+from gcodeproducer.core.libraries.catalog.catalog_constants import CATALOG_CUT_DATA
 from gcodeproducer.core.libraries.library_set import LibrarySet
 from gcodeproducer.core.libraries.profile import Profile
 

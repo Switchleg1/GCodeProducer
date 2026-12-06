@@ -31,6 +31,8 @@ from gcodeproducer.stages.base.slice_stage import SliceStage
 from gcodeproducer.core.parameters.type_conversion import coerce_bool
 from gcodeproducer.core.gcode.variables import render_box
 from gcodeproducer.core.fdm.retraction import retraction
+from gcodeproducer.stages.fdm.layer_writing import LayerWriting
+from gcodeproducer.stages.fdm.print_limits import PrintLimits
 
 #: feature -> process speed parameter
 
@@ -79,43 +81,10 @@ class FDMEmit(SliceStage):
     def run(self, job, params, ctx):
         rel_e = bool(job.m("relative_e", True))
         b = GCodeBuilder(relative_e=rel_e)
-        fil = job.mat("filament_diameter", 1.75) or 1.75
-        fil_area = math.pi * (fil / 2) ** 2
-        flow = (job.mat("flow", 100.0) or 100.0) / 100.0
-        lh = job.settings.get("layer_height", job.layer_height)
-        flh = job.settings.get("first_layer_height", lh)
-
-        caps: dict = {}  # what was limited, for the log
-        max_print = job.m("max_print_speed", 0) or math.inf
-        max_travel = job.m("max_travel_speed", 0) or math.inf
-        flow_limits = [v for v in (job.noz("max_flow", 0), job.m("max_flow", 0)) if v and v > 0]
-        max_flow = min(flow_limits) if flow_limits else math.inf
-
-        travel = params["travel_speed"]
-        if travel > max_travel:
-            caps["travel"] = f"travel {travel:g} \u2192 {max_travel:g} mm/s (machine max travel speed)"
-            travel = max_travel
-        travel_f = travel * 60.0
+        limits = PrintLimits(job)
+        travel = limits.travel(params["travel_speed"])
         detour = travel * params["travel_detour_time"]
         retract_len, retract_spd = retraction(job)
-        zhop = job.mat("zhop", 0.0) or 0.0
-
-        def print_feed(feature, requested, epm):
-            """Requested speed capped by the machine max speed and the volumetric flow limit (mm/min)."""
-            spd = requested
-            if spd > max_print:
-                caps.setdefault(feature, f"{feature} {requested:g} \u2192 {max_print:g} mm/s (machine max print speed)")
-                spd = max_print
-            if max_flow < math.inf and epm > 0:
-                flow_cap = max_flow / (epm * fil_area)  # mm/s at which the bead needs max_flow mm3/s
-                if spd > flow_cap:
-                    caps.setdefault(
-                        feature + "/flow",
-                        f"{feature} {spd:g} \u2192 {flow_cap:.1f} mm/s (max flow {max_flow:g} mm\u00b3/s)",
-                    )
-                    spd = flow_cap
-            return spd * 60.0
-
         temps = self._temperatures(job, ctx)
         motion = {
             "print_acceleration": job.m("print_acceleration", MOTION_DEFAULTS["print_acceleration"]),
@@ -126,6 +95,56 @@ class FDMEmit(SliceStage):
         b.comment(motion_comment(motion))  # read back by the time estimate
         b.relative_e = rel_e
         b.reset_e()
+        bridge, bridge_speed, bridge_pwm = self._bridge(job, params)
+        normal_pwm = 0
+        for line in b.lines:
+            if line.cmd == "M106":
+                normal_pwm = line.params.get("S", 255)
+            elif line.cmd == "M107":
+                normal_pwm = 0
+        plan_cfg = self._plan_config(job, params, b, detour, retract_len)
+        lh = job.settings.get("layer_height", job.layer_height)
+        writing = LayerWriting(
+            params,
+            limits,
+            plan_cfg,
+            bridge,
+            bridge_speed,
+            bridge_pwm,
+            travel * 60.0,
+            detour,
+            (retract_len, retract_spd, job.mat("zhop", 0.0) or 0.0),
+            (job.settings.get("first_layer_height", lh), lh),
+            (job.mat("filament_diameter", 1.75) or 1.75, (job.mat("flow", 100.0) or 100.0) / 100.0),
+        )
+        n = max(1, len(job.layers))
+        totals = [0, 0, 0, 0]  # same-island detours, unresolved crossings, other open transitions, shortened
+        # plan every layer in parallel; only the first travel of each layer waits for the previous one
+        plans = plan_layers(job.layers, plan_cfg, (params["seam_x"], params["seam_y"]))
+        for li, (layer, plan) in enumerate(zip(job.layers, plans)):
+            normal_pwm, stats = self._write_layer(b, job, layer, plan, writing, temps, normal_pwm)
+            totals = [a + c for a, c in zip(totals, stats)]
+            ctx.progress((li + 1) / n)
+        detours, fallbacks, outside, bridges = totals
+        if detour > 0:
+            ctx.log(
+                f"  avoid open spaces: {detours} same-island detours, {bridges} shortened island crossings, "
+                f"{fallbacks} unresolved same-island crossings, {outside} other open transitions"
+            )
+        self._end_gcode(b, job, temps, log=ctx.log)
+        for msg in limits.caps.values():
+            ctx.log(f"  speed capped: {msg}")
+        job.program = b.program(path=None)
+        job.program.machine = "fdm"
+        job.program.motion = motion
+        job.program.layer_z = [l.z for l in job.layers]
+        moves = sum(1 for ln in job.program.lines if ln.cmd in ("G0", "G1"))
+        extra = f", {len(limits.caps)} speed cap(s)" if limits.caps else ""
+        return f"{len(job.program.lines)} lines, {moves} moves, {len(job.layers)} layers{extra}"
+
+    @staticmethod
+    def _bridge(job, params):
+        """(the material's values, the bridge speed in mm/s, the fan PWM on bridges)."""
         bridge = job.material.resolved() if job.material is not None else {}
         bridge_speed = (
             bridge.get("bridge_speed", 25.0)
@@ -138,31 +157,22 @@ class FDMEmit(SliceStage):
             if bridge.get("bridge_cooling_mode") != "modifier"
             else configured_fan * bridge["bridge_cooling_modifier"] / 100.0
         )
-        bridge_pwm = round(255 * min(100.0, max(0.0, bridge_fan)) / 100.0)
-        normal_pwm = 0
-        for line in b.lines:
-            if line.cmd == "M106":
-                normal_pwm = line.params.get("S", 255)
-            elif line.cmd == "M107":
-                normal_pwm = 0
+        return bridge, bridge_speed, round(255 * min(100.0, max(0.0, bridge_fan)) / 100.0)
 
-        n = max(1, len(job.layers))
-        detours = fallbacks = outside = bridges = 0
+    @staticmethod
+    def _plan_config(job, params, b, detour, retract_len):
+        """The travel planning settings of the print (core.fdm.emit_plan)."""
         route_or_classify = detour > 0 or (params["retraction_mode"] in ("open", "separate") and retract_len > 0)
-        simplification = pref(job, "fdm_travel_simplification")
-        min_segment = pref(job, "fdm_min_segment_length")
-        deviation = pref(job, "fdm_max_deviation")
-        mixed = job.settings.get("optimize_mixed_infill", True)
-        plan_cfg = {
+        return {
             "travel_order": params["travel_order"],
-            "mixed": mixed,
+            "mixed": job.settings.get("optimize_mixed_infill", True),
             "seam": params["seam"],
             "seam_x": params["seam_x"],
             "seam_y": params["seam_y"],
-            "min_segment": min_segment,
-            "deviation": deviation,
+            "min_segment": pref(job, "fdm_min_segment_length"),
+            "deviation": pref(job, "fdm_max_deviation"),
             "route_or_classify": route_or_classify,
-            "simplification": simplification,
+            "simplification": pref(job, "fdm_travel_simplification"),
             "decimals": b.dx,
             "detour": detour,
             "retraction_mode": params["retraction_mode"],
@@ -170,80 +180,72 @@ class FDMEmit(SliceStage):
             "min_travel_retract": params["min_travel_retract"],
             "inside_travel_retract": params["inside_travel_retract"],
         }
-        target = (params["seam_x"], params["seam_y"])
-        # plan every layer in parallel; only the first travel of each layer waits for the previous one
-        plans = plan_layers(job.layers, plan_cfg, target)
-        for li, (layer, plan) in enumerate(zip(job.layers, plans)):
-            b.new_layer(layer.index, layer.z)
-            if layer.index == 1:
-                self._layer_temperatures(b, temps)
-            cooling = self._cooling(b, job, layer)
-            if cooling is not None:
-                normal_pwm = cooling
-            active_pwm = normal_pwm
-            h = flh if layer.index == 0 else lh
-            first = layer.index == 0
-            router = None
-            for index, loop, widths, route, retract in plan["steps"]:
-                path = layer.paths[index]
-                if route is None:
-                    # the layer's first travel starts where the previous layer really ended
-                    router = make_router(layer.outline, plan_cfg)
-                    route, retract = travel_to(np.array([b.x, b.y]), loop[0], router, detour, plan_cfg)
-                width = path.width or job.line_width
-                epm = extrusion_per_mm(width, h, fil, flow)
-                if widths is not None:
-                    # Per-segment flow relative to the nominal bead; feed caps use the widest bead.
-                    scale = extrusion_per_mm_array(widths, h, fil, flow) / epm
-                    epm *= float(scale.max())
-                    scale /= scale.max()
-                else:
-                    scale = None
-                b.set_feature(path.feature)
-                is_bridge = path.feature == "bridge"
-                target_pwm = bridge_pwm if is_bridge else normal_pwm
-                if target_pwm != active_pwm:
-                    self._fan(b, target_pwm)
-                    active_pwm = target_pwm
-                if is_bridge:
-                    requested = bridge_speed
-                    epm *= bridge.get("bridge_flow", 100.0) / 100.0
-                elif first:
-                    requested = params["first_layer_speed"]
-                else:
-                    requested = path.speed or params[_FEATURE_SPEED.get(path.feature, "print_speed")]
-                feed = print_feed("first layer" if first else path.feature, requested, epm)
-                self._emit_path(
-                    b, path, loop, scale, epm, feed, travel_f, params, route, retract, retract_len, retract_spd, zhop
-                )
-            if active_pwm != normal_pwm:
-                self._fan(b, normal_pwm)
-            stats = plan["stats"]
-            if router is not None:
-                stats = [
-                    a + c for a, c in zip(stats, (router.detours, router.fallbacks, router.outside, router.bridges))
-                ]
-            detours += stats[0]
-            fallbacks += stats[1]
-            outside += stats[2]
-            bridges += stats[3]
-            ctx.progress((li + 1) / n)
 
-        if detour > 0:
-            ctx.log(
-                f"  avoid open spaces: {detours} same-island detours, {bridges} shortened island crossings, "
-                f"{fallbacks} unresolved same-island crossings, {outside} other open transitions"
+    def _write_layer(self, b, job, layer, plan, writing, temps, normal_pwm):
+        """Write one layer's paths in their planned order: (the fan PWM after it, its travel counts)."""
+        params, plan_cfg = writing.params, writing.plan_cfg
+        retract_len, retract_spd, zhop = writing.retraction
+        fil, flow = writing.filament
+        b.new_layer(layer.index, layer.z)
+        if layer.index == 1:
+            self._layer_temperatures(b, temps)
+        cooling = self._cooling(b, job, layer)
+        if cooling is not None:
+            normal_pwm = cooling
+        active_pwm = normal_pwm
+        h = writing.heights[0] if layer.index == 0 else writing.heights[1]
+        first = layer.index == 0
+        router = None
+        for index, loop, widths, route, retract in plan["steps"]:
+            path = layer.paths[index]
+            if route is None:
+                # the layer's first travel starts where the previous layer really ended
+                router = make_router(layer.outline, plan_cfg)
+                route, retract = travel_to(np.array([b.x, b.y]), loop[0], router, writing.detour, plan_cfg)
+            width = path.width or job.line_width
+            epm = extrusion_per_mm(width, h, fil, flow)
+            if widths is not None:
+                # Per-segment flow relative to the nominal bead; feed caps use the widest bead.
+                scale = extrusion_per_mm_array(widths, h, fil, flow) / epm
+                epm *= float(scale.max())
+                scale /= scale.max()
+            else:
+                scale = None
+            b.set_feature(path.feature)
+            is_bridge = path.feature == "bridge"
+            target_pwm = writing.bridge_pwm if is_bridge else normal_pwm
+            if target_pwm != active_pwm:
+                self._fan(b, target_pwm)
+                active_pwm = target_pwm
+            if is_bridge:
+                requested = writing.bridge_speed
+                epm *= writing.bridge.get("bridge_flow", 100.0) / 100.0
+            elif first:
+                requested = params["first_layer_speed"]
+            else:
+                requested = path.speed or params[_FEATURE_SPEED.get(path.feature, "print_speed")]
+            feed = writing.limits.print_feed("first layer" if first else path.feature, requested, epm)
+            self._emit_path(
+                b,
+                path,
+                loop,
+                scale,
+                epm,
+                feed,
+                writing.travel_f,
+                params,
+                route,
+                retract,
+                retract_len,
+                retract_spd,
+                zhop,
             )
-        self._end_gcode(b, job, temps, log=ctx.log)
-        for msg in caps.values():
-            ctx.log(f"  speed capped: {msg}")
-        job.program = b.program(path=None)
-        job.program.machine = "fdm"
-        job.program.motion = motion
-        job.program.layer_z = [l.z for l in job.layers]
-        moves = sum(1 for ln in job.program.lines if ln.cmd in ("G0", "G1"))
-        extra = f", {len(caps)} speed cap(s)" if caps else ""
-        return f"{len(job.program.lines)} lines, {moves} moves, {len(job.layers)} layers{extra}"
+        if active_pwm != normal_pwm:
+            self._fan(b, normal_pwm)
+        stats = plan["stats"]
+        if router is not None:
+            stats = [a + c for a, c in zip(stats, (router.detours, router.fallbacks, router.outside, router.bridges))]
+        return normal_pwm, stats
 
     def _print_path(
         self, b, path, pts, epm, feed, travel_f, params, rlen, rspd, zhop, router=None, detour=0.0, scale=None

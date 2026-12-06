@@ -27,16 +27,11 @@ which is shared by the GUI forms and CLI options.
 
 from __future__ import annotations
 
-from gcodeproducer.core.libraries.libraries_constants import (
-    _MACHINE_CAM,
-    _MACHINE_FDM,
-    PROFILE_SCHEMAS,
-    _SLUG_RE,
-)
+from gcodeproducer.core.libraries.libraries_constants import PROFILE_SCHEMAS, _SLUG_RE
+from gcodeproducer.core.libraries.machines.machines_constants import MACHINE_CAM, MACHINE_FDM, MACHINE_LASER
 from pathlib import Path
 from gcodeproducer.core.cam.cutting_parameters import material_parameters
 from gcodeproducer.core.gcode.gcode_constants import DEFAULT_END, DEFAULT_START
-from gcodeproducer.core.laser.laser_constants import MACHINE_LASER
 from gcodeproducer.core.parameters.param import Param
 import gcodeproducer.core.workflows as wf
 import os
@@ -68,7 +63,7 @@ def machine_schema(workflow: str) -> list:
             help="Written after the job. A template like the start G-code. Empty = the default.",
         ),
     ]
-    machine = {wf.CAM: _MACHINE_CAM, wf.LASER: MACHINE_LASER}.get(w, _MACHINE_FDM)
+    machine = {wf.CAM: MACHINE_CAM, wf.LASER: MACHINE_LASER}.get(w, MACHINE_FDM)
     return [*machine, *gcode]
 
 

@@ -82,9 +82,9 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `work_z` — Work z | float / mm | `0.0` | No schema bound | Work area. Travel of the Z axis. 0 = the machine has no Z axis: Z is never written, and the beam is taken to widen with the depth of each pass by its focal angle. |
 | `rapid_xy` — Rapid xy | float / mm/min | `6000.0` | No schema bound | Speeds & feeds.  |
 | `rapid_z` — Rapid z | float / mm/min | `600.0` | No schema bound | Speeds & feeds.  |
-| `max_feed` — Max feed | float / mm/min | `6000.0` | No schema bound | Speeds & feeds. No operation is fed faster than this. 0 = no limit. |
-| `rotary_max_rate` — Rotary max rate | float / deg/min | `7200.0` | minimum 0 | Rotary axis. Laser 4D: the fastest the rotary axis may turn. 0 = no limit. |
-| `rotary_feed` — Feed on turning moves | choice | `combined` | `combined` = combined; `linear` = linear | Rotary axis. How the controller reads F on a move that turns the stock: over all axes together (a degree counting as a millimetre), or over XYZ alone. |
+| `max_feed` — Max feed | float / mm/min | `6000.0` | minimum 0 | Speeds & feeds. No operation is fed faster than this. 0 = no limit. |
+| `rotary_max_rate` — Rotary top speed | float / deg/min | `7200.0` | minimum 0 | Rotary axis. Laser 4D: the fastest the rotary axis may turn. 0 = no limit. |
+| `rotary_feed` — Feed on turning moves | choice | `combined` | `combined` = All axes together (GRBL, FluidNC); `linear` = XYZ only (LinuxCNC, Mach) | Rotary axis. How the controller reads F on a move that turns the rotary axis: over all axes (a degree counting as a millimetre), or over XYZ alone. The wrong choice turns the stock much too fast or too slowly. |
 | `air_assist` — Air assist fitted | bool | `True` | No schema bound | Air assist. Whether the machine has air assist an operation can switch on. |
 | `air_on` — Air on | str | `M8` | No schema bound | Air assist. Written to switch the air on. |
 | `air_off` — Air off | str | `M9` | No schema bound | Air assist. Written to switch the air off. |
