@@ -20,13 +20,11 @@ import numpy as np
 from gcodeproducer.core.cam.cam_constants import (
     ROTARY_PASSES,
     ROTARY_REST_LEAST,
-    ROTARY_STOCK_CELLS,
     ROTARY_THROUGH,
     MAX_MOVES,
 )
 from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
 from gcodeproducer.core.cam.rotary_drop import RotaryDrop
-from gcodeproducer.core.cam.rotary_stock import RotaryStock
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
 from gcodeproducer.core.jobs.cut_condition import CutCondition
 from gcodeproducer.core.jobs.path import Path
@@ -129,7 +127,7 @@ class RotaryContourGenerator:
                 "STOCK",
             )
         made, air, length, layers = self.levels(run, axis, passes, planning)
-        if self.more_after((run.group, run.index), planning):
+        if planning.more_after((run.group, run.index)):
             self.leave_stock(axis, layers, (run.radius, ball), planning)
         if not made:
             raise ValueError(f"{op.name}: nothing of the stock stands outside the model along the turning axis")
@@ -202,24 +200,10 @@ class RotaryContourGenerator:
         return made, air, length, layers
 
     @staticmethod
-    def more_after(place, planning):
-        """Whether an enabled operation comes after the one at ``place`` (its group and index): it then starts
-        from what this one leaves."""
-        group, index = place
-        groups = planning.setup.groups
-        later = list(groups[group].operations[index + 1 :])
-        later += [op for later_group in groups[group + 1 :] for op in later_group.operations]
-        return any(op.enabled for op in later)
-
-    @staticmethod
     def leave_stock(axis, layers, cutter, planning):
         """Cut this operation's passes into the turning stock the next operation starts from (RotaryStock: never
         less stock than there is, to half a cell)."""
-        stock = planning.rotary_stock
-        if stock is None:
-            job = planning.job
-            cells = min(int(pref(job, "stock_max_cells")), ROTARY_STOCK_CELLS)
-            stock = planning.rotary_stock = RotaryStock(axis, float(pref(job, "stock_resolution")), cells)
+        stock = planning.turning_stock(axis)
         for layer in layers:
             for path in layer.paths:
                 points = np.asarray(path.points, float)

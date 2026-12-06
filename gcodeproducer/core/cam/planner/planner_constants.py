@@ -31,9 +31,6 @@ MIN_FEED = 0.0001  # mm/min: smaller effective feeds cannot be represented safel
 # Split sub-moves of these phases may be written as one G1. Lead-ins and
 # plunges stay separate so the replayed entry-depth checks keep their spans.
 MERGE_PHASES = frozenset(("cut", "link", "lead_out"))
-# XYZ air stretches longer than this many cutter diameters are replaced by a
-# retract and re-entry; shorter ones are fed through (cheaper than retracting).
-AIR_GAP_DIAMETERS = 2.0
 # Rapid/clearance checks widen the cutter by this much: emitted coordinates are
 # rounded to 0.001 mm, which can move a grid cell from just outside to inside.
 CLEARANCE_MARGIN = 0.002

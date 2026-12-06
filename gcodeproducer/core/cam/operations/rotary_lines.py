@@ -17,6 +17,7 @@ import math
 
 import numpy as np
 
+from gcodeproducer.core.cam.pass_rules import cutting
 from gcodeproducer.core.cam.cam_constants import ROTARY_AIR_MARGIN, ROTARY_CUT_LEAST
 
 from .operations_constants import ROTARY_CUT, ROTARY_FULL_WIDTH
@@ -88,7 +89,7 @@ class RotaryLines(RotaryPasses):
         """
         lines = np.arange(len(self.columns)) if only is None else np.asarray(only, np.int64)
         target = self._target(level)
-        found = (target[lines] < self.before[lines] - ROTARY_CUT_LEAST).any(axis=0)
+        found = cutting(target[lines], self.before[lines], ROTARY_CUT_LEAST).any(axis=0)
         if not found.any():
             return None
         places = np.flatnonzero(found)

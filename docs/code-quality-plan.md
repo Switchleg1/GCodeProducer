@@ -297,7 +297,7 @@ and after.
 | 1 (done, 0.3.41) | A1, A2, A3: the tables of strategies, kinds and other lists, in core; one wording and order | Yes: names and order of list entries |
 | 2 (done) | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
 | 3 (done) | B1: `WorkMode`; the flags' tests replaced | No |
-| 4 | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
+| 4 (done) | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
 | 5 | B3: `LayerPlan`, per-move record, typed views of `Operation` | No |
 | 6 | B2: the same four parts per kind of work, in three sub-steps | No |
 | 7 | D1: the `if / elif` chains as tables | No |
@@ -376,6 +376,35 @@ Not done here: the mode does not yet name its planner, program writer and
 material replay (they move in step 6, B2, when each kind of work has the
 same four parts); `setup.rotary` stays where the axis letter itself is
 meant, and `setup.two_sided` where sides are handled.
+
+**Step 4 (after 0.3.42, no change to what the program does).**
+`core/cam/pass_rules.py` states three rules once: `cutting` (a move cuts
+what is left when more than a least below it), `stretches` (the stretches a
+pass runs: off at its ends left out, off between split when it spans more
+than a gap) and `joined` (neighbouring moves made one unless the value
+changes or the way turns a corner or back: the 0.3.38 corner rule). Their
+users: `follow_pieces.cutting_pieces` (three-axis Contour after others),
+`RotaryPasses` and `RotaryLines` (4-axis), `MotionPlanner._material_runs`
+(air in three-axis paths), `LaserDepth` and `LaserRotary`; gone are the
+five hand-written splitting loops and `LaserRotary._stretches`.
+`LaserRotary` makes its paths with `LaserDepth.paths`. The figures stay as
+they were, but stand in one block of `cam_constants.py` saying why they
+differ (`FOLLOW_CUT_LEAST`, `ROTARY_CUT_LEAST`, `FOLLOW_GAP_DIAMETERS`,
+`ROTARY_FOLLOW_GAP`, and `AIR_GAP_DIAMETERS` and `LASER_SKIP` moved there
+from `planner_constants.py` and `laser_constants.py`). The planning
+context gives `more_after(place)` (was a static method of
+`RotaryContourGenerator` used by `RotaryPocket`) and `turning_stock(axis)`
+(the turning stock was made in two places). Evidence: the suite, the relief
+example, the Yoda check, and the laser Contour of the cat's paw session
+(identical paths and powers, 1,575 paths).
+
+Left, with reasons: one interface for the material left and for the
+Preview replays belongs with step 6 (B2), where each kind of work's
+material part is made; the rule "a pass no lower than the model, a depth of
+cut below what is left" and lines across an area (`surface_raster` rows for
+the laser Contour) change how passes are built and are not one-for-one
+replacements, so they wait for a request that may change output;
+`simplify3d` joins by a tolerance, not by equal values, and stays apart.
 
 ## What this review did not do
 

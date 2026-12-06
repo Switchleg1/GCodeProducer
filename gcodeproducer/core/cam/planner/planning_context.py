@@ -5,7 +5,10 @@ tabs, stock limits, warnings and logging instead of reaching into the job.
 """
 
 from __future__ import annotations
+from gcodeproducer.core.cam.cam_constants import ROTARY_STOCK_CELLS
 from gcodeproducer.core.cam.left_material import LeftMaterial
+from gcodeproducer.core.cam.rotary_stock import RotaryStock
+from gcodeproducer.core.settings.preferences import pref
 from gcodeproducer.core.cam.model_shadow import ModelShadow
 
 
@@ -44,6 +47,24 @@ class PlanningContext:
         if self._left is None:
             self._left = LeftMaterial(self.job, stock, self.tabs)
         return self._left.update(self.layers, radius)
+
+    def turning_stock(self, axis):
+        """4-axis work: the turning stock as the operations so far left it (RotaryStock about ``axis``: never less
+        stock than there is, to half a cell; made as placed if none has cut it yet). Three-axis work asks
+        ``left``."""
+        if self.rotary_stock is None:
+            cells = min(int(pref(self.job, "stock_max_cells")), ROTARY_STOCK_CELLS)
+            self.rotary_stock = RotaryStock(axis, float(pref(self.job, "stock_resolution")), cells)
+        return self.rotary_stock
+
+    def more_after(self, place):
+        """Whether an enabled operation comes after the one at ``place`` (its group and index): it then starts
+        from what this one leaves."""
+        group, index = place
+        groups = self.setup.groups
+        later = list(groups[group].operations[index + 1 :])
+        later += [op for later_group in groups[group + 1 :] for op in later_group.operations]
+        return any(op.enabled for op in later)
 
     def log(self, message):
         self.ctx.log(message)

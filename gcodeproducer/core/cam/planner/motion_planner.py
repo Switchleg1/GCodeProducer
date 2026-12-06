@@ -28,7 +28,8 @@ from gcodeproducer.core.cam.surface_engagement import split_move
 from .planner_constants import MERGE_PHASES
 from copy import copy
 from ..hybrid_stock import HybridStock
-from .planner_constants import AIR_GAP_DIAMETERS
+from gcodeproducer.core.cam.cam_constants import AIR_GAP_DIAMETERS
+from gcodeproducer.core.cam.pass_rules import stretches
 from gcodeproducer.core.cam.operation import Operation
 from .planner_constants import INWARD_ROUTE_SAMPLE_PATHS, INWARD_ROUTE_SAMPLES
 from gcodeproducer.core.cam.cutting import resolve_cutting
@@ -355,18 +356,11 @@ class MotionPlanner:
             for k, q in enumerate(steps):
                 subs.append((a, q, k == len(steps) - 1, state.contact(a, q, self.radius)))
                 a = q
-        hits = [k for k, s in enumerate(subs) if s[3]]
-        if not hits:
+        lengths = [float(np.linalg.norm(s[1][:2] - s[0][:2])) for s in subs]
+        along = np.r_[0.0, np.cumsum(lengths)]  # (in XY)
+        ranges = stretches([s[3] for s in subs], along[:-1], along[1:], AIR_GAP_DIAMETERS * 2 * self.radius)
+        if not ranges:
             return []
-        gap = AIR_GAP_DIAMETERS * 2 * self.radius
-        ranges, first, last = [], hits[0], hits[0]
-        for k in hits[1:]:
-            air = sum(float(np.linalg.norm(subs[j][1][:2] - subs[j][0][:2])) for j in range(last + 1, k))
-            if air > gap:
-                ranges.append((first, last))
-                first = k
-            last = k
-        ranges.append((first, last))
         if ranges == [(0, len(subs) - 1)]:
             return [pts]
         runs = []

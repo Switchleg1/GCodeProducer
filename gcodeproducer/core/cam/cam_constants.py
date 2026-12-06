@@ -154,7 +154,6 @@ ROTARY_EXACT_ALONG = 1.0
 ROTARY_EXACT_BINS = 180
 ROTARY_EXACT_BATCH = 2048
 ROTARY_EXACT_MARGIN = 0.5
-ROTARY_CUT_LEAST = 0.01  # mm: a 4-axis pass is made over the rows where it comes at least this much lower
 ROTARY_AIR_MARGIN = 0.05  # mm: and this far above (with the ball's ridges and the tolerance) a 4-axis move is in air
 ROTARY_STOCK_CELLS = 3_000_000  # most cells of the turning stock replayed against a 4-axis program (or the cell limit)
 ROTARY_REFRESH_CUTS = 400  # cuts after which the turning stock's block maxima are worked out again (speed only)
@@ -163,10 +162,6 @@ ROTARY_CHECK_SAMPLES = 4000  # and at most at this many points
 # The turning stock holds up to half a cell more than there is: what is checked against it, or measured on it,
 # takes the cutter this many cells narrower (so beside a wall it is not held up on the wall).
 ROTARY_CHECK_NARROWER = 1.5
-# A 4-axis Contour after an earlier operation lifts over stretches of its spiral with nothing to cut longer than
-# this many turns (turns; set on the Zombie Hunter head finished with a 2 mm ball after a 1/8 in one: below a few
-# turns, lifting and coming back down takes longer than turning on in air).
-ROTARY_FOLLOW_GAP = 3
 # A 4-axis pass whose height changes by more than this share of the cutter's radius between two points of its
 # spiral (it falls off an edge, or rides up a corner) goes across and then down, or up and then across, not
 # straight (share of the radius; set on the Zombie Hunter head, where the 2 mm ball fell 5 mm between points
@@ -235,11 +230,22 @@ MAX_POINTS = 20000  # guard against absurdly many laps on a microscopic contour
 # is cut in (share: a cell is cut when its middle is inside the cutter, 0.71 at most).
 LEFT_CELLS_PER_RADIUS = 5
 LEFT_NARROWER = 0.75
-# A Contour after other operations: a move counts as cutting when it goes this far below what is left (mm); it
-# lifts over stretches with nothing to cut longer than this many cutter diameters (count; set on the cat's paw
-# relief finished with a 2 mm ball: below that, lifting and coming back down takes longer than going on).
+# What a pass does where there is nothing to cut (core.cam.pass_rules: one rule, each kind of work's figures).
+# A move cuts when it goes more than this below what is left (mm). Three-axis: what is left is a height grid of
+# what earlier operations cut (LeftMaterial), coarser than the turning stock's (4-axis: rows of its spiral).
 FOLLOW_CUT_LEAST = 0.02
+ROTARY_CUT_LEAST = 0.01
+# A pass lifts over a stretch with nothing to cut (left out at its ends) longer than this. They differ because
+# what lifting costs differs: a three-axis Contour after other operations, in cutter diameters (count; set on the
+# cat's paw relief finished with a 2 mm ball: below that, lifting and coming back down takes longer than going
+# on); a 4-axis Contour after another, in turns of its spiral (turns; set on the Zombie Hunter head finished with
+# a 2 mm ball after a 1/8 in one: below a few turns, lifting takes longer than turning on in air); any three-axis
+# path through air in the motion planner, in cutter diameters (count: short air is fed through, cheaper than a
+# retract); the laser, in mm (no Z to lift: an off stretch longer than this is crossed as a rapid).
 FOLLOW_GAP_DIAMETERS = 10
+ROTARY_FOLLOW_GAP = 3
+AIR_GAP_DIAMETERS = 2.0
+LASER_SKIP = 2.0
 FOLLOW_PASSES = 10000  # most passes of a Contour after other operations
 RAMP_ANGLE = 10.0  # default for legacy setups
 LEAD_ANGLE_RANGE = (0.1, 89.0)

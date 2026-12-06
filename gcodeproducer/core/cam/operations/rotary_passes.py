@@ -18,6 +18,7 @@ import math
 
 import numpy as np
 
+from gcodeproducer.core.cam.pass_rules import cutting, stretches
 from gcodeproducer.core.cam.cam_constants import (
     ROTARY_AIR_MARGIN,
     ROTARY_CHECK_NARROWER,
@@ -257,7 +258,7 @@ class RotaryPasses:
         material. (The None is where RotaryLines gives the height it goes back at between lines.)
         """
         target = self._target(level)
-        cuts = np.flatnonzero(target < self.before - ROTARY_CUT_LEAST)
+        cuts = np.flatnonzero(cutting(target, self.before, ROTARY_CUT_LEAST))
         if not len(cuts):
             return None
         stretches = self._stretches(cuts)
@@ -276,12 +277,13 @@ class RotaryPasses:
         ROTARY_FOLLOW_GAP turns, and goes on, in the spiral's order, where there is (where only crevices still
         hold material, the deeper passes would otherwise turn the whole part in air)."""
         last_point = len(self.along) - 1
-        if self.follow:
-            gaps = np.flatnonzero(np.diff(cuts) > ROTARY_FOLLOW_GAP * self.per_turn)
-            starts, ends = cuts[np.r_[0, gaps + 1]], cuts[np.r_[gaps, len(cuts) - 1]]
-        else:
-            starts, ends = cuts[:1], cuts[-1:]
-        return [(max(0, int(a) - self.per_turn), min(last_point, int(b) + self.per_turn)) for a, b in zip(starts, ends)]
+        on, places = np.zeros(last_point + 1, bool), np.arange(last_point + 1)  # (along the spiral: in points)
+        on[cuts] = True
+        gap = ROTARY_FOLLOW_GAP * self.per_turn if self.follow else math.inf
+        return [
+            (max(0, a - self.per_turn), min(last_point, b + self.per_turn))
+            for a, b in stretches(on, places, places, gap)
+        ]
 
     def _stretch(self, first, last, target, level, ends=(True, True)):
         """One stretch of a pass along the spiral, (first, last): (line (N, 4), the kind of each of its N - 1
@@ -344,7 +346,7 @@ class RotaryPasses:
 
     def cutting(self, level):
         """Where the pass at ``level`` would find material: the indices of its points that cut, or an empty array."""
-        return np.flatnonzero(self._target(level) < self.before - ROTARY_CUT_LEAST)
+        return np.flatnonzero(cutting(self._target(level), self.before, ROTARY_CUT_LEAST))
 
     def cut_elsewhere(self, level):
         """Say that a pass at ``level`` was cut otherwise (in lines along the axis, RotaryPartial): everything

@@ -13,12 +13,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from gcodeproducer.core.cam.operations.rotary_contour_generator import RotaryContourGenerator
 from gcodeproducer.core.cam.rotary_index import RotaryIndex
-from gcodeproducer.core.cam.rotary_stock import RotaryStock
-from gcodeproducer.core.cam.cam_constants import ROTARY_STOCK_CELLS
 from gcodeproducer.core.cam.topology import cached_topology
-from gcodeproducer.core.settings.preferences import pref
 
 from .material_model import MaterialModel
 from .planning_context import PlanningContext
@@ -45,12 +41,7 @@ class RotaryPocket:
 
     def turning(self):
         """The turning stock as the operations so far left it (made as placed if none has cut it yet)."""
-        planning = self.planning
-        if planning.rotary_stock is None:
-            job = planning.job
-            cells = min(int(pref(job, "stock_max_cells")), ROTARY_STOCK_CELLS)
-            planning.rotary_stock = RotaryStock(self.axis, float(pref(job, "stock_resolution")), cells)
-        return planning.rotary_stock
+        return self.planning.turning_stock(self.axis)
 
     def plan(self, run_operation, tool, place, op):
         """Plan ``op`` (the group and index of it: ``place``) at its angle with ``run_operation`` (the
@@ -73,7 +64,7 @@ class RotaryPocket:
             layer.cam_index = index
             planning.layers.append(layer)
         planning.debug_partial = planning.debug_partial or held.debug_partial
-        if held.layers and RotaryContourGenerator.more_after(place, planning):
+        if held.layers and planning.more_after(place):
             self.leave_stock(held.layers, tool, degrees)
 
     def leave_stock(self, layers, tool, degrees):

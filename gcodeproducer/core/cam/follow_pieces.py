@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 
 from .cam_constants import FOLLOW_CUT_LEAST
+from .pass_rules import cutting, stretches
 
 
 def cutting_pieces(lines, before, gap, step, margin=0.0):
@@ -38,20 +39,13 @@ def cutting_pieces(lines, before, gap, step, margin=0.0):
         start = along[owner] + share * length[owner]
         end = start + length[owner] / count[owner]
         middle = line[owner] + ((share + 0.5 / count[owner]) * 1.0)[:, None] * move[owner]
-        cutting = middle[:, 2] < before(middle[:, :2]) - FOLLOW_CUT_LEAST
-        if not cutting.any():
+        cuts = cutting(middle[:, 2], before(middle[:, :2]), FOLLOW_CUT_LEAST)
+        if not cuts.any():
             dropped += total
             continue
         # Stretches with nothing to cut: left out at the ends, and between cuts when longer than the gap.
-        edges = np.flatnonzero(np.diff(np.r_[False, cutting, False].astype(np.int8)))
-        spans = [[float(start[a]), float(end[b - 1])] for a, b in zip(edges[::2], edges[1::2])]
-        merged = [spans[0]]
-        for a, b in spans[1:]:
-            if a - merged[-1][1] <= gap:
-                merged[-1][1] = b
-            else:
-                merged.append([a, b])
-        for a, b in merged:
+        for first, last in stretches(cuts, start, end, gap):
+            a, b = float(start[first]), float(end[last])
             a, b = max(0.0, a - margin), min(total, b + margin)
             inner = line[(along > a + 1e-9) & (along < b - 1e-9)]
             ends = np.column_stack([np.interp([a, b], along, line[:, k]) for k in range(line.shape[1])])

@@ -120,7 +120,6 @@ LASER_PROFILE_SPECS = (
 )
 
 LASER_POWER_STEPS = 255  # a Contour's power is written in this many steps of the power asked for (as an image has)
-LASER_SKIP = 2.0  # mm: a stretch of a Contour line with no power longer than this is crossed as a rapid
 LASER_LEAST_POWER = 0.004  # share of the power asked for below which a Contour move counts as off (1 of 255)
 # The points of a laser Contour's spiral are at least this far apart along it (mm: within 0.03 mm of the true
 # spiral a millimetre from its centre, less further out), so that a fine line distance does not make it too many.

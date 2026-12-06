@@ -26,12 +26,12 @@ import numpy as np
 
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.rotary_surface import RotarySurface
-from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.settings.preferences import pref
 
 from gcodeproducer.core.cam.cam_constants import MAX_MOVES
 
-from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS, LASER_SKIP
+from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS
+from .laser_depth import LaserDepth
 
 
 class LaserRotary:
@@ -93,30 +93,14 @@ class LaserRotary:
             model = self._model(places, angles)
             at_ends = np.clip((before - np.maximum(model, level)) / step, 0.0, 1.0)
             share = np.round((at_ends[1:] + at_ends[:-1]) / 2 * LASER_POWER_STEPS) / LASER_POWER_STEPS
-            on = share >= LASER_LEAST_POWER
-            if not on.any():
+            if not (share >= LASER_LEAST_POWER).any():
                 continue
             points = np.column_stack([axis.tip(places, before), np.degrees(angles)])
-            for first, last in self._stretches(on, places, angles, stock):
-                keep = np.r_[True, share[first + 1 : last + 1] != share[first:last]]
-                starts = first + np.flatnonzero(keep)
-                kept = np.vstack([points[starts], points[last + 1 : last + 2]])
-                paths.append(Path("cut", kept, power=share[starts].astype(float)))
-                moves += len(kept) - 1
+            # (Lengths over the stock's surface; a line goes one way, along the axis or round it.)
+            lengths = np.hypot(np.diff(places), np.diff(angles) * (stock[1:] + stock[:-1]) / 2)
+            for path in LaserDepth.paths(points, np.column_stack([places, angles]), share, lengths):
+                paths.append(path)
+                moves += len(path.points) - 1
                 if moves > MAX_MOVES["laser"]:
                     raise ValueError(f"{self.op.name}: too many moves; increase the distance between lines")
         return paths
-
-    @staticmethod
-    def _stretches(on, places, angles, stock):
-        """The stretches of moves of a line that are burnt, (first, last): off stretches at its ends are left
-        out, and one longer than LASER_SKIP (over the stock's surface) inside it ends a stretch."""
-        index = np.flatnonzero(on)
-        length = np.hypot(np.diff(places), np.diff(angles) * (stock[1:] + stock[:-1]) / 2)
-        stretches, first = [], int(index[0])
-        for a, b in zip(index, index[1:]):
-            if b > a + 1 and float(length[a + 1 : b].sum()) > LASER_SKIP:
-                stretches.append((first, int(a)))
-                first = int(b)
-        stretches.append((first, int(index[-1])))
-        return stretches

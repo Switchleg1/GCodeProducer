@@ -28,7 +28,10 @@ from gcodeproducer.core.cam.drop_surface import DropSurface
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.settings.preferences import pref
 
-from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS, LASER_SKIP
+from gcodeproducer.core.cam.cam_constants import LASER_SKIP
+from gcodeproducer.core.cam.pass_rules import joined, stretches
+
+from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS
 
 
 class LaserDepth:
@@ -61,36 +64,25 @@ class LaserDepth:
         model = model[np.isfinite(model)]
         return float(model.min()) if len(model) else math.inf
 
+    @staticmethod
+    def paths(points, way, share, lengths):
+        """The Paths of a line with the ``share`` of the power of each of its moves (between ``points``): its
+        stretches with power (pass_rules.stretches over ``lengths``, LASER_SKIP), neighbouring moves of the same
+        power made one where they go the same way (``way``: the positions that say it)."""
+        along = np.r_[0.0, np.cumsum(lengths)]
+        paths = []
+        for first, last in stretches(share >= LASER_LEAST_POWER, along[:-1], along[1:], LASER_SKIP):
+            starts = joined(way, share, first, last)
+            kept = np.vstack([points[starts], points[last + 1 : last + 2]])
+            paths.append(Path("cut", kept, power=share[starts].astype(float)))
+        return paths
+
     def burnt(self, points, before, level):
         """The Paths of a polyline in the pass from ``before`` down to ``level`` (program Z): its stretches with
         power, each with the share of the operation's power of each of its moves."""
         dense, model = self.sampled(points)
-        step = max(before - level, 1e-9)
-        share = np.clip((before - np.maximum(model, level)) / step, 0.0, 1.0)
+        share = np.clip((before - np.maximum(model, level)) / max(before - level, 1e-9), 0.0, 1.0)
         share[~np.isfinite(model)] = 0.0 if self.model_only else 1.0
         share = np.round(share * LASER_POWER_STEPS) / LASER_POWER_STEPS
-        on = np.flatnonzero(share >= LASER_LEAST_POWER)
-        if not len(on):
-            return []
-        length = np.linalg.norm(np.diff(dense, axis=0), axis=1)
-        stretches, first = [], int(on[0])
-        for a, b in zip(on, on[1:]):
-            if b > a + 1 and float(length[a + 1 : b].sum()) > LASER_SKIP:
-                stretches.append((first, int(a)))
-                first = int(b)
-        stretches.append((first, int(on[-1])))
-        # Neighbouring moves are made one only where they have the same power and go the same way: a path may
-        # turn (a wall contour, the edge of the area), and its corners are kept.
-        move = np.diff(dense, axis=0)
-        turns = np.abs(move[1:, 0] * move[:-1, 1] - move[1:, 1] * move[:-1, 0]) > 1e-9 * np.maximum(
-            length[1:] * length[:-1], 1e-12
-        )
-        back = (move[1:] * move[:-1]).sum(axis=1) < 0
-        paths = []
-        for first, last in stretches:
-            powers = share[first : last + 1]
-            corner = (turns | back)[first:last]
-            starts = np.flatnonzero(np.r_[True, (powers[1:] != powers[:-1]) | corner])
-            kept = np.vstack([dense[first + starts], dense[last + 1 : last + 2]])
-            paths.append(Path("cut", kept, power=powers[starts].astype(float)))
-        return paths
+        # (A path may turn, a wall contour or the edge of the area: its corners are kept.)
+        return self.paths(dense, dense, share, np.linalg.norm(np.diff(dense, axis=0), axis=1))
