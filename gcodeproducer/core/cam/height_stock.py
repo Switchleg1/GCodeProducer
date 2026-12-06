@@ -3,6 +3,7 @@
 from __future__ import annotations
 import math
 import numpy as np
+from gcodeproducer.core.cam.cam_constants import MATERIAL_MAX_CELLS
 from gcodeproducer.core.cam.tabs import top_along
 from gcodeproducer.core.cam.tabs import contact
 
@@ -14,7 +15,7 @@ class HeightStock:
     It holds no undercuts and nothing finer than a cell.
     """
 
-    def __init__(self, stock, resolution=0.2, max_cells=2_000_000):
+    def __init__(self, stock, resolution=0.2, max_cells=MATERIAL_MAX_CELLS):
         self.stock = stock
         self.tabs = []  # exact tab boxes, independent of grid sampling
         lo, hi = stock.bounds

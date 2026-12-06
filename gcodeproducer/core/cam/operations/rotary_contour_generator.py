@@ -22,7 +22,7 @@ from gcodeproducer.core.cam.cam_constants import (
     ROTARY_REST_LEAST,
     ROTARY_STOCK_CELLS,
     ROTARY_THROUGH,
-    SURFACE_MAX_POINTS,
+    MAX_MOVES,
 )
 from gcodeproducer.core.cam.engagement_bands import engagement_band, feed_factor
 from gcodeproducer.core.cam.rotary_drop import RotaryDrop
@@ -176,7 +176,7 @@ class RotaryContourGenerator:
                 line = np.vstack([[line[0, 0], line[0, 1], entry + clearance, line[0, 3]], line])
                 kinds = np.r_[kinds[0], kinds]
                 points += len(line)
-                if points > SURFACE_MAX_POINTS:
+                if points > MAX_MOVES["rotary"]:
                     raise ValueError(f"{op.name}: too many points; raise the surface tolerance or the stepover")
                 path = Path(
                     "cut",

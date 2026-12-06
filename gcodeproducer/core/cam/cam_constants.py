@@ -80,10 +80,20 @@ CONTOUR_CORNER_STEPOVER = 70  # %: above this, contours a stepover apart leave a
 CONTOUR_STEP_ACROSS = 2.5  # stepovers: staying down, the furthest a straight step to the next contour may be
 SPIRAL_ON_WALL = 1e-4  # mm: a spiral stretch ends on an edge of the area when this close to it
 SURFACE_WALL_SLOPE = 5.0  # Contour rises/descends vertically where the cutter climbs steeper than this
-SURFACE_MAX_POINTS = 2_000_000
-DROP_BATCH_CELLS = (
-    2_000_000  # grid cells rasterised in one array operation (a few hundred MB of working arrays at most)
-)
+# The most points or moves one operation may plan, by what plans them (count): beyond it the operation is refused
+# with "too many ..." (raise the stepover or line distance, or reduce the area). One value for each; all 8 M (a
+# 190 mm square spiral 0.1 mm apart is 3.6 M). Memory grows with them: about 100 bytes a point while planning.
+MAX_MOVES = {
+    "contour": 8_000_000,  # a three-axis Contour's band, and a model-limited Pocket's: surface samples
+    "pocket": 8_000_000,  # a Pocket's wall-parallel contours: vertices
+    "rotary": 8_000_000,  # a 4-axis Contour: points of all its passes
+    "laser": 8_000_000,  # one pass of a laser Contour: moves
+}
+# Working arrays are filled this many cells or samples at a time (a few hundred MB at most). How much is worked at
+# once, not a limit on an operation: those are MAX_MOVES.
+ARRAY_BATCH = 2_000_000
+MATERIAL_MAX_CELLS = 2_000_000  # the material grid's cells, unless Settings say otherwise ("Maximum grid cells")
+DROP_BATCH_CELLS = ARRAY_BATCH  # grid cells rasterised in one array operation
 SURFACE_MOVE_STEP_RADIUS = 0.5
 
 # cut_contact: the one measurement of how a moving cutter meets material
@@ -113,7 +123,7 @@ ROTARY_MARK = 0.25  # the circles marking the turning axis on the stock's ends: 
 ROTARY_MARK_LEAST = 1.0  # mm: and at least this radius
 ROTARY_WIRE_SIDES = 64  # a round bar is drawn with this many sides
 ROTARY_SAMPLES_PER_CELL = 2  # points laid on a triangle per cell of the 4-axis surface grid, each way
-ROTARY_BATCH_SAMPLES = 2_000_000  # of those worked in one array operation
+ROTARY_BATCH_SAMPLES = ARRAY_BATCH  # of those worked in one array operation
 # The 4-axis drop: spokes are looked at in blocks of this many nodes each way (a block that could not lift the
 # cutter is passed over), points this many at a time, and the most promising blocks of a point this many at a
 # time. Set on the Zombie Hunter head (90,000 triangles, 8 million nodes, 1/8 in ball).

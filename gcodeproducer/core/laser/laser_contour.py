@@ -25,7 +25,9 @@ from gcodeproducer.core.cam import surface_paths
 from gcodeproducer.core.cam.surface_paths import selection_region
 
 from .flat_surface import FlatSurface
-from .laser_constants import LASER_MAX_MOVES, LASER_PATTERNS, LASER_SPIRAL_STEP
+from gcodeproducer.core.cam.cam_constants import MAX_MOVES
+
+from .laser_constants import LASER_PATTERNS, LASER_SPIRAL_STEP
 from .laser_depth import LaserDepth
 
 
@@ -97,6 +99,6 @@ class LaserContour:
             for path in self.model.burnt(line, before, level):
                 paths.append(path)
                 moves += len(path.points) - 1
-                if moves > LASER_MAX_MOVES:
+                if moves > MAX_MOVES["laser"]:
                     raise ValueError(f"{self.op.name}: too many moves; increase the distance between lines")
         return paths

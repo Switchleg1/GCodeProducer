@@ -613,3 +613,15 @@ def test_every_kind_of_work_lists_strategies_and_kinds_from_one_table_in_one_ord
     with pytest.raises(ValueError, match="CAM 4D work cuts a Contour by one of: Raster around A, Raster along X"):
         check_offered(Operation(kind="contour", strategy="spiral"), "cam4", "a")
     check_offered(Operation(kind="contour", strategy="spiral"), "laser")
+
+
+def test_every_operation_may_plan_eight_million_moves_and_the_spiral_is_refused_beyond_its_limit(monkeypatch):
+    """One limit per operation, all 8 M (a finishing spiral was refused at 2 M); the spiral reads its own."""
+    from gcodeproducer.core.cam.cam_constants import MAX_MOVES
+    from gcodeproducer.core.cam.surface_paths import surface_spiral
+
+    assert MAX_MOVES == {"contour": 8_000_000, "pocket": 8_000_000, "rotary": 8_000_000, "laser": 8_000_000}
+    surface = SimpleNamespace(resolution=0.1, heights=lambda xy, radius: np.full(len(xy), -2.0))
+    monkeypatch.setitem(MAX_MOVES, "contour", 1000)
+    with pytest.raises(ValueError, match="too many surface samples"):
+        surface_spiral(SurfaceBand(box(0, 0, 10, 6), surface, 1, 1, -5, 0))

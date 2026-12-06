@@ -8,7 +8,7 @@ Output remains polygonal G1 paths from STL, not fitted controller arcs.
 
 from __future__ import annotations
 
-from gcodeproducer.core.cam.cam_constants import DIRECTIONS, MEETING_OVER, MEETING_SHARE, MEETING_SHORTEST
+from gcodeproducer.core.cam.cam_constants import DIRECTIONS, MAX_MOVES, MEETING_OVER, MEETING_SHARE, MEETING_SHORTEST
 import numpy as np
 from shapely.geometry import Polygon, LineString, Point
 from shapely.prepared import prep
@@ -322,7 +322,7 @@ def contour_pocket(loops, radius, allowance, stepover, direction, log=None, regi
     def add(points, island, needs):
         nonlocal vertices
         vertices += len(points)
-        if vertices > 2_000_000:
+        if vertices > MAX_MOVES["pocket"]:
             raise ValueError("Contour pocket has too many vertices; increase stepover or simplify geometry")
         result.append(orient_contour(points, direction, material_inside=island, index=len(result)))
         rules.append(set(needs))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import re
+from gcodeproducer.core.cam.cam_constants import MATERIAL_MAX_CELLS
 from gcodeproducer.core.parameters.param import Param
 
 COLOR_PATTERN = re.compile(r"#[0-9a-f]{6}")
@@ -129,7 +130,7 @@ SCHEMA = [
     Param(
         "stock_max_cells",
         "int",
-        2_000_000,
+        MATERIAL_MAX_CELLS,
         min=10_000,
         max=50_000_000,
         group="Material simulation",

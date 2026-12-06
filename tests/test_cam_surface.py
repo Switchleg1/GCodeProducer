@@ -111,7 +111,7 @@ def test_shadow_protects_undercuts():
 
 
 def test_drop_surface_is_conservative_and_close():
-    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 2_000_000)
+    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 10**7)
     xy = np.column_stack((np.linspace(12, 28, 60), np.full(60, 15.0)))
     z = surface.heights(xy, RADIUS)
     exact = floor_z(xy[:, 0] - RADIUS)
@@ -488,7 +488,7 @@ def test_planner_resolution_preferences_reach_contour_geometry(libset):
 
 
 def test_contour_raises_floor_over_retained_areas_and_leaves_stock():
-    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 2_000_000)
+    surface = DropSurface(wedge_pocket(), (5, 5), (35, 25), 0.1, 10**7)
     region = box(12, 10, 28, 20)
     plain = np.vstack(surface_raster(SurfaceBand(region, surface, RADIUS, 1.2, -10, 0.0)))
     stocked = np.vstack(surface_raster(SurfaceBand(region, surface, RADIUS, 1.2, -10, 0.5)))

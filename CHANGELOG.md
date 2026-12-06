@@ -10,6 +10,16 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.42 (2026-12-01)
+
+- **An operation may plan up to 8 million points or moves** (was 2 million
+  for a Contour, a Pocket's wall contours and a 4-axis Contour): a fine
+  finishing spiral was refused with "too many surface samples". One limit
+  per kind of operation in one table (`MAX_MOVES` in `cam_constants.py`),
+  all 8 M; the other 2 M figures (working batch size, material grid cells)
+  are named constants there too. Planning such a pass takes memory: about
+  100 bytes a point.
+
 ## 0.3.41 (2026-12-01)
 
 Step 1 of the [code quality plan](docs/code-quality-plan.md): one table of

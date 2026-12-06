@@ -11,7 +11,7 @@ from shapely import BufferJoinStyle, contains_xy
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from .cam_constants import (
-    SURFACE_MAX_POINTS,
+    MAX_MOVES,
     SURFACE_DIP_FILL,
     SURFACE_DIP_DEPTH,
     SURFACE_WALL_SLOPE,
@@ -174,7 +174,7 @@ def surface_contours(band):
     if direction not in ("climb", "conventional", "meander"):
         raise ValueError(f"Unknown cutting direction '{direction}'")
     step = surface.resolution
-    if region.area / spacing / step > SURFACE_MAX_POINTS:
+    if region.area / spacing / step > MAX_MOVES["contour"]:
         raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     sign = 1.0 if direction != "conventional" else -1.0
     inward, k = [], 1
@@ -263,7 +263,7 @@ def surface_spiral(band):
     centre = np.array([(minx + maxx) / 2, (miny + maxy) / 2])
     reach = math.hypot(maxx - minx, maxy - miny) / 2 + spacing
     step = surface.resolution
-    if math.pi * reach * reach / spacing / step > SURFACE_MAX_POINTS:
+    if math.pi * reach * reach / spacing / step > MAX_MOVES["contour"]:
         raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     # Equal steps of arc along r = spacing*angle/2pi: angle = sqrt(4pi*length/spacing).
     count = int(math.ceil(math.pi * reach * reach / spacing / step)) + 1
@@ -360,7 +360,7 @@ def surface_raster(band, strategy="raster_x"):
     lo, hi = (miny, maxy) if along_x else (minx, maxx)
     count = max(1, int(math.ceil((hi - lo) / spacing - 1e-9)))
     step = surface.resolution
-    if 2 * (count + 1) * (max(maxx - minx, maxy - miny) / step + 2) > SURFACE_MAX_POINTS:
+    if 2 * (count + 1) * (max(maxx - minx, maxy - miny) / step + 2) > MAX_MOVES["contour"]:
         raise ValueError("Contour would need too many surface samples; increase stepover or reduce the area")
     top = ceiling if math.isfinite(ceiling) else None
 

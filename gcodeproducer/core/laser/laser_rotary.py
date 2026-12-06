@@ -29,7 +29,9 @@ from gcodeproducer.core.cam.rotary_surface import RotarySurface
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.settings.preferences import pref
 
-from .laser_constants import LASER_LEAST_POWER, LASER_MAX_MOVES, LASER_POWER_STEPS, LASER_SKIP
+from gcodeproducer.core.cam.cam_constants import MAX_MOVES
+
+from .laser_constants import LASER_LEAST_POWER, LASER_POWER_STEPS, LASER_SKIP
 
 
 class LaserRotary:
@@ -101,7 +103,7 @@ class LaserRotary:
                 kept = np.vstack([points[starts], points[last + 1 : last + 2]])
                 paths.append(Path("cut", kept, power=share[starts].astype(float)))
                 moves += len(kept) - 1
-                if moves > LASER_MAX_MOVES:
+                if moves > MAX_MOVES["laser"]:
                     raise ValueError(f"{self.op.name}: too many moves; increase the distance between lines")
         return paths
 
