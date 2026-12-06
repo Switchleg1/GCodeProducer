@@ -31,7 +31,7 @@ class WorkRows:
 
     def prepare(self, setup):
         """When a setup is shown: laser work has one tool group, the beam, and the laser's operation kinds."""
-        laser = bool(setup.laser)
+        laser = setup.mode.laser
         if laser and not setup.groups:
             setup.groups.append(ToolGroup(LASER_TOOL_ID))
         kinds = KINDS_OF[setup.work]
@@ -46,15 +46,15 @@ class WorkRows:
         """Load ``op`` (or none) into the rows of its kind of work (which of them show is the editor's: the
         OPERATION_ROWS table)."""
         setup = self.editor.setup
-        self.rotary_row.show_for(op if not setup.laser else None, setup.rotary)
+        self.rotary_row.show_for(op if not setup.mode.laser else None, setup.rotary)
         if op is None:
             return
         self.rotary_row.load(op)
-        if setup.laser:
+        if setup.mode.laser:
             self.laser_row.load(op)
 
     def store(self, op):
         """Write the rows shown into ``op`` (after the editor's own fields)."""
         self.rotary_row.store(op)
-        if self.editor.setup.laser:
+        if self.editor.setup.mode.laser:
             self.laser_row.store(op)

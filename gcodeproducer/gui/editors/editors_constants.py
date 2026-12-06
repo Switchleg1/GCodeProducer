@@ -1,6 +1,6 @@
 """Shared editor choices and operation-override bindings."""
 
-from gcodeproducer.core.cam.cam_constants import AREA_KINDS, KINDS, KINDS_OF
+from gcodeproducer.core.cam.cam_constants import AREA_KINDS, KINDS, KINDS_OF, WORK_MODES
 
 REFERENCE_DRAW_MODES = (
     ("Circle — center then rim", "circle", "center", "center", "point on the circle"),
@@ -196,8 +196,8 @@ LEAD_ARC_TIPS = (
 
 # The Operation pane: which rows show, by row (a name the CAM editor knows the row's widgets by): the kinds of
 # work that have it, the operation kinds (None: every kind), and an Operation flag that must be set as well.
-CUTTER_WORK = ("cam", "cam4")
-LASER_WORK = ("laser", "laser4")
+CUTTER_WORK = tuple(dict.fromkeys(mode.offers for mode in WORK_MODES.values() if not mode.laser))  # cam, cam4
+LASER_WORK = tuple(dict.fromkeys(mode.offers for mode in WORK_MODES.values() if mode.laser))  # laser, laser4
 OPERATION_ROWS = {
     "area_order": ((), None, None),  # decided by the operation (a model-limited Pocket works each depth at once)
     "side": (CUTTER_WORK + LASER_WORK, ("profile",), None),

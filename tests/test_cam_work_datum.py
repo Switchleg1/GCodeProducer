@@ -13,7 +13,7 @@ def test_bed_datum_translates_nc_not_the_saved_setup(libset, side):
     mesh = stepped_part()
     original, op = job_for(mesh, [floor_ref(mesh)], libset)
     setup = original.cam_setup
-    setup.set_two_sided(True)
+    setup.set_mode("cam2")
     setup.other_groups = deepcopy(setup.groups)
     setup.switch_side(side)
     setup.groups[0].operations[0].end = Depth("absolute", -2.0)

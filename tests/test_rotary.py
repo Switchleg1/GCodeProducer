@@ -36,7 +36,7 @@ def turned_job(libset, axis="a", shape="cylinder", machine=(), **fields):
     given = {"kind": "contour", "strategy": "around", "stepdown": 2, "stepover": 40, "cut_direction": "climb"}
     op = Operation(**{**given, **fields})
     setup = CAMSetup([ToolGroup(tool.id, [op])])
-    setup.set_rotary(axis)
+    setup.set_mode("cam4", axis)
     setup.stock.shape = shape
     setup.stock.auto(mesh, axis)
     router = libset.machines.get("generic-300-router")
@@ -60,7 +60,7 @@ def words(line):
 def test_the_axis_runs_through_the_middle_of_the_stock_wherever_it_is_put():
     setup = CAMSetup(stock=Stock(x=5, y=20, top=-3, width=80, depth=30, height=40))
     assert RotaryAxis.of(setup) is None  # three-axis work
-    setup.set_rotary("a")
+    setup.set_mode("cam4", "a")
     a = RotaryAxis.of(setup)
     assert (a.letter, a.along, a.centre, (a.low, a.high), a.half) == ("A", 0, (35.0, -23.0), (5.0, 85.0), (15.0, 20.0))
     assert a.swing == pytest.approx(25.0) and a.top == pytest.approx(2.0)  # a block's corners swing widest
@@ -94,13 +94,13 @@ def test_a_positive_angle_is_a_right_handed_turn_of_the_cutter_about_the_axis():
 
 def test_two_sided_and_four_axis_exclude_each_other_and_the_axis_is_saved():
     setup = CAMSetup()
-    setup.set_two_sided(True)
-    setup.set_rotary("b")
+    setup.set_mode("cam2")
+    setup.set_mode("cam4", "b")
     assert setup.rotary == "b" and not setup.two_sided
     setup.stock.shape = "cylinder"
     again = CAMSetup.from_dict(setup.to_dict())
     assert again.rotary == "b" and again.stock.shape == "cylinder"
-    setup.set_two_sided(True)
+    setup.set_mode("cam2")
     assert setup.rotary == ""
     with pytest.raises(ValueError, match="Unknown stock shape"):
         Stock(shape="hexagon")
@@ -886,7 +886,7 @@ def notched_job(libset, contour=False, shape="block", **fields):
     ops = [Operation(kind="contour", strategy="around", stepdown=2, stepover=40, stock=0.5)] if contour else []
     ops.append(Operation(**{**pocket, "stepdown": 1, "name": "Notch", **fields}))
     setup = CAMSetup([ToolGroup(tool.id, ops)])
-    setup.set_rotary("a")
+    setup.set_mode("cam4", "a")
     setup.stock.shape = shape
     setup.stock.auto(mesh, "a")
     router = libset.machines.get("generic-300-router")

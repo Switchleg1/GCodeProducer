@@ -10,7 +10,8 @@ from gcodeproducer.core.cam.operation import Operation
 from gcodeproducer.core.cam.tool_group import ToolGroup
 from .reference_shape import ReferenceShape
 from .cam_constants import SIDES, SETUP_SCHEMA
-from .cam_constants import FLIP_AXES, ROTARY_AXES
+from .cam_constants import FLIP_AXES, ROTARY_AXES, WORK_MODES
+from .work_offers import mode_of
 
 
 @dataclass
@@ -41,10 +42,26 @@ class CAMSetup:
     newer = None
 
     @property
+    def mode(self):
+        """The kind of work this setup is (cam_constants.WORK_MODES): CAM 3D, CAM 3D 2Sided, CAM 4D, Laser 3D or
+        Laser 4D."""
+        return mode_of(self.laser, self.rotary, self.two_sided)
+
+    @property
     def work(self):
-        """The kind of work this setup is, a key of cam_constants.WORK_LABELS: "cam" (three axes, one side or
-        two), "cam4" (the stock turns), "laser" or "laser4"."""
-        return ("laser" if self.laser else "cam") + ("4" if self.rotary else "")
+        """Whose operation kinds and strategies this setup has (KINDS_OF, STRATEGIES_OF): "cam" (three axes, one
+        side or two), "cam4" (the stock turns), "laser" or "laser4"."""
+        return self.mode.offers
+
+    def set_mode(self, key, axis="a"):
+        """Make this setup the kind of work ``key`` (WORK_MODES); work whose stock turns turns about ``axis``.
+        Leaving two-sided work shows Side A (Side B's operations are kept)."""
+        mode = WORK_MODES[key]
+        if not mode.two_sided:
+            self.switch_side("a")
+        if mode.turning and axis not in ROTARY_AXES:
+            raise ValueError(f"Unknown turning axis '{axis}'")
+        self.two_sided, self.laser, self.rotary = mode.two_sided, mode.laser, axis if mode.turning else ""
 
     def left_out(self):
         """What reading the saved setup dropped, as sentences for the user; empty when it was read in full."""
@@ -72,30 +89,11 @@ class CAMSetup:
             self.groups, self.other_groups = self.other_groups, self.groups
             self.side = side
 
-    def set_two_sided(self, on):
-        """Turn two-sided machining on or off; off shows Side A (Side B's operations are kept)."""
-        if not on:
-            self.switch_side("a")
-        self.two_sided = bool(on)
-        if on:
-            self.rotary = ""
-            self.laser = False
-
-    def set_laser(self, on):
-        """Make this laser work (or cutter work again). Laser work is never two-sided."""
-        if on:
-            self.set_two_sided(False)
-        self.laser = bool(on)
-
     def set_rotary(self, axis):
-        """Make this 4-axis work turning about ``axis`` ('a': along X, 'b': along Y), or three-axis work ('')."""
-        if axis and axis not in ROTARY_AXES:
-            raise ValueError(f"Unknown turning axis '{axis}'")
-        if axis:
-            laser = self.laser
-            self.set_two_sided(False)
-            self.laser = laser
-        self.rotary = axis or ""
+        """Turn the stock of this turning work about ``axis`` instead ('a': along X, 'b': along Y)."""
+        if not self.mode.turning:
+            raise ValueError("Only work whose stock turns has a turning axis")
+        self.set_mode(self.mode.key, axis)
 
     @classmethod
     def from_dict(cls, data):

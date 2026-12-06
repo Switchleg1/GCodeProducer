@@ -296,7 +296,7 @@ and after.
 |---|---|---|
 | 1 (done, 0.3.41) | A1, A2, A3: the tables of strategies, kinds and other lists, in core; one wording and order | Yes: names and order of list entries |
 | 2 (done) | D2, D3: the Operation pane's rows and defaults from a table; `CutterRows` out of `cam_editor.py` | No |
-| 3 | B1: `WorkMode`; the flags' tests replaced | No |
+| 3 (done) | B1: `WorkMode`; the flags' tests replaced | No |
 | 4 | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
 | 5 | B3: `LayerPlan`, per-move record, typed views of `Operation` | No |
 | 6 | B2: the same four parts per kind of work, in three sub-steps | No |
@@ -354,6 +354,28 @@ engagement feeds) are `CutterRows` (`gui/editors/cutter_rows.py`), with
 their own load and store; their tooltips are a table (`CUTTER_TIPS`).
 `cam_editor.py` went from 895 to 650 lines. `LeadArcs` takes its two boxes
 and a callback instead of the editor.
+
+**Step 3 (after 0.3.42, no change to what the program does).** `WorkMode`
+(`core/cam/work_mode.py`) describes a kind of work: its key and label, whose
+operations it offers, laser or cutter, turning, two-sided, and the workflow
+of its machines. `WORK_MODES` (`cam_constants.py`) holds the five, in the
+Workflow box's order, and replaces `WORK_LABELS`; the Workflow box is built
+from it. `CAMSetup.mode` gives a setup's (`work_offers.mode_of` from the
+saved flags: no saved data changed) and `CAMSetup.set_mode(key, axis)`
+replaces `set_two_sided`, `set_laser` and three-way flag juggling;
+`set_rotary` now only turns the axis of turning work. Gone from the window:
+`TWO_SIDED_CHOICE`, `ROTARY_CHOICE`, `LASER_CHOICE`, `LASER_ROTARY_CHOICE`,
+`CAM_CHOICES`, `LASER_CHOICES`, `ROTARY_CHOICES` and the choice-from-flags
+chains in `MainWindow` and `PlateModels._sync_sides`; the window keeps the
+chosen `work_mode` (`window.laser` and `machine_workflow()` read it). The
+sequencer, the laser planner, `CAMEmit`, `CAMProfile`, `build_job` (which
+machines a setup runs on), the Operation pane and `WorkRows` ask the mode.
+`CUTTER_WORK` and `LASER_WORK` of the Operation pane's table come from it.
+
+Not done here: the mode does not yet name its planner, program writer and
+material replay (they move in step 6, B2, when each kind of work has the
+same four parts); `setup.rotary` stays where the axis letter itself is
+meant, and `setup.two_sided` where sides are handled.
 
 ## What this review did not do
 

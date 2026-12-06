@@ -52,7 +52,7 @@ def test_setup_holds_both_sides_and_switching_swaps_their_operations():
     a, b = Operation(name="top pocket"), Operation(name="underside pocket")
     setup = CAMSetup([ToolGroup("tool", [a])])
     assert side_label(setup) == "" and side_mesh("mesh", setup) == "mesh"
-    setup.set_two_sided(True)
+    setup.set_mode("cam2")
     assert side_label(setup) == "Side A"
     setup.switch_side("b")
     assert setup.groups == [] and side_label(setup) == "Side B"
@@ -64,7 +64,7 @@ def test_setup_holds_both_sides_and_switching_swaps_their_operations():
     restored.switch_side("a")
     assert restored.groups[0].operations[0].name == "top pocket"
     restored.switch_side("b")
-    restored.set_two_sided(False)  # back to one side: Side A, B kept
+    restored.set_mode("cam")  # back to one side: Side A, B kept
     assert restored.side == "a" and restored.groups[0].operations[0].name == "top pocket"
     assert restored.other_groups[0].operations[0].name == "underside pocket"
     assert CAMSetup.from_dict({"groups": []}).two_sided is False  # older saved setups
@@ -79,7 +79,7 @@ def test_side_b_is_planned_and_emitted_on_the_turned_model_in_the_same_stock(lib
     setup.stock.margin = 3
     setup.stock.auto(mesh)
     lo, hi = setup.stock.bounds
-    setup.set_two_sided(True)
+    setup.set_mode("cam2")
     generate(job, StageContext())
     CAMEmit().run(job, CAMEmit.resolve({}), StageContext())
     side_a = job.program.to_text()
@@ -173,7 +173,7 @@ def test_manual_side_a_operation_cuts_all_four_references_at_chosen_depth(libset
     mesh = stepped_part()
     job, op = job_for(mesh, [floor_ref(mesh)], libset, kind=kind)
     setup = job.cam_setup
-    setup.set_two_sided(True)
+    setup.set_mode("cam2")
     centre = pins.stock_centre(setup)
     shapes = pins.make_pins(centre, centre + (6.0, 6.0), 2.5, setup.stock.top)
     setup.reference_shapes.extend(shapes)

@@ -600,14 +600,14 @@ def test_every_kind_of_work_lists_strategies_and_kinds_from_one_table_in_one_ord
     assert strategy_choices("cam", "profile") == []
     setup = CAMSetup()
     assert setup.work == "cam"
-    setup.set_rotary("a")
-    assert setup.work == "cam4"
-    setup.set_laser(True)
-    assert setup.work == "laser4"
-    setup.set_rotary("")
-    assert setup.work == "laser"
-    setup.set_two_sided(True)
-    assert setup.work == "cam"
+    setup.set_mode("cam4", "a")
+    assert setup.work == "cam4" and setup.mode.label == "CAM 4D"
+    setup.set_mode("laser4", "b")
+    assert setup.work == "laser4" and setup.rotary == "b" and setup.laser
+    setup.set_mode("laser")
+    assert setup.work == "laser" and setup.rotary == ""
+    setup.set_mode("cam2")
+    assert setup.work == "cam" and setup.mode.key == "cam2" and not setup.laser
     with pytest.raises(ValueError, match="Laser 3D work has Pocket, Profile, Contour; switch the Drill operation off"):
         check_offered(Operation(kind="drill"), "laser")
     with pytest.raises(ValueError, match="CAM 4D work cuts a Contour by one of: Raster around A, Raster along X"):

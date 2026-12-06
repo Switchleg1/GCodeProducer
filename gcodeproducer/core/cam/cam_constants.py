@@ -3,6 +3,9 @@
 from __future__ import annotations
 import math
 
+from gcodeproducer.core.cam.work_mode import WorkMode
+from gcodeproducer.core.workflows.workflows_constants import CAM, LASER
+
 KINDS = ("pocket", "profile", "drill", "contour")
 
 # Which of a tool's per-material axial depths (``<material>_<name>_axial``, % of diameter) each kind takes
@@ -25,9 +28,18 @@ FLIP_AXES = ("x", "y")  # the stock is turned over about its X or its Y axis for
 # starts at the material surface. Contour is always limited by the model surface (3-axis, no
 # undercuts); Pocket is when its "Limit by the model surface" is on (Operation.limit_by_model).
 AREA_KINDS = ("pocket", "contour")
-# The kinds of work a setup can be (CAMSetup.work) and what each is called. "cam" is three-axis work, one side
-# or two; in "cam4" and "laser4" the stock turns.
-WORK_LABELS = {"cam": "CAM 3D", "cam4": "CAM 4D", "laser": "Laser 3D", "laser4": "Laser 4D"}
+# The kinds of work of the CAM workflow, in the Workflow box's order (CAMSetup.mode). Two-sided work offers
+# CAM 3D's operations; the others their own (CAMSetup.work, the key of KINDS_OF and STRATEGIES_OF).
+WORK_MODES = {
+    mode.key: mode
+    for mode in (
+        WorkMode("cam", "CAM 3D", "cam", laser=False, turning=False, two_sided=False, machine_workflow=CAM),
+        WorkMode("cam2", "CAM 3D 2Sided", "cam", laser=False, turning=False, two_sided=True, machine_workflow=CAM),
+        WorkMode("cam4", "CAM 4D", "cam4", laser=False, turning=True, two_sided=False, machine_workflow=CAM),
+        WorkMode("laser", "Laser 3D", "laser", laser=True, turning=False, two_sided=False, machine_workflow=LASER),
+        WorkMode("laser4", "Laser 4D", "laser4", laser=True, turning=True, two_sided=False, machine_workflow=LASER),
+    )
+}
 # The operation kinds each kind of work has, in the order of KINDS (the order they are listed in).
 KINDS_OF = {
     "cam": ("pocket", "profile", "drill", "contour"),

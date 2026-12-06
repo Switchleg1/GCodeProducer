@@ -46,7 +46,7 @@ class Sequencer:
             bool(pref(job, "skip_air_cuts")),
         )
         job.warnings = []
-        if setup.laser:  # laser work: the beam is the tool of every operation (core.laser)
+        if setup.mode.laser:  # laser work: the beam is the tool of every operation (core.laser)
             return self.laser(job, planning)
         tools = {t.id: t for t in job.tools}
         if job.m("auto_tool_change", True):  # manual changes are per file, not by T number
@@ -112,7 +112,7 @@ class Sequencer:
 
         setup, topo, ctx = planning.setup, planning.topo, planning.ctx
         check_offered(op, setup.work, setup.rotary)  # the kinds and strategies this kind of work has
-        if setup.rotary:
+        if setup.mode.turning:
             return self.rotary_operation(job, planning, tool, gi, oi, op)
         if op.kind not in KINDS or not op.geometry:
             raise ValueError(f"{op.name}: select machining geometry first")

@@ -3,14 +3,6 @@
 from __future__ import annotations
 
 from gcodeproducer.gui.application.application_constants import MODEL_FILTER
-from gcodeproducer.gui.application.application_constants import (
-    TWO_SIDED_CHOICE,
-    ROTARY_CHOICE,
-    ROTARY_CHOICES,
-    LASER_CHOICE,
-    LASER_CHOICES,
-    LASER_ROTARY_CHOICE,
-)
 import copy
 import hashlib
 import json
@@ -105,11 +97,8 @@ class PlateModels:
             # The stored setup is only replaced when the setup is next changed (CamPicking._cam_changed).
             left_out.append("The stored setup is kept as it was until you change the setup.")
             self.w.notify("setup_left_out", "warning", "Saved CAM setup not read in full", "\n".join(left_out))
-        if not raw:  # a model without a saved setup starts in the mode chosen in the Workflow box
-            setup.set_two_sided(self.w.cb_workflow.currentData() == TWO_SIDED_CHOICE)
-            setup.set_laser(self.w.cb_workflow.currentData() in LASER_CHOICES)
-            if self.w.cb_workflow.currentData() in ROTARY_CHOICES:
-                setup.set_rotary(self.w.cb_rotary.currentData())
+        if not raw and self.w.work_mode:  # a model without a saved setup starts as the kind of work chosen
+            setup.set_mode(self.w.work_mode.key, self.w.cb_rotary.currentData())
         current = fingerprint(mesh)
         if setup.fingerprint and setup.fingerprint != current:
             self.w.log("CAM geometry changed: cleared old operations to avoid stale geometry references")
@@ -137,7 +126,7 @@ class PlateModels:
         if self.w._loading or getattr(self.w, "_syncing_sides", False):
             return
         setup = self.w.cam_editor.setup
-        if not setup.rotary or self.w.workflow != wf.CAM:
+        if not setup.mode.turning or self.w.workflow != wf.CAM:
             return
         setup.set_rotary(self.w.cb_rotary.currentData())
         self.w.stock_editor.set_rotary(setup.rotary)
@@ -151,18 +140,16 @@ class PlateModels:
         """Workflow choice, side controls and the turning axis follow the CAM setup shown."""
         setup = self.w.cam_editor.setup
         cam = self.w.workflow == wf.CAM
-        two = cam and setup.two_sided
+        two = cam and setup.mode.two_sided
         turning = setup.rotary if cam else ""
         self.w._syncing_sides = True
         try:
             if cam:
-                choice = ROTARY_CHOICE if turning else (TWO_SIDED_CHOICE if two else wf.CAM)
-                if setup.laser:
-                    choice = LASER_ROTARY_CHOICE if turning else LASER_CHOICE
                 with QSignalBlocker(self.w.cb_workflow):
-                    self.w.cb_workflow.setCurrentIndex(self.w.cb_workflow.findData(choice))
-                if self.w.laser != bool(setup.laser):  # the setup shown is the other kind of work: its machines
-                    self.w.laser = bool(setup.laser)
+                    self.w.cb_workflow.setCurrentIndex(self.w.cb_workflow.findData(setup.mode.key))
+                machines = self.w.machine_workflow()
+                self.w.work_mode = setup.mode
+                if self.w.machine_workflow() != machines:  # the setup shown runs on other machines
                     self.w._reload_machines()
             self.w.cb_side.setCurrentIndex(self.w.cb_side.findData(setup.side))
             self.w.cb_flip.setCurrentIndex(self.w.cb_flip.findData(setup.flip_axis))

@@ -19,15 +19,6 @@ from .application_constants import (
 )
 from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY
 from gcodeproducer.gui.application.application_constants import WORK_SESSION_FILTER, WORK_SESSION_KEY
-from gcodeproducer.gui.application.application_constants import (
-    TWO_SIDED_CHOICE,
-    ROTARY_CHOICE,
-    ROTARY_CHOICES,
-    LASER_CHOICE,
-    LASER_CHOICES,
-    LASER_ROTARY_CHOICE,
-    CAM_CHOICES,
-)
 from gcodeproducer.core.cam.rotary_axis import RotaryAxis
 from gcodeproducer.core.cam.cam_constants import ROTARY_AXES
 import copy
@@ -69,6 +60,8 @@ from .work_session import restore
 from PyQt6.QtCore import QIODevice, QSaveFile
 from .work_session import capture
 from gcodeproducer.core.fdm.plate import reanchor_models
+from gcodeproducer.core.cam.cam_constants import WORK_MODES
+from gcodeproducer.core.cam.work_offers import mode_of
 from gcodeproducer.core.cam.two_sided import side_mesh
 from gcodeproducer.core.fdm.plate import combine_meshes
 from gcodeproducer.gui.history.history_constants import SHORTCUTS
@@ -118,7 +111,7 @@ class MainWindow(QMainWindow):
         self.process_id = {w: None for w in wf.ALL}
         self.session_process_names = {}
         self.dirty = {w: False for w in wf.ALL}
-        self.laser = False  # laser work chosen (the CAM workflow on a laser machine)
+        self.work_mode = None  # the kind of work of the CAM workflow chosen (cam_constants.WORK_MODES); None for FDM
         self.mesh = None
         self.model_path = None
         self.plate_models = []
@@ -270,12 +263,9 @@ class MainWindow(QMainWindow):
                     self.log(f"Unsaved {w} process edits of the last run could not be read ({exc}).")
         w = s.value("workflow") or wf.FDM
         turning = str(s.value("cam_rotary", "") or "")
-        if w == wf.CAM and str(s.value("cam_two_sided", "")).lower() in ("true", "1"):
-            w = TWO_SIDED_CHOICE
-        elif w == wf.CAM and str(s.value("cam_laser", "")).lower() in ("true", "1"):
-            w = LASER_ROTARY_CHOICE if turning in ROTARY_AXES else LASER_CHOICE
-        elif w == wf.CAM and turning in ROTARY_AXES:
-            w = ROTARY_CHOICE
+        if w == wf.CAM:
+            two, laser = (str(s.value(key, "")).lower() in ("true", "1") for key in ("cam_two_sided", "cam_laser"))
+            w = mode_of(laser and not two, turning in ROTARY_AXES and not two, two).key
         self._loading = True
         if turning in ROTARY_AXES:
             self.cb_rotary.setCurrentIndex(self.cb_rotary.findData(turning))
@@ -353,11 +343,10 @@ class MainWindow(QMainWindow):
         s.setValue("windowState", self.saveState())
         s.setValue("messagesDockPlaced", True)
         s.setValue("workflow", self.workflow)
-        s.setValue("cam_two_sided", self.cb_workflow.currentData() == TWO_SIDED_CHOICE)
+        mode = self.work_mode
+        s.setValue("cam_two_sided", bool(mode and mode.two_sided))
         s.setValue("cam_laser", self.laser)
-        s.setValue(
-            "cam_rotary", self.cb_rotary.currentData() if self.cb_workflow.currentData() in ROTARY_CHOICES else ""
-        )
+        s.setValue("cam_rotary", self.cb_rotary.currentData() if mode and mode.turning else "")
         for w in wf.ALL:
             s.setValue(f"process/{w}", self.process_id[w] or "")
             s.setValue(f"working/{w}", json.dumps(self.pipelines[w].to_dict()) if self.dirty[w] else "")
@@ -401,8 +390,8 @@ class MainWindow(QMainWindow):
         if self.model_path:
             self.placing._save_placement()
         choice = self.cb_workflow.currentData()
-        workflow = wf.CAM if choice in CAM_CHOICES else choice
-        self.laser = choice in LASER_CHOICES
+        self.work_mode = WORK_MODES.get(choice)
+        workflow = wf.CAM if self.work_mode else choice
         if workflow != self.workflow and self.plate_models:
             reanchor_models(self.plate_models, "top" if workflow == wf.CAM else "bottom", self.plate._auto_xy())
         self.workflow = workflow
@@ -440,21 +429,23 @@ class MainWindow(QMainWindow):
         if self.workflow == wf.CAM:
             # The Workflow box decides one- or two-sided for the setup now shown (a saved setup keeps
             # both sides' operations either way).
-            setup, two = self.cam_editor.setup, choice == TWO_SIDED_CHOICE
-            turning = self.cb_rotary.currentData() if choice in ROTARY_CHOICES else ""
-            if setup.two_sided != two or setup.rotary != turning or setup.laser != self.laser:
-                setup.set_two_sided(two)
-                setup.set_laser(self.laser)
-                setup.set_rotary(turning)
+            setup, axis = self.cam_editor.setup, self.cb_rotary.currentData()
+            if setup.mode != self.work_mode or (self.work_mode.turning and setup.rotary != axis):
+                setup.set_mode(self.work_mode.key, axis)
                 self.cam_editor.set_setup(setup)
         self.plate._sync_sides()
         self._update_scene()
         self.slicing._set_stale()
         self.slicing._update_enabled()
 
+    @property
+    def laser(self):
+        """Whether laser work is chosen (the CAM workflow on a laser machine)."""
+        return bool(self.work_mode and self.work_mode.laser)
+
     def machine_workflow(self):
-        """The workflow of the machines offered: laser machines for laser work, else the workflow's own."""
-        return wf.LASER if self.laser and self.workflow == wf.CAM else self.workflow
+        """The workflow of the machines offered: those of the kind of work chosen, else the workflow's own."""
+        return self.work_mode.machine_workflow if self.work_mode else self.workflow
 
     def _reload_machines(self, select: str | None = None):
         select = select or self.settings.value(f"machine/{self.machine_workflow()}") or None

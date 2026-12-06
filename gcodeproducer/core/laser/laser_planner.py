@@ -77,7 +77,7 @@ class LaserPlanner:
         planning = self.planning
         setup = planning.setup
         step, passes = self.settings(op)
-        if setup.rotary:
+        if setup.mode.turning:
             return self.turning(gi, oi, self.view(op), (step, passes, self.feed(op)))
         if not setup.stock.allocated:
             raise ValueError("Laser work needs allocated material: its top is where the beam is focused")

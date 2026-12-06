@@ -25,7 +25,7 @@ def laser_job(libset, mesh, machine=FLAT, values=(), **fields):
     given = dict(kind="profile", side="middle", stepdown=0.5, laser_power=80, laser_feed=1500, laser_passes=2)
     op = Operation(**{**given, **fields})
     setup = CAMSetup([ToolGroup(LASER_TOOL_ID, [op])])
-    setup.set_laser(True)
+    setup.set_mode("laser")
     setup.stock.auto(mesh)
     profile = libset.machines.get(machine)
     profile.values.update(dict(values))
@@ -75,7 +75,7 @@ def test_laser_work_needs_a_laser_machine_and_a_laser_setup(libset):
     cutter = CAMSetup()
     with pytest.raises(ValueError, match="needs a laser setup"):
         build_job("cam", libset.machines.get(FLAT), mesh=mesh, cam_setup=cutter)
-    job.cam_setup.set_two_sided(True)
+    job.cam_setup.set_mode("cam2")
     assert not job.cam_setup.laser  # laser work is never two-sided
     data = CAMSetup.from_dict({**job.cam_setup.to_dict(), "two_sided": False, "laser": True})
     assert data.laser
@@ -309,8 +309,7 @@ def turning_job(libset, strategy="along", machine=WITH_Z, **fields):
     given = dict(kind="contour", strategy=strategy, stepdown=1.0, laser_passes=0, laser_line_distance=1.0)
     op = Operation(**{**given, "laser_power": 100, "laser_feed": 1200, **fields})
     setup = CAMSetup([ToolGroup(LASER_TOOL_ID, [op])])
-    setup.set_laser(True)
-    setup.set_rotary("a")
+    setup.set_mode("laser4", "a")
     setup.stock.shape = "cylinder"
     setup.stock.margin = 0.0
     setup.stock.auto(mesh, "a")

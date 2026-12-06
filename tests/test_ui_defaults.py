@@ -656,8 +656,7 @@ def test_the_operation_pane_shows_the_rows_its_tables_name_for_each_kind_of_work
 
     editor = CAMEditor()
     setup = CAMSetup()
-    setup.set_laser(work.startswith("laser"))
-    setup.set_rotary("a" if work.endswith("4") else "")
+    setup.set_mode(work)
     editor.set_tools([Profile("tool", "Illustrative cutter")])
     editor.set_setup(setup)
     assert setup.work == work

@@ -32,7 +32,7 @@ class CAMProfile(SliceStage):
         mesh = job.mesh
         if mesh is None:
             raise ValueError("no mesh loaded")
-        laser = job.cam_setup is not None and job.cam_setup.laser  # the beam is the tool
+        laser = job.cam_setup is not None and job.cam_setup.mode.laser  # the beam is the tool
         if not job.tools and not laser:
             raise ValueError("no tool selected (CAM jobs need a tool from the tool library)")
         if job.cam_setup is not None:

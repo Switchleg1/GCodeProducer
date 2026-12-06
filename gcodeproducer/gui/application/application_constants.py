@@ -1,6 +1,7 @@
 """Shared application constants and declarative tables."""
 
 from __future__ import annotations
+from gcodeproducer.core.cam.cam_constants import WORK_MODES
 
 _IMAGES = "*.png *.jpg *.jpeg *.bmp *.gif"
 MODEL_FILTER = f"Models (*.stl {_IMAGES});;Meshes (*.stl);;Images as height maps ({_IMAGES})"
@@ -64,22 +65,8 @@ THEME_STYLESHEET = (
 ACTION_BUTTON_HEIGHT = 34  # Slice / Generate paths and Save G-code
 ACTION_BUTTON_STRETCH = (7, 3)  # width share of the two buttons
 
-# Workflow drop-down: (label, choice). "cam2" is the CAM workflow with a two-sided setup.
-TWO_SIDED_CHOICE = "cam2"
-ROTARY_CHOICE = "cam4"  # the CAM workflow with a setup whose stock turns (4-axis)
-LASER_CHOICE = "laser"  # the CAM workflow with a laser setup, on a laser machine
-LASER_ROTARY_CHOICE = "laser4"  # and its stock turning
-WORKFLOW_CHOICES = (
-    ("FDM", "fdm"),
-    ("CAM 3D", "cam"),
-    ("CAM 3D 2Sided", TWO_SIDED_CHOICE),
-    ("CAM 4D", ROTARY_CHOICE),
-    ("Laser 3D", LASER_CHOICE),
-    ("Laser 4D", LASER_ROTARY_CHOICE),
-)
-CAM_CHOICES = ("cam", TWO_SIDED_CHOICE, ROTARY_CHOICE, LASER_CHOICE, LASER_ROTARY_CHOICE)
-LASER_CHOICES = (LASER_CHOICE, LASER_ROTARY_CHOICE)
-ROTARY_CHOICES = (ROTARY_CHOICE, LASER_ROTARY_CHOICE)  # the choices whose stock turns
+# Workflow drop-down: (label, choice): FDM, then each kind of work of the CAM workflow (WORK_MODES).
+WORKFLOW_CHOICES = (("FDM", "fdm"), *((mode.label, key) for key, mode in WORK_MODES.items()))
 ROTARY_AXIS_CHOICES = (("A: the stock turns about X", "a"), ("B: the stock turns about Y", "b"))
 SIDE_CHOICES = (("Side A (top)", "a"), ("Side B (turned over)", "b"))
 FLIP_CHOICES = (("Its X axis (front edge stays at the front)", "x"), ("Its Y axis (left edge stays on the left)", "y"))
