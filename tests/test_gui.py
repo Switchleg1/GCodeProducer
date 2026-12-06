@@ -28,6 +28,7 @@ def test_work_session_file_roundtrip(win, cube_stl, tmp_path, monkeypatch):
     assert json.loads(path.read_text(encoding="utf-8"))["processes"]["fdm"]["name"] == win.cb_process.currentText()
     win.plate.delete_plate_model()
     win.dock_view.show()
+    monkeypatch.setattr("gcodeproducer.gui.application.main_window.show_message", lambda *a, **k: False)  # no save
     win.import_work_session()
     assert win.model_list.count() == 2 and win.plate_row == 1
     assert win.placement.x == 150 and win.dock_view.isHidden()
@@ -177,6 +178,13 @@ def test_dont_ask_again_never_remembers_no(win, monkeypatch):
     monkeypatch.setattr(QMessageBox, "exec", fake_exec)
     assert win.notify("outside_volume", "warning", "Outside", "continue?", question=True) is False
     assert win.preferences["messages"]["outside_volume"] is True
+    # A question with Cancel, where No goes on (save first?): its No is remembered and answers from then on.
+    assert win.notify("session_save_first", "info", "Open", "save first?", question=True, cancel=True) is False
+    assert win.preferences["messages"]["session_save_first"] is False
+    assert win.notify("session_save_first", "info", "Open", "save first?", question=True, cancel=True) is False
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: QMessageBox.StandardButton.Cancel)
+    win.preferences["messages"]["session_save_first"] = True
+    assert win.notify("session_save_first", "info", "Open", "save first?", question=True, cancel=True) is None
 
 
 def test_settings_dialog_messages_section(win):
@@ -283,3 +291,49 @@ def test_library_dialog_exports_imports_and_adds_built_ins(win, tmp_path, monkey
     dialog._add_builtins()
     assert "already in the library" in dialog.hint.text()
     dialog.reject()
+
+
+def test_dropping_a_work_session_offers_to_save_the_current_one_first(win, cube_stl, tmp_path, monkeypatch):
+    """A .gcpsession dropped on the window opens as a session (not a model), after asking whether to save the
+    current one: Cancel keeps it, Yes saves it first (and a save cancelled cancels the opening), No opens it; the
+    question is a message of Settings > Messages like the others."""
+    from types import SimpleNamespace
+    from PyQt6.QtCore import QUrl
+
+    import gcodeproducer.core.settings.settings_constants as constants
+
+    assert "session_save_first" in constants.MESSAGES
+    win.plate.open_model(cube_stl)
+    dropped = tmp_path / "other.gcpsession"
+    win.export_work_session = lambda: False  # (replaced below where a save is wanted)
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(dropped), ""))
+    type(win).export_work_session(win)  # a session of one model to drop
+    win.plate.copy_plate_model()
+    asked = []
+
+    def answer(value):
+        def ask(*args, **kwargs):
+            asked.append(kwargs.get("cancel"))
+            return value
+
+        return ask
+
+    def drop():
+        win.dropEvent(
+            SimpleNamespace(mimeData=lambda: SimpleNamespace(urls=lambda: [QUrl.fromLocalFile(str(dropped))]))
+        )
+
+    monkeypatch.setattr("gcodeproducer.gui.application.main_window.show_message", answer(None))
+    drop()  # Cancel: nothing changes
+    assert asked == [True] and len(win.plate_models) == 2
+    monkeypatch.setattr("gcodeproducer.gui.application.main_window.show_message", answer(True))
+    drop()  # Yes, but the save is cancelled: nothing changes
+    assert len(win.plate_models) == 2
+    saved = []
+    win.export_work_session = lambda: saved.append(True) or True
+    drop()  # Yes: saved, then opened
+    assert saved == [True] and len(win.plate_models) == 1
+    win.plate.copy_plate_model()
+    monkeypatch.setattr("gcodeproducer.gui.application.main_window.show_message", answer(False))
+    drop()  # No: opened without saving
+    assert saved == [True] and len(win.plate_models) == 1

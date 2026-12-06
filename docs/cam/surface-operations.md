@@ -197,6 +197,19 @@ never below the model or End:
   cut.
 - Start is not used (the material left decides where it begins).
 
+![A cat paw relief, 190 mm square: the 2 mm ball's Contour after a 1/8 in Pocket, coloured by feature](../pictures/cam-paw-contour-features.jpg)
+
+The cat paw relief above, finished with a 2 mm ball after a 1/8 in Pocket
+roughed it (Color by: Feature type; the Pocket's own passes hidden). Blue is
+light cutting, orange and red heavier, green full-width, magenta the
+plunges and ramps down the paw's steep walls, where the Pocket left most.
+Coloured by estimated engagement the same passes show where the roughing left
+stock to take (red) and where only the finish is cut (blue):
+
+![The same Contour coloured by estimated tool engagement](../pictures/cam-paw-contour-engagement.jpg)
+
+Closer, round the pads: [the passes on the steep walls](../pictures/cam-paw-contour-close.jpg).
+
 A ball nose is taken as a flat cutter when measuring what is left under it,
 as the checks of the program take it: on slopes that is more than the ball
 meets, never less. On the cat's paw relief (190 x 190 mm, 1/8 in end mill

@@ -18,7 +18,7 @@ from .application_constants import (
     LIVE_MATERIAL_INTERVAL_MS,
 )
 from gcodeproducer.core.settings.settings_constants import DISPLAY_ONLY
-from gcodeproducer.gui.application.application_constants import WORK_SESSION_FILTER, WORK_SESSION_KEY
+from gcodeproducer.gui.application.application_constants import SESSION_SUFFIX, WORK_SESSION_FILTER, WORK_SESSION_KEY
 from gcodeproducer.core.cam.four_axis.axis import RotaryAxis
 from gcodeproducer.core.cam.cam_constants import ROTARY_AXES
 import copy
@@ -299,30 +299,50 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getOpenFileName(self, "Import work session", "", WORK_SESSION_FILTER)
         if path:
-            try:
-                source = Path(path)
-                left_out = self._restore_work_session(
-                    json.loads(source.read_text(encoding="utf-8")), base=source.parent
-                )
-                self.statusBar().showMessage(f"Imported work session {source.name}", 5000)
-                if left_out:
-                    self.notify("setup_left_out", "warning", "Work session not read in full", "\n".join(left_out))
-            except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
-                self.notify("session_import_failed", "error", "Work session import failed", str(exc))
+            self.open_work_session(path)
+
+    def open_work_session(self, path):
+        """Replace the workspace by the session saved in ``path`` (imported, or dropped on the window), after
+        offering to save the one there is (Settings > Messages)."""
+        if self._worker is not None:
+            self.statusBar().showMessage("Wait for slicing to finish or cancel it before opening a session.", 5000)
+            return
+        if self.plate_models:
+            save = self.notify(
+                "session_save_first",
+                "info",
+                "Open work session",
+                f"Save the current work session before opening {Path(path).name}?\n\nNo opens it without saving; "
+                "the current models, setup and placements are replaced.",
+                question=True,
+                record=False,
+                cancel=True,
+            )
+            if save is None or (save and not self.export_work_session()):
+                return  # cancelled, or the save was not made
+        try:
+            source = Path(path)
+            left_out = self._restore_work_session(json.loads(source.read_text(encoding="utf-8")), base=source.parent)
+            self.statusBar().showMessage(f"Opened work session {source.name}", 5000)
+            if left_out:
+                self.notify("setup_left_out", "warning", "Work session not read in full", "\n".join(left_out))
+        except (ValueError, TypeError, KeyError, OSError, AttributeError) as exc:
+            self.notify("session_import_failed", "error", "Work session import failed", str(exc))
 
     def export_work_session(self):
-
+        """Save the work session to a file the user picks: whether it was saved."""
         path, _ = QFileDialog.getSaveFileName(self, "Export work session", "workspace.gcpsession", WORK_SESSION_FILTER)
         if not path:
-            return
+            return False
         if not Path(path).suffix:
             path += ".gcpsession"
         data = json.dumps(capture(self), indent=2).encode("utf-8")
         output = QSaveFile(path)
         if not output.open(QIODevice.OpenModeFlag.WriteOnly) or output.write(data) != len(data) or not output.commit():
             self.notify("session_export_failed", "error", "Work session export failed", output.errorString())
-            return
+            return False
         self.statusBar().showMessage(f"Exported work session {Path(path).name}", 5000)
+        return True
 
     def _default_dock_sizes(self):
         if getattr(self, "_restored_work_session", False):
@@ -521,6 +541,10 @@ class MainWindow(QMainWindow):
     def dropEvent(self, ev):
         urls = ev.mimeData().urls()
         paths = [url.toLocalFile() for url in urls if url.isLocalFile()]
+        sessions = [path for path in paths if Path(path).suffix.lower() == SESSION_SUFFIX]
+        if sessions:  # a work session replaces the workspace: the last one dropped, models dropped with it ignored
+            self.open_work_session(sessions[-1])
+            return
         for path in paths:
             self.plate.open_model(path)
 
@@ -632,17 +656,20 @@ class MainWindow(QMainWindow):
             if head.strip() not in ("STOCK", "ENGAGEMENT", "REACH", "TOOL", "LEAD", "ADAPTIVE"):
                 self.messages.add("warning", body.strip(), head.strip().title())
 
-    def notify(self, key, level, title, text, question=False, record=True, default_no=False):
-        """Record in Messages/log, then pop up unless disabled in Settings > Messages."""
+    def notify(self, key, level, title, text, question=False, record=True, default_no=False, cancel=False):
+        """Record in Messages/log, then pop up unless disabled in Settings > Messages (see show_message for
+        ``cancel``)."""
         if record:
             self.messages.add(level, text, title)
             self.log_view.appendPlainText(f"[{time.strftime('%H:%M:%S')}] {level.upper()}: {title}: {text}")
         if not app_settings.message_enabled(self.preferences, key):
             first = str(text).splitlines()[0] if text else ""
             self.statusBar().showMessage(f"{title}: {first} (see Messages)", 8000)
-            return True
+            return not cancel
         before = dict(self.preferences.get("messages") or {})
-        result = show_message(self, self.preferences, key, level, title, text, question=question, default_no=default_no)
+        result = show_message(
+            self, self.preferences, key, level, title, text, question=question, default_no=default_no, cancel=cancel
+        )
         if self.preferences.get("messages") != before:
             try:
                 app_settings.save(self.preferences, self.libset.root)

@@ -5,7 +5,7 @@ height maps) for **3D printers, CNC routers and mills (3-axis, two-sided and
 4-axis) and lasers (flat and rotary)**, with a desktop interface and
 command-line tools.
 
-![GCodeProducer FDM Preview at layer 237 of 356, showing the pen holder's walls and internal infill](docs/pictures/ui-fdm-pen-holder-cutaway.png)
+![GCodeProducer Preview: a cat paw relief finished by a Contour after a Pocket (CAM 3D), a printed pen holder cut away at a layer (FDM), a bar turned on the A axis (CAM 4D) and an image burnt by depth (Laser 3D)](docs/pictures/readme-collage.jpg)
 
 ## Workflows
 

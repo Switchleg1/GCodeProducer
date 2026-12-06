@@ -363,6 +363,13 @@ simply zero on the centre line.
 
 ## Preview
 
+![CAM 4D Preview: a baluster turned about A, the stock after the Contour](../pictures/cam4-turned-material.jpg)
+
+The turned stock after a 4-axis Contour (*Calculated operation output*: the
+operation), with the turning axis marked on the stock's ends. The whole
+window, with the last passes of the spiral shown:
+[CAM 4D Preview](../pictures/ui-cam4-preview.jpg).
+
 The toolpath is drawn **on the part**: each move where the cutter is on the
 turned stock, so a pass is seen as the spiral it cuts, and the tool is drawn
 leaning by the angle the stock is turned to. Speeds (colour by feed, the time

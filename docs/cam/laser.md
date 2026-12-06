@@ -158,6 +158,8 @@ The estimated time counts no acceleration.
 
 ## Preview
 
+![Laser 3D Preview: an image's relief burnt by depth, coloured by laser power](../pictures/ui-laser-preview.jpg)
+
 **Color by: Laser power** (chosen when laser work starts; since 0.3.33)
 colours every burning move by its share of the operation's Max power, blue
 for off to red for all of it. Tool engagement, a cutter's, is not offered.

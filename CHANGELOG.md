@@ -10,6 +10,19 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.49 (2026-12-01)
+
+- **Dropping a work session (`.gcpsession`) on the window opens it**, as
+  File → Import work session does, and both first ask whether to save the
+  current work: Yes saves it (cancelling the file name cancels the
+  opening), No opens without saving, Cancel keeps the current work. The
+  question is in Settings → Messages like the others; *Don't show this
+  again* with No opens sessions without asking from then on. (A dropped
+  session used to be read as a model and fail.)
+- **Pictures:** the README opens with a collage of the four kinds of work
+  (the cat paw relief's Contour, an FDM print, a part turned on A, a laser
+  image); the Contour, 4-axis, laser and GUI guides have new captures.
+
 ## 0.3.48 (2026-12-01)
 
 - **Travels no longer go to Safe Z where a little higher is enough.** A short

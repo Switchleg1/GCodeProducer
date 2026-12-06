@@ -103,7 +103,12 @@ engrave by intensity.
 ## Work sessions
 
 **File → Export work session…** saves a `.gcpsession` file. **File → Import
-work session…** replaces the current workspace with that file. It restores
+work session…** (or dropping a `.gcpsession` file on the window) replaces
+the current workspace with that file, after asking whether to save the work
+there is first: **Yes** saves it (a file name is asked; cancelling that
+cancels the opening), **No** opens the file without saving, **Cancel** keeps
+the current work. Checking *Don't show this again* with **No** opens later
+sessions without asking; switch the question back on in Settings → Messages. It restores
 loaded model instances and their placement and support settings, the active CAM
 setup, the workflow, the process name and working settings, and the window,
 dock and camera layout. Import does not add or overwrite library presets.
@@ -200,6 +205,8 @@ Both views use the **same camera**, machine rectangle, grid, origin and
 work-volume dimensions. Slicing does not automatically re-fit the camera.
 Switching views therefore should not change scale or framing. Use **Fit**
 when you deliberately want a different framing.
+
+![CAM Preview of the cat paw relief: setup and operations on the left, the paths coloured by feature, view options and statistics on the right](pictures/ui-cam-paw-preview.jpg)
 
 Prepare displays geometry, support block overlays and CAM selections. FDM
 can tint overhangs red. The FDM plate becomes translucent from below. CAM has

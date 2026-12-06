@@ -347,6 +347,7 @@ MESSAGES = {
     "import_failed": "Model import failed",
     "session_import_failed": "Work session import failed",
     "session_export_failed": "Work session export failed",
+    "session_save_first": "Offer to save the work session before opening another (unchecked: open without saving)",
     "setup_left_out": "Saved setup or session not read in full",
     "no_model": "No model loaded",
     "no_machine": "No machine for this workflow",

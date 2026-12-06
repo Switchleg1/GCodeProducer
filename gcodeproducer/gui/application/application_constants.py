@@ -9,6 +9,7 @@ WORK_SESSION_VERSION = 2
 WORK_SESSION_KEY = "workSession/default"
 SESSION_VIEW_KEYS = ("geometry", "layout", "camera")  # parts of a session that are the view, not the work
 WORK_SESSION_FILTER = "GCodeProducer work session (*.gcpsession);;JSON (*.json)"
+SESSION_SUFFIX = ".gcpsession"  # a file dropped on the window with it is a work session, not a model
 
 SHOW_OPTIONS = (
     ("show_travel", "Travel / rapid moves", "colors"),
