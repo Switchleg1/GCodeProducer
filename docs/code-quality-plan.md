@@ -299,7 +299,7 @@ and after.
 | 3 (done) | B1: `WorkMode`; the flags' tests replaced | No |
 | 4 (done) | C: the shared rules (cuts?, stretches, joining moves, material left) | No (the constants stay as they are) |
 | 5 (done, 0.3.43) | B3: `LayerPlan`, per-move record, typed views of `Operation` | Yes: operations saved before are left out |
-| 6 | B2: the same four parts per kind of work, in three sub-steps | No |
+| 6 (done) | B2: the same four parts per kind of work, in three sub-steps | No |
 | 7 | D1: the `if / elif` chains as tables | No |
 | 8 | E: long functions, constants files split, tests and guides | No |
 
@@ -420,6 +420,33 @@ pass may have millions of moves. `GCodeProgram.clone` copies `rotary` and
 groups (`SETUP_SCHEMA` 2). An operation saved in the flat form is left out
 and named (`CAMSetup.earlier`), as decided. The cutter's settings stay at
 the top level of `Operation`: all kinds of work but the laser read them.
+
+**Step 6 (after 0.3.43, no change to what the program does).** Each kind of
+work has its parts under the same names:
+
+| | Operations | Motion | Material | Program |
+|---|---|---|---|---|
+| 4-axis (`core/cam/four_axis/`) | `operations/` (`contour`, `pocket`, `passes`, `lines`, `partial`, `leads`, `rates`) | `motion` (RotaryMotion) | `material` (RotaryMaterial), `stock` | `program` |
+| Laser (`core/laser/`) | `operations/` (`planner`, `contour`, `turning`, `depth`, `flat_surface`) | `motion` (LaserMotion) | `material` (LaserMaterial) | `program` (LaserProgram) |
+| Three-axis | `core/cam/operations/` | `core/cam/planner/` | `core/cam/material_simulation.py` and the height grids | `core/cam/three_axis/program` |
+
+6a moved fourteen 4-axis modules (and `FourAxisSettings`) into
+`core/cam/four_axis/`, with their 36 constants in `four_axis_constants.py`
+(`ROTARY_CUT_LEAST` and `ROTARY_FOLLOW_GAP` stay in the shared block of
+step 4). 6b gave the laser the same layout; `LaserMotion` (lengths, the
+work-area check, the angle unwound, the feed of a turning move) is split
+from `LaserProgram`, which now only writes; `LaserSettings` moved to
+`core/laser/settings.py`. 6c: `CAMEmit._serialize_segments` asks each kind
+of work's program part (`move_words`, `rate_text`) instead of branching on
+`s.turn` through its body.
+
+Three-axis operations, motion and material were **not** moved under
+`three_axis/`: they are the base the others build on (the laser plans
+Profile and Pocket with the same generators; a 4-axis Pocket is three-axis
+work at a held angle), and naming them three-axis would mislabel shared
+code. Evidence: the suite, the relief example, the Yoda check, and the
+programs of the Zombie head (4-axis, 1,695,907 lines) and the cat's paw laser
+Contour (1,183,885 lines), identical before and after.
 
 ## What this review did not do
 

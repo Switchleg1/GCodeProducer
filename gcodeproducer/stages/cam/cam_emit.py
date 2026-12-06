@@ -13,8 +13,8 @@ from __future__ import annotations
 from gcodeproducer.stages.cam.cam_constants import CAMEMIT_PARAMS, _LINE
 import numpy as np
 from gcodeproducer.core.gcode.builder import GCodeBuilder
-from gcodeproducer.core.gcode.number_text import format_number
-from gcodeproducer.core.cam.four_axis.program import turning_rate, turning_words
+from gcodeproducer.core.cam.four_axis import program as turning
+from gcodeproducer.core.cam.three_axis import program as flat
 from gcodeproducer.core.workflows.workflows_constants import CAM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 from gcodeproducer.core.cam.cutting import resolve_cutting
@@ -159,9 +159,6 @@ class CAMEmit(SliceStage):
 
     @staticmethod
     def _serialize_segments(b, segments, modal):
-        def feed_text(value):
-            return format_number(value, 4 if value < 1 else 1)
-
         last_feed, last_key = modal
         for s in segments:
             b.layer, b.op = s.layer, s.op
@@ -174,46 +171,21 @@ class CAMEmit(SliceStage):
                 b.set_feature("rapid", comment=False)
                 b.command(s.words, s.comment)
                 continue
-            start, end = s.start, s.end
-            xy = float(np.linalg.norm(end[:2] - start[:2])) > 1e-9
-            if s.turn is not None:  # 4-axis: only the axes that move are written, the turning axis among them
-                words = turning_words(s)
-                if s.phase == "rapid":
-                    b.set_feature("rapid", comment=False)
-                    b.command(words, s.comment)
-                    last_feed = None
-                    continue
-            elif s.phase == "rapid":
+            writer = turning if s.turn is not None else flat  # each kind of work's program part
+            words, alone, unknown = writer.move_words(s)
+            if alone:
                 b.set_feature("rapid", comment=False)
-                if xy:
-                    b.command(
-                        f"G0 X{format_number(end[0], 3)} Y{format_number(end[1], 3)} F{format_number(s.rate, 1)}",
-                        s.comment,
-                    )
+                b.command(words, s.comment)
+                if unknown:
                     last_feed = None
-                else:
-                    b.command(f"G0 Z{format_number(end[2], 3)}", s.comment)
                 continue
-            if s.phase == "travel" and s.turn is None:
-                b.set_feature("rapid", comment=False)
-                b.command(
-                    f"G1 X{format_number(end[0], 3)} Y{format_number(end[1], 3)} F{format_number(s.rate, 1)}", s.comment
-                )
-                last_feed = None
-                continue
-            if s.turn is None:
-                words = "G1"
-                if xy:
-                    words += f" X{format_number(end[0], 3)} Y{format_number(end[1], 3)}"
-                if abs(end[2] - start[2]) > 1e-9:
-                    words += f" Z{format_number(end[2], 3)}"
             c = s.condition
             key = (c.regime, c.hand) if c is not None else None
             note = s.note
             text = s.comment if s.comment is not None else (note if key is not None and key != last_key else None)
             b.set_feature(s.feature)
             stated = s.force_feed or s.rate != last_feed
-            rate = feed_text(s.rate) if s.turn is None else turning_rate(s.rate)
+            rate = writer.rate_text(s.rate)
             line = b.command(words + (f" F{rate}" if stated else ""), text)
             if c is not None:
                 line.engagement, line.note = c.engagement, note
