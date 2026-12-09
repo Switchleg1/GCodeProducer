@@ -50,7 +50,7 @@ from gcodeproducer.gui.rendering.rendering_constants import CAMERA_VIEW_KEYS, CA
 from gcodeproducer.gui.rendering.gcode_viewer import GCodeViewer
 from gcodeproducer.gui.inspection.gcode_text_panel import GCodeTextPanel
 from gcodeproducer.gui.editors.widgets import small_button
-from gcodeproducer.gui.controls import NumberBox, labelled
+from gcodeproducer.gui.controls import FittedStack, NumberBox, labelled
 from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
 from gcodeproducer.gui.editors.stock_editor import StockEditor
 from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
@@ -237,7 +237,7 @@ class WindowDocks:
 
     def _build_model_slots(self, mw, pl):
         # A single movable slot: FDM support / CAM material always stay together.
-        self.w.model_options = QStackedWidget()
+        self.w.model_options = FittedStack()
         self.w.model_options.addWidget(self._build_support_box())
 
         self.w.stock_editor = StockEditor()
@@ -454,11 +454,12 @@ class WindowDocks:
         )
 
     def _fit_model_options(self, index=None):
-        """The shared Support / Material slot sizes to the visible page only."""
+        """The shared Support / Material slot sizes to the visible page only (FittedStack), and the page to its own
+        rows: never taller, so the dock's spare height goes below it rather than between its rows."""
         for i in range(self.w.model_options.count()):
             page = self.w.model_options.widget(i)
             policy = (
-                QSizePolicy.Policy.Preferred if i == self.w.model_options.currentIndex() else QSizePolicy.Policy.Ignored
+                QSizePolicy.Policy.Maximum if i == self.w.model_options.currentIndex() else QSizePolicy.Policy.Ignored
             )
             page.setSizePolicy(QSizePolicy.Policy.Preferred, policy)
         self.w.model_options.adjustSize()

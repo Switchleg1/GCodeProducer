@@ -671,3 +671,26 @@ def test_ctrl_drag_moves_the_model_alt_drag_the_material_and_both_together(win, 
     assert stock.x == pytest.approx(x0 + 5, abs=0.05) and placement.x == pytest.approx(model0 - 5, abs=0.05)
     drag(ctrl, 3.0)
     assert stock.x == pytest.approx(x0 + 5, abs=0.05) and placement.x == pytest.approx(model0 - 2, abs=0.05)
+
+
+def test_the_support_pane_keeps_its_rows_together_in_a_tall_dock(win, app, cube_stl):
+    """Support shares its place with the CAM material, a much taller pane: it is as tall as its own rows, not as
+    the material's, so a tall dock does not spread its rows apart (the spare height goes below it)."""
+    win.resize(1500, 1600)
+    win.show()
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("fdm"))
+    win.plate.open_model(cube_stl)
+    win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
+    win.supports.add_block()
+    for _ in range(20):
+        app.processEvents()
+    page = win.support_box
+    assert win.model_options.currentWidget() is page
+    assert page.height() <= page.sizeHint().height() + 2 < win.stock_editor.sizeHint().height()
+    edit = win.block_edit  # its two rows (Position, Size) sit together
+    assert edit.height() <= edit.sizeHint().height() + 2
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    for _ in range(20):
+        app.processEvents()
+    assert win.model_options.currentWidget() is win.stock_editor
+    assert win.model_options.height() >= win.stock_editor.minimumSizeHint().height()  # the material's pane whole

@@ -4,5 +4,6 @@ from .number_box import NumberBox
 from .integer_box import IntegerBox
 from .color_button import ColorButton
 from .labelled import labelled
+from .fitted_stack import FittedStack
 
-__all__ = ["NumberBox", "IntegerBox", "ColorButton", "labelled"]
+__all__ = ["NumberBox", "IntegerBox", "ColorButton", "FittedStack", "labelled"]

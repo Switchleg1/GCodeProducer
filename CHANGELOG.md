@@ -10,6 +10,14 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.52 (2026-12-01)
+
+- **Fixed: the FDM Support pane's rows were spread apart.** It shares its
+  place with the CAM material pane, which is much taller, and was
+  stretched to that height: the gaps went between Block size, Position,
+  Size and the note. The place is now as tall as the pane shown, and the
+  dock's spare height goes below it.
+
 ## 0.3.51 (2026-12-01)
 
 - **Model pane: Center on bed, Center in material, Top to Z0.** *Center*
