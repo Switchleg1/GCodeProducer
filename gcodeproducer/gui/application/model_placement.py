@@ -48,6 +48,7 @@ class ModelPlacement:
         )
         self.w.sp_z.blockSignals(False)
         self.w.b_drop.setText("Top to Z0" if self.w.workflow == wf.CAM else "Drop to bed")
+        self.sync_center_in_material()
         pl = self.w.placement
         vals = (
             (self.w.sp_x, pl.x if pl.x is not None else self.w.plate._auto_xy()[0]),
@@ -116,6 +117,20 @@ class ModelPlacement:
 
     def center_model(self):
         self.w.placement.x, self.w.placement.y = self.w.plate._auto_xy()
+        self._sync_placement_controls()
+        self._placement_changed()
+
+    def sync_center_in_material(self):
+        """Center in material is offered where there is CAM material with a size."""
+        stock = self.w.cam_editor.setup.stock
+        self.w.b_center_material.setEnabled(self.w.workflow == wf.CAM and stock is not None and stock.allocated)
+
+    def center_in_material(self):
+        """Centre the model in the CAM material (X / Y), where it has a size."""
+        stock = self.w.cam_editor.setup.stock if self.w.workflow == wf.CAM else None
+        if stock is None or not stock.allocated:
+            return
+        self.w.placement.x, self.w.placement.y = stock.x + stock.width / 2, stock.y + stock.depth / 2
         self._sync_placement_controls()
         self._placement_changed()
 

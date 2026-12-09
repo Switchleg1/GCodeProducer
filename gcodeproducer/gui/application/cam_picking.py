@@ -55,6 +55,7 @@ class CamPicking:
 
     def _cam_changed(self):
         self._cam_highlight()
+        self.w.placing.sync_center_in_material()  # (the material may have been given a size, or lost it)
         if self.w.workflow == wf.CAM and self.w.model_path and len(self.w.plate_models) == 1:
             self.w.settings.setValue(
                 self.w.plate._model_key("cam", self.w.model_path), json.dumps(self.w.cam_editor.setup.to_dict())

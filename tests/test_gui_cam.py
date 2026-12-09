@@ -245,7 +245,7 @@ def test_reference_move_resize_and_remembered_delete(win, cube_stl, app, monkeyp
     # Deletion asks (default No) and can be remembered in Settings -> Messages
     asked = []
 
-    def answer(parent, prefs, key, level, title, text, question=False, default_no=False):
+    def answer(parent, prefs, key, level, title, text, question=False, default_no=False, cancel=False):
         asked.append((key, question, default_no))
         prefs.setdefault("messages", {})[key] = False  # "Don't show this again" + Yes
         return True
@@ -784,3 +784,41 @@ def test_tool_v_angle_is_shown_only_for_tools_it_shapes(win):
         "engraver": True,
     }
     dialog.reject()
+
+
+def test_the_model_is_centred_on_the_bed_or_in_the_material_below_its_scale(win, cube_stl):
+    """Model pane: Center on bed, Center in material and Top to Z0 sit in one row under Rotate, Scale and Lock
+    scale and over Lay flat, Place on face and Reset; Center in material centres the model in the material, and
+    is offered only where the material has a size (CAM)."""
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    win.plate.open_model(cube_stl)
+    grid = win.cb_scale_lock.parentWidget().layout()
+    row = {
+        button.text(): grid.getItemPosition(grid.indexOf(button))[:2]
+        for button in win.place_box.findChildren(QtWidgets.QPushButton)
+    }
+    lock = grid.getItemPosition(grid.indexOf(win.cb_scale_lock))[0]
+    assert [row[t] for t in ("Center on bed", "Center in material", "Top to Z0")] == [
+        (lock + 1, 1),
+        (lock + 1, 2),
+        (lock + 1, 3),
+    ]
+    assert row["Lay flat"][0] == row["Place on face"][0] == row["Reset"][0] == lock + 2
+    assert (
+        grid.getItemPosition(grid.indexOf(win.sp_rot["z"]))[0]
+        < grid.getItemPosition(grid.indexOf(win.sp_scale.cell))[0]
+        < lock
+    )
+    stock = win.cam_editor.setup.stock
+    stock.width = 0.0
+    win.picking._stock_changed()
+    assert not win.b_center_material.isEnabled()
+    stock.x, stock.y, stock.width, stock.depth, stock.height = 10.0, 20.0, 100.0, 60.0, 20.0
+    win.picking._stock_changed()
+    assert win.b_center_material.isEnabled()
+    win.b_center_material.click()
+    assert (win.placement.x, win.placement.y) == (60.0, 50.0) and (win.sp_x.value(), win.sp_y.value()) == (60, 50)
+    lo, hi = win.placed.bounds
+    assert (lo[0] + hi[0]) / 2 == pytest.approx(60.0) and (lo[1] + hi[1]) / 2 == pytest.approx(50.0)
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("fdm"))
+    assert not win.b_center_material.isEnabled()  # no material to centre in

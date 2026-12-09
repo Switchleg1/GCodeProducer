@@ -125,12 +125,13 @@ G-code is not saved in the session: regenerate it to return to Preview.
 | Control | Meaning and behaviour |
 |---|---|
 | X / Y | Centre of the transformed model's bounding box, not its minimum corner or a machine work offset |
-| Center | Places the XY centre at the machine work-area centre, respecting centre-origin settings |
 | Z, FDM | Bottom of model above bed; nonnegative. Zero rests on the bed |
 | Z, CAM | Top of model; normally zero. Negative values recess the whole part below the surface |
-| Drop to bed / Top to Z0 | Restores the workflow's Z anchor to zero without resetting rotation or XY |
 | Rotate X/Y/Z | Euler angles; buttons rotate ±90° about world axes |
 | Scale X / Y / Z | Percentages; the displayed size updates from the transformed mesh. With **Lock scale** checked (the default) the three boxes move together and the model keeps its proportions. Unchecked, each axis has its own scale, along the model's **own** axes as it was drawn (before rotation), so turning the model afterwards does not change its shape. Checking the lock again gives Y and Z the scale of X. The model's [support blocks](fdm/support.md#blocks-stay-with-the-model) are scaled with it |
+| Center on bed | Places the XY centre at the machine work-area centre, respecting centre-origin settings |
+| Center in material | CAM: places the XY centre at the centre of the material (CAM setup: Stock); offered only when the material has a size |
+| Drop to bed / Top to Z0 | Restores the workflow's Z anchor to zero without resetting rotation or XY |
 | Lay flat | Uses the largest grouped planar area to choose a downward orientation |
 | Place on face (Ctrl+L) | Click a face: point it down onto the FDM bed, or up toward the CAM cutting surface. Rotation and Z placement are applied together; Esc cancels |
 | Reset | Restores rotation, scale and Z, then centres XY using the active workflow convention |

@@ -540,15 +540,12 @@ class WindowDocks:
             sb.setToolTip(tip)
             sb.setMinimumWidth(50)
             g.addWidget(sb.cell, 0, c)
-        g.addWidget(button("Center", "Centre the model on the bed (X / Y)", self.w.placing.center_model), 1, 1)
-        self.w.b_drop = button("Drop to bed", "Put the model back on the bed (Z = 0)", self.w.placing.drop_model)
-        g.addWidget(self.w.b_drop, 1, 2)
         return button, g, spin
 
     def _build_rotation_rows(self, button, g, ml, model, spin):
         # rotation: value + rotate -90 / +90 about the world axis
         self.w.sp_rot = {}
-        for r, axis in enumerate(("x", "y", "z"), start=2):
+        for r, axis in enumerate(("x", "y", "z"), start=1):
             g.addWidget(QLabel(f"Rotate {axis.upper()}"), r, 0)
             sb = spin(-360, 360, 1, "\u00b0", 5.0)
             sb.setWrapping(True)
@@ -567,7 +564,7 @@ class WindowDocks:
                 )
         # scale
         # scale: one value for the whole model while locked, else one for each of the model's own axes
-        g.addWidget(QLabel("Scale"), 5, 0)
+        g.addWidget(QLabel("Scale"), 4, 0)
         self.w.sp_scale = spin(*SCALE_RANGE, 1, "%", 5.0, axis="X")
         self.w.sp_scale_y = spin(*SCALE_RANGE, 1, "%", 5.0, axis="Y")
         self.w.sp_scale_z = spin(*SCALE_RANGE, 1, "%", 5.0, axis="Z")
@@ -579,7 +576,7 @@ class WindowDocks:
                 "With Lock scale checked all three change together."
             )
             sb.valueChanged.connect(lambda value, axis=axis: self.w.placing._on_scale_spin(axis, value))
-            g.addWidget(sb.cell, 5, c)
+            g.addWidget(sb.cell, 4, c)
         self.w.cb_scale_lock = QCheckBox("Lock scale")
         self.w.cb_scale_lock.setChecked(True)
         self.w.cb_scale_lock.setToolTip(
@@ -587,10 +584,20 @@ class WindowDocks:
             "model's own axes, so turning the model afterwards does not change its shape."
         )
         self.w.cb_scale_lock.toggled.connect(self.w.placing._on_scale_lock)
-        g.addWidget(self.w.cb_scale_lock, 6, 1)
+        g.addWidget(self.w.cb_scale_lock, 5, 1)
         self.w.lbl_size = QLabel("")
         self.w.lbl_size.setStyleSheet("color:#9aa;")
-        g.addWidget(self.w.lbl_size, 6, 2, 1, 2)
+        g.addWidget(self.w.lbl_size, 5, 2, 1, 2)
+        # where the model stands: on the bed, in the material, its top at Z0 (or down on the bed)
+        g.addWidget(button("Center on bed", "Centre the model on the bed (X / Y)", self.w.placing.center_model), 6, 1)
+        self.w.b_center_material = button(
+            "Center in material",
+            "Centre the model in the CAM material (X / Y); needs material with a size (CAM setup: Stock)",
+            self.w.placing.center_in_material,
+        )
+        g.addWidget(self.w.b_center_material, 6, 2)
+        self.w.b_drop = button("Drop to bed", "Put the model back on the bed (Z = 0)", self.w.placing.drop_model)
+        g.addWidget(self.w.b_drop, 6, 3)
         # orientation helpers
         g.addWidget(button("Lay flat", "Rest the largest flat face on the bed", self.w.placing.lay_flat), 7, 1)
         self.w.b_face = button(

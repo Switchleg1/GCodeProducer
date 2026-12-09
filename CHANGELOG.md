@@ -10,6 +10,14 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.51 (2026-12-01)
+
+- **Model pane: Center on bed, Center in material, Top to Z0.** *Center*
+  is now *Center on bed*; beside it **Center in material** centres the
+  model in the CAM material (offered when the material has a size), then
+  *Top to Z0* (*Drop to bed* for FDM). The row now sits under Rotate, Scale
+  and Lock scale and over Lay flat, Place on face and Reset.
+
 ## 0.3.50 (2026-12-01)
 
 - **Fixed: the README collage and the new guide pictures were missing**:

@@ -56,7 +56,7 @@ one in Libraries. See [data locations](profiles-and-state.md#data-locations).
    limits, extrusion mode and start/end G-code in **Libraries**.
 2. Choose an allowed material and nozzle. Verify filament diameter,
    temperatures, flow and nozzle diameter.
-3. Import `examples/cube20.stl`, use **Center**, and confirm the bottom is at Z0.
+3. Import `examples/cube20.stl`, use **Center on bed**, and confirm the bottom is at Z0.
 4. Pick a process preset. For a simple demonstration use 0.2 mm layers, two
    walls, solid top/bottom shells and moderate sparse infill. Do not treat this
    as a calibrated printer profile.
