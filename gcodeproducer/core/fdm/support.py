@@ -215,7 +215,7 @@ def block_columns(
     return sup
 
 
-def block_at(mesh, x: float, y: float, z: float, size: float, facing_down: bool = False, eps: float = 1e-3):
+def block_at(rays, x: float, y: float, z: float, size: float, facing_down: bool = False, eps: float = 1e-3):
     """Pick-and-place: a ``size`` x ``size`` block filling the vertical gap at (x, y).
 
     * clicked on the bed or on a face pointing up (``facing_down`` False): the block
@@ -223,17 +223,16 @@ def block_at(mesh, x: float, y: float, z: float, size: float, facing_down: bool 
     * clicked on a face pointing down (an overhang seen from below): it runs from
       the next surface below (model or bed) up to ``z``.
 
-    Returns a :class:`SupportBlock`, or None when there is nothing to fill
+    ``rays``: the model's VerticalRays. Returns a :class:`SupportBlock`, or None when there is nothing to fill
     (e.g. clicking the top of the model).
     """
-    tris = np.asarray(mesh.vertices, float)[np.asarray(mesh.triangles)]
     if facing_down:
-        t, i = geometry.ray_triangles(np.array([x, y, z - eps]), np.array([0.0, 0.0, -1.0]), tris)
-        z0 = max(0.0, z - eps - t) if i >= 0 else 0.0
+        t = rays.hit(x, y, z - eps, up=False)
+        z0 = max(0.0, z - eps - t) if math.isfinite(t) else 0.0
         z1 = z
     else:
-        t, i = geometry.ray_triangles(np.array([x, y, z + eps]), np.array([0.0, 0.0, 1.0]), tris)
-        if i < 0:
+        t = rays.hit(x, y, z + eps, up=True)
+        if not math.isfinite(t):
             return None
         z0, z1 = max(0.0, z), z + eps + t
     if z1 - z0 < 0.05:

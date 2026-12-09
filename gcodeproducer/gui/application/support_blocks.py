@@ -6,6 +6,7 @@ import copy
 import gcodeproducer.core.plugins.discovery as plugins
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.fdm.support_block import SupportBlock
+from gcodeproducer.core.fdm.vertical_rays import VerticalRays
 from gcodeproducer.core.fdm.support import (
     block_at as support_block_at,
     generate_blocks as support_generate,
@@ -21,6 +22,7 @@ class SupportBlocks:
 
     def __init__(self, window):
         self.w = window
+        self._rays = self._rays_for = None  # VerticalRays of the placed model (Place blocks), and that model
 
     def _support_step(self):
         """The process' support step (printing style only)."""
@@ -236,11 +238,36 @@ class SupportBlocks:
         self.w.b_place_block.setChecked(False)
         self.w.b_remove_block.setChecked(False)
 
+    def rays(self):
+        """The placed model's VerticalRays, made again only when the model has been placed anew."""
+        placed = self.w.placed
+        if placed is None:
+            return None
+        if self._rays_for is not placed:
+            self._rays, self._rays_for = VerticalRays(placed), placed
+        return self._rays
+
+    def _on_place_block_hover(self, target):
+        """The mouse moved in place-blocks mode: show the block a click there would place, or a square on the
+        bed where it would place none."""
+        preview = self.w.model_viewer.block_preview
+        rays = self.rays()
+        if target is None or rays is None:
+            preview.show()
+            return
+        x, y, z, facing_down = target
+        size = self.w.sp_place_size.value()
+        block = support_block_at(rays, x, y, z, size, facing_down=facing_down)
+        if block is not None:
+            preview.show(block=block)
+        else:
+            preview.show(miss=(x, y, size))
+
     def _on_place_block_click(self, x, y, z, facing_down):
         """A click in place-blocks mode: fill the vertical gap at that point with a block."""
         if self.w.placed is None:
             return
-        blk = support_block_at(self.w.placed, x, y, z, self.w.sp_place_size.value(), facing_down=facing_down)
+        blk = support_block_at(self.rays(), x, y, z, self.w.sp_place_size.value(), facing_down=facing_down)
         if blk is None:
             what = "below" if facing_down else "above"
             self.w.statusBar().showMessage(f"Nothing of the model {what} that point \u2014 no block placed", 4000)

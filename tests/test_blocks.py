@@ -157,10 +157,11 @@ def test_cli_z_and_blocks(tmp_path, monkeypatch):
 def test_block_at(tmp_path):
     from gcodeproducer.core.geometry import load_stl
     from gcodeproducer.core.fdm.support import block_at
+    from gcodeproducer.core.fdm.vertical_rays import VerticalRays
 
-    t = load_stl(write_boxes(tmp_path / "t.stl", T_SHAPE))
-    shelf = load_stl(
-        write_boxes(tmp_path / "s.stl", [(0, 0, 0, 30, 30, 4), (0, 0, 4, 10, 10, 20), (0, 0, 20, 30, 30, 22)])
+    t = VerticalRays(load_stl(write_boxes(tmp_path / "t.stl", T_SHAPE)))
+    shelf = VerticalRays(
+        load_stl(write_boxes(tmp_path / "s.stl", [(0, 0, 0, 30, 30, 4), (0, 0, 4, 10, 10, 20), (0, 0, 20, 30, 30, 22)]))
     )
     box = lambda b: (b.x0, b.y0, b.z0, b.x1, b.y1, b.z1)
     assert box(block_at(t, 25, 25, 0.0, 4)) == pytest.approx((23, 23, 0, 27, 27, 15))  # bed -> plate

@@ -29,6 +29,8 @@ from .rendering_constants import (
 )
 from gcodeproducer.gui.rendering.model_mesh import _TriMesh
 from gcodeproducer.gui.rendering.viewer_modes import ViewerModes
+from gcodeproducer.gui.rendering.block_preview import BlockPreview
+from gcodeproducer.gui.rendering.box_geometry import box_corners, ray_box
 from gcodeproducer.gui.rendering.rendering_constants import (
     MODEL_COLOR,
     OVERHANG_COLOR,
@@ -55,37 +57,6 @@ from gcodeproducer.gui.rendering.gcode_viewer import _compile, default_surface_f
 from gcodeproducer.gui.rendering.gl_mesh import _Mesh
 
 
-def box_corners(b):
-    """The eight corners of a box, bottom four then top four."""
-    return np.array(
-        [
-            [b.x0, b.y0, b.z0],
-            [b.x1, b.y0, b.z0],
-            [b.x1, b.y1, b.z0],
-            [b.x0, b.y1, b.z0],
-            [b.x0, b.y0, b.z1],
-            [b.x1, b.y0, b.z1],
-            [b.x1, b.y1, b.z1],
-            [b.x0, b.y1, b.z1],
-        ],
-        np.float32,
-    )
-
-
-def ray_box(o, d, b):
-    """Slab test: distance along the ray to the box, or inf."""
-    lo = np.array([b.x0, b.y0, b.z0])
-    hi = np.array([b.x1, b.y1, b.z1])
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t1 = (lo - o) / d
-        t2 = (hi - o) / d
-    tmin = np.nanmax(np.minimum(t1, t2))
-    tmax = np.nanmin(np.maximum(t1, t2))
-    if tmax < max(tmin, 0.0):
-        return math.inf
-    return float(tmin if tmin > 0 else tmax)
-
-
 class ModelViewer(QOpenGLWidget):
     """The Prepare view: the bed with the placed models, stock, tabs and reference geometry; picking and dragging."""
 
@@ -103,6 +74,7 @@ class ModelViewer(QOpenGLWidget):
     blockReleased = pyqtSignal(int)
     blockDeleteRequested = pyqtSignal(int)
     placeBlockClicked = pyqtSignal(float, float, float, bool)  # x, y, z, clicked face points down
+    placeBlockHovered = pyqtSignal(object)  # (x, y, z, face points down) under the mouse, or None
     placeModeExited = pyqtSignal()
     seamPicked = pyqtSignal(float, float)
     modelPicked = pyqtSignal(int)
@@ -113,6 +85,7 @@ class ModelViewer(QOpenGLWidget):
         self.setFormat(default_surface_format())
         self.camera = camera
         self.modes = ViewerModes(self)  # what it says and what Esc does in each mode
+        self.block_preview = BlockPreview(self)  # Place blocks: what a click would place
         self.vertices = None  # placed mesh
         self.triangles = None
         self.tris = None  # (m,3,3) for picking
@@ -302,6 +275,7 @@ class ModelViewer(QOpenGLWidget):
 
     def set_place_block(self, on: bool):
         self.place_block = on
+        self.block_preview.clear()
         self._tool_cursor()
         self._update_info()
 
@@ -364,6 +338,7 @@ class ModelViewer(QOpenGLWidget):
         self.m_bfaces = _Mesh(False)
         self.m_bedges = _Mesh(False)
         self._blocks_dirty = True
+        self.block_preview.init_gl()
         self.m_axes = _Mesh(False)
         self.m_axes.upload(np.array([[0, 0, 0], [1, 0, 0], [0, 0, 0], [0, 1, 0], [0, 0, 0], [0, 0, 1]], np.float32))
         GL.glEnable(GL.GL_DEPTH_TEST)
@@ -437,6 +412,8 @@ class ModelViewer(QOpenGLWidget):
             self._draw_bed(mvp, 0.45)
         if self.show_blocks and self.blocks:
             self._draw_blocks(mvp)
+        if self.place_block:
+            self.block_preview.draw(mvp, self.p_flat)
         if self._cam_dirty:
             self.m_cam_edges.upload(self.cam_edges)
             self.m_cam_stock.upload(self.cam_stock_faces)
@@ -622,18 +599,13 @@ class ModelViewer(QOpenGLWidget):
         if self.place_on_face:
             self.facePickRequested.emit(self.ray(mx, my))
             return
-        pt, tri = self.pick(mx, my)
         if self.place_block:
-            if tri >= 0:
-                n, _ = face_normals(self.vertices, self.triangles[tri : tri + 1])
-                self.placeBlockClicked.emit(float(pt[0]), float(pt[1]), float(pt[2]), bool(n[0][2] < -0.1))
-                return
-            o, _d = self.ray(mx, my)
-            p = self._plane_point(mx, my, 0.0) if o[2] > 0 else None
-            if p is not None:
-                self.placeBlockClicked.emit(float(p[0]), float(p[1]), 0.0, False)
-                return
+            target = self.block_preview.point(mx, my)
+            if target is not None:
+                self.placeBlockClicked.emit(*target)
+                self.block_preview.target = None  # (what is under the mouse has changed: shown again on a move)
             return  # missed everything: plain orbit
+        pt, tri = self.pick(mx, my)
         if not self.place_on_face:
             bi, bt, bpt = self.pick_block(mx, my)
             mt = np.linalg.norm(pt - self.ray(mx, my)[0]) if pt is not None else math.inf
@@ -730,6 +702,8 @@ class ModelViewer(QOpenGLWidget):
             self.camera.pan(dx, dy, self.height())
         elif not b and self.cam_pick_mode.startswith("sketch_"):
             self.camHovered.emit((self.cam_pick_mode, *self.ray(ev.position().x(), ev.position().y())))
+        elif not b and self.place_block:
+            self.block_preview.hover(ev.position().x(), ev.position().y())
         elif not b and self.remove_block:
             hb = self.pick_block(ev.position().x(), ev.position().y())[0]
             if hb != self.hover_block:

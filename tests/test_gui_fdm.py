@@ -694,3 +694,52 @@ def test_the_support_pane_keeps_its_rows_together_in_a_tall_dock(win, app, cube_
         app.processEvents()
     assert win.model_options.currentWidget() is win.stock_editor
     assert win.model_options.height() >= win.stock_editor.minimumSizeHint().height()  # the material's pane whole
+
+
+def _hover_world(win, app, point):
+    """Move the mouse (no button) over the Prepare view to the pixel showing world ``point`` (a move event sent
+    to the view: the offscreen platform moves no real cursor)."""
+    from PyQt6.QtCore import QEvent, QPointF, Qt
+    from PyQt6.QtGui import QMouseEvent
+
+    mv = win.model_viewer
+    w, h = mv.width(), mv.height()
+    m = (mv.camera.proj_matrix(w / h) @ mv.camera.view_matrix()).astype(float)
+    c = m @ np.array([*point, 1.0])
+    at = QPointF(round((c[0] / c[3] + 1) / 2 * w), round((1 - c[1] / c[3]) / 2 * h))
+    no = Qt.MouseButton.NoButton
+    event = QMouseEvent(QEvent.Type.MouseMove, at, mv.mapToGlobal(at), no, no, Qt.KeyboardModifier.NoModifier)
+    QtWidgets.QApplication.sendEvent(mv, event)
+    app.processEvents()
+
+
+def test_placing_blocks_shows_what_a_click_would_place(win, app, tmp_path):
+    """Place blocks: under the mouse, the block a click would place (pink by default), or a red square on the bed
+    where it would place none; a click places what was shown; the colours are Settings."""
+    win.resize(1400, 900)
+    win.show()
+    win.plate.open_model(_bracket(tmp_path))  # T: pillar 105..115, plate 95..125 at Z 15..18
+    win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
+    win.sp_place_size.setValue(4.0)
+    win.b_place_block.setChecked(True)
+    preview = win.model_viewer.block_preview
+    assert preview.colors["block"] == pytest.approx((1.0, 0.412, 0.706), abs=0.01)  # pink
+    assert preview.colors["miss"] == pytest.approx((1.0, 0.188, 0.188), abs=0.01)  # red
+    cam = win.camera
+    cam.target, cam.distance, cam.yaw, cam.pitch = np.array([110.0, 110.0, 8.0]), 120.0, -60.0, -55.0
+    _hover_world(win, app, (120.0, 120.0, 15.0))  # the plate's underside: a block from the bed up to it
+    shown = preview.block
+    assert shown is not None and preview.miss is None
+    assert (shown.z0, shown.z1) == pytest.approx((0, 15), abs=0.01) and shown.size[0] == pytest.approx(4.0)
+    _click_world(win, app, (120.0, 120.0, 15.0))
+    assert len(win.blocks) == 1 and win.blocks[0].center == pytest.approx(shown.center, abs=1e-6)
+    cam.pitch = 60.0
+    _hover_world(win, app, (100.0, 120.0, 18.0))  # the top of the plate: nothing above, a square on the bed
+    assert preview.block is None and preview.miss is not None
+    x, y, size = preview.miss
+    assert (x, y) == pytest.approx((100, 120), abs=0.5) and size == pytest.approx(4.0)
+    win.preferences["support_preview_color"] = "#00ff00"
+    preview.set_colors(win.preferences)
+    assert preview.colors["block"] == pytest.approx((0, 1, 0))
+    win.b_place_block.setChecked(False)  # leaving the mode leaves nothing shown
+    assert preview.block is None and preview.miss is None

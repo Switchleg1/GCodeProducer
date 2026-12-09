@@ -228,6 +228,7 @@ class MainWindow(QMainWindow):
             if redraw:
                 self._update_scene()
             self.viewer.set_tool_style(new)
+            self.model_viewer.block_preview.set_colors(new)
             try:
                 app_settings.save(new, self.libset.root)
             except OSError as exc:

@@ -10,6 +10,15 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.53 (2026-12-01)
+
+- **Place blocks shows what a click would place**: under the mouse, the
+  block it would place in pink, or a red square on the bed where it would
+  place none (no model above the point). Both colours are in Settings →
+  Prepare: support blocks. Finding the block now tests only the triangles
+  over the point (a 2-million-triangle relief: 0.5 s a click before, under
+  a millisecond now, after a second to sort them once).
+
 ## 0.3.52 (2026-12-01)
 
 - **Fixed: the FDM Support pane's rows were spread apart.** It shares its

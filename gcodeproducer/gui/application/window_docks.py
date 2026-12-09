@@ -113,11 +113,13 @@ class WindowDocks:
         self.w.model_viewer.blockReleased.connect(self.w.supports._on_block_released)
         self.w.model_viewer.blockDeleteRequested.connect(self.w.supports.remove_block)
         self.w.model_viewer.placeBlockClicked.connect(self.w.supports._on_place_block_click)
+        self.w.model_viewer.placeBlockHovered.connect(self.w.supports._on_place_block_hover)
         self.w.model_viewer.placeModeExited.connect(self.w.supports._end_block_tools)
 
         # ---- preview page: sliced tool path
         self.w.viewer = GCodeViewer(self.w.camera, self.w.state, "")
         self.w.viewer.set_tool_style(self.w.preferences)
+        self.w.model_viewer.block_preview.set_colors(self.w.preferences)
         self.w.viewer.glError.connect(lambda m: self.w.notify("opengl", "error", "OpenGL", m))
         self.w.viewer.lineSelected.connect(self.w.inspection._on_viewer_pick)
 

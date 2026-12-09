@@ -52,6 +52,13 @@ BLOCK_SEL_COLOR = (1.0, 0.85, 0.2)
 
 BLOCK_DEL_COLOR = (1.0, 0.25, 0.25)
 
+# Place blocks: the block a click would place, and the square on the bed where it would place none (BlockPreview):
+# the Settings colour of each (name, default), the faces' opacity (share), and how far above the bed the square is
+# drawn so the bed does not hide it (mm).
+PREVIEW_COLORS = {"block": ("support_preview_color", "#ff69b4"), "miss": ("support_miss_color", "#ff3030")}
+PREVIEW_BLOCK_ALPHA = 0.35
+PREVIEW_MISS_LIFT = 0.05
+
 _BOX_FACES = [
     (0, 1, 2),
     (0, 2, 3),

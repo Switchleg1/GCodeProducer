@@ -271,6 +271,23 @@ SCHEMA = [
         "diameter or the tool no Stickout length: its position would be a guess.",
     ),
     Param(
+        "support_preview_color",
+        "color",
+        "#ff69b4",
+        group="Prepare: support blocks",
+        label="Block to place",
+        help="Place blocks: the colour of the block a click would place, shown under the mouse.",
+    ),
+    Param(
+        "support_miss_color",
+        "color",
+        "#ff3030",
+        group="Prepare: support blocks",
+        label="Nothing to support",
+        help="Place blocks: the colour of the square shown on the bed where a click would place no block (no "
+        "model above the point).",
+    ),
+    Param(
         "preview_flute_color",
         "color",
         "#e8c547",
@@ -324,6 +341,8 @@ SCHEMA = [
 
 # Preferences that only change how the Preview is drawn: changing them does not make the G-code out of date.
 DISPLAY_ONLY = (
+    "support_preview_color",
+    "support_miss_color",
     "view_reduce",
     "view_max_triangles",
     "preview_show_tool",

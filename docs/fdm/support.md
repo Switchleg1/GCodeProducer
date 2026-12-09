@@ -114,6 +114,11 @@ tool, then click in Prepare:
 - No suitable vertical gap: no block is placed (clicking the top of a part
   does not create a tower above it).
 
+Before you click, the view shows what a click would do: the block that would
+be placed under the mouse in **pink**, or, where nothing would be placed, a
+**red** square of the block's size on the bed. The colours are in Settings →
+*Prepare: support blocks*.
+
 **Remove blocks** highlights the hovered block red and deletes on click.
 Both tools stay active for repeated clicks; Esc exits. They are exclusive
 with Place on face. Select a block in the list or view to highlight it yellow;
