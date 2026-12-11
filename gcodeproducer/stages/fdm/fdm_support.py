@@ -29,7 +29,7 @@ from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.workflows.workflows_constants import FDM
 from gcodeproducer.stages.base.slice_stage import SliceStage
 from gcodeproducer.core.fdm.plate_support import plate_columns
-from gcodeproducer.core.fdm.bridges import support_footprint
+from gcodeproducer.core.fdm.support_footprint import SupportFootprint
 
 
 class FDMSupport(SliceStage):
@@ -139,8 +139,8 @@ class FDMSupport(SliceStage):
                     n_body += len(arr)
                 else:
                     n_roof += len(arr)
-            if track_bridges and new:
-                layer.support_region = support_footprint(base, s)
+            if new:  # (bridges are kept off it; skirt and brim go round it)
+                layer.support_region = SupportFootprint(base, s)
             # print support right after any skirt / brim on the layer
             at = 0
             while at < len(layer.paths) and layer.paths[at].feature == "skirt":

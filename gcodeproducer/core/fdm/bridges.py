@@ -1,22 +1,12 @@
 """Rectilinear fill for unsupported patches of an FDM layer."""
 
 import numpy as np
-from shapely import box, covers, length, intersection, linestrings, points, prepare, union_all
+from shapely import covers, length, intersection, linestrings, points, prepare, union_all
 
 from gcodeproducer.core.fdm.fdm_constants import BRIDGE_ANGLES
 from gcodeproducer.core.fdm.wall_regions import region_rings
 from gcodeproducer.core.geometry.polygon_parts import polygons
 from gcodeproducer.core.geometry.infill import scan_fill
-
-
-def support_footprint(base, mask):
-    """Convert runs of nominal support cells to a continuous XY footprint."""
-    edges = np.diff(mask.astype(np.int8), axis=1, prepend=0, append=0)
-    rows, start = np.where(edges == 1)
-    _, end = np.where(edges == -1)
-    x, y = base.lo
-    res = base.res
-    return union_all(box(x + start * res, y + rows * res, x + end * res, y + (rows + 1) * res))
 
 
 def bridge_fill(fill, supported, width, growth, min_area, support_material=None):

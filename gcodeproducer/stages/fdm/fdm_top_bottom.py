@@ -96,7 +96,7 @@ class FDMTopBottom(SliceStage):
             if bridge_min and i > 0 and layer.contours:
                 supported = job.layers[i - 1].outline
                 regions = [
-                    previous.support_region
+                    previous.support_region.shape()
                     for previous in job.layers[max(0, i - support_gap - 1) : i]
                     if previous.support_region is not None
                 ]

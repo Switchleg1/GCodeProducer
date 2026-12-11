@@ -20,6 +20,9 @@ class SliceStage:
     workflows: tuple = ()
     #: whether the operator may disable this stage (core stages like slice/emit cannot)
     optional: bool = True
+    #: ids of stages this one runs after when they are in the pipeline, wherever the process lists it (it uses
+    #: what they make: skirt and brim go round the support)
+    after: tuple = ()
     params: list = []
 
     @classmethod

@@ -40,7 +40,7 @@ def test_bridge_requires_area_but_not_two_supported_ends():
 
 
 def test_generated_support_excludes_bridge_fill_across_configured_gap(libset, cube_stl):
-    from gcodeproducer.core.fdm.bridges import support_footprint
+    from gcodeproducer.core.fdm.support_footprint import SupportFootprint
     from gcodeproducer.core.geometry.region_mask import RegionMask
 
     job = build_job(
@@ -53,12 +53,13 @@ def test_generated_support_excludes_bridge_fill_across_configured_gap(libset, cu
     base = RegionMask([0, 0], [12, 8], 1.0)
     mask = np.zeros_like(base.grid)
     mask[2:10, 2:8] = True
-    footprint = support_footprint(base, mask)
-    assert footprint.equals(box(0, 0, 6, 8))
+    region = SupportFootprint(base, mask)
+    footprint = region.shape()
+    assert footprint.equals(box(0, 0, 6, 8)) and region.shape() is footprint  # (made once)
     ring = np.asarray(slab.exterior.coords)[:-1]
     job.settings["bridge_support_gap_layers"] = 1
     job.layers = [
-        Layer(0, 0.2, 0.2, support_region=footprint),
+        Layer(0, 0.2, 0.2, support_region=region),
         Layer(1, 0.4, 0.2),
         Layer(2, 0.6, 0.2, contours=[ring], outline=[ring]),
     ]

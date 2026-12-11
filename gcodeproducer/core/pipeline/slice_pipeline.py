@@ -111,13 +111,26 @@ class SlicePipeline:
             plugins.stages.get(s.stage).resolve(s.params)
 
     # ----------------------------------------------------------------- run
+    @staticmethod
+    def run_order(steps: list) -> list:
+        """``steps`` in the order they run: as listed, but a stage that says it runs after others
+        (``SliceStage.after``) is moved to just after the last of those that is listed later than it."""
+        order = list(steps)
+        for step in steps:
+            wanted = plugins.stages.get(step.stage).after
+            at = order.index(step)
+            last = max((i for i, other in enumerate(order) if other.stage in wanted), default=-1)
+            if last > at:
+                order.insert(last, order.pop(at))
+        return order
+
     def run(
         self, job: Job, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None
     ) -> PipelineResult:
 
         results = []
         # core stages always run, even if an older saved process has them switched off
-        active = [s for s in self.steps if s.enabled or not _optional(s.stage)]
+        active = self.run_order([s for s in self.steps if s.enabled or not _optional(s.stage)])
         for k, step in enumerate(active):
             cls = plugins.stages.get(step.stage)
             params = cls.resolve(step.params)

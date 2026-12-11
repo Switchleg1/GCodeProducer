@@ -26,6 +26,25 @@ Adhesion paths are inserted before other paths on their layer and tagged
   too.
 - **Skirt + brim:** both; skirt distance is measured beyond the brim's extent.
 
+## Support
+
+Skirt and brim go round **what is printed on the bed, support included**
+(since 0.3.54; before, both were laid round the model alone, through any
+support standing beyond it, which was then printed on top of them).
+
+- The **skirt** goes round the convex hull of the model's first layer *and*
+  the support of every layer the skirt is printed on.
+- The **brim** goes round the part and the first layer's support as one
+  shape: its innermost loop touches the part where the part is free and the
+  support where support stands beside it, and no loop is laid where support
+  is printed. Holes in the support are not brimmed, as a model's are not.
+- A gap between the part and its support too narrow for a brim line from
+  each side (twice a line width and the brim gap; the support's XY distance
+  is usually less) gets no brim line: two would overlap there.
+
+The stage is listed before Support in a process and still runs after it: the
+log shows the order the stages ran in.
+
 ## Settings and defaults
 
 | Setting | Default | Effect |
@@ -45,11 +64,15 @@ a detached skirt can extend well beyond the model's bounding box.
 
 ## Lifted models
 
-If the model does not touch the first layer, a brim is skipped and logged.
-There is no part contact on the bed to attach it to. A skirt can still be
-placed on early layers using the model's lowest available outline. This is
-not a brim for the support base and does not automatically surround all
-support extents.
+A model lifted off the bed on support has its support on the first layer:
+the brim goes round the support and holds that down, and the skirt goes
+round it. With nothing at all on the first layer (lifted, no support) a brim
+is skipped and logged, and a skirt is placed round the model's lowest
+outline.
+
+A skirt of several layers is laid round the *first* layer's outline (and the
+support of each of its layers): a model that widens within the skirt's
+height can still reach it.
 
 ## Workflow and checks
 

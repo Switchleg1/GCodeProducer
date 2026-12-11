@@ -3,6 +3,8 @@
 from __future__ import annotations
 import gcodeproducer.core.workflows as wf
 
+# The stages of each workflow in the order a process lists them. They run in that order, except that a stage may
+# say it runs after another (SliceStage.after): skirt / brim after support, which it goes round.
 DEFAULT_PIPELINES = {
     wf.FDM: [
         "fdm_slice",

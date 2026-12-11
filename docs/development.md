@@ -187,6 +187,11 @@ class InspectPaths(SliceStage):
         return f"{count} paths inspected"
 ```
 
+A stage that uses what another makes names it in `after` (a tuple of stage
+ids): it then runs after those stages wherever the process lists it. Skirt /
+brim does (`after = ("fdm_support",)`): it goes round the support, and saved
+processes list it first.
+
 A nonempty ID and explicit workflow declaration are required. Class discovery
 registers subclasses defined in that module. Built-in package scanning is recursive,
 so stages in `stages/fdm/` and `stages/cam/` are found once; re-export modules are

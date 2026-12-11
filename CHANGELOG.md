@@ -10,6 +10,21 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.54 (2026-12-01)
+
+- **Fixed: skirt and brim were laid through the support**, which was then
+  printed on top of them (over-extrusion on the first layer). Both went
+  round the model alone. Now the skirt goes round the model and the support
+  of every layer it is printed on, and the brim goes round the part and the
+  first layer's support as one shape; a gap between part and support too
+  narrow for a brim line from each side gets none. On a plate on a pillar
+  with support out to the plate's edge: 41 mm² of skirt and 183 mm² of brim
+  lay under support; none now.
+- A model lifted off the bed on support gets its brim round the support
+  (before: "no brim (the model does not touch the bed)").
+- Skirt / brim runs after Support whatever order a saved process lists them
+  in. Prints without support are unchanged.
+
 ## 0.3.53 (2026-12-01)
 
 - **Place blocks shows what a click would place**: under the mouse, the

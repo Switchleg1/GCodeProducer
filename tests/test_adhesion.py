@@ -7,6 +7,7 @@ from gcodeproducer.core import geometry
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.pipeline import SlicePipeline
 from gcodeproducer.core.libraries.process_preset import ProcessPreset
+from gcodeproducer.core.jobs.layer import Layer
 from gcodeproducer.core.jobs.session import build_job, load_mesh, slice_job
 
 
@@ -120,7 +121,7 @@ def test_brim_round_a_toothed_outline_is_nested_loops_that_never_cross():
     r = 60 + 2.5 * np.sign(np.sin(70 * t))
     gear = np.column_stack((150 + r * np.cos(t), 150 + r * np.sin(t)))
     hole = np.column_stack((150 + 10 * np.cos(t[::10]), 150 + 10 * np.sin(t[::10])))
-    layer = SimpleNamespace(outline=[gear, hole], contours=[gear, hole], paths=[])
+    layer = Layer(0, 0.2, 0.2, outline=[gear, hole], contours=[gear, hole])
     job = SimpleNamespace(layers=[layer], line_width=0.6)
     FDMSkirtBrim().run(
         job,
@@ -147,3 +148,109 @@ def test_brim_round_a_toothed_outline_is_nested_loops_that_never_cross():
             assert Polygon(loop).contains(Polygon(previous))  # nested
         previous = loop
     assert not any(Polygon(loop).within(Polygon(hole)) for loop in loops)  # holes are not brimmed
+
+
+def _supported(libset, tmp_path, boxes, placement=None, **adhesion):
+    """Slice ``boxes`` with build-plate support and the given skirt / brim settings: the job."""
+    from gcodeproducer.core.fdm.model_support import ModelSupport
+    from tests.helpers import write_boxes
+
+    pipe = SlicePipeline.default(wf.FDM)
+    pipe.step("fdm_skirt_brim").params.update(adhesion)
+    job = build_job(
+        wf.FDM,
+        libset.machines.get("generic-220-fdm"),
+        material=libset["material"].get("pla"),
+        nozzle=libset["nozzle"].get("0-4-mm"),
+        mesh=load_mesh(str(write_boxes(tmp_path / "part.stl", boxes))),
+        placement=placement,
+        support=ModelSupport(mode="buildplate"),
+    )
+    job.summary = slice_job(job, pipe)
+    return job
+
+
+def _beads(layer, prefix):
+    """The area the layer's paths of features starting with ``prefix`` lay down, each as wide as its line."""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+
+    shapes = []
+    for path in layer.paths:
+        if path.feature.startswith(prefix):
+            points = np.asarray(path.points, float)[:, :2]
+            points = np.vstack([points, points[:1]]) if path.closed else points
+            shapes.append(LineString(points).buffer(path.width / 2, cap_style="flat"))
+    return unary_union(shapes), shapes
+
+
+T_ON_A_PILLAR = [(10, 10, 0, 20, 20, 15), (0, 0, 15, 30, 30, 18)]  # support all round the pillar, out to the plate
+SHELF_ON_A_WALL = [(0, 0, 0, 10, 30, 20), (10, 0, 15, 30, 30, 18)]  # support on one side of the wall only
+
+
+@pytest.mark.parametrize("kind", ["skirt", "brim", "both"])
+def test_skirt_and_brim_go_round_the_support_not_through_it(libset, tmp_path, kind):
+    """Support is printed out to the plate's edge, well beyond the pillar the skirt and brim used to be laid
+    round: neither is now laid where support is printed, on any layer the skirt is printed on."""
+    job = _supported(libset, tmp_path, T_ON_A_PILLAR, type=kind, skirt_height=3, skirt_distance=3.0, brim_width=4.0)
+    for layer in job.layers[: 1 if kind == "brim" else 3]:  # (a brim is on the first layer only)
+        support, _ = _beads(layer, "support")
+        adhesion, _ = _beads(layer, "skirt")
+        assert support.area > 100 and adhesion.area > 10
+        assert adhesion.intersection(support).area < 0.01
+        # (round the support: outside it everywhere)
+        assert adhesion.bounds[0] < support.bounds[0] and adhesion.bounds[2] > support.bounds[2]
+    assert [step.stage for step in job.summary.steps][1:3] == ["fdm_support", "fdm_skirt_brim"]
+
+
+def test_a_brim_beside_one_sided_support_hugs_the_free_walls_and_lays_no_line_in_the_gap(libset, tmp_path):
+    """Support stands 0.8 mm from one side of a wall: the brim goes round wall and support as one shape. It still
+    touches the wall where it is free, lays nothing on the support, and no two of its lines share the gap between
+    wall and support (they would overlap there)."""
+    from shapely.geometry import box
+
+    job = _supported(libset, tmp_path, SHELF_ON_A_WALL, type="brim", brim_width=3.0, brim_gap=0.0)
+    first = job.layers[0]
+    support, _ = _beads(first, "support")
+    brim, lines = _beads(first, "skirt")
+    assert brim.intersection(support).area < 0.01
+    lo = np.asarray(job.mesh.bounds[0], float)
+    wall = box(lo[0], lo[1], lo[0] + 10, lo[1] + 30)
+    assert brim.distance(wall) < 0.02  # hugs the wall (brim gap 0)
+    gap = box(lo[0] + 10, lo[1] + 2, support.bounds[0], lo[1] + 28)  # between the wall and the support
+    assert gap.area > 10 and brim.intersection(gap).area < 0.01
+    # its own loops do not overlap one another (each is laid beside the last)
+    assert sum(line.area for line in lines) - brim.area < 0.02 * brim.area
+
+
+def test_a_lifted_model_on_support_gets_its_brim_round_the_support(libset, tmp_path):
+    """A model lifted off the bed with support under it has something on the bed to hold down: the support.
+    Before, the stage said "no brim (the model does not touch the bed)"."""
+    from gcodeproducer.core.jobs.placement import Placement
+
+    job = _supported(libset, tmp_path, [(0, 0, 0, 20, 20, 5)], Placement(z=3.0), type="brim", brim_width=2.0)
+    first = job.layers[0]
+    support, _ = _beads(first, "support")
+    brim, _ = _beads(first, "skirt")
+    assert support.area > 50 and brim.area > 10 and brim.intersection(support).area < 0.01
+    assert brim.bounds[0] < support.bounds[0] and brim.bounds[3] > support.bounds[3]
+
+
+def test_a_stage_runs_after_the_stages_it_names_wherever_the_process_lists_it():
+    """Saved processes list Skirt / brim before Support; it runs after it all the same (SliceStage.after). The
+    other stages keep the order they are listed in."""
+    listed = [step.stage for step in SlicePipeline.default(wf.FDM).steps]
+    assert listed.index("fdm_skirt_brim") < listed.index("fdm_support")
+    ran = [step.stage for step in SlicePipeline.run_order(SlicePipeline.default(wf.FDM).steps)]
+    assert ran == [
+        "fdm_slice",
+        "fdm_support",
+        "fdm_skirt_brim",
+        "fdm_perimeters",
+        "fdm_top_bottom",
+        "fdm_infill",
+        "fdm_emit",
+    ]
+    pipe = SlicePipeline.default(wf.FDM)
+    pipe.steps = [step for step in pipe.steps if step.stage != "fdm_support"]  # without it: as listed
+    assert [s.stage for s in SlicePipeline.run_order(pipe.steps)] == [s.stage for s in pipe.steps]
