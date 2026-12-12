@@ -115,19 +115,19 @@ Workflow: fdm. Optional stage: no.
 
 | Key / label | Type / unit | Default | Allowed values / range | Group / meaning |
 |---|---|---|---|---|
-| `outer_wall_speed` — Outer wall | float / mm/s | `30.0` | minimum 1; maximum 2000 | Speeds.  |
-| `inner_wall_speed` — Inner walls | float / mm/s | `45.0` | minimum 1; maximum 2000 | Speeds.  |
-| `infill_speed` — Infill | float / mm/s | `60.0` | minimum 1; maximum 2000 | Speeds.  |
-| `solid_infill_speed` — Solid infill | float / mm/s | `40.0` | minimum 1; maximum 2000 | Speeds. Bottom / internal solid layers. |
-| `top_infill_speed` — Top solid infill | float / mm/s | `30.0` | minimum 1; maximum 2000 | Speeds.  |
-| `support_speed` — Support | float / mm/s | `50.0` | minimum 1; maximum 2000 | Speeds.  |
-| `support_interface_speed` — Support interface | float / mm/s | `35.0` | minimum 1; maximum 2000 | Speeds.  |
-| `skirt_speed` — Skirt / brim | float / mm/s | `30.0` | minimum 1; maximum 2000 | Speeds.  |
-| `gap_fill_speed` — Gap fill | float / mm/s | `30.0` | minimum 1; maximum 2000 | Speeds. Extra perimeters that fill gaps too small for infill. |
-| `print_speed` — Other features | float / mm/s | `50.0` | minimum 1; maximum 2000 | Speeds. Anything not listed above. |
-| `first_layer_speed` — First layer | float / mm/s | `20.0` | minimum 1; maximum 2000 | Speeds. Every printing move on the first layer. |
-| `travel_speed` — Travel | float / mm/s | `150.0` | minimum 1; maximum 2000 | Speeds.  |
+| `print_speed` — Print speed | float / mm/s | `50.0` | minimum 1; maximum 2000 | Speeds. The speed every feature's speed below is a percentage of. Features not listed there print at it. |
+| `travel_speed` — Travel speed | float / mm/s | `150.0` | minimum 1; maximum 2000 | Speeds.  |
 | `acceleration` — Acceleration | float / mm/s² | `0.0` | minimum 0; maximum 100000 | Speeds. Print acceleration (M204); 0 = leave the firmware setting. Capped at the machine's maximum. |
+| `outer_wall_speed_percent` — Outer wall | float / % | `60.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `inner_wall_speed_percent` — Inner walls | float / % | `90.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `infill_speed_percent` — Infill | float / % | `120.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `solid_infill_speed_percent` — Solid infill | float / % | `80.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed). Bottom / internal solid layers. |
+| `top_infill_speed_percent` — Top solid infill | float / % | `60.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `support_speed_percent` — Support | float / % | `100.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `support_interface_speed_percent` — Support interface | float / % | `70.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `skirt_speed_percent` — Skirt / brim | float / % | `60.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed).  |
+| `gap_fill_speed_percent` — Gap fill | float / % | `60.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed). Extra perimeters that fill gaps too small for infill. |
+| `first_layer_speed_percent` — First layer | float / % | `40.0` | minimum 1; maximum 1000 | Speed by feature (% of Print speed). Every printing move on the first layer. |
 | `retraction_mode` — Retraction mode | choice | `all` | `off` = Off; `all` = All travels; `open` = Open spaces only; `separate` = Open spaces + long inside travels | Travel. Choose which travels can retract. Retraction length and speed come from the machine, scaled by the material and the nozzle. |
 | `min_travel_retract` — Minimum travel to retract | float / mm | `1.5` | minimum 0 | Travel. Minimum length for eligible travels. In the two-distance mode this applies to open-space crossings. |
 | `inside_travel_retract` — Inside travel retraction distance | float / mm | `10.0` | minimum 0 | Travel. Independent threshold for travels staying inside the model, when long inside retraction is enabled. |

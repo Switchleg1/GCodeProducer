@@ -23,6 +23,8 @@ class SliceStage:
     #: ids of stages this one runs after when they are in the pipeline, wherever the process lists it (it uses
     #: what they make: skirt and brim go round the support)
     after: tuple = ()
+    #: names of settings saved processes may still hold that this stage no longer reads (reported when found)
+    removed: tuple = ()
     params: list = []
 
     @classmethod

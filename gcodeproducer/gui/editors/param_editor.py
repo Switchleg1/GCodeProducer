@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
 from gcodeproducer.core.parameters.parameters_constants import ALL_ITEMS, AUTO
 from gcodeproducer.core.parameters.param import Param
 from .section import Section
-from .editors_constants import SECTION_BODY_MARGINS
+from .editors_constants import DERIVED_LABEL_WIDTH, SECTION_BODY_MARGINS
 from gcodeproducer.core.parameters.resolution import resolve_params
 from gcodeproducer.gui.controls import ColorButton, IntegerBox, NumberBox
 from gcodeproducer.gui.editors.gcode_template_edit import GCodeTemplateEdit
@@ -41,6 +41,7 @@ class ParamEditor(QWidget):
         self._widgets = {}
         self._setters = {}
         self._form_fields = {}
+        self.derived = {}  # name: the label beside a percentage box saying what it comes to (Param.share_of)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         groups: dict = {}
@@ -86,6 +87,36 @@ class ParamEditor(QWidget):
                 form.addRow(lab, w)
                 self._form_fields[p.name] = form, w
         outer.addStretch(1)
+        self._show_derived()
+
+    def _with_derived(self, p: Param, box) -> QWidget:
+        """A percentage box with, beside it, what the percentage comes to (see ``_show_derived``)."""
+        row = QWidget()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        label = QLabel("")
+        label.setMinimumWidth(DERIVED_LABEL_WIDTH)
+        label.setToolTip(f"What this percentage of {self._label_of(p.share_of)} comes to.")
+        line.addWidget(box, 1)
+        line.addWidget(label)
+        self.derived[p.name] = label
+        return row
+
+    def _label_of(self, name):
+        return next((q.label for q in self.params if q.name == name), name)
+
+    def _show_derived(self):
+        """Beside every percentage box, the value it comes to: its share of the parameter it is a percentage of."""
+        by_name = {p.name: p for p in self.params}
+        for name, label in self.derived.items():
+            p = by_name[name]
+            base = by_name.get(p.share_of)
+            try:
+                value = p.shared(self.values)
+            except (KeyError, TypeError, ValueError):  # the value it is a share of is not a number (yet)
+                label.setText("")
+                continue
+            label.setText(f"= {value:.{base.decimals if base else 1}f} {base.unit if base else ''}".rstrip())
 
     def set_warnings(self, messages):
         """Warn on each number field named in ``messages`` (its value is not used as entered); clear the rest."""
@@ -124,7 +155,7 @@ class ParamEditor(QWidget):
                 sb.valueChanged.connect(lambda val, n=p.name: self._set(n, val))
                 self._widgets[p.name] = sb
                 self._setters[p.name] = sb.setValue
-                return sb
+                return self._with_derived(p, sb) if p.share_of else sb
             box = QWidget()
             h = QHBoxLayout(box)
             h.setContentsMargins(0, 0, 0, 0)
@@ -299,8 +330,10 @@ class ParamEditor(QWidget):
                 updated[name] = widget.value()
         if updated != self.values:
             self.values = updated
+            self._show_derived()
             self.changed.emit(dict(updated))
 
     def _set(self, name, value):
         self.values[name] = value
+        self._show_derived()
         self.changed.emit(dict(self.values))

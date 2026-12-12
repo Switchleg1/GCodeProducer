@@ -262,6 +262,7 @@ class MainWindow(QMainWindow):
                     self.dirty[w] = True
                 except (ValueError, TypeError, KeyError) as exc:
                     self.log(f"Unsaved {w} process edits of the last run could not be read ({exc}).")
+            self.presets.report_left_out(self.pipelines[w])
         w = s.value("workflow") or wf.FDM
         turning = str(s.value("cam_rotary", "") or "")
         if w == wf.CAM:

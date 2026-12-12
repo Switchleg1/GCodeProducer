@@ -743,3 +743,22 @@ def test_placing_blocks_shows_what_a_click_would_place(win, app, tmp_path):
     assert preview.colors["block"] == pytest.approx((0, 1, 0))
     win.b_place_block.setChecked(False)  # leaving the mode leaves nothing shown
     assert preview.block is None and preview.miss is None
+
+
+def test_a_process_with_speeds_in_mm_per_s_is_named_in_messages_when_opened(win):
+    """A process saved before each feature's speed became a percentage of the Print speed: opening it says which
+    settings were not read (Messages), and the form shows the default percentages."""
+    import gcodeproducer.core.workflows as wf
+    from gcodeproducer.core.libraries.process_preset import ProcessPreset
+
+    old = ProcessPreset("Old speeds", wf.FDM)
+    pipe = old.slice_pipeline()
+    pipe.step("fdm_emit").params.update(outer_wall_speed=25, infill_speed=70)
+    old.set_pipeline(pipe)
+    win.libset.processes.add(old)
+    win.presets._reload_processes()
+    win.presets.select_process(old.id)
+    tree = win.messages.tree
+    told = [tree.topLevelItem(i).toolTip(2) for i in range(tree.topLevelItemCount())]
+    assert any("outer_wall_speed, infill_speed are no longer settings" in text for text in told)
+    assert win.process_editor._seam_editor.values["outer_wall_speed_percent"] == 60

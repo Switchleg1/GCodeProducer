@@ -18,7 +18,12 @@ Requested values above a limit are capped and the cap is reported in the log.
 
 from __future__ import annotations
 
-from gcodeproducer.stages.fdm.fdm_constants import FDMEMIT_PARAMS, _FEATURE_SPEED
+from gcodeproducer.stages.fdm.fdm_constants import (
+    FDMEMIT_PARAMS,
+    FDMEMIT_REMOVED,
+    FDMEMIT_SPEED_SHARES,
+    _FEATURE_SPEED,
+)
 import math
 import numpy as np
 from gcodeproducer.core.fdm.emit_plan import make_router, orient_path, plan_layers, travel_to
@@ -50,6 +55,7 @@ class FDMEmit(SliceStage):
     optional = False
     category = "Output"
     params = FDMEMIT_PARAMS
+    removed = FDMEMIT_REMOVED
 
     @classmethod
     def resolve(cls, values, strict=False):
@@ -143,13 +149,20 @@ class FDMEmit(SliceStage):
         return f"{len(job.program.lines)} lines, {moves} moves, {len(job.layers)} layers{extra}"
 
     @staticmethod
+    def speed(params, feature):
+        """The speed asked for a feature (mm/s): its percentage of the Print speed, or the Print speed itself for
+        a feature without a setting of its own."""
+        name = _FEATURE_SPEED.get(feature)
+        return float(params["print_speed"]) if name is None else FDMEMIT_SPEED_SHARES[name].shared(params)
+
+    @staticmethod
     def _bridge(job, params):
         """(the material's values, the bridge speed in mm/s, the fan PWM on bridges)."""
         bridge = job.material.resolved() if job.material is not None else {}
         bridge_speed = (
             bridge.get("bridge_speed", 25.0)
             if bridge.get("bridge_speed_mode") != "modifier"
-            else params["solid_infill_speed"] * bridge["bridge_speed_modifier"] / 100.0
+            else FDMEmit.speed(params, "solid_infill") * bridge["bridge_speed_modifier"] / 100.0
         )
         configured_fan = job.mat("fan_speed", 100.0) or 0.0
         bridge_fan = (
@@ -221,9 +234,9 @@ class FDMEmit(SliceStage):
                 requested = writing.bridge_speed
                 epm *= writing.bridge.get("bridge_flow", 100.0) / 100.0
             elif first:
-                requested = params["first_layer_speed"]
+                requested = FDMEMIT_SPEED_SHARES["first_layer_speed_percent"].shared(params)
             else:
-                requested = path.speed or params[_FEATURE_SPEED.get(path.feature, "print_speed")]
+                requested = path.speed or self.speed(params, path.feature)
             feed = writing.limits.print_feed("first layer" if first else path.feature, requested, epm)
             self._emit_path(
                 b,

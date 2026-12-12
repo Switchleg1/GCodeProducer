@@ -22,15 +22,18 @@ def process_overrides(values, machine):
     """Print speeds above the machine's Max print speed, travel above its Max travel speed, acceleration."""
     messages = {}
     top, travel = _limit(machine, "max_print_speed"), _limit(machine, "max_travel_speed")
-    speeds = [p.name for p in FDMEMIT_PARAMS if p.unit == "mm/s" and p.name.endswith("_speed")]
-    for name in speeds:
-        value = values.get(name)
-        if value is None:
+    for p in FDMEMIT_PARAMS:
+        if p.name not in values or not (p.share_of or (p.unit == "mm/s" and p.name.endswith("_speed"))):
             continue
-        limit, which = (travel, "Max travel speed") if name == "travel_speed" else (top, "Max print speed")
-        if limit is not None and float(value) > limit + 1e-9:
-            messages[name] = (
-                f"Capped by the machine: {float(value):g} mm/s asked for, but the machine's {which} "
+        if p.share_of and p.share_of not in values:
+            continue
+        # (A feature's speed is a percentage of the Print speed: what it comes to is what is capped.)
+        value = p.shared(values) if p.share_of else float(values[p.name])
+        asked = f"{float(values[p.name]):g} % of the Print speed is {value:g} mm/s" if p.share_of else f"{value:g} mm/s"
+        limit, which = (travel, "Max travel speed") if p.name == "travel_speed" else (top, "Max print speed")
+        if limit is not None and value > limit + 1e-9:
+            messages[p.name] = (
+                f"Capped by the machine: {asked} asked for, but the machine's {which} "
                 f"is {limit:g} mm/s, so these moves run at {limit:g} mm/s."
             )
     accel, most = values.get("acceleration"), _limit(machine, "max_acceleration")

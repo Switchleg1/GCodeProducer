@@ -44,6 +44,10 @@ RATE_FIELDS = {
     "plunge_feed": ("Plunge feed", 50000, "unlock_plunge_feed", "mm/min"),
 }
 
+# The value beside a percentage box (what the percentage comes to) is given at least this width (px), so the boxes
+# of a form stay in a column as the values change.
+DERIVED_LABEL_WIDTH = 96
+
 STAGE_SUMMARY_TEMPLATES = {
     "fdm_perimeters": "{perimeters} loops",
     "fdm_top_bottom": "top {top_layers}, bottom {bottom_layers}",
@@ -52,9 +56,7 @@ STAGE_SUMMARY_TEMPLATES = {
         "{density:g}% {pattern}, gap {z_gap_layers}/{bottom_z_gap_layers}, "
         "interface {interface_layers}/{bottom_interface_layers}"
     ),
-    "fdm_emit": (
-        "walls {outer_wall_speed:g}/{inner_wall_speed:g}, infill {infill_speed:g}, travel {travel_speed:g} mm/s"
-    ),
+    "fdm_emit": ("print {print_speed:g}, travel {travel_speed:g} mm/s"),
 }
 
 DEPTH_SOURCES = (

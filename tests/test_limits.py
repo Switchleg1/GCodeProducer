@@ -44,14 +44,16 @@ def _machine(**values):
 
 
 def test_process_speeds_are_used(libset, cube_stl):
+    """A feature's speed is its percentage of the Print speed; travel has a speed of its own."""
     prog, _ = _run(
         libset,
         cube_stl,
-        outer_wall_speed=25,
-        inner_wall_speed=40,
-        infill_speed=70,
+        print_speed=50,
+        outer_wall_speed_percent=50,
+        inner_wall_speed_percent=80,
+        infill_speed_percent=140,
         travel_speed=120,
-        first_layer_speed=15,
+        first_layer_speed_percent=30,
     )
     assert _feeds(prog, "outer_perimeter") == {25 * 60}
     assert _feeds(prog, "inner_perimeter") == {40 * 60}
@@ -63,6 +65,42 @@ def test_process_speeds_are_used(libset, cube_stl):
         if ln.layer == 0 and ln.cmd == "G1" and "F" in ln.params and "X" in ln.params and ln.feature != "skirt"
     }
     assert first == {15 * 60}
+    # The Print speed moves every feature with it (and features without a setting print at it).
+    faster, _ = _run(libset, cube_stl, print_speed=100, outer_wall_speed_percent=50, infill_speed_percent=140)
+    assert _feeds(faster, "outer_perimeter") == {50 * 60} and _feeds(faster, "infill") == {140 * 60}
+
+
+def test_the_default_percentages_give_the_speeds_each_feature_had_as_its_own_setting():
+    from gcodeproducer.stages.fdm.fdm_emit import FDMEmit
+
+    params = FDMEmit.resolve({})
+    speeds = {f: FDMEmit.speed(params, f) for f in ("outer_perimeter", "inner_perimeter", "infill", "solid_infill")}
+    assert speeds == {"outer_perimeter": 30, "inner_perimeter": 45, "infill": 60, "solid_infill": 40}
+    more = {f: FDMEmit.speed(params, f) for f in ("top_infill", "support", "support_interface", "skirt", "gap_fill")}
+    assert more == {"top_infill": 30, "support": 50, "support_interface": 35, "skirt": 30, "gap_fill": 30}
+    assert FDMEmit.speed(params, "bridge") == 50  # no setting of its own: the Print speed
+    groups = [p.group for p in FDMEmit.params if p.name in ("print_speed", "travel_speed", "acceleration")]
+    assert groups == ["Speeds"] * 3 and [p.name for p in FDMEmit.params[:3]] == [
+        "print_speed",
+        "travel_speed",
+        "acceleration",
+    ]
+    assert all(p.unit == "%" and p.share_of == "print_speed" for p in FDMEmit.params if p.name.endswith("_percent"))
+
+
+def test_a_process_saved_with_speeds_in_mm_per_s_is_reported_not_misread():
+    """Before 0.3.55 each feature had its own speed in mm/s. Those are not read as percentages: the process says
+    which settings it left out, and they start at the default percentages."""
+    from gcodeproducer.core.pipeline import SlicePipeline
+    from gcodeproducer.stages.fdm.fdm_emit import FDMEmit
+
+    pipe = SlicePipeline.default("fdm")
+    assert pipe.left_out() == []
+    pipe.step("fdm_emit").params.update(outer_wall_speed=25, infill_speed=70, print_speed=60)
+    (note,) = pipe.left_out()
+    assert "Speed & travel" in note and "outer_wall_speed, infill_speed" in note and "print_speed" not in note
+    params = FDMEmit.resolve(pipe.step("fdm_emit").params)
+    assert params["outer_wall_speed_percent"] == 60 and "outer_wall_speed" not in params and params["print_speed"] == 60
 
 
 def test_machine_max_speed_caps(libset, cube_stl):
@@ -70,8 +108,9 @@ def test_machine_max_speed_caps(libset, cube_stl):
         libset,
         cube_stl,
         machine=_machine(max_print_speed=50, max_travel_speed=100),
-        infill_speed=120,
-        outer_wall_speed=30,
+        print_speed=40,
+        infill_speed_percent=300,
+        outer_wall_speed_percent=75,
         travel_speed=250,
     )
     assert _feeds(prog, "infill") == {50 * 60}  # capped
@@ -83,7 +122,7 @@ def test_machine_max_speed_caps(libset, cube_stl):
 
 def test_volumetric_flow_caps(libset, cube_stl):
     nozzle = Profile("nozzle", "slow", values={"diameter": 0.4, "line_width": 0.45, "max_flow": 5.0})
-    prog, log = _run(libset, cube_stl, nozzle=nozzle, infill_speed=100, outer_wall_speed=20)
+    prog, log = _run(libset, cube_stl, nozzle=nozzle, infill_speed_percent=200, outer_wall_speed_percent=40)
     (f,) = _feeds(prog, "infill")
     # 0.45 x 0.2 bead (rounded sides) ~ 0.0814 mm2 -> 5 mm3/s / 0.0814 ~ 61 mm/s
     bead = (0.45 - 0.2) * 0.2 + math.pi * 0.1**2
@@ -91,7 +130,7 @@ def test_volumetric_flow_caps(libset, cube_stl):
     assert _feeds(prog, "outer_perimeter") == {20 * 60}
     assert "max flow 5 mm\u00b3/s" in log
     # a machine flow limit lower than the nozzle's wins
-    prog, _ = _run(libset, cube_stl, machine=_machine(max_flow=3.0), nozzle=nozzle, infill_speed=100)
+    prog, _ = _run(libset, cube_stl, machine=_machine(max_flow=3.0), nozzle=nozzle, infill_speed_percent=200)
     (f,) = _feeds(prog, "infill")
     assert f / 60 == pytest.approx(3.0 / bead, rel=0.02)
 

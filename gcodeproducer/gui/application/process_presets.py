@@ -77,10 +77,19 @@ class ProcessPresets:
             return
         self.select_process(new)
 
+    def report_left_out(self, pipeline):
+        """Tell the user (Messages and the log) of settings saved in a process that are no longer read."""
+        notes = pipeline.left_out()
+        if notes:
+            self.w.messages.add("warning", "\n".join(notes), "Saved process settings not read")
+            for note in notes:
+                self.w.log(note)
+
     def select_process(self, pid):
         """Load a saved process into the editor (discarding unsaved edits)."""
         self.w.process_id[self.w.workflow] = pid
         self.w.pipelines[self.w.workflow] = self._preset_pipeline(self.w.workflow)
+        self.report_left_out(self.w.pipelines[self.w.workflow])
         self.w.dirty[self.w.workflow] = False
         self.w._loading = True
         self.w.cb_process.setCurrentIndex(max(0, self.w.cb_process.findData(pid)))

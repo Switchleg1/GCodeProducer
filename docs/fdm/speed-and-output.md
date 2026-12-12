@@ -8,22 +8,40 @@ machine capabilities; effective output is limited as described below.
 
 ## Requested speeds
 
-All GUI/process speeds below are **mm/s**; emitted G-code F values are **mm/min**.
+**Speeds** holds the three values in mm/s (and mm/s² for acceleration);
+emitted G-code F values are **mm/min**.
 
-| Feature | Default request |
+| Setting | Default |
 |---|---:|
-| Outer wall | 30 |
-| Inner walls | 45 |
-| Sparse infill | 60 |
-| Solid infill (bottom/internal) | 40 |
-| Top solid infill | 30 |
-| Support body | 50 |
-| Support interface | 35 |
-| Skirt / brim | 30 |
-| Gap fill | 30 |
-| Other/unmapped print features | 50 |
-| First layer | 20 |
-| Travel | 150 |
+| Print speed | 50 mm/s |
+| Travel speed | 150 mm/s |
+| Acceleration | 0 (leave the firmware's) |
+
+**Speed by feature (% of Print speed)** gives every feature its speed as a
+percentage of the Print speed (since 0.3.55; before, each had a speed of its
+own in mm/s). Beside each box the form shows what the percentage comes to.
+Change the Print speed and every feature follows; a feature without a
+setting of its own (bridges take theirs from the material) prints at the
+Print speed.
+
+| Feature | Default | At 50 mm/s |
+|---|---:|---:|
+| Outer wall | 60 % | 30 |
+| Inner walls | 90 % | 45 |
+| Sparse infill | 120 % | 60 |
+| Solid infill (bottom/internal) | 80 % | 40 |
+| Top solid infill | 60 % | 30 |
+| Support body | 100 % | 50 |
+| Support interface | 70 % | 35 |
+| Skirt / brim | 60 % | 30 |
+| Gap fill | 60 % | 30 |
+| First layer | 40 % | 20 |
+
+A percentage whose speed the machine caps (its Max print speed) is shown in
+orange, as a speed was. **A process saved before 0.3.55** holds the old
+speeds in mm/s: they are not read as percentages. Opening such a process
+puts a warning in Messages naming them, and those features start at the
+default percentages: set them again and save the process.
 
 Variable-width walls and gap fill change the extrusion per segment with the
 bead width; the feed cap for volumetric flow uses the widest bead of the path.

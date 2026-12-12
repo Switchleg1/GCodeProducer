@@ -588,14 +588,27 @@ def test_process_speeds_the_machine_caps_turn_orange(win):
     assert machine is not None and win.workflow == "fdm"
     top = float(machine.get("max_print_speed"))
     editor = win.process_editor._seam_editor
-    box = editor._widgets["infill_speed"]
-    box.setValue(top + 50)
+    base = editor.values["print_speed"]
+    box = editor._widgets["infill_speed_percent"]  # a percentage of the Print speed: what it comes to is capped
+    box.setValue(round((top + 50) / base * 100))
     assert WARNING_COLOUR in box.styleSheet() and f"{top:g} mm/s" in box.toolTip()
-    assert editor._widgets["outer_wall_speed"].warning() is None
-    box.setValue(top - 1)
+    assert "% of the Print speed is" in box.toolTip()
+    assert editor._widgets["outer_wall_speed_percent"].warning() is None
+    box.setValue(100)
     assert box.warning() is None and box.styleSheet() == ""
-    assert set(process_overrides({"travel_speed": 1e4, "infill_speed": 1.0}, {"max_travel_speed": 300})) == {
-        "travel_speed"
+    # Beside each percentage: what it comes to, following the box and the Print speed.
+    assert editor.derived["infill_speed_percent"].text() == f"= {base:.1f} mm/s"
+    box.setValue(150)
+    assert editor.derived["infill_speed_percent"].text() == f"= {base * 1.5:.1f} mm/s"
+    editor._widgets["print_speed"].setValue(80)
+    assert editor.derived["infill_speed_percent"].text() == "= 120.0 mm/s"
+    assert editor.derived["outer_wall_speed_percent"].text() == "= 48.0 mm/s"
+    assert [s.title() for s in editor.sections][:2] == ["Speeds", "Speed by feature (% of Print speed)"]
+    editor._widgets["print_speed"].setValue(base)
+    values = {"travel_speed": 1e4, "print_speed": 50.0, "infill_speed_percent": 100.0}
+    assert set(process_overrides(values, {"max_travel_speed": 300})) == {"travel_speed"}
+    assert set(process_overrides({**values, "infill_speed_percent": 500.0}, {"max_print_speed": 200})) == {
+        "infill_speed_percent"
     }
     assert set(
         material_overrides(

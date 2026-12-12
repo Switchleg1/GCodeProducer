@@ -102,6 +102,23 @@ class SlicePipeline:
         self._off_switch_to_params()
         return self
 
+    def left_out(self) -> list:
+        """Settings saved in this process that its stages no longer read (``SliceStage.removed``), as sentences
+        for the user; empty when there are none."""
+        notes = []
+        for step in self.steps:
+            try:
+                stage = plugins.stages.get(step.stage)
+            except KeyError:
+                continue
+            found = [name for name in stage.removed if name in step.params]
+            if found:
+                notes.append(
+                    f"{stage.name}: {', '.join(found)} are no longer settings and were not read; what replaced "
+                    "them starts at its defaults. Set them again and save the process."
+                )
+        return notes
+
     def step(self, stage_id: str):
         """First step running ``stage_id`` (or None)."""
         return next((s for s in self.steps if s.stage == stage_id), None)

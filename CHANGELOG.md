@@ -10,6 +10,21 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.55 (2026-12-01)
+
+- **FDM speeds: one Print speed, every feature a percentage of it.** Speed &
+  travel now has **Speeds** (Print speed, Travel speed, Acceleration) and
+  **Speed by feature (% of Print speed)**: outer wall, inner walls, infill,
+  solid infill, top solid infill, support, support interface, skirt / brim,
+  gap fill and first layer, each a percentage with the speed it comes to
+  beside the box. The default percentages give the speeds the features had
+  (30, 45, 60, ... mm/s at 50 mm/s): a default process slices to the same
+  program.
+- **Processes saved before this build** hold feature speeds in mm/s, which
+  are not read as percentages: Messages names them when the process is
+  opened, and those features start at the default percentages. Set them
+  again and save.
+
 ## 0.3.54 (2026-12-01)
 
 - **Fixed: skirt and brim were laid through the support**, which was then

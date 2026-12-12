@@ -5,49 +5,43 @@ from gcodeproducer.core.parameters.param import Param
 from gcodeproducer.core.parameters.parameters_constants import AUTO
 from gcodeproducer.core.geometry.geometry_constants import PATTERNS
 
+# The setting that gives each feature its speed, a percentage of the Print speed; a feature not listed prints at
+# the Print speed itself.
 _FEATURE_SPEED = {
-    "outer_perimeter": "outer_wall_speed",
-    "middle_perimeter": "inner_wall_speed",
-    "inner_perimeter": "inner_wall_speed",
-    "infill": "infill_speed",
-    "solid_infill": "solid_infill_speed",
-    "top_infill": "top_infill_speed",
-    "support": "support_speed",
-    "support_interface": "support_interface_speed",
-    "skirt": "skirt_speed",
-    "gap_fill": "gap_fill_speed",
+    "outer_perimeter": "outer_wall_speed_percent",
+    "middle_perimeter": "inner_wall_speed_percent",
+    "inner_perimeter": "inner_wall_speed_percent",
+    "infill": "infill_speed_percent",
+    "solid_infill": "solid_infill_speed_percent",
+    "top_infill": "top_infill_speed_percent",
+    "support": "support_speed_percent",
+    "support_interface": "support_interface_speed_percent",
+    "skirt": "skirt_speed_percent",
+    "gap_fill": "gap_fill_speed_percent",
 }
 
-
 _SPEED = {"unit": "mm/s", "min": 1, "max": 2000, "decimals": 1, "group": "Speeds"}
+# A feature's speed: a percentage of the Print speed (the defaults give the speeds each feature had as its own
+# setting, at the default Print speed of 50 mm/s).
+_SPEED_SHARE = {
+    "unit": "%",
+    "min": 1,
+    "max": 1000,
+    "decimals": 0,
+    "group": "Speed by feature (% of Print speed)",
+    "share_of": "print_speed",
+}
 
 FDMEMIT_PARAMS = [
-    Param("outer_wall_speed", "float", 30.0, label="Outer wall", **_SPEED),
-    Param("inner_wall_speed", "float", 45.0, label="Inner walls", **_SPEED),
-    Param("infill_speed", "float", 60.0, label="Infill", **_SPEED),
-    Param("solid_infill_speed", "float", 40.0, label="Solid infill", help="Bottom / internal solid layers.", **_SPEED),
-    Param("top_infill_speed", "float", 30.0, label="Top solid infill", **_SPEED),
-    Param("support_speed", "float", 50.0, label="Support", **_SPEED),
-    Param("support_interface_speed", "float", 35.0, label="Support interface", **_SPEED),
-    Param("skirt_speed", "float", 30.0, label="Skirt / brim", **_SPEED),
     Param(
-        "gap_fill_speed",
+        "print_speed",
         "float",
-        30.0,
-        label="Gap fill",
-        help="Extra perimeters that fill gaps too small for infill.",
+        50.0,
+        label="Print speed",
+        help="The speed every feature's speed below is a percentage of. Features not listed there print at it.",
         **_SPEED,
     ),
-    Param("print_speed", "float", 50.0, label="Other features", help="Anything not listed above.", **_SPEED),
-    Param(
-        "first_layer_speed",
-        "float",
-        20.0,
-        label="First layer",
-        help="Every printing move on the first layer.",
-        **_SPEED,
-    ),
-    Param("travel_speed", "float", 150.0, label="Travel", **_SPEED),
+    Param("travel_speed", "float", 150.0, label="Travel speed", **_SPEED),
     Param(
         "acceleration",
         "float",
@@ -58,6 +52,37 @@ FDMEMIT_PARAMS = [
         decimals=0,
         group="Speeds",
         help="Print acceleration (M204); 0 = leave the firmware setting. Capped at the machine's maximum.",
+    ),
+    Param("outer_wall_speed_percent", "float", 60.0, label="Outer wall", **_SPEED_SHARE),
+    Param("inner_wall_speed_percent", "float", 90.0, label="Inner walls", **_SPEED_SHARE),
+    Param("infill_speed_percent", "float", 120.0, label="Infill", **_SPEED_SHARE),
+    Param(
+        "solid_infill_speed_percent",
+        "float",
+        80.0,
+        label="Solid infill",
+        help="Bottom / internal solid layers.",
+        **_SPEED_SHARE,
+    ),
+    Param("top_infill_speed_percent", "float", 60.0, label="Top solid infill", **_SPEED_SHARE),
+    Param("support_speed_percent", "float", 100.0, label="Support", **_SPEED_SHARE),
+    Param("support_interface_speed_percent", "float", 70.0, label="Support interface", **_SPEED_SHARE),
+    Param("skirt_speed_percent", "float", 60.0, label="Skirt / brim", **_SPEED_SHARE),
+    Param(
+        "gap_fill_speed_percent",
+        "float",
+        60.0,
+        label="Gap fill",
+        help="Extra perimeters that fill gaps too small for infill.",
+        **_SPEED_SHARE,
+    ),
+    Param(
+        "first_layer_speed_percent",
+        "float",
+        40.0,
+        label="First layer",
+        help="Every printing move on the first layer.",
+        **_SPEED_SHARE,
     ),
     Param(
         "retraction_mode",
@@ -159,6 +184,23 @@ FDMEMIT_PARAMS = [
         help="Bed-coordinate target for Toward XY point. May be outside the part.",
     ),
 ]
+
+# The speed settings by name (FDMEmit asks each for what it comes to: Param.shared).
+FDMEMIT_SPEED_SHARES = {p.name: p for p in FDMEMIT_PARAMS if p.share_of}
+# Settings of processes saved before 0.3.55, each a feature's own speed in mm/s: no longer read (a process that
+# has them is reported, and those speeds start at the default percentages).
+FDMEMIT_REMOVED = (
+    "outer_wall_speed",
+    "inner_wall_speed",
+    "infill_speed",
+    "solid_infill_speed",
+    "top_infill_speed",
+    "support_speed",
+    "support_interface_speed",
+    "skirt_speed",
+    "gap_fill_speed",
+    "first_layer_speed",
+)
 
 FDMINFILL_PARAMS = [
     Param(

@@ -27,6 +27,9 @@ class Param:
     allow_auto: the value may be the string "auto" (module decides itself)
     group: GUI group box title
     row / row_label: params sharing a ``row`` key are laid out on one line
+    share_of: the name of another parameter of the same form that this one is a
+        percentage of (a feature's speed, of the Print speed): ``shared(values)``
+        gives the value that comes to, and the form shows it beside the box
     """
 
     name: str
@@ -48,10 +51,15 @@ class Param:
     choices_from: str | None = None
     links: dict | None = None
     hidden: bool = False  # GUI: not shown in the generated form (set elsewhere in the UI)
+    share_of: str | None = None  # this value is a percentage of that parameter's
 
     def __post_init__(self):
         if not self.label:
             self.label = self.name.replace("_", " ").capitalize()
+
+    def shared(self, values) -> float:
+        """What this percentage comes to: its share of the parameter it is a percentage of (``share_of``)."""
+        return float(values[self.share_of]) * float(values[self.name]) / 100.0
 
     def choice_values(self) -> list:
         out = []
