@@ -91,6 +91,8 @@ def place_mesh(job: Job) -> None:
         auto = bed_xy(job.machine, job.workflow)
         job.placed_models = [model.placement.apply(model.mesh, auto_xy=auto) for model in job.plate_models]
         job.mesh = _side(job, combine_meshes(job.placed_models))
+        if job.workflow == wf.FDM:
+            job.infill_modifiers = [modifier for model in job.plate_models for modifier in model.modifiers]
         if job.workflow == wf.FDM and len(job.plate_models) == 1:
             job.support = job.plate_models[0].support
             job.support_blocks = job.plate_models[0].blocks

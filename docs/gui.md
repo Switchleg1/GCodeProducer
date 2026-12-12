@@ -145,8 +145,8 @@ lowest point rests on the FDM bed or its highest point is at CAM Z0. CAM stock
 and drawn references stay in work coordinates. Older sessions with separate
 model lists reopen the list for their saved workflow.
 Changing presets must not move a model or alter its
-support blocks. Moving, rotating or scaling an FDM model takes its support blocks
-with it ([how](fdm/support.md#blocks-stay-with-the-model)). CAM references use mesh
+support blocks or [infill modifiers](fdm/infill.md#infill-modifiers). Moving, rotating
+or scaling an FDM model takes its support blocks and infill modifiers with it ([how](fdm/support.md#blocks-stay-with-the-model)). CAM references use mesh
 indices and are re-evaluated after placement; an operation may become invalid
 if its selected cutting geometry is no longer horizontal.
 

@@ -98,6 +98,38 @@ of printing all top surfaces before all sparse fill. It preserves the original
 order if the local search does not shorten XY travel. Walls, support, adhesion,
 and the line geometry and speeds of each infill type are unchanged.
 
+## Infill modifiers
+
+**Where:** Model dock → **Infill modifiers** (FDM, under Support). A modifier
+is a rectangle or circle raised to a height: inside it the model gets its own
+infill. Use it to print a peg or a screw boss solid, or to leave part of the
+inside empty.
+
+| Infill | Inside the volume |
+|---|---|
+| 100 % | Solid: solid infill lines, as on a bottom surface |
+| 1–99 % | Sparse infill of the process's pattern at this density |
+| 0 % | Empty: no infill. Walls and the model's own top and bottom surfaces are still printed |
+
+**Draw** is a view tool of three clicks: the first corner (or the centre of a
+circle) and the opposite corner (or a point on the rim) on the **Drawing plane
+Z**, which becomes the bottom of the volume; then move the mouse up or down and
+click to set the top. The view shows the volume a click would make and its
+size. Shape and Infill chosen while drawing are those of the next modifiers;
+Esc or Draw ends drawing. Select a modifier in the list to type its centre,
+size, bottom and height, or to change its shape or infill.
+
+Modifiers belong to the model, like its support blocks: they are saved with it
+(and in a work session), follow it when it is moved, turned or scaled, and are
+not changed by choosing another process. A circle stays a circle until the
+model is turned by an angle that is not a right angle, when it becomes the
+ellipse inside the turned box. Where modifiers overlap, a solid one wins, then
+the one drawn last. Walls, top and bottom shells, gap fill and bridges are
+those of the model as before; only the infill between them changes. A layer
+printed straight over an empty modifier has nothing under it except the walls:
+give the layers above some infill, or end the modifier a few layers below a
+top surface.
+
 ## Overlap and patterns
 
 Overlap modifies the line inset near the wall boundary. Excessive overlap can

@@ -54,3 +54,8 @@ EMIT_REPLAN_PASSES = 2  # re-planning passes before the first travels are routed
 MODEL_TRANSFER_LIFT = 1.0
 
 BLOCK_ON_BED = 1e-3  # mm; a support block whose bottom is this near Z0 stands on the bed and keeps standing on it
+
+# Infill modifiers (Model > Infill modifiers): volumes of a model printed with their own infill.
+INFILL_MODIFIER_SHAPES = (("Rectangle", "rectangle"), ("Circle", "circle"))  # (label, key) the pane offers
+INFILL_MODIFIER_SEGMENTS = 72  # sides of the polygon a circle modifier is filled as (0.1 % short in area)
+INFILL_MODIFIER_SOLID = 100.0  # %: a modifier at this density is filled solid (solid infill lines)

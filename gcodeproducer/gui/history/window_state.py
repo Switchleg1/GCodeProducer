@@ -6,6 +6,7 @@ from PyQt6.QtCore import QByteArray
 from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.jobs.placement import Placement
 from gcodeproducer.core.fdm.support_block import SupportBlock
+from gcodeproducer.core.fdm.infill_modifier import InfillModifier
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.fdm.plate_model import PlateModel
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
@@ -41,6 +42,7 @@ class WindowState:
                     [b.to_dict() for b in model.blocks],
                     model.support.to_dict(),
                     model.persistent,
+                    [m.to_dict() for m in model.modifiers],
                 )
             )
         return {
@@ -54,6 +56,7 @@ class WindowState:
             "placement": w.placement.to_dict(),
             "blocks": [b.to_dict() for b in w.blocks],
             "support": w.model_support.to_dict(),
+            "modifiers": [m.to_dict() for m in w.modifiers],
             "block_row": w.sel_block,
             "cam": w.cam_editor.setup.to_dict(),
             "cam_row": w.cam_editor.indices(),
@@ -151,6 +154,7 @@ class WindowState:
                 "placement",
                 "blocks",
                 "support",
+                "modifiers",
                 "cam",
                 "pipelines",
                 "process_id",
@@ -198,6 +202,7 @@ class WindowState:
         w._pl_prev = copy.deepcopy(w.placement)
         w.blocks = [SupportBlock.from_dict(b) for b in state["blocks"]]
         w.model_support = ModelSupport.from_dict(state["support"])
+        w.modifiers = [InfillModifier.from_dict(m) for m in state["modifiers"]]
         w.plate_models = [
             PlateModel(
                 path,
@@ -206,8 +211,9 @@ class WindowState:
                 [SupportBlock.from_dict(b) for b in blocks],
                 ModelSupport.from_dict(support),
                 original,
+                [InfillModifier.from_dict(m) for m in modifiers],
             )
-            for key, path, pose, blocks, support, original in state["plate"]
+            for key, path, pose, blocks, support, original, modifiers in state["plate"]
         ]
         w.plate_row = state["plate_row"]
         w.plate._remember_plate_model()

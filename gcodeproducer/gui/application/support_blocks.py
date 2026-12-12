@@ -41,6 +41,12 @@ class SupportBlocks:
         self.w.stock_editor.auto.setEnabled(self.w.mesh is not None)
         self.w.reference_editor.setVisible(self.w.workflow == wf.CAM)
         self.w.reference_editor.setEnabled(self.w.mesh is not None)
+        self.w.modifier_editor.setVisible(self.w.workflow == wf.FDM)
+        self.w.modifier_editor.setEnabled(self.w.mesh is not None)
+        self.w.modifier_editor.set_modifiers(self.w.modifiers)
+        if self.w.workflow != wf.FDM:
+            self.w.modifier_editor.end_mode()
+            self.w.model_viewer.set_modifiers()
         self.w.docks._fit_model_options()
         self.w.support_box.setEnabled(self.w.workflow == wf.FDM)
         widgets = (self.w.cb_support, self.w.sp_overhang, self.w.sp_extend, self.w.sp_fill_holes)

@@ -37,6 +37,10 @@ class ModelPlacement:
             self.w.settings.setValue(
                 self.w.plate._model_key("support", self.w.model_path), json.dumps(self.w.model_support.to_dict())
             )
+            self.w.settings.setValue(
+                self.w.plate._model_key("modifiers", self.w.model_path),
+                json.dumps([m.to_dict() for m in self.w.modifiers]),
+            )
 
     def _sync_placement_controls(self):
         self.w.sp_z.blockSignals(True)
@@ -86,18 +90,20 @@ class ModelPlacement:
         self._placement_changed()
 
     def _follow_model(self):
-        """Keep the support blocks attached to the model: they move, turn and scale with it.
+        """Keep the support blocks and infill modifiers attached to the model: they move, turn and scale with it.
 
         Each block is taken from where it was last set (SupportBlock.follow),
         so going back to an earlier placement gives the earlier blocks again.
         """
         old, new = self.w._pl_prev, self.w.placement
-        if old is not None and self.w.blocks and self.w.mesh is not None and old != new:
+        attached = [*self.w.blocks, *self.w.modifiers]
+        if old is not None and attached and self.w.mesh is not None and old != new:
             auto = self.w.plate._auto_xy()
             before, now = old.frame(self.w.mesh, auto), new.frame(self.w.mesh, auto)
-            for blk in self.w.blocks:
-                blk.follow(before, now)
+            for item in attached:
+                item.follow(before, now)
             self.w.supports._refresh_block_list(keep=True)
+            self.w.modifier_editor.refresh()
         self.w._pl_prev = copy.deepcopy(new)
 
     def _placement_changed(self):

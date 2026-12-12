@@ -71,6 +71,7 @@ class Slicing:
         self.w.cb_machine.setEnabled(not busy)
         self.w.stock_editor.setEnabled(not busy)
         self.w.reference_editor.setEnabled(not busy)
+        self.w.modifier_editor.setEnabled(not busy)
         self.w.save_btn.setEnabled(self.w.program is not None and not busy)
         self.w.act_save.setEnabled(self.w.program is not None and not busy)
         self.w.act_preview.setEnabled(self.w.program is not None)
@@ -122,6 +123,7 @@ class Slicing:
                         copy.deepcopy(m.blocks),
                         copy.deepcopy(m.support),
                         m.persistent,
+                        copy.deepcopy(m.modifiers),
                     )
                     for m in self.w.plate_models
                 ]
@@ -162,6 +164,8 @@ class Slicing:
         except ValueError as exc:
             self.w.notify("cannot_slice", "error", "Cannot slice", str(exc))
             return
+        if self.w.workflow == wf.FDM:  # (one model; with several, each model's own come from the plate)
+            job.infill_modifiers = copy.deepcopy(self.w.modifiers)
         pipe = (
             SlicePipeline.default(wf.CAM)
             if self.w.workflow == wf.CAM

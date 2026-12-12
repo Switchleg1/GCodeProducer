@@ -10,6 +10,7 @@ from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.fdm.plate_model import PlateModel
 from gcodeproducer.core.fdm.support_block import SupportBlock
+from gcodeproducer.core.fdm.infill_modifier import InfillModifier
 from gcodeproducer.core.jobs.placement import Placement
 from gcodeproducer.core.jobs.session import load_mesh
 from gcodeproducer.core.pipeline.slice_pipeline import SlicePipeline
@@ -18,13 +19,14 @@ from gcodeproducer.core.cam.assembly import assembly_fingerprint
 from gcodeproducer.core.fdm.plate import reanchor_models
 
 
-def _model_record(path, placement, blocks, support, persistent=True):
+def _model_record(model):
     return dict(
-        path=str(Path(path).resolve()),
-        placement=placement.to_dict(),
-        blocks=[b.to_dict() for b in blocks],
-        support=support.to_dict(),
-        persistent=persistent,
+        path=str(Path(model.path).resolve()),
+        placement=model.placement.to_dict(),
+        blocks=[b.to_dict() for b in model.blocks],
+        support=model.support.to_dict(),
+        persistent=model.persistent,
+        modifiers=[m.to_dict() for m in model.modifiers],
     )
 
 
@@ -44,7 +46,7 @@ def capture(window):
         version=WORK_SESSION_VERSION,
         workflow=w.workflow,
         processes=processes,
-        models=[_model_record(m.path, m.placement, m.blocks, m.support, m.persistent) for m in w.plate_models],
+        models=[_model_record(m) for m in w.plate_models],
         selected=w.plate_row,
         cam=cam,
         geometry=bytes(w.saveGeometry().toBase64()).decode("ascii"),
@@ -150,6 +152,7 @@ def _plate(data, workflow, base, skip_missing, warnings):
             [SupportBlock.from_dict(b) for b in record["blocks"]],
             ModelSupport.from_dict(record["support"]),
             bool(record["persistent"]),
+            [InfillModifier.from_dict(m) for m in record.get("modifiers", [])],  # (none before 0.3.58)
         )
 
     records, selected, cam = _records(data, workflow, warnings)

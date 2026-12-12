@@ -9,6 +9,7 @@ from gcodeproducer.core.cam.registration_pins import recentre
 from gcodeproducer.core.cam.cutting import resolve_cutting
 from dataclasses import asdict
 from gcodeproducer.core.cam.value_overrides import operation_overrides
+from gcodeproducer.gui.editors.editors_constants import MODIFIER_MODE
 
 
 class CamPicking:
@@ -63,10 +64,33 @@ class CamPicking:
         self.w.slicing._set_stale()
 
     def _cam_selection_exited(self):
+        self.w.modifier_editor.end_mode()
         self.w.stock_editor.tabs.end_mode()
         self.w.reference_editor.end_mode()
         self.w.cam_editor.pick.setCurrentIndex(0)
         self.w.model_viewer.set_cam_mode("")
+
+    def _modifier_mode(self, mode):
+        """Model > Infill modifiers asks for the view's drawing tool (or to leave it)."""
+        if mode:
+            self.w.supports._end_block_tools()
+            self.w.b_face.setChecked(False)
+            self.w.set_mode("prepare")
+        self.w.model_viewer.set_cam_mode(mode if self.w.workflow == wf.FDM else "")
+
+    def _modifiers_changed(self):
+        """An infill modifier was drawn, edited or deleted: model state, saved with the model."""
+        self.w.placing._save_placement()
+        self.w.slicing._set_stale()
+
+    def _hovered(self, payload):
+        """The mouse moved with a drawing tool on: the pane that owns the tool shows what a click would make."""
+        if self.w.placed is None:
+            return
+        if payload[0] == MODIFIER_MODE:
+            self.w.modifier_editor.hover_ray(payload[1], payload[2])
+        else:
+            self.w.reference_editor.hover_ray(payload[1], payload[2])
 
     def _cam_pick_mode(self, mode):
         self.w._cam_pick_task = None
@@ -94,6 +118,10 @@ class CamPicking:
         self.w.model_viewer.set_cam_mode(mode if self.w.workflow == wf.CAM else "")
 
     def _cam_pick(self, payload):
+        if payload[0] == MODIFIER_MODE:
+            if self.w.workflow == wf.FDM and self.w._worker is None:
+                self.w.modifier_editor.accept_ray(payload[1], payload[2])
+            return
         if self.w.workflow != wf.CAM or self.w._worker is not None:
             return
         if payload[0].startswith("sketch_"):

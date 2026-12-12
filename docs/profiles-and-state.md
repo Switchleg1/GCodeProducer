@@ -11,6 +11,7 @@
 | Nozzle | Diameter, default line width, volumetric limit, descriptive layer limits | Nozzle JSON |
 | FDM process | Print by layer or by model, layer heights, adhesion, wall/shell/infill style, support printing style, requested speeds/travel | Process preset JSON; dirty working pipeline in Qt settings |
 | Model support | Mode, angle, edge extension, hole filling, manual blocks | Per-model Qt settings, independent of presets |
+| [Infill modifiers](fdm/infill.md#infill-modifiers) | Shape, box (bed coordinates, following the model), infill % | Per-model Qt settings and work sessions, independent of presets |
 | Placement | Translation, rotation, scale, Z anchor | Per-model Qt settings, separately for FDM and CAM |
 | CAM machine | Work area, safe Z, rapid/feed/spindle fields, default cutting direction, allowed tools, templates | Machine JSON |
 | CAM tool | T number, cutter dimensions/type, fixed feeds/RPM, SFM calculation settings, per-machining-material SFM/chip-load/axial tables, maximum depth/pass | Tool JSON |

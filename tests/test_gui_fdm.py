@@ -819,3 +819,48 @@ def test_a_process_with_speeds_in_mm_per_s_is_named_in_messages_when_opened(win)
     told = [tree.topLevelItem(i).toolTip(2) for i in range(tree.topLevelItemCount())]
     assert any("outer_wall_speed, infill_speed are no longer settings" in text for text in told)
     assert win.process_editor._seam_editor.values["outer_wall_speed_percent"] == 60
+
+
+def test_infill_modifiers_are_drawn_edited_kept_and_sliced(win, app, tmp_path):
+    """Model > Infill modifiers: three clicks draw one, its numbers can be typed, it stays with the model."""
+    from tests.helpers import write_boxes
+
+    win.plate.open_model(str(write_boxes(tmp_path / "block.stl", [(0, 0, 0, 30, 30, 12)])))
+    editor = win.modifier_editor
+    assert editor.isVisibleTo(win) and not win.modifiers
+    cx, cy = win.placement.x, win.placement.y
+    down = (0.0, 0.0, -1.0)
+    editor.shape.setCurrentIndex(editor.shape.findData("rectangle"))
+    editor.density.setValue(100)
+    editor.draw.setChecked(True)
+    assert win.model_viewer.cam_pick_mode == "sketch_modifier"
+    win.picking._cam_pick(("sketch_modifier", np.array([cx - 5, cy - 4, 50.0]), down))
+    win.picking._cam_pick(("sketch_modifier", np.array([cx + 5, cy + 4, 50.0]), down))
+    # the top: the mouse passes 6 mm above the bed, looking along Y
+    win.picking._hovered(("sketch_modifier", np.array([cx, cy - 80, 6.0]), (0.0, 1.0, 0.0)))
+    assert "Height 6.000" in win.model_viewer.tool_readout
+    win.picking._cam_pick(("sketch_modifier", np.array([cx, cy - 80, 6.0]), (0.0, 1.0, 0.0)))
+    assert len(win.modifiers) == 1 and editor.items.count() == 1
+    box = win.modifiers[0].box
+    assert (box.x0, box.y1, box.z0, box.z1) == pytest.approx((cx - 5, cy + 4, 0.0, 6.0))
+    assert len(win.model_viewer.modifier_edges) and not editor.current()
+    editor.shape.setCurrentIndex(editor.shape.findData("circle"))  # for the next one, while drawing
+    assert win.modifiers[0].shape == "rectangle"
+    editor.cancel()
+    assert win.model_viewer.cam_pick_mode == ""
+    editor.items.setCurrentRow(0)
+    assert editor.shape.currentData() == "rectangle" and len(win.model_viewer.modifier_focus)
+    editor.fields["h"].setValue(4.0)  # typed
+    assert win.modifiers[0].box.z1 == pytest.approx(4.0)
+    # it moves with the model and is remembered with it
+    win.sp_x.setValue(win.sp_x.value() + 10)
+    assert win.modifiers[0].box.center[0] == pytest.approx(cx + 10)
+    win.plate.open_model(win.model_path, replace=True)
+    assert len(win.modifiers) == 1 and win.modifiers[0].box.z1 == pytest.approx(4.0)
+    win.slicing.run_slice()
+    _wait(win, app)
+    layer = next(i for i, z in enumerate(win.program.layer_z) if 2.0 < z < 3.0)
+    features = {ln.feature for ln in win.program.lines if ln.layer == layer}
+    assert {"solid_infill", "infill"} <= features  # the volume is solid where the rest of that layer is sparse
+    win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
+    assert not editor.isVisibleTo(win) and not len(win.model_viewer.modifier_edges)

@@ -54,6 +54,7 @@ from gcodeproducer.gui.controls import FittedStack, NumberBox, labelled
 from gcodeproducer.gui.inspection.playback_bar import PlaybackBar
 from gcodeproducer.gui.editors.stock_editor import StockEditor
 from gcodeproducer.gui.editors.reference_geometry_editor import ReferenceGeometryEditor
+from gcodeproducer.gui.editors.infill_modifier_editor import InfillModifierEditor
 from gcodeproducer.gui.editors.cam_editor import CAMEditor
 
 
@@ -248,6 +249,12 @@ class WindowDocks:
         self.w.model_options.addWidget(self.w.stock_editor)
         self.w.model_options.currentChanged.connect(self._fit_model_options)
         pl.addWidget(self.w.model_options)
+        self.w.modifier_editor = InfillModifierEditor()  # FDM: under Support
+        self.w.modifier_editor.modeRequested.connect(self.w.picking._modifier_mode)
+        self.w.modifier_editor.changed.connect(self.w.picking._modifiers_changed)
+        self.w.modifier_editor.previewChanged.connect(self.w.model_viewer.set_reference_preview)
+        self.w.modifier_editor.shapesChanged.connect(self.w.model_viewer.set_modifiers)
+        pl.addWidget(self.w.modifier_editor)
         # CAM construction geometry: model-owned, below the support / material panes.
 
         self.w.reference_editor = ReferenceGeometryEditor(CAMSetup())
@@ -336,9 +343,7 @@ class WindowDocks:
         refs.set_setup(self.w.cam_editor.setup)
         refs.anchorChanged.connect(self.w.model_viewer.set_reference_anchor)
         refs.previewChanged.connect(self.w.model_viewer.set_reference_preview)
-        self.w.model_viewer.camHovered.connect(
-            lambda payload: refs.hover_ray(payload[1], payload[2]) if self.w.placed is not None else None
-        )
+        self.w.model_viewer.camHovered.connect(self.w.picking._hovered)
         refs.modeRequested.connect(self.w.picking._cam_pick_mode)
         # Ignore picks computed from an older outline list (especially deleted/moved shapes).
         refs.changed.connect(lambda: setattr(self.w, "_cam_pick_task", None))

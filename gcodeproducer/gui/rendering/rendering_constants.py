@@ -15,6 +15,7 @@ CAM_PICK_HINTS = {
     "tab_remove": "CAM: click a tab rail to remove • Esc = navigate",
     "sketch_move": "CAM: click the new center of the selected reference • Esc = done",
     "sketch_resize": "CAM: click a new rim point / corner of the selected reference • Esc = done",
+    "sketch_modifier": "Infill modifier: click two points on the drawing plane, then click the top • Esc = done",
 }
 CAM_PICK_PREFIX_HINTS = (
     ("tab", "CAM: click side walls to place holding tabs to the material edge • Esc = navigate"),
@@ -37,6 +38,7 @@ REFERENCE_SELECTION_COLOR = (1.0, 0.25, 1.0, 1.0)
 REFERENCE_FOCUS_COLOR = (0.3, 1.0, 0.15, 1.0)  # bright lime: Reference geometry pane selection
 REFERENCE_SELECTION_FILL = (1.0, 0.1, 0.8, 0.35)
 REFERENCE_FOCUS_FILL = (0.3, 1.0, 0.15, 0.5)
+MODIFIER_COLOR = (1.0, 0.55, 0.1, 1.0)  # orange: FDM infill modifier volumes (Model > Infill modifiers)
 REFERENCE_ANCHOR_OFFSETS = ((-0.5, 0, 0), (0.5, 0, 0), (0, -0.5, 0), (0, 0.5, 0))
 
 MATERIAL_SELECTION_COLOR = (0.15, 1.0, 0.35, 1.0)

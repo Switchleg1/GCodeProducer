@@ -21,6 +21,7 @@ def object_jobs(job):
             placement=model.placement,
             support=model.support,
             support_blocks=model.blocks,
+            infill_modifiers=model.modifiers,
             plate_models=[model],
             placed_models=[mesh],
             settings=dict(job.settings),

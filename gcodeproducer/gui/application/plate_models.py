@@ -18,6 +18,7 @@ from gcodeproducer.core.jobs.placement import Placement, bed_rect, bed_xy
 from gcodeproducer.core.fdm.model_support import ModelSupport
 from gcodeproducer.core.cam.cam_setup import CAMSetup
 from gcodeproducer.core.fdm.support_block import SupportBlock
+from gcodeproducer.core.fdm.infill_modifier import InfillModifier
 from gcodeproducer.core.jobs.session import find_importer, load_mesh
 from gcodeproducer.gui.dialogs.height_map_dialog import HeightMapDialog
 from gcodeproducer.importers.image_importer import ImageImporter
@@ -81,6 +82,7 @@ class PlateModels:
             not any(
                 self._model_key("placement", m.path) == self._model_key("placement", path) for m in self.w.plate_models
             ),
+            self._load_modifiers(path),
         )
         self._insert_plate_model(model)
 
@@ -214,6 +216,7 @@ class PlateModels:
         if self.w.mesh is not None and 0 <= self.w.plate_row < len(self.w.plate_models):
             model = self.w.plate_models[self.w.plate_row]
             model.placement, model.blocks, model.support = self.w.placement, self.w.blocks, self.w.model_support
+            model.modifiers = self.w.modifiers
 
     def _activate_plate_model(self, row):
         self.w.plate_row = row
@@ -224,9 +227,11 @@ class PlateModels:
             model = self.w.plate_models[row]
             self.w.mesh, self.w.model_path = model.mesh, model.path
             self.w.placement, self.w.blocks, self.w.model_support = model.placement, model.blocks, model.support
+            self.w.modifiers = model.modifiers
         else:
             self.w.mesh = self.w.model_path = None
             self.w.placement, self.w.blocks, self.w.model_support = Placement(), [], ModelSupport()
+            self.w.modifiers = []
         self.w._pl_prev = copy.deepcopy(self.w.placement)
         self.w.sel_block = 0 if self.w.blocks else -1
         self.w.place_box.setEnabled(self.w.mesh is not None)
@@ -267,6 +272,8 @@ class PlateModels:
             pose.x, pose.y = xy
             for block in model.blocks:
                 block.translate(xy[0] - center[0], xy[1] - center[1], 0.0)
+            for modifier in model.modifiers:
+                modifier.box.translate(xy[0] - center[0], xy[1] - center[1], 0.0)
         self.w.plate_models.append(model)
         self._activate_plate_model(len(self.w.plate_models) - 1)
         self._refresh_model_list()
@@ -292,6 +299,7 @@ class PlateModels:
                 copy.deepcopy(model.blocks),
                 copy.deepcopy(model.support),
                 False,
+                copy.deepcopy(model.modifiers),
             )
         )
 
@@ -369,3 +377,14 @@ class PlateModels:
                 self.w.log(f"Saved support settings of {Path(path).name} could not be read ({exc}); defaults used.")
                 model_support = ModelSupport()
         return placement, blocks, model_support
+
+    def _load_modifiers(self, path) -> list:
+        """The remembered infill modifiers of a model (none when there are none or they cannot be read)."""
+        raw = self.w.settings.value(self._model_key("modifiers", path))
+        if not raw:
+            return []
+        try:
+            return [InfillModifier.from_dict(d) for d in json.loads(raw)]
+        except (ValueError, TypeError, KeyError) as exc:
+            self.w.log(f"Saved infill modifiers of {Path(path).name} could not be read ({exc}); none restored.")
+            return []

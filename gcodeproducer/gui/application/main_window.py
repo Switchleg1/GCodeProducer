@@ -121,6 +121,7 @@ class MainWindow(QMainWindow):
         self._pl_prev = None  # last placement (to move support blocks with the model)
         self.blocks: list = []  # manual support blocks (belong to the model, like placement)
         self.model_support = ModelSupport()  # Model > Support (belongs to the model, not the process)
+        self.modifiers: list = []  # Model > Infill modifiers (InfillModifier; belong to the model)
         self.sel_block = -1
         self._block_origin = None
         self.mode = "prepare"

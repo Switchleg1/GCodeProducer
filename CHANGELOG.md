@@ -10,6 +10,14 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.58 (2026-12-12)
+
+- **FDM → Model → Infill modifiers** (under Support): draw a rectangle or a
+  circle on a drawing plane, then click its top; inside it the model is
+  printed solid (100 %), empty (0 %) or at its own infill density. Every number
+  can be typed. Modifiers are saved with the model and follow it. See
+  [Infill modifiers](docs/fdm/infill.md#infill-modifiers).
+
 ## 0.3.57 (2026-12-12)
 
 - **Libraries → Machines → Speed limits → Max travel speed Z** (FDM, default

@@ -49,7 +49,8 @@ saving/exporting a recipe you want to share.
 
 A recipe contains neither filament calibration nor printer dimensions. It
 also does not contain model placement, support mode, overhang angle, edge
-extension, hole-fill threshold or support blocks. Select/edit those in the
+extension, hole-fill threshold, support blocks or
+[infill modifiers](infill.md#infill-modifiers). Select/edit those in the
 Model dock. See [ownership](../profiles-and-state.md).
 
 ## Suggested tuning order

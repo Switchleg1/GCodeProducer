@@ -181,7 +181,8 @@ def test_reference_pane_lives_in_model_dock_and_tools_toggle(win, cube_stl, app)
     model_dock = win.dock_prepare.widget().widget()
     assert refs.parentWidget() is model_dock and refs.parentWidget() is not win.cam_editor
     order = [model_dock.layout().itemAt(i).widget() for i in range(model_dock.layout().count())]
-    assert order.index(refs) == order.index(win.model_options) + 1  # directly under support / material
+    # under support / material, after the FDM infill modifiers (hidden in CAM)
+    assert order.index(refs) == order.index(win.modifier_editor) + 1 == order.index(win.model_options) + 2
     assert not refs.isVisibleTo(win)  # FDM: CAM construction geometry hidden
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     win.plate.open_model(cube_stl)

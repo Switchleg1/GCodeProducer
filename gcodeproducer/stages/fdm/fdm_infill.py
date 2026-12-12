@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import numpy as np
 from gcodeproducer.core.jobs.path import Path
 from gcodeproducer.core.fdm.fdm_constants import GAP_CLIPPED_FEATURES
+from gcodeproducer.core.fdm.infill_modifier import layer_zones
 from gcodeproducer.core.fdm.layer_tasks import infill_task
 from gcodeproducer.core.fdm.layer_threads import layer_map
 from gcodeproducer.core.parameters.parameters_constants import AUTO
@@ -33,11 +34,11 @@ class FDMInfill(SliceStage):
         job.settings["optimize_mixed_infill"] = params["optimize_mixed_infill"]
         density = params["density"] / 100.0
         solid_islands = params["solid_island_area"] if params["solid_islands"] else 0.0
-        if density <= 0 and not params["gap_fill"] and solid_islands <= 0:
+        zoned = any(not m.solid and m.density > 0 for m in job.infill_modifiers)
+        if density <= 0 and not params["gap_fill"] and solid_islands <= 0 and not zoned:
             return "infill off"
         lw = params["line_width"]
         lw = job.settings.get("perimeter_line_width", job.line_width) if lw in (0, AUTO) else float(lw)
-        spacing = lw / max(density, 1e-3)
         pattern = params["pattern"]
         angle = params["angle"]
         inset = lw * 0.5 * (1.0 - params["overlap"] / 100.0)
@@ -54,7 +55,6 @@ class FDMInfill(SliceStage):
             "density": density,
             "inset": inset,
             "pattern": pattern,
-            "spacing": spacing,
             "angle": angle,
             "min_length": params["min_length"],
             "connect": params["connect"],
@@ -78,6 +78,7 @@ class FDMInfill(SliceStage):
                 outline=l.outline,
                 solid_mask=l.solid_mask,
                 bridge_region=l.bridge_region,
+                zones=layer_zones(job.infill_modifiers, l.z - l.height / 2),
                 paths=[p for p in l.paths if p.feature in GAP_CLIPPED_FEATURES and len(p.points) == 2],
             )
             for l in job.layers
@@ -102,6 +103,8 @@ class FDMInfill(SliceStage):
         gaps = f", {gaps_total} gap-fill paths" if gap_fill else ""
         if solid_islands > 0:
             gaps += f", {island_total} solid small-island loops (< {solid_islands:g} mm²)"
+        if job.infill_modifiers:
+            gaps += f", {len(job.infill_modifiers)} infill modifier(s)"
         if density <= 0:
-            return f"infill off{gaps}"
+            return f"infill off{gaps}" if not zoned else f"{total} infill lines in modifiers{gaps}"
         return f"{total} infill lines ({params['density']:.0f}% {pattern}){gaps}"

@@ -263,3 +263,16 @@ CUTTER_TIPS = {
     "engagement_note": "Approximate remaining-material estimate, not machine telemetry. Full slots have no unique "
     "cutting hand.",
 }
+
+# Model > Infill modifiers (FDM): the view tool and what the pane says at each step of drawing.
+MODIFIER_MODE = "sketch_modifier"  # the view's pick mode while drawing (hover rays go to the pane)
+MODIFIER_MIN_SIZE = 0.1  # mm: smallest width, depth or height a modifier is drawn or typed with
+MODIFIER_HINTS = {
+    "idle": "Draw a rectangle or circle on the drawing plane, then raise it: inside it the model gets "
+    "this infill (100 % solid, 0 % empty).",
+    "first": {"rectangle": "Click a corner", "circle": "Click the centre"},
+    "second": {"rectangle": "Click the opposite corner", "circle": "Click a point on the rim"},
+    "height": "Move up or down and click to set the top.",
+    "leave": "Esc or Draw ends drawing.",
+    "edge_on": "The drawing plane is edge-on or behind the camera; turn the view and click again.",
+}

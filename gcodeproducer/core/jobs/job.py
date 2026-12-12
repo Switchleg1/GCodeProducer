@@ -21,6 +21,7 @@ class Job:
     placement: object = None  # core.placement.Placement (None = default)
     support_blocks: list = field(default_factory=list)  # core.support.SupportBlock (manual support)
     support: object = None  # core.support.ModelSupport (None = no support)
+    infill_modifiers: list = field(default_factory=list)  # core.fdm.InfillModifier of every model, bed coordinates
     cam_setup: object = None  # core.cam.CAMSetup (None = legacy CLI profile)
     model_path: str | None = None
     settings: dict = field(default_factory=dict)  # resolved per-job overrides

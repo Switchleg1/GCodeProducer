@@ -16,6 +16,7 @@ from shapely.geometry import Polygon
 import gcodeproducer.core.geometry.infill as infill_gen
 from gcodeproducer.core.fdm.bridges import bridge_fill, exclude_bridges
 from gcodeproducer.core.fdm.fdm_constants import GAP_CLIPPED_FEATURES
+from gcodeproducer.core.fdm.infill_modifier import fill_zones
 from gcodeproducer.core.fdm.gap_fill import clip_segments, gap_beads, gap_regions, infill_area, small_islands
 from gcodeproducer.core.fdm.variable_walls import variable_wall_levels
 from gcodeproducer.core.fdm.wall_regions import region_rings, slice_region, wall_levels
@@ -42,19 +43,24 @@ def infill_task(cfg, layer):
         return None
     min_length = cfg["min_length"]
     segs_all = []
-    if cfg["density"] > 0:
+    if cfg["density"] > 0 or any(percent > 0 for _, percent in layer.zones):
         block = layer.solid_mask  # RegionMask of solid cells, or None
         # scan the inset region itself: no line can then run along a wall
-        inner = list(region_rings(slice_region(layer.contours).buffer(-cfg["inset"])))
-        for phi, period, off in infill_gen.pattern_families(
-            cfg["pattern"], layer.index, layer.z, cfg["spacing"], cfg["angle"]
-        ):
-            s = infill_gen.scan_fill(inner, phi, period, off, 0.0, min_length)
-            if block is not None and len(s):
-                s = infill_gen.split_by_raster(s, block, min_length)
-            s = exclude_bridges(s, layer.bridge_region, min_length)
-            if len(s):
-                segs_all.append(s)
+        region = slice_region(layer.contours).buffer(-cfg["inset"])
+        for part, density in fill_zones(region, layer.zones, cfg["density"]):
+            if density <= 0 or part.is_empty:
+                continue  # (an empty modifier: hollow)
+            inner = list(region_rings(part))
+            spacing = cfg["width"] / max(density, 1e-3)
+            for phi, period, off in infill_gen.pattern_families(
+                cfg["pattern"], layer.index, layer.z, spacing, cfg["angle"]
+            ):
+                s = infill_gen.scan_fill(inner, phi, period, off, 0.0, min_length)
+                if block is not None and len(s):
+                    s = infill_gen.split_by_raster(s, block, min_length)
+                s = exclude_bridges(s, layer.bridge_region, min_length)
+                if len(s):
+                    segs_all.append(s)
     segs = np.concatenate(segs_all) if segs_all else np.zeros((0, 2, 2))
     solid, beads = None, []
     if cfg["gap_width"] > 0 or cfg["island_area"] > 0:

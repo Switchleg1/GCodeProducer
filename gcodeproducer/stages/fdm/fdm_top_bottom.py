@@ -16,6 +16,7 @@ import numpy as np
 import gcodeproducer.core.geometry.kernel as geometry
 from gcodeproducer.core.jobs.path import Path
 from shapely import union_all
+from gcodeproducer.core.fdm.infill_modifier import solid_cells
 from gcodeproducer.core.fdm.layer_tasks import top_bottom_task
 from gcodeproducer.core.fdm.layer_threads import layer_map
 from gcodeproducer.core.parameters.parameters_constants import AUTO
@@ -42,7 +43,8 @@ class FDMTopBottom(SliceStage):
             ctx.log(f"  Bridging: {material}, minimum unsupported area {bridge_min:g} mm²")
         else:
             ctx.log(f"  Bridging: off for {material} (minimum unsupported area is 0 mm²)")
-        if top_n <= 0 and bot_n <= 0 and not bridge_min:
+        solid_modifiers = [m for m in job.infill_modifiers if m.solid]
+        if top_n <= 0 and bot_n <= 0 and not bridge_min and not solid_modifiers:
             return "top/bottom shells off"
         if job.mesh is None or not job.layers:
             return "no layers"
@@ -91,6 +93,8 @@ class FDMTopBottom(SliceStage):
             below = stack_and(range(i - bot_n, i)) if bot_n > 0 else np.ones_like(g)
             top_solid = g & ~above
             bottom_solid = g & ~below & above  # avoid double-classifying
+            if solid_modifiers:  # a solid modifier fills its cells as a bottom surface would
+                bottom_solid |= g & ~top_solid & solid_cells(base, solid_modifiers, layer.z - layer.height / 2)
             layer.solid_mask = base.like(top_solid | bottom_solid)
             supported = support_material = None
             if bridge_min and i > 0 and layer.contours:

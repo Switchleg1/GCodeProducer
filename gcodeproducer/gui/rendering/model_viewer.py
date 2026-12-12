@@ -20,6 +20,7 @@ from .rendering_constants import (
     HIGHLIGHT_PASSES,
     MATERIAL_SELECTION_COLOR,
     MATERIAL_SELECTION_FILL,
+    MODIFIER_COLOR,
     REFERENCE_COLOR,
     REFERENCE_SELECTION_COLOR,
     REFERENCE_FOCUS_COLOR,
@@ -112,6 +113,8 @@ class ModelViewer(QOpenGLWidget):
         self.reference_focus = np.empty((0, 3))
         self.reference_selection_fill = np.empty((0, 3))
         self.reference_focus_fill = np.empty((0, 3))
+        self.modifier_edges = np.empty((0, 3))  # FDM infill modifier volumes, and the selected one
+        self.modifier_focus = np.empty((0, 3))
         self._reference_dirty = True
         self._cam_dirty = True
         self.place_on_face = False
@@ -206,6 +209,13 @@ class ModelViewer(QOpenGLWidget):
         if readout != self.tool_readout:
             self.tool_readout = readout
             self._update_info()
+
+    def set_modifiers(self, edges=(), focus=()):
+        """Line pairs of the FDM infill modifier volumes, and of the selected one."""
+        self.modifier_edges = np.asarray(edges, float).reshape(-1, 3)
+        self.modifier_focus = np.asarray(focus, float).reshape(-1, 3)
+        self._reference_dirty = True
+        self.update()
 
     def set_reference_anchor(self, point):
         self.reference_anchor = (
@@ -333,6 +343,8 @@ class ModelViewer(QOpenGLWidget):
         self.m_reference_focus = _Mesh(False)
         self.m_reference_selection_fill = _Mesh(False)
         self.m_reference_focus_fill = _Mesh(False)
+        self.m_modifiers = _Mesh(False)
+        self.m_modifier_focus = _Mesh(False)
         self._reference_dirty = True
         self.bed = BedRenderer(_Mesh)
         self.m_bfaces = _Mesh(False)
@@ -456,6 +468,8 @@ class ModelViewer(QOpenGLWidget):
             self.m_reference_focus.upload(self.reference_focus)
             self.m_reference_selection_fill.upload(self.reference_selection_fill)
             self.m_reference_focus_fill.upload(self.reference_focus_fill)
+            self.m_modifiers.upload(self.modifier_edges)
+            self.m_modifier_focus.upload(self.modifier_focus)
             self._reference_dirty = False
         GL.glUseProgram(self.p_flat)
         GL.glUniformMatrix4fv(GL.glGetUniformLocation(self.p_flat, "uMVP"), 1, GL.GL_TRUE, mvp)
@@ -473,6 +487,9 @@ class ModelViewer(QOpenGLWidget):
         self.m_reference_selection.draw(GL.GL_LINES)
         GL.glUniform4f(GL.glGetUniformLocation(self.p_flat, "uColor"), *REFERENCE_FOCUS_COLOR)
         self.m_reference_focus.draw(GL.GL_LINES)
+        self.m_modifier_focus.draw(GL.GL_LINES)
+        GL.glUniform4f(GL.glGetUniformLocation(self.p_flat, "uColor"), *MODIFIER_COLOR)
+        self.m_modifiers.draw(GL.GL_LINES)
         GL.glEnable(GL.GL_DEPTH_TEST)
         self._draw_axes(w, h)
         GL.glBindVertexArray(0)
@@ -495,8 +512,16 @@ class ModelViewer(QOpenGLWidget):
         GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA)
         GL.glDepthMask(GL.GL_FALSE)
         nf, ne = len(_BOX_FACES) * 3, len(_BOX_EDGES) * 2
+        colors = [
+            BLOCK_DEL_COLOR
+            if self.remove_block and k == self.hover_block
+            else BLOCK_SEL_COLOR
+            if k == self.sel_block
+            else BLOCK_COLOR
+            for k in range(len(self.blocks))
+        ]
         for k in range(len(self.blocks)):
-            col = self._block_color(k)
+            col = colors[k]
             GL.glUniform4f(ucol, *col, 0.30 if col != BLOCK_COLOR else 0.20)
             GL.glBindVertexArray(self.m_bfaces.vao)
             GL.glDrawArrays(GL.GL_TRIANGLES, k * nf, nf)
@@ -504,16 +529,11 @@ class ModelViewer(QOpenGLWidget):
         for depth, alpha in HIGHLIGHT_PASSES:  # hidden edges faint, visible edges solid
             (GL.glEnable if depth else GL.glDisable)(GL.GL_DEPTH_TEST)
             for k in range(len(self.blocks)):
-                GL.glUniform4f(ucol, *self._block_color(k), alpha)
+                GL.glUniform4f(ucol, *colors[k], alpha)
                 GL.glDrawArrays(GL.GL_LINES, k * ne, ne)
         GL.glEnable(GL.GL_DEPTH_TEST)
         GL.glDepthMask(GL.GL_TRUE)
         GL.glDisable(GL.GL_BLEND)
-
-    def _block_color(self, k):
-        if self.remove_block and k == self.hover_block:
-            return BLOCK_DEL_COLOR
-        return BLOCK_SEL_COLOR if k == self.sel_block else BLOCK_COLOR
 
     def pick_block(self, mx, my):
         """(index, distance, point) of the nearest support block under the mouse."""
