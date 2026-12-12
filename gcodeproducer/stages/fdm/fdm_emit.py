@@ -86,9 +86,10 @@ class FDMEmit(SliceStage):
 
     def run(self, job, params, ctx):
         rel_e = bool(job.m("relative_e", True))
-        b = GCodeBuilder(relative_e=rel_e)
         limits = PrintLimits(job)
         travel = limits.travel(params["travel_speed"])
+        job.settings["travel_z_feed"] = limits.z_feed(travel)
+        b = GCodeBuilder(relative_e=rel_e, z_feed=job.settings["travel_z_feed"])
         detour = travel * params["travel_detour_time"]
         retract_len, retract_spd = retraction(job)
         temps = self._temperatures(job, ctx)

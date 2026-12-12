@@ -15,13 +15,14 @@ Values are evaluated for the job, not taken from these examples. See
 | `model` | General | fdm, cam | Model file name | `bracket.stl` |
 | `date` | General | fdm, cam | Date the G-code was produced (YYYY-MM-DD) | `2025-01-31` |
 | `time` | General | fdm, cam | Time the G-code was produced (HH:MM) | `14:05` |
-| `version` | General | fdm, cam | GCodeProducer version | `0.3.56` |
+| `version` | General | fdm, cam | GCodeProducer version | `0.3.57` |
 | `bed_x` | Machine | fdm, cam | Bed / work area size X (mm) | `220.0` |
 | `bed_y` | Machine | fdm, cam | Bed / work area size Y (mm) | `220.0` |
 | `max_height` | Machine | fdm, cam | Build / work height (mm) | `250.0` |
 | `bed_center_x` | Machine | fdm, cam | X of the bed centre (mm) | `110.0` |
 | `bed_center_y` | Machine | fdm, cam | Y of the bed centre (mm) | `110.0` |
 | `relative_e` | Machine | fdm | 1 if extrusion is relative (M83), else 0 | `True` |
+| `travel_z_feed` | Machine | fdm | Vertical travel feed after speed limits (mm/min) | `600.0` |
 | `heated_chamber` | Machine | fdm | 1 if the machine has a heated chamber | `False` |
 | `wait_for_chamber` | Machine | fdm | 1 if the start should wait for the chamber (M191) | `False` |
 | `max_nozzle_temp` | Machine | fdm | Machine maximum nozzle temperature (°C) | `280.0` |

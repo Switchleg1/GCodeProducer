@@ -120,6 +120,24 @@ def test_machine_max_speed_caps(libset, cube_stl):
     assert "travel 250 \u2192 100 mm/s" in log
 
 
+@pytest.mark.parametrize("travel, limit", [(120, 4.5), (5, 12)])
+def test_z_travels_never_inherit_the_previous_feed(libset, cube_stl, travel, limit):
+    """Layer changes, both halves of Z-hop and the default end lift use the capped vertical speed only."""
+    from gcodeproducer.core.gcode.simulation import simulate
+
+    machine = _machine(max_travel_speed_z=limit, retract_speed=35)
+    material = Profile("material", "Hops", values={"zhop": 0.6})
+    prog, _ = _run(libset, cube_stl, machine=machine, material=material, travel_speed=travel)
+    sim = simulate(prog)
+    vertical = [i for i, line in enumerate(prog.lines) if sim.motion[i] and "Z" in line.params]
+    assert any(sim.z[i] < sim.pz[i] for i in vertical)  # down after a hop
+    assert sim.z[vertical[-1]] - sim.pz[vertical[-1]] == pytest.approx(10)
+    assert set(sim.feed[vertical]) == {60 * min(travel, limit)}
+    assert {sim.feed[i] for i, line in enumerate(prog.lines) if line.cmd == "G0" and sim.dist_xy[i]} == {60 * travel}
+    assert set(sim.feed[sim.retracting]) == {35 * 60}
+    assert _feeds(prog, "outer_perimeter") == {30 * 60}
+
+
 def test_volumetric_flow_caps(libset, cube_stl):
     nozzle = Profile("nozzle", "slow", values={"diameter": 0.4, "line_width": 0.45, "max_flow": 5.0})
     prog, log = _run(libset, cube_stl, nozzle=nozzle, infill_speed_percent=200, outer_wall_speed_percent=40)

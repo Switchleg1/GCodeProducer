@@ -34,7 +34,7 @@ M140 S0 ; bed off
 {if chamber_temp > 0}M141 S0 ; chamber off
 {endif}M107 ; fan off
 G91 ; relative
-G1 Z10 F600 ; lift
+G1 Z10 F{travel_z_feed} ; lift
 G90 ; absolute
 M84 ; motors off
 ```

@@ -14,6 +14,9 @@ class PrintLimits:
         self.filament_area = math.pi * (fil / 2) ** 2
         self.max_print = job.m("max_print_speed", 0) or math.inf
         self.max_travel = job.m("max_travel_speed", 0) or math.inf
+        self.max_travel_z = float(job.m("max_travel_speed_z"))
+        if not math.isfinite(self.max_travel_z) or self.max_travel_z <= 0:
+            raise ValueError("Max travel speed Z must be a positive, finite speed.")
         flow_limits = [v for v in (job.noz("max_flow", 0), job.m("max_flow", 0)) if v and v > 0]
         self.max_flow = min(flow_limits) if flow_limits else math.inf
         self.caps: dict = {}  # what was limited, for the log
@@ -24,6 +27,10 @@ class PrintLimits:
             self.caps["travel"] = f"travel {requested:g} \u2192 {self.max_travel:g} mm/s (machine max travel speed)"
             return self.max_travel
         return requested
+
+    def z_feed(self, travel):
+        """The vertical feed in mm/min, additionally limited by the printer's Z axis."""
+        return min(travel, self.max_travel_z) * 60.0
 
     def print_feed(self, feature, requested, epm):
         """Requested speed capped by the machine max speed and the volumetric flow limit (mm/min)."""

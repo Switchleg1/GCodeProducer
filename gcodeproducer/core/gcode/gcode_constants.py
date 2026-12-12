@@ -144,6 +144,7 @@ VARIABLES = [
     Var("bed_center_x", "Machine", "X of the bed centre (mm)", 110.0),
     Var("bed_center_y", "Machine", "Y of the bed centre (mm)", 110.0),
     Var("relative_e", "Machine", "1 if extrusion is relative (M83), else 0", True, TEMPLATE_FDM),
+    Var("travel_z_feed", "Machine", "Vertical travel feed after speed limits (mm/min)", 600.0, TEMPLATE_FDM),
     Var("heated_chamber", "Machine", "1 if the machine has a heated chamber", False, TEMPLATE_FDM),
     Var("wait_for_chamber", "Machine", "1 if the start should wait for the chamber (M191)", False, TEMPLATE_FDM),
     Var("max_nozzle_temp", "Machine", "Machine maximum nozzle temperature (\u00b0C)", 280.0, TEMPLATE_FDM),
@@ -249,7 +250,7 @@ M140 S0 ; bed off
 {if chamber_temp > 0}M141 S0 ; chamber off
 {endif}M107 ; fan off
 G91 ; relative
-G1 Z10 F600 ; lift
+G1 Z10 F{travel_z_feed} ; lift
 G90 ; absolute
 M84 ; motors off
 """,

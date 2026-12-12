@@ -10,6 +10,13 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.57 (2026-12-12)
+
+- **Libraries → Machines → Speed limits → Max travel speed Z** (FDM, default
+  10 mm/s) caps every Z move that is not a retraction: layer changes, Z-hop,
+  the lift between models and the end lift (`{travel_z_feed}` in templates).
+  Z moves no longer take the feed of the move before them.
+
 ## 0.3.56 (2026-12-12)
 
 - **FDM → Process → Layers → Print order**: print by layer (default) or

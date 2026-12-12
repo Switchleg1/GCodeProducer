@@ -281,7 +281,19 @@ MACHINE_FDM = [
         min=1,
         decimals=0,
         group="Speed limits",
-        help="Fastest travel (non-printing) move.",
+        help="Fastest travel (non-printing) move. Vertical travel has an additional Z limit.",
+    ),
+    Param(
+        "max_travel_speed_z",
+        "float",
+        10.0,  # mm/s: the existing default end lift used F600 mm/min
+        label="Max travel speed Z",
+        unit="mm/s",
+        min=0.01,
+        decimals=2,
+        group="Speed limits",
+        help="Maximum speed of vertical moves: layer changes, Z-hop, transfers between models and the default "
+        "end lift. A lower Travel speed still wins.",
     ),
     Param(
         "max_acceleration",

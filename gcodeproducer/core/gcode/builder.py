@@ -31,13 +31,16 @@ class GCodeBuilder:
     output.
     """
 
-    def __init__(self, relative_e: bool = True, decimals_xyz: int = 3, decimals_e: int = 5):
+    def __init__(
+        self, relative_e: bool = True, decimals_xyz: int = 3, decimals_e: int = 5, *, z_feed: float | None = None
+    ):
         self.lines: list[GCodeLine] = []
         self.relative_e = relative_e
         self.dx, self.de = decimals_xyz, decimals_e
         self.x = self.y = self.z = 0.0
         self.e = 0.0
         self.feed: float | None = None  # mm/min
+        self.z_feed = z_feed  # mm/min for vertical travels, including both halves of Z-hop
         self.layer = 0
         self.feature = "unknown"
         self.op: str | None = None
@@ -109,6 +112,9 @@ class GCodeBuilder:
         return " ".join(parts)
 
     def move_z(self, z: float, feed: float | None = None) -> None:
+        """Move vertically, limiting the modal feed without changing subsequent XY or extrusion speeds."""
+        if self.z_feed is not None:
+            feed = self.z_feed if feed is None else min(feed, self.z_feed)
         body = self._xyzf(z=z, f=feed)
         if body:
             self._emit("G1 " + body if feed else "G0 " + body)

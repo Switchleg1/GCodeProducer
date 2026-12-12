@@ -43,6 +43,7 @@ def _numbers(prog):
 def test_model_print_has_one_start_and_end_and_lifts_before_crossing(libset, cube_stl, relative):
     job, pipe = _plate(libset, cube_stl, [(45, 60, 5), (110, 60, 2), (165, 60, 3)], relative_e=relative)
     pipe.step("fdm_skirt_brim").params["type"] = "brim"
+    job.machine.values["max_travel_speed_z"] = 6.5
     job.material.values.update(temp_nozzle_first=210, temp_nozzle=200, fan_first_layers=1, fan_speed=100)
     original = [m.placement.to_dict() for m in job.plate_models]
     prog = slice_job(job, pipe).program
@@ -70,6 +71,9 @@ def test_model_print_has_one_start_and_end_and_lifts_before_crossing(libset, cub
         assert sim.de[i] == 0 and sim.motion_cmd[i] == "G0"
         descent = int(np.flatnonzero(sim.moved[i + 1 :])[0]) + i + 1
         assert sim.z[descent] < sim.z[i] and sim.dist_xy[descent] == 0
+        lift = int(np.flatnonzero(sim.moved[:i])[-1])
+        assert sim.feed[lift] == sim.feed[descent] == 6.5 * 60
+        assert sim.feed[i] == 150 * 60
     assert np.all(sim.z[extrude] == np.asarray(prog.layer_z)[layers[extrude]])
 
 

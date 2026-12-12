@@ -85,7 +85,10 @@ feature across the whole layer.
 ## Effective speed and volumetric flow
 
 Print moves are capped by machine maximum print speed. Travel is capped by
-machine maximum travel speed. A speed above them is shown in orange in the
+machine maximum travel speed. Every Z move that is not a retraction (layer
+changes, Z-hop up and down, the lift between models in a print by model,
+and the end lift of the default end G-code via `{travel_z_feed}`) is also
+capped by the machine's **Max travel speed Z** (default 10 mm/s). A speed above them is shown in orange in the
 process settings, with the cap in its tooltip. The lowest positive machine/nozzle volumetric
 limit additionally restricts print speed according to actual extrusion volume
 per path length, including width, height and material flow multiplier.

@@ -84,6 +84,7 @@ def job_variables(job, temps: dict | None = None, extra: dict | None = None) -> 
             bed_center_x=0.0 if center else bx / 2,
             bed_center_y=0.0 if center else by / 2,
             relative_e=bool(m.get("relative_e", True)),
+            travel_z_feed=job.settings.get("travel_z_feed", m.get("max_travel_speed_z") * 60.0),
             heated_chamber=bool(m.get("heated_chamber", False)),
             wait_for_chamber=bool(m.get("wait_for_chamber", False)),
             max_nozzle_temp=_num(m.get("max_nozzle_temp", 0)),

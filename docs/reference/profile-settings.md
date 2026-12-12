@@ -26,7 +26,8 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `carriage_radius` — Radius from nozzle | float / mm | `0.0` | minimum 0 | Carriage.  |
 | `gantry_clearance` — Gantry clearance (Z) | float / mm | `0.0` | minimum 0 | Carriage. From nozzle tip to the lowest part of the gantry. Only the last model may reach this height. Zero means not measured. |
 | `max_print_speed` — Max print speed | float / mm/s | `200.0` | minimum 1 | Speed limits. Fastest printing move. Process speeds above this are capped. |
-| `max_travel_speed` — Max travel speed | float / mm/s | `300.0` | minimum 1 | Speed limits. Fastest travel (non-printing) move. |
+| `max_travel_speed` — Max travel speed | float / mm/s | `300.0` | minimum 1 | Speed limits. Fastest travel (non-printing) move. Vertical travel has an additional Z limit. |
+| `max_travel_speed_z` — Max travel speed Z | float / mm/s | `10.0` | minimum 0.01 | Speed limits. Maximum speed of vertical moves: layer changes, Z-hop, transfers between models and the default end lift. A lower Travel speed still wins. |
 | `max_acceleration` — Max acceleration | float / mm/s² | `5000.0` | minimum 0 | Speed limits. Highest acceleration the process may request (0 = no limit). |
 | `print_acceleration` — Firmware print acceleration | float / mm/s² | `1500.0` | minimum 1 | Motion. Acceleration the firmware uses for printing moves when the process does not set one (M204 P/S). Used for the print time estimate. |
 | `travel_acceleration` — Firmware travel acceleration | float / mm/s² | `0.0` | minimum 0 | Motion. Acceleration for non-printing moves (M204 T); 0 = same as print acceleration. Used for the print time estimate. |
