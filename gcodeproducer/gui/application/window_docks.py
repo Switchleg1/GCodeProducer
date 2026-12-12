@@ -247,7 +247,6 @@ class WindowDocks:
         self.w.stock_editor.changed.connect(self.w.picking._stock_changed)
         self.w.stock_editor.autoRequested.connect(self.w.picking._auto_stock)
         self.w.model_options.addWidget(self.w.stock_editor)
-        self.w.model_options.currentChanged.connect(self._fit_model_options)
         pl.addWidget(self.w.model_options)
         self.w.modifier_editor = InfillModifierEditor()  # FDM: under Support
         self.w.modifier_editor.modeRequested.connect(self.w.picking._modifier_mode)
@@ -459,17 +458,6 @@ class WindowDocks:
                 "Messages" + ("" if text == "No messages" else f" \u2014 {text}")
             )
         )
-
-    def _fit_model_options(self, index=None):
-        """The shared Support / Material slot sizes to the visible page only (FittedStack), and the page to its own
-        rows: never taller, so the dock's spare height goes below it rather than between its rows."""
-        for i in range(self.w.model_options.count()):
-            page = self.w.model_options.widget(i)
-            policy = (
-                QSizePolicy.Policy.Maximum if i == self.w.model_options.currentIndex() else QSizePolicy.Policy.Ignored
-            )
-            page.setSizePolicy(QSizePolicy.Policy.Preferred, policy)
-        self.w.model_options.adjustSize()
 
     def _build_model_box(self) -> QWidget:
         """Model: file, placement (position / rotation / scale) and support."""

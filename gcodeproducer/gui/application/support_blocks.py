@@ -47,7 +47,6 @@ class SupportBlocks:
         if self.w.workflow != wf.FDM:
             self.w.modifier_editor.end_mode()
             self.w.model_viewer.set_modifiers()
-        self.w.docks._fit_model_options()
         self.w.support_box.setEnabled(self.w.workflow == wf.FDM)
         widgets = (self.w.cb_support, self.w.sp_overhang, self.w.sp_extend, self.w.sp_fill_holes)
         for w in widgets:

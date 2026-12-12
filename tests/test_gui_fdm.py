@@ -746,6 +746,13 @@ def test_the_support_pane_keeps_its_rows_together_in_a_tall_dock(win, app, cube_
     assert page.height() <= page.sizeHint().height() + 2 < win.stock_editor.sizeHint().height()
     edit = win.block_edit  # its two rows (Position, Size) sit together
     assert edit.height() <= edit.sizeHint().height() + 2
+    # no gap above or below it: the material's pane, hidden, takes no room (it once spread the dock apart)
+    layout = win.model_options.parentWidget().layout()
+    order = [layout.itemAt(i).widget() for i in range(layout.count())]
+    above = order[order.index(win.model_options) - 1]
+    gap = layout.spacing() + 2
+    assert win.model_options.y() - above.geometry().bottom() <= gap
+    assert win.modifier_editor.y() - win.model_options.geometry().bottom() <= gap
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("cam"))
     for _ in range(20):
         app.processEvents()

@@ -10,6 +10,12 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.59 (2026-12-12)
+
+- **Model dock: no more gaps round Support.** With Manual blocks the dock
+  spread a large empty space above and below the Support pane: the hidden CAM
+  material pane in the same place still counted towards its height.
+
 ## 0.3.58 (2026-12-12)
 
 - **FDM → Model → Infill modifiers** (under Support): draw a rectangle or a
