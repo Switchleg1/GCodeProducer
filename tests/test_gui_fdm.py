@@ -322,7 +322,7 @@ def test_manual_support_blocks(win, app, tmp_path):
     win.supports.generate_blocks(wait=True)
     assert len(win.blocks) == 1
     # add / resize / remove
-    win.supports.add_block()
+    win.model_viewer.placeBlockClicked.emit(win.placement.x + 10, win.placement.y, 0, False)
     assert len(win.blocks) == 2 and win.sel_block == 1
     win.sp_block["w"].setValue(4.0)
     assert win.blocks[1].size[0] == pytest.approx(4.0)
@@ -738,10 +738,15 @@ def test_the_support_pane_keeps_its_rows_together_in_a_tall_dock(win, app, cube_
     win.cb_workflow.setCurrentIndex(win.cb_workflow.findData("fdm"))
     win.plate.open_model(cube_stl)
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
-    win.supports.add_block()
+    win.model_viewer.placeBlockClicked.emit(win.placement.x, win.placement.y, 0, False)
     for _ in range(20):
         app.processEvents()
     page = win.support_box
+    place, remove = win.b_place_block, win.b_remove_block
+    assert win.b_gen_blocks.x() == place.x()
+    assert win.b_gen_blocks.width() == place.width()
+    assert abs(place.width() - remove.width()) <= 1
+    assert win.cb_gen_everywhere.x() == remove.x()
     assert win.model_options.currentWidget() is page
     assert page.height() <= page.sizeHint().height() + 2 < win.stock_editor.sizeHint().height()
     edit = win.block_edit  # its two rows (Position, Size) sit together

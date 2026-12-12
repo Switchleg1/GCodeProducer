@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 import gcodeproducer.core.plugins.discovery as plugins
 import gcodeproducer.core.workflows as wf
-from gcodeproducer.core.fdm.support_block import SupportBlock
 from gcodeproducer.core.fdm.vertical_rays import VerticalRays
 from gcodeproducer.core.fdm.support import (
     block_at as support_block_at,
@@ -281,15 +280,6 @@ class SupportBlocks:
         self.w.sel_block = len(self.w.blocks) - 1
         self._blocks_changed()
         self.w.statusBar().showMessage(f"Block {len(self.w.blocks)}: Z {blk.z0:.2f} \u2192 {blk.z1:.2f} mm", 4000)
-
-    def add_block(self):
-        if self.w.placed is None:
-            return
-        lo, hi = self.w.placed.bounds
-        cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
-        self.w.blocks.append(SupportBlock(cx - 5, cy - 5, 0.0, cx + 5, cy + 5, float(hi[2])))
-        self.w.sel_block = len(self.w.blocks) - 1
-        self._blocks_changed()
 
     def remove_block(self, index=None):
         i = self.w.sel_block if index is None or isinstance(index, bool) else index

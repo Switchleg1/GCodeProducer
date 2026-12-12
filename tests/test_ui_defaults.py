@@ -420,10 +420,14 @@ def test_every_pane_in_the_window_uses_the_shared_section(app, tmp_path, monkeyp
         # Support block list actions sit directly under the list, as in the other panes.
         layout = win.blocks_box.layout()
         assert layout.itemAt(0).widget() is win.lst_blocks
-        assert any(
-            isinstance(w, QtWidgets.QPushButton) and w.text() == "+ Add"
-            for w in (layout.itemAt(1).layout().itemAt(i).widget() for i in range(layout.itemAt(1).layout().count()))
-        )
+        actions = layout.itemAt(1).layout()
+        assert isinstance(actions, QtWidgets.QGridLayout)
+        assert actions.count() == 6
+        assert [[actions.itemAtPosition(row, col).widget().text() for col in range(2)] for row in range(3)] == [
+            ["Delete selected", "Clear"],
+            ["Place blocks", "Remove blocks"],
+            ["Auto-generate", "Allow on model"],
+        ]
     finally:
         win.dirty = {k: False for k in win.dirty}
         win.close()

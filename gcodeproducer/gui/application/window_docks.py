@@ -673,8 +673,8 @@ class WindowDocks:
         row.addWidget(self.w.sp_fill_holes)
         row.addStretch(1)
         v.addLayout(row)
-        (bl,) = self._build_block_tools()
-        self._build_block_list(bl)
+        bl = self._build_block_tools()
+        self._build_block_fields(bl)
         return self._finish_support_box(bl, box, v)
 
     def _build_block_tools(self):
@@ -682,7 +682,22 @@ class WindowDocks:
         self.w.blocks_box = QWidget()
         bl = QVBoxLayout(self.w.blocks_box)
         bl.setContentsMargins(0, 2, 0, 0)
-        r1 = QHBoxLayout()
+        self.w.lst_blocks = QListWidget()
+        self.w.lst_blocks.setMaximumHeight(90)
+        self.w.lst_blocks.currentRowChanged.connect(self.w.supports._on_block_row)
+        bl.addWidget(self.w.lst_blocks)
+        actions = QGridLayout()
+        bl.addLayout(actions)
+        actions.setColumnStretch(0, 1)
+        actions.setColumnStretch(1, 1)
+        delete = QPushButton("Delete selected")
+        delete.setToolTip("Delete the selected block (Delete key)")
+        delete.clicked.connect(self.w.supports.remove_block)
+        clear = QPushButton("Clear")
+        clear.setToolTip("Remove all blocks")
+        clear.clicked.connect(self.w.supports.clear_blocks)
+        actions.addWidget(delete, 0, 0)
+        actions.addWidget(clear, 0, 1)
         b_gen = QPushButton("Auto-generate")
         self.w.b_gen_blocks = b_gen
         b_gen.setToolTip("Replace the blocks with automatic support, tiled with blocks of the Block size")
@@ -691,12 +706,8 @@ class WindowDocks:
         self.w.cb_gen_everywhere.setToolTip(
             "Auto-generate support that may stand on the model (otherwise only from the build plate)"
         )
-        r1.addWidget(b_gen)
-        r1.addWidget(self.w.cb_gen_everywhere)
-        r1.addStretch(1)
-        bl.addLayout(r1)
-        # pick and place: click the model / bed to drop a block of this size there
-        rp = QHBoxLayout()
+        actions.addWidget(b_gen, 2, 0)
+        actions.addWidget(self.w.cb_gen_everywhere, 2, 1)
         self.w.b_place_block = QPushButton("Place blocks")
         self.w.b_place_block.setCheckable(True)
         self.w.b_place_block.setToolTip(
@@ -704,16 +715,15 @@ class WindowDocks:
             "block that fills the gap up to the model above (Esc = done)"
         )
         self.w.b_place_block.toggled.connect(self.w.supports._on_place_block_mode)
-        rp.addWidget(self.w.b_place_block, 1)
+        actions.addWidget(self.w.b_place_block, 1, 0)
         self.w.b_remove_block = QPushButton("Remove blocks")
         self.w.b_remove_block.setCheckable(True)
         self.w.b_remove_block.setToolTip("Click support blocks in the Prepare view to delete them (Esc = done)")
         self.w.b_remove_block.toggled.connect(self.w.supports._on_remove_block_mode)
-        rp.addWidget(self.w.b_remove_block, 1)
-        bl.addLayout(rp)
-        return (bl,)
+        actions.addWidget(self.w.b_remove_block, 1, 1)
+        return bl
 
-    def _build_block_list(self, bl):
+    def _build_block_fields(self, bl):
         rp = QHBoxLayout()
         rp.addWidget(QLabel("Block size"))
         self.w.sp_place_size = NumberBox(0.5, 500, decimals=1, step=1.0, unit="mm")
@@ -725,21 +735,6 @@ class WindowDocks:
         rp.addWidget(self.w.sp_place_size)
         rp.addStretch(1)
         bl.addLayout(rp)
-        self.w.lst_blocks = QListWidget()
-        self.w.lst_blocks.setMaximumHeight(90)
-        self.w.lst_blocks.currentRowChanged.connect(self.w.supports._on_block_row)
-        bl.insertWidget(0, self.w.lst_blocks)  # list first, its actions directly under it (as in every pane)
-        r2 = QHBoxLayout()
-        for text, tip, fn in (
-            ("+ Add", "Add a block under the model", self.w.supports.add_block),
-            ("Delete selected", "Delete the selected block (Delete key)", self.w.supports.remove_block),
-            ("Clear", "Remove all blocks", self.w.supports.clear_blocks),
-        ):
-            b = QPushButton(text)
-            b.setToolTip(tip)
-            b.clicked.connect(fn)
-            r2.addWidget(b)
-        bl.insertLayout(1, r2)
         self.w.block_edit = QWidget()
         ge = QGridLayout(self.w.block_edit)
         ge.setContentsMargins(0, 0, 0, 0)

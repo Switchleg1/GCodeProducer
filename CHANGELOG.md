@@ -10,6 +10,11 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.60 (2026-12-12)
+
+- **Manual support blocks:** removed **+ Add** and aligned the controls in two
+  equal columns. Both **Delete selected** and **Remove blocks** remain.
+
 ## 0.3.59 (2026-12-12)
 
 - **Model dock: no more gaps round Support.** With Manual blocks the dock

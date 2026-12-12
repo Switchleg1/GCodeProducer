@@ -313,8 +313,9 @@ def test_face_place_rotation_anchor_and_undo(win, workflow, expected):
     flush(win)
     if workflow == "fdm":
         win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
-        win.supports.add_block()
+        win.model_viewer.placeBlockClicked.emit(win.placement.x, win.placement.y, 0, False)
         flush(win)
+        assert win.blocks
     blocks_before = [b.to_dict() for b in win.blocks]
     before = win.placement.to_dict()
     normal = np.array([0.2, 0.7, 0.4])
@@ -388,7 +389,7 @@ def test_support_block_add_edit_delete_undo(win):
     model(win)
     win.cb_support.setCurrentIndex(win.cb_support.findData("blocks"))
     flush(win)
-    win.supports.add_block()
+    win.model_viewer.placeBlockClicked.emit(win.placement.x, win.placement.y, 0, False)
     flush(win)
     before = win.blocks[0].to_dict()
     win.supports.remove_block()
