@@ -24,3 +24,5 @@ class SliceResult:
     material_live: Any = None  # LiveMaterial: the material at the playback position
     preview_tools: Any = None  # tool and chuck solids per tool number
     tab_bounds: list = field(default_factory=list)  # holding tabs in the machine frame
+    model_order: tuple[int, ...] = ()  # list numbers in print order (sequential FDM)
+    clearance_error: str = ""  # sequential FDM: no program when the head cannot clear finished models

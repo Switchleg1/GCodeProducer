@@ -64,8 +64,11 @@ independent placement and supports. **Delete** removes only that instance from
 the plate, not its source file. Add and Copy use bounding boxes for initial
 spacing; move or remove a model if the app cannot find room.
 
-**Slice** prints the whole FDM plate layer by layer in one program, not one
-object at a time. Keep models separate; intersecting meshes are not merged.
+**Slice** prints the FDM plate in one program. **Process → Layers → Models →
+Print order** defaults to **Print by layer**. To finish one object at a time,
+choose **Print by model** and [set the printer's carriage and gantry clearances](fdm/layers.md#print-order).
+The order follows the list unless clearance requires a change; see Messages
+for the actual sequence. Keep models separate; intersecting meshes are not merged.
 CAM generates one program against the combined placed geometry. **Auto material**
 fits a single blank around every loaded CAM model, with the configured margin.
 CAM selections can refer to any model; a model used by a selection, linked

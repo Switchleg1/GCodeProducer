@@ -18,6 +18,9 @@ from gcodeproducer.core.gcode.toolpath import format_duration
 from gcodeproducer.core.gcode.slice_summary import slice_summary
 from gcodeproducer.core.fdm.plate_model import PlateModel
 from gcodeproducer.core.fdm.plate import overlapping_bounds
+from gcodeproducer.core.fdm.plate_clearance_error import PlateClearanceError
+from gcodeproducer.core.fdm.print_order import order_text
+from gcodeproducer.core.fdm.sequential import check_placements
 import gc
 from gcodeproducer.core.cam.material_output import MaterialOutput
 
@@ -95,7 +98,13 @@ class Slicing:
             self.w.plate._remember_plate_model()
             if len(self.w.plate_models) > 1:
                 placed_models = [m.placement.apply(m.mesh, self.w.plate._auto_xy()) for m in self.w.plate_models]
-                if overlapping_bounds(placed_models) and not self.w.notify(
+                if self.w.pipelines[wf.FDM].print_by_model:
+                    try:
+                        check_placements(machine, placed_models)
+                    except PlateClearanceError as exc:
+                        self._clearance_warning(str(exc))
+                        return
+                elif overlapping_bounds(placed_models) and not self.w.notify(
                     "plate_overlap",
                     "warning",
                     "Models may overlap",
@@ -271,13 +280,24 @@ class Slicing:
             self.w.log(tb)
             self.w.notify("auto_generate_failed", "error", "Auto-generate failed", tb.strip().splitlines()[-1])
 
+    def _clearance_warning(self, error):
+        """No sequential program was generated; disabling the pop-up does not bypass the check."""
+        self._set_stale()
+        self._update_enabled()
+        self.w.notify("plate_clearance", "warning", "Print by model: clearance", error)
+
     def _slice_done(self, out):
         self.w.progress.setVisible(False)
         self.w._worker = None
+        if out.clearance_error:
+            self._clearance_warning(out.clearance_error)
+            return
         if out.program is None:
             self.w.log("The pipeline produced no G-code (is an output stage enabled?)")
             self._update_enabled()
             return
+        if out.model_order:
+            self.w.messages.add("info", order_text(out.model_order), "Print by model")
         warnings = out.warnings
         self.w.cam_warnings = warnings if out.program.machine == wf.CAM else []
         # Prepare already has its setup-frame tabs; the worker returns machine-frame bounds.

@@ -6,10 +6,10 @@
 
 | Owner | Settings | Reused / saved where |
 |---|---|---|
-| FDM machine | Build volume, limits, extrusion mode, chamber capability, start/end templates, allowed consumables | Machine JSON |
+| FDM machine | Build volume, [carriage shape and gantry clearance](fdm/layers.md#print-order), limits, extrusion mode, chamber capability, start/end templates, allowed consumables | Machine JSON |
 | FDM material | Filament diameter/density, requested temperatures, flow, cooling and retraction amounts | Material JSON |
 | Nozzle | Diameter, default line width, volumetric limit, descriptive layer limits | Nozzle JSON |
-| FDM process | Layer heights, adhesion, wall/shell/infill style, support printing style, requested speeds/travel | Process preset JSON; dirty working pipeline in Qt settings |
+| FDM process | Print by layer or by model, layer heights, adhesion, wall/shell/infill style, support printing style, requested speeds/travel | Process preset JSON; dirty working pipeline in Qt settings |
 | Model support | Mode, angle, edge extension, hole filling, manual blocks | Per-model Qt settings, independent of presets |
 | Placement | Translation, rotation, scale, Z anchor | Per-model Qt settings, separately for FDM and CAM |
 | CAM machine | Work area, safe Z, rapid/feed/spindle fields, default cutting direction, allowed tools, templates | Machine JSON |

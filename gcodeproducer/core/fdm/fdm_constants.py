@@ -50,4 +50,7 @@ LAYER_WORKERS_ENV = "GCODEPRODUCER_WORKERS"  # environment override of the worke
 EMIT_REPLAN_DISTANCE = 1.0  # mm: re-plan a layer whose plan starts this far from the last end
 EMIT_REPLAN_PASSES = 2  # re-planning passes before the first travels are routed as planned
 
+# Between objects: 1 mm over the highest finished model (5 mm cube then a 2 mm cube: cross at Z6).
+MODEL_TRANSFER_LIFT = 1.0
+
 BLOCK_ON_BED = 1e-3  # mm; a support block whose bottom is this near Z0 stands on the bed and keeps standing on it

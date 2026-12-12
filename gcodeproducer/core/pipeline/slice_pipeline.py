@@ -7,6 +7,7 @@ import gcodeproducer.core.plugins.discovery as plugins
 import gcodeproducer.core.workflows as wf
 from collections.abc import Callable
 from gcodeproducer.core.jobs.job import Job
+from gcodeproducer.core.fdm.sequential import assemble_plate, object_jobs
 from gcodeproducer.core.pipeline.step import Step
 from gcodeproducer.core.pipeline.step_result import StepResult
 from gcodeproducer.core.pipeline.pipeline_result import PipelineResult
@@ -141,14 +142,41 @@ class SlicePipeline:
                 order.insert(last, order.pop(at))
         return order
 
+    @property
+    def print_by_model(self) -> bool:
+        """Whether Layers asks to finish each FDM model before starting the next one."""
+        step = self.step("fdm_slice") if self.workflow == wf.FDM else None
+        return step is not None and plugins.stages.get(step.stage).resolve(step.params)["print_order"] == "model"
+
     def run(
         self, job: Job, log: Callable[[str], None] | None = None, progress: Callable[[float], None] | None = None
     ) -> PipelineResult:
-
-        results = []
-        # core stages always run, even if an older saved process has them switched off
+        # Core stages always run, even if an older saved process has them switched off.
         active = self.run_order([s for s in self.steps if s.enabled or not _optional(s.stage)])
-        for k, step in enumerate(active):
+        results = []
+        count = len(active)
+        if job.workflow == wf.FDM and len(job.plate_models) > 1 and self.print_by_model:
+            job.program = None
+            split = next((i for i, step in enumerate(active) if step.stage == "fdm_emit"), count)
+            geometry, active = active[:split], active[split:]
+            if not any(step.stage == "fdm_slice" for step in geometry):
+                raise ValueError("Print by model needs Layers before Speed & travel.")
+            objects = object_jobs(job)
+            count = len(objects) * len(geometry) + len(active)
+            for index, part in enumerate(objects):
+                if log:
+                    log(f"Slicing model {index + 1} of {len(objects)}")
+                results.extend(self._run_steps(part, geometry, log, progress, len(results), count))
+            assemble_plate(job, objects, log)
+        results.extend(self._run_steps(job, active, log, progress, len(results), count))
+        if progress:
+            progress(1.0)
+        return PipelineResult(job, results)
+
+    @staticmethod
+    def _run_steps(job, steps, log, progress, offset, count):
+        results = []
+        for k, step in enumerate(steps, start=offset):
             cls = plugins.stages.get(step.stage)
             params = cls.resolve(step.params)
             if not cls.applies_to(job.workflow):
@@ -160,7 +188,7 @@ class SlicePipeline:
 
             def prog_cb(f, k=k):
                 if progress:
-                    progress((k + f) / max(1, len(active)))
+                    progress((k + f) / count)
 
             ctx = StageContext(log, prog_cb)
             t0 = time.perf_counter()
@@ -169,6 +197,4 @@ class SlicePipeline:
             if log:
                 log(f"{cls.name}: {summary} ({dt:.2f}s)")
             results.append(StepResult(step.stage, summary, dt))
-        if progress:
-            progress(1.0)
-        return PipelineResult(job, results)
+        return results

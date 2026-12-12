@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from gcodeproducer.core.fdm.model_start import ModelStart
+
 
 @dataclass
 class Layer:
@@ -19,3 +21,4 @@ class Layer:
     bridge_region: object = None  # FDM: area occupied by bridge beads
     support_region: Any = None  # FDM: where support is printed on this layer (core.fdm.SupportFootprint)
     plan: Any = None  # CAM: what the layer is a pass of (core.cam.layer_plan.LayerPlan)
+    model_start: ModelStart | None = None  # FDM: only at an object boundary in Print by model

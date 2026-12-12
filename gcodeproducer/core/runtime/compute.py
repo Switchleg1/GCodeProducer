@@ -33,6 +33,7 @@ from gcodeproducer.core.gcode.toolpath import build_toolpath
 from gcodeproducer.core.cam.preview_tool import preview_tools
 from gcodeproducer.core.cam.tabs import resolve_tabs
 from gcodeproducer.core.fdm.support import generate_blocks
+from gcodeproducer.core.fdm.plate_clearance_error import PlateClearanceError
 from gcodeproducer.core.cam.planning import pick_geometry
 from gcodeproducer.core.geometry.kernel import ray_triangles
 from gcodeproducer.core.jobs.placement import face_normals
@@ -46,7 +47,10 @@ from gcodeproducer.core.runtime.slice_result import SliceResult
 def run_slice(job, pipeline, log=None, progress=None) -> SliceResult:
     """Slice and prepare everything the GUI shows, so the GUI only has to display it."""
 
-    res = slice_job(job, pipeline, log=log, progress=progress)
+    try:
+        res = slice_job(job, pipeline, log=log, progress=progress)
+    except PlateClearanceError as exc:
+        return SliceResult(program=None, clearance_error=str(exc))
     prog = res.program
     out = SliceResult(
         program=prog,
@@ -54,6 +58,7 @@ def run_slice(job, pipeline, log=None, progress=None) -> SliceResult:
         warnings=list(job.warnings),
         material_results=job.material_results,
         material_live=job.material_live,
+        model_order=tuple(layer.model_start.number for layer in job.layers if layer.model_start is not None),
     )
     if job.cam_setup is not None:
         out.preview_tools = preview_tools(job)

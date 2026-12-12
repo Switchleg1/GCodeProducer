@@ -12,6 +12,7 @@ and working contours for later stages.
 |---|---|---|
 | Layer height | 0.2 mm | Height of every layer after the first |
 | First layer height | `auto` | Explicit first height, or the normal height when auto |
+| Print order | Print by layer | Under **Models**: print the plate layer by layer or finish one model at a time |
 | Merge overlapping shells | Off | Under **Mesh repair**: combine overlapping closed solid shells during slicing |
 
 Both explicit heights accept 0.01–2.0 mm in the stage schema. That range is a
@@ -22,6 +23,52 @@ your nozzle, material, printer and desired resolution.
 CLI `--layer-height` is a per-job override and wins over the process's normal
 height. The first-layer setting still resolves separately: `auto` follows the
 resolved normal height; an explicit first height stays explicit.
+
+## Print order
+
+Choose **Process → Layers → Models → Print order**. **Print by layer** is the
+usual shared stack: all models at one height before the nozzle moves up.
+**Print by model** finishes each instance, including copies, before starting
+the next. Both produce one file. With a single model the output is the same.
+
+### Measure the printer first
+
+In **Libraries → Machines**, select the FDM printer and open **Carriage**.
+Measure the complete moving head, including the fan, shroud and probe. Allow
+extra room for measurement error and anything that moves or flexes.
+
+| Field | What to enter in mm |
+|---|---|
+| Rectangle | Four distances from the nozzle to the left (−X), right (+X), front (−Y) and back (+Y) edges. These need not be equal. |
+| Round | Radius from the nozzle to the furthest point, not the diameter. |
+| Gantry clearance (Z) | Vertical distance from the nozzle tip to the lowest part of the gantry. This is **not** the printer's maximum build height. |
+
+Zero means **not measured**. To print several models sequentially, enter
+positive measurements for the selected shape and Z. The printer stores the
+measurements; the process stores the choice of print order.
+
+### What happens when you slice
+
+The slicer checks the placed bounds, then checks again with each model's own
+support, skirt and brim included. It uses an XY bounding rectangle for each
+object, not an exact outline. The carriage moving over a later object must
+clear all finished objects. A model reaching the gantry clearance must print
+last. Two such models cannot share a sequential print.
+
+The slicer keeps **model list order** if possible. For example, if only the
+first of three models is too tall to clear the gantry, it prints **2 → 3 → 1**.
+The list, placements and support settings don't change. **Messages** and the
+**Log** show the order by list number. If no order clears, the warning names
+the conflict and no new program is generated. Move the objects farther apart,
+check the measurements, or switch to **Print by layer**. Disabling the pop-up
+in Settings → Messages does not disable the check.
+
+Between objects the nozzle rises to 1 mm above the tallest finished model,
+travels to the next start point and only then returns to first-layer Z.
+Preview numbers layers continuously in print order, so Z drops when a new
+object starts. Check the transitions, bed fit and your printer's start/end
+code in Preview. These conservative checks can reject layouts that would fit;
+they do not model fixtures, cables, firmware macros or custom park moves.
 
 ## Geometry and placement
 
@@ -36,7 +83,7 @@ layers. Turning support off will not lower the part or remove the need to
 support it physically.
 
 The process never controls centring, rotation or scale. Older references to a
-Layers “centre on bed” option are obsolete; use Model → Position/Center.
+Layers “centre on bed” option are obsolete; use Model → Center on bed.
 
 ## Overlapping shells
 

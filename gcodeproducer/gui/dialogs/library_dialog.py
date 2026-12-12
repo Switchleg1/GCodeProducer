@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 import gcodeproducer.core.workflows as wf
 from gcodeproducer.core.libraries.libraries_constants import KIND_LABEL, KINDS
 from gcodeproducer.core.libraries.library_set import LibrarySet
+from gcodeproducer.core.libraries.machines.machines_constants import CARRIAGE_FIELDS
 from gcodeproducer.core.libraries.profile import Profile
 from gcodeproducer.core.libraries.schemas import schema
 from gcodeproducer.gui.editors.param_editor import ParamEditor
@@ -208,6 +209,8 @@ class LibraryDialog(QDialog):
 
             show_tool_fields(editor.values)
             editor.changed.connect(show_tool_fields)
+        if p.kind == "machine" and p.workflow == wf.FDM:
+            self._carriage_fields(editor)
         if p.kind == "machine" and "auto_tool_change" in editor.values:
 
             def show_changer_fields(values):
@@ -217,6 +220,18 @@ class LibraryDialog(QDialog):
             editor.changed.connect(show_changer_fields)
         editor.changed.connect(lambda vals, pr=p: pr.values.update(vals))
         self.editor_area.setWidget(editor)
+
+    @staticmethod
+    def _carriage_fields(editor):
+        """Show only the measurements for the selected shape, keeping both sets in the printer profile."""
+
+        def show_shape(values):
+            for shape, fields in CARRIAGE_FIELDS.items():
+                for field in fields:
+                    editor.set_field_visible(field, shape == values["carriage_shape"])
+
+        show_shape(editor.values)
+        editor.changed.connect(show_shape)
 
     def _new(self):
         self._commit_editor()

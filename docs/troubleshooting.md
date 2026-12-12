@@ -51,6 +51,7 @@ works. CPU tests passing does not validate your graphics driver.
 
 | Symptom | Likely cause / next inspection |
 |---|---|
+| No clear model order | Check [Carriage and gantry clearance](fdm/layers.md#print-order). Allow for each skirt, brim and support. Only the last model can reach gantry height. Space the models out or use Print by layer. |
 | Part floats / many empty lower layers | FDM Z is lifted; Drop to bed or enable appropriate support |
 | No support | Mode None, no relevant blocks, minimum area, angle, XY distance, gaps or unsupported raster-scale details |
 | No brim on lifted part | Intentional: model does not touch the first layer; skirt can still exist |

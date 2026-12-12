@@ -39,7 +39,8 @@ def summary(step: Step) -> str:
     sid = step.stage
     if sid == "fdm_slice":
         first = g("first_layer_height")
-        return f"{g('layer_height'):g} mm" + ("" if first == "auto" else f", first {first:g} mm")
+        height = f"{g('layer_height'):g} mm" + ("" if first == "auto" else f", first {first:g} mm")
+        return height + (", by model" if g("print_order") == "model" else "")
     if sid in STAGE_SUMMARY_TEMPLATES:
         return STAGE_SUMMARY_TEMPLATES[sid].format_map(p)
     if sid == "fdm_skirt_brim":

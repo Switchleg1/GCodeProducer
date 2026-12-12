@@ -28,7 +28,7 @@ Choose one in the **Workflow** box; each offers the machines of its kind.
 - **Images as height maps:** a PNG, JPEG, BMP or GIF becomes a relief to
   machine or burn.
 - **FDM:** walls, shells, infill, skirt/brim, automatic and editable supports,
-  retraction, reusable process presets.
+  retraction, reusable process presets, and [printing by layer or by model](docs/fdm/layers.md#print-order).
 - **CAM:** tool-change trees of Pocket, Profile, Drill and Contour; Pocket
   straight down or limited by the model; Contour following the surface, and
   after other operations taking a depth of cut off what they left;

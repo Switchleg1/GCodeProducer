@@ -213,6 +213,17 @@ MACHINE_CAM = [
     ),
 ]
 
+# No assumed dimensions: 0 mm means not measured. A round carriage is centred on the nozzle.
+CARRIAGE_FIELDS = {
+    "rectangle": {
+        "carriage_left": "Left of nozzle (−X)",
+        "carriage_right": "Right of nozzle (+X)",
+        "carriage_front": "Front of nozzle (−Y)",
+        "carriage_back": "Back of nozzle (+Y)",
+    },
+    "round": {"carriage_radius": "Radius from nozzle"},
+}
+
 MACHINE_FDM = [
     Param("bed_x", "float", 220.0, unit="mm", group="Build volume"),
     Param("bed_y", "float", 220.0, unit="mm", group="Build volume"),
@@ -223,6 +234,32 @@ MACHINE_FDM = [
         False,
         group="Build volume",
         help="Origin at bed centre (delta / some corexy) instead of front-left.",
+    ),
+    Param(
+        "carriage_shape",
+        "choice",
+        "rectangle",
+        label="Shape",
+        choices=[("rectangle", "Rectangle"), ("round", "Round")],
+        group="Carriage",
+        help="For Print by model. Measure from the nozzle, including fans and probes. Zero means not measured.",
+    ),
+    *[
+        Param(name, "float", 0.0, label=label, unit="mm", min=0, decimals=2, group="Carriage")
+        for fields in CARRIAGE_FIELDS.values()
+        for name, label in fields.items()
+    ],
+    Param(
+        "gantry_clearance",
+        "float",
+        0.0,
+        label="Gantry clearance (Z)",
+        help="From nozzle tip to the lowest part of the gantry. Only the last model may reach this height. "
+        "Zero means not measured.",
+        unit="mm",
+        min=0,
+        decimals=2,
+        group="Carriage",
     ),
     # limits: what the machine can do. The *requested* speeds are process settings
     # (Process > Speed & travel); the slicer caps them at these values.

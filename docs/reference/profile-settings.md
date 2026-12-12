@@ -18,6 +18,13 @@ especially for CAM feeds, tool geometry, units, and reserved cooling fields.
 | `bed_y` — Bed y | float / mm | `220.0` | No schema bound | Build volume.  |
 | `height` — Height | float / mm | `250.0` | No schema bound | Build volume.  |
 | `origin_center` — Origin center | bool | `False` | No schema bound | Build volume. Origin at bed centre (delta / some corexy) instead of front-left. |
+| `carriage_shape` — Shape | choice | `rectangle` | `rectangle` = Rectangle; `round` = Round | Carriage. For Print by model. Measure from the nozzle, including fans and probes. Zero means not measured. |
+| `carriage_left` — Left of nozzle (−X) | float / mm | `0.0` | minimum 0 | Carriage.  |
+| `carriage_right` — Right of nozzle (+X) | float / mm | `0.0` | minimum 0 | Carriage.  |
+| `carriage_front` — Front of nozzle (−Y) | float / mm | `0.0` | minimum 0 | Carriage.  |
+| `carriage_back` — Back of nozzle (+Y) | float / mm | `0.0` | minimum 0 | Carriage.  |
+| `carriage_radius` — Radius from nozzle | float / mm | `0.0` | minimum 0 | Carriage.  |
+| `gantry_clearance` — Gantry clearance (Z) | float / mm | `0.0` | minimum 0 | Carriage. From nozzle tip to the lowest part of the gantry. Only the last model may reach this height. Zero means not measured. |
 | `max_print_speed` — Max print speed | float / mm/s | `200.0` | minimum 1 | Speed limits. Fastest printing move. Process speeds above this are capped. |
 | `max_travel_speed` — Max travel speed | float / mm/s | `300.0` | minimum 1 | Speed limits. Fastest travel (non-printing) move. |
 | `max_acceleration` — Max acceleration | float / mm/s² | `5000.0` | minimum 0 | Speed limits. Highest acceleration the process may request (0 = no limit). |

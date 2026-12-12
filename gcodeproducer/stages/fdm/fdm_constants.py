@@ -435,6 +435,16 @@ FDMSLICE_PARAMS = [
         help="auto = same as the layer height.",
     ),
     Param(
+        "print_order",
+        "choice",
+        "layer",
+        label="Print order",
+        group="Models",
+        choices=[("layer", "Print by layer"), ("model", "Print by model")],
+        help="Print all models layer by layer, or finish each in turn. Print by model uses the model list order "
+        "unless clearance requires a different order. Set the printer's Carriage measurements in Libraries.",
+    ),
+    Param(
         "merge_shells",
         "bool",
         False,

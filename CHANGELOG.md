@@ -10,6 +10,16 @@ Pocket*, *3D Contour*, *Waterfall*, *Slot* and *Engrave* are today's Pocket
 Nothing here is qualified on a machine: figures are estimates and geometric
 replays.
 
+## 0.3.56 (2026-12-12)
+
+- **FDM → Process → Layers → Print order**: print by layer (default) or
+  finish one model at a time. Sequential prints keep list order unless a
+  different order is needed for clearance. Messages shows the sequence.
+- **Libraries → Machines → Carriage**: enter the four distances from the
+  nozzle or a round radius, and the gantry clearance. Missing measurements
+  or an unavoidable conflict stop sequential generation with a warning.
+  The check includes support, skirts and brims. See [Print order](docs/fdm/layers.md#print-order).
+
 ## 0.3.55 (2026-12-01)
 
 - **FDM speeds: one Print speed, every feature a percentage of it.** Speed &

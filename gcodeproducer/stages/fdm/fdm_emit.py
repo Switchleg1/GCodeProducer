@@ -127,8 +127,15 @@ class FDMEmit(SliceStage):
         totals = [0, 0, 0, 0]  # same-island detours, unresolved crossings, other open transitions, shortened
         # plan every layer in parallel; only the first travel of each layer waits for the previous one
         plans = plan_layers(job.layers, plan_cfg, (params["seam_x"], params["seam_y"]))
+        first_pwm, offset = normal_pwm, 0
         for li, (layer, plan) in enumerate(zip(job.layers, plans)):
-            normal_pwm, stats = self._write_layer(b, job, layer, plan, writing, temps, normal_pwm)
+            if layer.model_start is not None:
+                offset = li
+                self._begin_model(b, layer, plans, writing, temps, first_pwm)
+                normal_pwm = first_pwm
+            else:
+                b.new_layer(layer.index, layer.z)
+            normal_pwm, stats = self._write_layer(b, job, layer, plan, writing, temps, normal_pwm, layer.index - offset)
             totals = [a + c for a, c in zip(totals, stats)]
             ctx.progress((li + 1) / n)
         detours, fallbacks, outside, bridges = totals
@@ -194,23 +201,56 @@ class FDMEmit(SliceStage):
             "inside_travel_retract": params["inside_travel_retract"],
         }
 
-    def _write_layer(self, b, job, layer, plan, writing, temps, normal_pwm):
+    @staticmethod
+    def _begin_model(b, layer, plans, writing, temps, first_pwm):
+        """Lift clear of every finished model, go to the first printable point, then descend, never the reverse."""
+        start = layer.model_start
+        first = next(
+            (plans[i]["start"] for i in range(layer.index, layer.index + start.count) if plans[i]["start"] is not None),
+            None,
+        )
+        if first is None:
+            raise ValueError(f"Model {start.number} has no printable paths.")
+        b.layer = layer.index
+        b.comment(f"MODEL:{start.number}")
+        if start.travel_z is None:
+            b.new_layer(layer.index, layer.z)
+            return
+        b.set_feature("travel", comment=False)
+        length, speed, _ = writing.retraction
+        _, retract = travel_to((b.x, b.y), first, None, 0, writing.plan_cfg)
+        if retract:
+            b.retract(length, speed)
+        b.move_z(start.travel_z)
+        b.travel(*first, feed=writing.travel_f, force_xy=True)
+        if temps["nozzle_first"] != temps["nozzle"]:
+            b.command(f"M104 S{_i(temps['nozzle_first'])}", "first layer nozzle temperature")
+        if temps["bed_first"] != temps["bed"]:
+            b.command(f"M140 S{_i(temps['bed_first'])}", "first layer bed temperature")
+        b.command(f"M106 S{first_pwm:g}" if first_pwm else "M107", "first layer cooling")
+        b.new_layer(layer.index, layer.z)
+        if retract:
+            b.unretract(length, speed)
+
+    def _write_layer(self, b, job, layer, plan, writing, temps, normal_pwm, local_index):
         """Write one layer's paths in their planned order: (the fan PWM after it, its travel counts)."""
         params, plan_cfg = writing.params, writing.plan_cfg
         retract_len, retract_spd, zhop = writing.retraction
         fil, flow = writing.filament
-        b.new_layer(layer.index, layer.z)
-        if layer.index == 1:
+        if local_index == 1:
             self._layer_temperatures(b, temps)
-        cooling = self._cooling(b, job, layer)
+        cooling = self._cooling(b, job, local_index)
         if cooling is not None:
             normal_pwm = cooling
         active_pwm = normal_pwm
-        h = writing.heights[0] if layer.index == 0 else writing.heights[1]
-        first = layer.index == 0
+        first = local_index == 0
+        h = writing.heights[0] if first else writing.heights[1]
         router = None
         for index, loop, widths, route, retract in plan["steps"]:
             path = layer.paths[index]
+            if route is None and layer.model_start is not None and layer.model_start.travel_z is not None:
+                # The transfer has already reached the start of this path.
+                route, retract = (), False
             if route is None:
                 # the layer's first travel starts where the previous layer really ended
                 router = make_router(layer.outline, plan_cfg)
@@ -357,10 +397,10 @@ class FDMEmit(SliceStage):
         if t["bed"] != t["bed_first"]:
             b.command(f"M140 S{_i(t['bed'])}", "bed temperature")
 
-    def _cooling(self, b, job, layer):
+    def _cooling(self, b, job, local_index):
         fan_off = job.mat("fan_first_layers", 1) or 0
         fan = job.mat("fan_speed", 100.0) or 0.0
-        if layer.index == fan_off:
+        if local_index == fan_off:
             pwm = round(255 * fan / 100.0)
             b.command(f"M106 S{pwm}", "fan on")
             return pwm

@@ -50,7 +50,7 @@ settings ([Settings](../settings.md)): segments shorter than the minimum line
 segment length are merged while the path stays within the maximum deviation.
 
 First-layer speed overrides normal feature requests for printing moves on
-layer index zero. It is not necessarily the first model-bearing layer of a
+the first layer (of each model in **Print by model**). It is not necessarily the first model-bearing layer of a
 lifted part. A stage-supplied per-path speed can replace a normal mapped
 request on later layers, but machine/flow caps still apply.
 
@@ -208,6 +208,13 @@ Material fan percentage is converted to PWM and emitted at the configured
 fan-start layer (`fan_first_layers`). Review custom start code to ensure the
 fan's initial state is what you intend. Stored `min_layer_time` currently does
 **not** implement automatic slowdown or dwell.
+
+With [Print by model](layers.md#print-order), the slicer writes one start
+and one end template for the whole plate. Each `;MODEL:n` comment identifies
+the next model by its position in the list, starting at 1. The first-layer
+height, speed and fan schedule restart for each object. Where the first-layer
+temperature targets differ, the emitter requests them again without waiting.
+The lift between models is independent of ordinary travel Z-hop.
 
 ## Output sequence and templates
 

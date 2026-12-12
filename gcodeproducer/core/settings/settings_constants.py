@@ -372,6 +372,7 @@ MESSAGES = {
     "no_machine": "No machine for this workflow",
     "outside_volume": "Model outside the build volume (unchecked: continue without asking)",
     "plate_overlap": "Models may overlap (unchecked: continue without asking)",
+    "plate_clearance": "Print by model: insufficient or unknown carriage or gantry clearance",
     "plate_full": "No free plate space",
     "model_in_use": "Model is referenced by a CAM operation",
     "delete_reference": "Confirm deleting reference geometry (unchecked: delete without asking)",

@@ -56,6 +56,11 @@ an older pipeline is a compatibility mechanism, not a guarantee that any
 arbitrary custom stage order is valid.
 
 FDM paths are XY polylines plus layer Z, width, feature and optional speed.
+With `fdm_slice.print_order=model` and multiple instances, `SlicePipeline`
+runs the stages preceding `fdm_emit` on each placed model separately. The
+plate is assembled in clearance order (`core/fdm/print_order.py`), assigning
+global layer indices and a `Layer.model_start` at each boundary. Output runs
+once. Plug-ins after that boundary must not assume increasing Z.
 CAM currently copies XY paths across depth passes and tags passes with tool,
 group and operation metadata. Wall-parallel pocket paths can carry `stay_down`
 permission and an expected preceding XY endpoint. The planner validates each

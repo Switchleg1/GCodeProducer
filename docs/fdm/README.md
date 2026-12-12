@@ -10,7 +10,7 @@ placement remains attached to the model rather than to that process.
 
 | Stage / GUI section | Responsibility | Guide |
 |---|---|---|
-| `fdm_slice` / Layers | Resolve heights, retain lifted-model empty layers, slice contours | [Layers](layers.md) |
+| `fdm_slice` / Layers | Choose [print by layer or by model](layers.md#print-order), resolve heights and slice contours | [Layers](layers.md) |
 | `fdm_skirt_brim` / Skirt / brim | Prime nozzle and/or add first-layer adhesion loops | [Adhesion](adhesion.md) |
 | `fdm_support` / Support | Generate paths according to model support mode and process style | [Support](support.md) |
 | `fdm_perimeters` / Walls | Generate wall loops and the interior fill boundary | [Walls](walls.md) |

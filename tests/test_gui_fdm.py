@@ -111,6 +111,63 @@ def test_fdm_plate_copy_shortcut_selection_and_workflow(win, app, cube_stl):
     assert win.mesh is None and not win.slice_btn.isEnabled()
 
 
+def test_carriage_shape_in_the_printer_library(win):
+    """Only the dimensions of the selected shape are shown, and the other shape's settings survive edits."""
+    from gcodeproducer.gui.dialogs.library_dialog import LibraryDialog
+
+    machine = win._machine()
+    dlg = LibraryDialog(win.libset, win, "machine", machine.id)
+    editor = dlg.editor_area.widget()
+    radius = editor._widgets["carriage_radius"]
+    left = editor._widgets["carriage_left"]
+    gantry = editor._widgets["gantry_clearance"]
+    assert radius.isHidden() and not left.isHidden() and not gantry.isHidden()
+    assert radius.unit() == left.unit() == gantry.unit() == "mm"
+    left.setValue(15)
+    editor._setters["carriage_shape"]("round")
+    assert not radius.isHidden() and left.isHidden() and not gantry.isHidden()
+    radius.setValue(30)
+    gantry.setValue(25)
+    dlg.accept()
+    assert machine.get("carriage_radius") == 30 and machine.get("carriage_left") == 15
+    assert machine.get("gantry_clearance") == 25 and machine.get("carriage_shape") == "round"
+
+
+def test_print_by_model_preflight_and_automatic_order(win, app, cube_stl, monkeypatch):
+    """The process picks the sequence. Unavoidable collisions warn before slicing, not just on export."""
+    from gcodeproducer.gui.editors.param_editor import ParamEditor
+
+    win.plate.open_model(cube_stl)
+    win.plate.copy_plate_model()
+    pe = win.process_editor
+    fields = pe.sections[0].findChild(ParamEditor)
+    assert fields.values["print_order"] == "layer"
+    fields._setters["print_order"]("model")
+    assert win.pipelines["fdm"].print_by_model
+    machine = win._machine()
+    warnings = []
+    monkeypatch.setattr(win, "notify", lambda key, level, title, text, **kw: warnings.append((key, level, text)))
+    win.slicing.run_slice()
+    assert win._worker is None and warnings[-1][:2] == ("plate_clearance", "warning")
+    assert "measure" in warnings[-1][2]
+    machine.values.update(carriage_left=10, carriage_right=10, carriage_front=10, carriage_back=10, gantry_clearance=25)
+    win.sp_x.setValue(135)
+    win.sp_y.setValue(110)
+    win.slicing.run_slice()
+    assert win._worker is None and "carriage" in warnings[-1][2]
+    win.sp_x.setValue(165)
+    machine.values["carriage_left"] = 40
+    win.slicing.run_slice()
+    _wait(win, app)
+    assert win._worker is None and win.program is not None
+    assert [line.text for line in win.program.lines if line.text.startswith(";MODEL:")] == [";MODEL:2", ";MODEL:1"]
+    assert [m.placement.x for m in win.plate_models] == [110, 165]
+    tree = win.messages.tree
+    assert any(
+        "2 → 1 (reordered for clearance)" in tree.topLevelItem(i).text(2) for i in range(tree.topLevelItemCount())
+    )
+
+
 def test_edit_save_revert_process(win):
     step = win.pipelines["fdm"].step("fdm_infill")
     step.params["density"] = 55.0
